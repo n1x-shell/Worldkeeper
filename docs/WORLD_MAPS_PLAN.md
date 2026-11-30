@@ -21,7 +21,7 @@ No art from elsewhere is used: everything on a sheet is drawn by the app, and it
 | 1. The generator and its drawing: five shapes of world, sea, mountains, woods, realms and towns; draw another; picture, drawing, and a map in the Atlas | 1.1.0 | Done. Looked at as pictures; not printed, and not used by a GM |
 | 2. Names from the world's records: each land, realm, city and the sea named and tied to a record; a world's records put on the map in one go; pins on the Atlas map that open them; a map kept with its choices and drawn again in place | 1.1.1 | Done. Tried against the Oros library (36 records placed, 12 that would not fit); not used by a GM |
 | 3. Changed by hand: move a city or a piece of lettering; paint land and sea, heights and lowland, woods and open ground, and a realm's ground; add a town or take one away; undo and redo | 1.1.2 | Done. Tried in a browser with a mouse and with the keyboard; not with a pen or a finger, and not used by a GM |
-| 4. Landmarks to place: a great tree, an arena, a floating isle, ruins, a tower, a port, a castle, standing stones, a lighthouse and a burning mountain, each drawn in code, named, tied to a record and pinned; and a richer drawing of cities | 1.1.3 | Done. Looked at as pictures and tried in a browser; not used by a GM |
+| 4. Landmarks to place: twenty-two kinds (the six the plan named, four more, and twelve the owner asked for from the Oros worldbook's places), each drawn in code, named, tied to a record and pinned; and a richer drawing of cities | 1.1.3 | Done. Looked at as pictures and tried in a browser; not used by a GM |
 
 ## Decided while building step 2
 
@@ -50,7 +50,8 @@ No question was put to the owner for these; each can be changed.
 
 No question was put to the owner for these; each can be changed.
 
-- **Ten landmarks, not six.** The six the plan named, and four more that cost little and are asked of most maps: a castle, standing stones, a lighthouse, a burning mountain.
+- **Ten landmarks at first, not six.** The six the plan named, and four more that cost little and are asked of most maps: a castle, standing stones, a lighthouse, a burning mountain.
+- **Twelve more, at the owner's word (30 November 2026).** The owner asked which kinds of place in the Oros worldbook had no landmark. Its place records were read and sorted by kind, twelve kinds had none, and the owner said to add all of them: a battlefield, a rift, a great gate, a tomb, a vault door, a great skeleton, a cathedral, a sunken city, sea stacks, a dead wood, a forge and a lone house. Twenty-two in all.
 - **A landmark is a change by hand.** Putting one down fixes the map as moving a city does, so "Draw another" cannot move the land from under it.
 - **One drawing and one size for each kind.** Two great trees on a sheet are the same tree. This is the gap with the Oros map that stays: its landmarks are each a drawing of their own.
 - **Up to 24 on a sheet.**

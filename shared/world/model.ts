@@ -67,7 +67,30 @@ export interface WorldChanges {
 }
 export const MOST_STROKES = 800;
 /** The single places a map is remembered by, each drawn as itself. */
-export const LANDMARKS = ['tree', 'arena', 'isle', 'ruins', 'tower', 'port', 'castle', 'stones', 'lighthouse', 'volcano'] as const;
+export const LANDMARKS = [
+  'tree',
+  'arena',
+  'isle',
+  'ruins',
+  'tower',
+  'port',
+  'castle',
+  'stones',
+  'lighthouse',
+  'volcano',
+  'battlefield',
+  'rift',
+  'gate',
+  'tomb',
+  'vault',
+  'skeleton',
+  'temple',
+  'sunken',
+  'stacks',
+  'deadwood',
+  'forge',
+  'house',
+] as const;
 export type LandmarkKind = (typeof LANDMARKS)[number];
 export const LANDMARK_LABELS: Record<LandmarkKind, string> = {
   tree: 'A great tree',
@@ -80,6 +103,18 @@ export const LANDMARK_LABELS: Record<LandmarkKind, string> = {
   stones: 'Standing stones',
   lighthouse: 'A lighthouse',
   volcano: 'A burning mountain',
+  battlefield: 'A battlefield',
+  rift: 'A rift',
+  gate: 'A great gate',
+  tomb: 'A tomb',
+  vault: 'A vault door',
+  skeleton: 'A great skeleton',
+  temple: 'A cathedral',
+  sunken: 'A sunken city',
+  stacks: 'Sea stacks',
+  deadwood: 'A dead wood',
+  forge: 'A forge',
+  house: 'A lone house',
 };
 export interface Landmark {
   kind: LandmarkKind;

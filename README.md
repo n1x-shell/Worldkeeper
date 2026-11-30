@@ -74,7 +74,7 @@ The region border editor lets the GM draw and adjust regional boundaries directl
 
 ![GM drawing and editing region boundaries on the World Atlas](docs/images/region.jpeg)
 
-Or have the app draw the world. **Atlas → Draw a world map** makes a sheet in the manner of an old engraving from a few choices: the shape of the world, how much is sea, mountains and woods, how many realms and towns. Draw another until it suits. Call its lands, realms and cities what you call them, or put a whole world's records on it in one go; then make it a map in the Atlas, where each one has a pin that opens its record. And change it by hand: move a city or its lettering, paint land out of the sea, raise mountains, grow or clear woods, give ground to a realm, add a town or take one away. Put landmarks on it, each drawn as itself, named and tied to its record: a great tree, an arena, a floating isle, ruins, a tower, a port, a castle, standing stones, a lighthouse, a burning mountain.
+Or have the app draw the world. **Atlas → Draw a world map** makes a sheet in the manner of an old engraving from a few choices: the shape of the world, how much is sea, mountains and woods, how many realms and towns. Draw another until it suits. Call its lands, realms and cities what you call them, or put a whole world's records on it in one go; then make it a map in the Atlas, where each one has a pin that opens its record. And change it by hand: move a city or its lettering, paint land out of the sea, raise mountains, grow or clear woods, give ground to a realm, add a town or take one away. Put landmarks on it, each drawn as itself, named and tied to its record: twenty-two kinds, from a great tree, an arena and a floating isle to a rift, a battlefield, a sunken city and a vault door.
 
 | Two lands and a sea between | An inner sea |
 | --- | --- |
@@ -82,7 +82,7 @@ Or have the app draw the world. **Atlas → Draw a world map** makes a sheet in 
 
 ![A world map being changed by hand: a row of tools above the sheet, a ring on every city and a frame round every piece of lettering to drag, and an island with a town on it painted into the sea](docs/images/world-map-by-hand.jpg)
 
-![A world map with landmarks put on it and named: a great tree, a tower, an arena, ruins, a floating isle over the sea, a lighthouse, a castle, a burning mountain, standing stones and a port](docs/images/world-map-landmarks.jpg)
+![A world map with landmarks put on it and named after places in Oros: a great tree, a tower, an arena, ruins, a cathedral, a floating isle, sea stacks, a sunken city and a rift in the sea, a lighthouse, a forge, a great gate, a castle, a burning mountain, standing stones, a dead wood, a great skeleton and a vault door](docs/images/world-map-landmarks.jpg)
 
 ### Plans of places
 
