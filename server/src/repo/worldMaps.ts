@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { DB } from '../db/connection.js';
 import { notFound } from '../lib/errors.js';
 import { maps, markers } from './maps.js';
-import { AMOUNTS, BRUSHES, LAYOUTS, MOST_REALMS, MOST_STROKES, SHEET, MOST_TOWNS, NAME_LENGTH, makeWorld, worldPins, type KeptWorld } from '../../../shared/world/index.js';
+import { AMOUNTS, BRUSHES, LANDMARKS, LAYOUTS, MOST_LANDMARKS, MOST_REALMS, MOST_STROKES, SHEET, MOST_TOWNS, NAME_LENGTH, makeWorld, worldPins, type KeptWorld } from '../../../shared/world/index.js';
 
 const name = z.string().max(NAME_LENGTH);
 const link = z.string().max(60).nullable();
@@ -48,6 +48,10 @@ const changesSchema = z
         }),
       )
       .max(MOST_STROKES),
+    landmarks: z
+      .array(z.object({ kind: z.enum(LANDMARKS), x: across, y: down, name, size: z.enum(['small', 'medium', 'large']).optional() }))
+      .max(MOST_LANDMARKS)
+      .optional(),
   })
   .refine((c) => {
     const chief = c.towns.filter((t) => t.capital).length;
@@ -68,7 +72,13 @@ const keptSchema = z.object({
   title: z.string().max(40),
   borders: z.boolean(),
   roads: z.boolean(),
-  links: z.object({ lands: z.array(link).max(3), realms: z.array(link).max(MOST_REALMS), towns: z.array(link).max(MOST_REALMS + MOST_TOWNS), sea: link }),
+  links: z.object({
+    lands: z.array(link).max(3),
+    realms: z.array(link).max(MOST_REALMS),
+    towns: z.array(link).max(MOST_REALMS + MOST_TOWNS),
+    sea: link,
+    landmarks: z.array(link).max(MOST_LANDMARKS).optional(),
+  }),
 });
 
 /** What a drawn map was made from, or null for a map that was brought in. */

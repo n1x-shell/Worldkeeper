@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-11-30 · v1.1.2_
+_Last updated: 2026-11-30 · v1.1.3_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,19 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.3: landmarks on world maps, and richer cities (step 4 of 4)
+
+docs/WORLD_MAPS_PLAN.md step 4, and "Decided while building step 4" there for what was chosen without asking. With this the four steps the owner chose are done.
+
+- **Landmarks** (`LANDMARKS`, twenty-two kinds: ten at first, and twelve added at the owner's word after the Oros worldbook's place records were sorted by kind and twelve kinds found to have no landmark; `shared/world/landmarks.ts` draws each about the place it stands, as paths in the sheet's ink and paper). They are kept in `WorldSettings.changes.landmarks` (kind, place, name), so a landmark is a change by hand, and a 1.1.2 map with none reads as it did. `makeWorld` gives them back on the map and keeps trees, hills, peaks and grass clear of each; `drawWorld` sorts them among what stands on the land and letters each name beneath.
+- **Operations** (`shared/world/edit.ts`): `addLandmark` (to 80), `changeLandmark` (place, name, kind, size), `sizeLandmarks` (all at once), `removeLandmark`. A landmark's `size` is small, medium or large (`LANDMARK_SIZES`: 0.55, 1, 1.45) and is written down only when it is not medium; the drawing is scaled, its name lettered to suit, and the ground kept clear and its handle on the page are as large as it is; `soundChanges` and the server's schema take landmarks within bounds. `WorldLinks.landmarks` (optional) says which record each is, and `worldPins` gives each a pin on the landmark.
+- **The page:** an "Add a landmark" tool with a choice of kind; landmarks are moved and taken away with the same tools as cities; Names → Landmarks lists them with name, record, kind and "Take it away", and "Put one in the middle" puts one down from the keyboard.
+- **Cities** (`city()` in `draw.ts`): a gatehouse for every walled city; for a chief city a tower at each end of the wall, and a great hall and keep. **This changes the drawing of every map**, old ones too, but not what a map is: the fingerprint of the fifteen drawings checked while building is new, and `makeWorld` gives the same land, cities and names for the same choices.
+- **Tests:** `tests/worldLandmarks.test.ts` (6): each kind drawn as itself; one put down with nothing else moved and its ground clear; moved, named, changed and removed, and the most a sheet takes; read back only if sound, and a 1.1.2 map unchanged; pins; kept on the server with its pin and refused when not a landmark. The first-run E2E puts one down from the list, names it, moves it with the arrow keys, puts another down with the tool and checks both are kept.
+- **A library made by 1.1.2** joins the old-library fixtures.
+- **Tried by hand in a browser:** three landmarks put down with the tool; one named and made a record, which took the record's name; a fourth put down from the list and moved with the keys, then taken away with the tool; kept in the Atlas with a pin on the landmark that opens its record.
+- **Not done:** more than one drawing or size of a landmark; a port fitted to its shore; roads to landmarks. **Not verified:** use by a GM; a pen or a finger on the tools; a printed sheet.
 
 ## v1.1.2: world maps changed by hand (step 3 of 4)
 

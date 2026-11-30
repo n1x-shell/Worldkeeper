@@ -4,17 +4,34 @@
  * with a brush; a lesser town is put down or taken away. What is done here is told to the page, which makes the map again.
  */
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Brush as BrushIcon, Hand, MapPinMinus, MapPinPlus, Redo2, Undo2 } from 'lucide-react';
-import { BRUSHES, BRUSH_SIZES, SHEET, brushed, type Brush, type Label, type Pt, type Stroke, type WorldMap } from '@shared/world/index';
+import { Brush as BrushIcon, Hand, Landmark as LandmarkIcon, MapPinMinus, MapPinPlus, Redo2, Undo2 } from 'lucide-react';
+import {
+  BRUSHES,
+  BRUSH_SIZES,
+  LANDMARKS,
+  LANDMARK_LABELS,
+  LANDMARK_SIZES,
+  SHEET,
+  landmarkScale,
+  brushed,
+  type Brush,
+  type Label,
+  type LandmarkKind,
+  type LandmarkSize,
+  type Pt,
+  type Stroke,
+  type WorldMap,
+} from '@shared/world/index';
 
-export type HandTool = 'none' | 'move' | 'add' | 'remove' | Brush;
+export type HandTool = 'none' | 'move' | 'add' | 'landmark' | 'remove' | Brush;
 export type BrushSize = keyof typeof BRUSH_SIZES;
 const BRUSH_WORDS: Record<Brush, string> = { land: 'Land', sea: 'Sea', high: 'Mountains', low: 'Lowland', wood: 'Woods', clear: 'Open ground', realm: 'A realm’s ground' };
 const TOOL_SAYS: Record<HandTool, string> = {
   none: 'Pick a tool to change the map by hand. Until you do, the map is as the choices make it.',
-  move: 'Drag a city or a piece of lettering to where it should be. With the keyboard: Tab to one, then the arrow keys (Shift for longer steps).',
+  move: 'Drag a city, a landmark or a piece of lettering to where it should be. With the keyboard: Tab to one, then the arrow keys (Shift for longer steps).',
   add: 'Click where the new town should stand. It is given a name; change it under Names.',
-  remove: 'Click the town to take away. A realm’s chief city stays: move it instead.',
+  landmark: 'Click where the landmark should stand: on land, at the shore or out at sea. Name it under Names, where it can also be made one of your records.',
+  remove: 'Click the town or the landmark to take away. A realm’s chief city stays: move it instead.',
   land: 'Draw over the sea to raise land from it.',
   sea: 'Draw over land to sink it under the sea. A city left in the sea stays until you move it.',
   high: 'Draw over land to raise mountains and hills.',
@@ -34,6 +51,10 @@ export function WorldHandTools(props: {
   realm: number;
   setRealm: (realm: number) => void;
   realms: string[];
+  mark: LandmarkKind;
+  setMark: (mark: LandmarkKind) => void;
+  markSize: LandmarkSize;
+  setMarkSize: (size: LandmarkSize) => void;
   undo?: () => void;
   redo?: () => void;
 }) {
@@ -60,7 +81,8 @@ export function WorldHandTools(props: {
         {BRUSHES.map((b) => pick(b, BRUSH_WORDS[b]))}
         <span className="mx-1 h-4 border-l border-line" />
         {pick('add', 'Add a town', <MapPinPlus size={13} />)}
-        {pick('remove', 'Take a town away', <MapPinMinus size={13} />)}
+        {pick('landmark', 'Add a landmark', <LandmarkIcon size={13} />)}
+        {pick('remove', 'Take away', <MapPinMinus size={13} />)}
         <span className="mx-1 h-4 border-l border-line" />
         <button type="button" className="chip border-line" disabled={!props.undo} onClick={props.undo} data-testid="world-undo">
           <Undo2 size={13} /> Undo
@@ -69,6 +91,30 @@ export function WorldHandTools(props: {
           <Redo2 size={13} /> Redo
         </button>
       </div>
+      {tool === 'landmark' && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="inline-flex items-center gap-2">
+            <span className="text-dim">Landmark</span>
+            <select className="input w-56" value={props.mark} onChange={(e) => props.setMark(e.target.value as LandmarkKind)} data-testid="world-landmark-kind">
+              {LANDMARKS.map((k) => (
+                <option key={k} value={k}>
+                  {LANDMARK_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <span className="text-dim">Size</span>
+            <select className="input w-28" value={props.markSize} onChange={(e) => props.setMarkSize(e.target.value as LandmarkSize)} data-testid="world-landmark-size">
+              {(Object.keys(LANDMARK_SIZES) as LandmarkSize[]).map((z) => (
+                <option key={z} value={z}>
+                  {SIZE_WORDS[z]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       {isBrush(tool) && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="inline-flex items-center gap-2">
@@ -103,7 +149,7 @@ export function WorldHandTools(props: {
   );
 }
 
-type Held = { what: 'town'; i: number; x: number; y: number } | { what: 'label'; kind: Label['kind']; slot: number; x: number; y: number };
+type Held = { what: 'town' | 'landmark'; i: number; x: number; y: number } | { what: 'label'; kind: Label['kind']; slot: number; x: number; y: number };
 const INK = '#7a1414';
 
 /** What lies over the sheet while a tool is in hand. It is as large as the sheet, and measures in the sheet's own units. */
@@ -117,6 +163,9 @@ export function WorldHandOverlay(props: {
   onPaint: (strokes: Stroke[]) => void;
   onAdd: (x: number, y: number) => void;
   onRemove: (i: number) => void;
+  onMoveLandmark: (i: number, x: number, y: number) => void;
+  onAddLandmark: (x: number, y: number) => void;
+  onRemoveLandmark: (i: number) => void;
 }) {
   const { map, tool } = props;
   const sheet = useRef<SVGSVGElement>(null);
@@ -129,8 +178,8 @@ export function WorldHandOverlay(props: {
     return [((e.clientX - box.left) / box.width) * SHEET.w, ((e.clientY - box.top) / box.height) * SHEET.h];
   };
   const r = BRUSH_SIZES[props.size];
-  const same = (h: Held | null, o: Held) => !!h && h.what === o.what && (h.what === 'town' ? h.i === (o as typeof h).i : h.kind === (o as typeof h).kind && h.slot === (o as typeof h).slot);
-  const put = (h: Held) => (h.what === 'town' ? props.onMoveTown(h.i, h.x, h.y) : props.onMoveLabel(h.kind, h.slot, h.x, h.y));
+  const same = (h: Held | null, o: Held) => !!h && h.what === o.what && (h.what !== 'label' ? h.i === (o as typeof h).i : h.kind === (o as typeof h).kind && h.slot === (o as typeof h).slot);
+  const put = (h: Held) => (h.what === 'label' ? props.onMoveLabel(h.kind, h.slot, h.x, h.y) : h.what === 'town' ? props.onMoveTown(h.i, h.x, h.y) : props.onMoveLandmark(h.i, h.x, h.y));
   const done = (was: Held) => {
     if (!same(held, was)) return;
     if (held!.x !== was.x || held!.y !== was.y) put(held!);
@@ -174,10 +223,11 @@ export function WorldHandOverlay(props: {
       ref={sheet}
       viewBox={`0 0 ${SHEET.w} ${SHEET.h}`}
       className="absolute inset-0 h-full w-full touch-none select-none"
-      style={{ cursor: isBrush(tool) || tool === 'add' ? 'crosshair' : undefined }}
+      style={{ cursor: isBrush(tool) || tool === 'add' || tool === 'landmark' ? 'crosshair' : undefined }}
       data-testid="world-hand"
       onPointerDown={(e) => {
         if (tool === 'add') props.onAdd(...at(e));
+        if (tool === 'landmark') props.onAddLandmark(...at(e));
         if (!isBrush(tool)) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         setPath([at(e)]);
@@ -222,6 +272,32 @@ export function WorldHandOverlay(props: {
               aria-label={`The lettering “${l.lines.join(' ')}”. Arrow keys move it.`}
               data-testid={`world-label-${l.kind}-${l.slot}`}
               {...movable(was)}
+            />
+          );
+        })}
+      {(tool === 'move' || tool === 'remove') &&
+        map.landmarks.map((l, i) => {
+          const was: Held = { what: 'landmark', i, x: l.x, y: l.y };
+          const now = where(was);
+          const called = l.name || LANDMARK_LABELS[l.kind];
+          const k = landmarkScale(l);
+          const frame = { x: now.x - 58 * k, y: now.y - 108 * k, width: 116 * k, height: 122 * k, rx: 12, fill: INK, fillOpacity: same(held, was) ? 0.25 : 0.08, stroke: INK, strokeWidth: 3 };
+          if (tool === 'move') return <rect key={`m${i}`} {...frame} aria-label={`${called}, a landmark. Arrow keys move it.`} data-testid={`world-landmark-${i}`} {...movable(was)} />;
+          return (
+            <rect
+              key={`m${i}`}
+              {...frame}
+              tabIndex={0}
+              role="button"
+              aria-label={`Take ${called} away`}
+              style={{ cursor: 'pointer', outlineColor: INK }}
+              data-testid={`world-landmark-${i}`}
+              onClick={() => props.onRemoveLandmark(i)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                props.onRemoveLandmark(i);
+              }}
             />
           );
         })}

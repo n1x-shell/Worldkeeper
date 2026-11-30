@@ -23,7 +23,15 @@ import {
   NEW_WORLD,
   NO_LINKS,
   NO_NAMES,
+  LANDMARKS,
+  LANDMARK_LABELS,
+  LANDMARK_SIZES,
+  MOST_LANDMARKS,
+  addLandmark,
   addTown,
+  changeLandmark,
+  removeLandmark,
+  sizeLandmarks,
   drawWorld,
   fillNames,
   fromChoices,
@@ -37,6 +45,8 @@ import {
   soundChanges,
   type Amount,
   type KeptWorld,
+  type LandmarkKind,
+  type LandmarkSize,
   type Layout,
   type WorldDrawOptions,
   type WorldLinks,
@@ -96,7 +106,13 @@ function remembered(): KeptWorld {
       title: typeof k.title === 'string' ? k.title.slice(0, 40) : FRESH.title,
       borders: k.borders !== false,
       roads: k.roads !== false,
-      links: { lands: ids(links.lands, 3), realms: ids(links.realms, MOST_REALMS), towns: ids(links.towns, MOST_REALMS + MOST_TOWNS), sea: typeof links.sea === 'string' ? links.sea : null },
+      links: {
+        lands: ids(links.lands, 3),
+        realms: ids(links.realms, MOST_REALMS),
+        towns: ids(links.towns, MOST_REALMS + MOST_TOWNS),
+        sea: typeof links.sea === 'string' ? links.sea : null,
+        ...(changes?.landmarks ? { landmarks: ids(links.landmarks, MOST_LANDMARKS) } : {}),
+      },
     };
   } catch {
     return FRESH;
@@ -152,6 +168,29 @@ export function WorldMapMaker() {
     if (!next) return setSaid('A realm’s chief city stays on the map. Move it instead.');
     // Its name went with it; so does the record it was.
     hand({ ...kept, settings: next, links: { ...links, towns: links.towns.filter((_, k) => k !== i) } });
+  };
+  // ---- Landmarks: put down with the tool or from the list, named and made records under Names ------------------------------
+  const [mark, setMark] = useState<LandmarkKind>('tree');
+  const [markSize, setMarkSize] = useState<LandmarkSize>('medium');
+  const SIZE_NAMES: Record<LandmarkSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
+  const marks = settings.changes?.landmarks ?? [];
+  const markLinks = links.landmarks ?? [];
+  const putMark = (x: number, y: number) => {
+    const next = addLandmark(settings, mark, x, y, '', markSize);
+    if (!next) return setSaid(`A sheet takes ${MOST_LANDMARKS} landmarks, and this one has them.`);
+    hand(withSettings(next));
+  };
+  const takeMark = (i: number) => hand({ ...kept, settings: removeLandmark(settings, i), links: { ...links, landmarks: markLinks.filter((_, k) => k !== i) } });
+  /** A landmark's name or kind changed as it is typed: not one of the changes Undo counts. */
+  const setMarkAs = (i: number, change: { name?: string; kind?: LandmarkKind; size?: LandmarkSize }) => setKept((k) => ({ ...k, settings: changeLandmark(k.settings, i, change) }));
+  const setMarkLink = (i: number, id: string | null) => {
+    const record = id ? index.get(id) : null;
+    setKept((k) => {
+      const list = [...(k.links.landmarks ?? [])];
+      while (list.length <= i) list.push(null);
+      list[i] = id;
+      return { ...k, links: { ...k.links, landmarks: list }, settings: record ? changeLandmark(k.settings, i, { name: record.name }) : k.settings };
+    });
   };
   const putDown = (x: number, y: number) => {
     if (!onLand(map, x, y)) return setSaid('That is the sea. Put the town on land, or paint land there first.');
@@ -249,7 +288,7 @@ export function WorldMapMaker() {
     const record = id ? index.get(id) : null;
     if (record) setName(part, i, record.name);
   };
-  const linked = [...links.lands, ...links.realms, ...links.towns, links.sea].filter(Boolean).length;
+  const linked = [...links.lands, ...links.realms, ...links.towns, links.sea, ...(links.landmarks ?? [])].filter(Boolean).length;
 
   // ---- A world's records, to put on the map ------------------------------------------------------------------------------
   const places = realms.filter((r) => !r.archived);
@@ -454,6 +493,88 @@ export function WorldMapMaker() {
                   </details>
                 ) : null,
               )}
+              <details className="rounded-sm border border-line" data-testid="world-names-landmarks">
+                <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+                  Landmarks <span className="font-normal text-dim">({marks.length})</span>
+                </summary>
+                <div className="space-y-3 border-t border-line p-3">
+                  <p className="text-xs text-dim">
+                    The single places a map is remembered by. Put one down with “Add a landmark” over the sheet, or here; then drag it, or move it with the arrow keys, with the Move tool.
+                  </p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <Field label="A landmark">
+                      <select className="input" value={mark} onChange={(e) => setMark(e.target.value as LandmarkKind)}>
+                        {LANDMARKS.map((k) => (
+                          <option key={k} value={k}>
+                            {LANDMARK_LABELS[k]}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="Size">
+                      <select className="input w-28" value={markSize} onChange={(e) => setMarkSize(e.target.value as LandmarkSize)}>
+                        {(Object.keys(LANDMARK_SIZES) as LandmarkSize[]).map((z) => (
+                          <option key={z} value={z}>
+                            {SIZE_NAMES[z]}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <button type="button" className="btn" onClick={() => putMark(1000, 600)} data-testid="world-landmark-add">
+                      Put one in the middle
+                    </button>
+                  </div>
+                  {marks.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Make every landmark one size">
+                      <span className="text-dim">Make them all</span>
+                      {(Object.keys(LANDMARK_SIZES) as LandmarkSize[]).map((z) => (
+                        <button key={z} type="button" className="chip border-line" onClick={() => hand(withSettings(sizeLandmarks(settings, z)))} data-testid={`world-landmarks-${z}`}>
+                          {SIZE_NAMES[z]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {marks.length > 0 && (
+                    <ol className="space-y-3">
+                      {marks.map((l, i) => (
+                        <li key={i} className="space-y-1">
+                          <label className="block">
+                            <span className="label">
+                              {i + 1} · {LANDMARK_LABELS[l.kind]}
+                            </span>
+                            <input className="input" value={l.name} maxLength={NAME_LENGTH} placeholder="Its name, if it is to have one" onChange={(e) => setMarkAs(i, { name: e.target.value })} />
+                          </label>
+                          <EntityPicker value={markLinks[i] ?? null} onChange={(id) => setMarkLink(i, id)} placeholder="Its record, if it is one…" />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select className="input w-48" aria-label={`What landmark ${i + 1} is`} value={l.kind} onChange={(e) => setMarkAs(i, { kind: e.target.value as LandmarkKind })}>
+                              {LANDMARKS.map((k) => (
+                                <option key={k} value={k}>
+                                  {LANDMARK_LABELS[k]}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              className="input w-28"
+                              aria-label={`How large landmark ${i + 1} is`}
+                              value={l.size ?? 'medium'}
+                              onChange={(e) => setMarkAs(i, { size: e.target.value as LandmarkSize })}
+                            >
+                              {(Object.keys(LANDMARK_SIZES) as LandmarkSize[]).map((z) => (
+                                <option key={z} value={z}>
+                                  {SIZE_NAMES[z]}
+                                </option>
+                              ))}
+                            </select>
+                            <button type="button" className="btn" onClick={() => takeMark(i)}>
+                              Take it away
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              </details>
               {hasSea && (
                 <Field label="The sea">
                   <input
@@ -556,6 +677,10 @@ export function WorldMapMaker() {
               realm={Math.min(brushRealm, realmNames.length - 1)}
               setRealm={setBrushRealm}
               realms={realmNames}
+              mark={mark}
+              setMark={setMark}
+              markSize={markSize}
+              setMarkSize={setMarkSize}
               undo={past.length ? undo : undefined}
               redo={future.length ? redo : undefined}
             />
@@ -579,6 +704,9 @@ export function WorldMapMaker() {
                   onPaint={(strokes) => strokes.length && hand(withSettings(paint(settings, strokes)))}
                   onAdd={putDown}
                   onRemove={takeAway}
+                  onMoveLandmark={(i, x, y) => hand(withSettings(changeLandmark(settings, i, { x, y })))}
+                  onAddLandmark={putMark}
+                  onRemoveLandmark={takeMark}
                 />
               )}
             </div>

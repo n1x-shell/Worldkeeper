@@ -6,6 +6,9 @@
  */
 import {
   BRUSHES,
+  LANDMARKS,
+  LANDMARK_SIZES,
+  MOST_LANDMARKS,
   MOST_REALMS,
   MOST_STROKES,
   MOST_TOWNS,
@@ -13,6 +16,9 @@ import {
   SHEET,
   type Brush,
   type Label,
+  type Landmark,
+  type LandmarkKind,
+  type LandmarkSize,
   type Pt,
   type Stroke,
   type WorldChanges,
@@ -43,10 +49,18 @@ export function soundChanges(v: unknown): WorldChanges | undefined {
     )
   )
     return undefined;
+  const marks = c.landmarks ?? [];
+  if (
+    !Array.isArray(marks) ||
+    marks.length > MOST_LANDMARKS ||
+    !marks.every((l) => at(l) && LANDMARKS.includes(l.kind) && typeof l.name === 'string' && l.name.length <= NAME_LENGTH && (l.size === undefined || l.size in LANDMARK_SIZES))
+  )
+    return undefined;
   return {
     towns: c.towns.map((t) => ({ x: t.x, y: t.y, capital: !!t.capital })),
     labels: c.labels.map((l) => ({ kind: l.kind, slot: l.slot, x: l.x, y: l.y })),
     strokes: c.strokes.map((s) => ({ x: s.x, y: s.y, r: s.r, what: s.what, ...(s.realm === undefined ? {} : { realm: s.realm }) })),
+    ...(marks.length ? { landmarks: marks.map((l) => sized({ kind: l.kind, x: l.x, y: l.y, name: l.name }, l.size)) } : {}),
   };
 }
 
@@ -137,6 +151,35 @@ export function removeTown(settings: WorldSettings, i: number): WorldSettings | 
   if (!town || town.capital) return null;
   const names = s.names!;
   return { ...s, towns: s.towns - 1, names: { ...names, towns: names.towns.filter((_, k) => k !== i) }, changes: { ...s.changes!, towns: s.changes!.towns.filter((_, k) => k !== i) } };
+}
+/** A landmark put on the map. Null if the sheet has all the landmarks it takes. */
+/** A landmark that says its size only when it is not the middling one. */
+const sized = (l: Landmark, size: LandmarkSize | undefined): Landmark => (size && size !== 'medium' ? { ...l, size } : l);
+export function addLandmark(settings: WorldSettings, kind: LandmarkKind, x: number, y: number, name = '', size?: LandmarkSize): WorldSettings | null {
+  const s = byHand(settings);
+  const marks = s.changes!.landmarks ?? [];
+  if (marks.length >= MOST_LANDMARKS) return null;
+  const [px, py] = inSheet(x, y);
+  return { ...s, changes: { ...s.changes!, landmarks: [...marks, sized({ kind, x: px, y: py, name: name.trim().slice(0, NAME_LENGTH) }, size)] } };
+}
+/** A landmark changed: put somewhere else, called something else, made another kind of thing, or drawn larger or smaller. */
+export function changeLandmark(settings: WorldSettings, i: number, change: Partial<Landmark>): WorldSettings {
+  return changed(settings, (c) => ({
+    ...c,
+    landmarks: (c.landmarks ?? []).map((l, k) => {
+      if (k !== i) return l;
+      const [x, y] = inSheet(change.x ?? l.x, change.y ?? l.y);
+      return sized({ kind: change.kind ?? l.kind, x, y, name: (change.name ?? l.name).slice(0, NAME_LENGTH) }, change.size ?? l.size);
+    }),
+  }));
+}
+/** Every landmark drawn at one size. */
+export function sizeLandmarks(settings: WorldSettings, size: LandmarkSize): WorldSettings {
+  return changed(settings, (c) => ({ ...c, landmarks: (c.landmarks ?? []).map(({ size: _was, ...l }) => sized(l, size)) }));
+}
+/** A landmark taken off the map. */
+export function removeLandmark(settings: WorldSettings, i: number): WorldSettings {
+  return changed(settings, (c) => ({ ...c, landmarks: (c.landmarks ?? []).filter((_, k) => k !== i) }));
 }
 /** The choices as they were before anything was changed by hand: the names stay, the rest is as the map makes it. */
 export function fromChoices(settings: WorldSettings): WorldSettings {

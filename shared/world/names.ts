@@ -3,7 +3,7 @@
  * from the records a GM has, and where each one's pin goes on the sheet. A city goes in the realm its record is kept
  * under, where there is room for it there.
  */
-import { MOST_REALMS, MOST_TOWNS, SHEET, type WorldLinks, type WorldMap, type WorldNames } from './model.js';
+import { LANDMARK_LABELS, landmarkScale, MOST_REALMS, MOST_TOWNS, SHEET, type WorldLinks, type WorldMap, type WorldNames } from './model.js';
 
 /**
  * A record that could name a part. `id` is the record's (empty for a land that has no record of its own). `under` is
@@ -91,7 +91,7 @@ export interface WorldPin {
   /** Where it is on the sheet, as parts of its width and of its height from the top. */
   x: number;
   y: number;
-  kind: 'town' | 'realm' | 'land' | 'sea';
+  kind: 'town' | 'realm' | 'land' | 'sea' | 'landmark';
 }
 /** A pin for every part of the map that is a record: a city where it stands, a realm, a land or the sea where it is named. */
 export function worldPins(map: WorldMap, links: WorldLinks): WorldPin[] {
@@ -105,5 +105,9 @@ export function worldPins(map: WorldMap, links: WorldLinks): WorldPin[] {
     const record = l.kind === 'sea' ? links.sea : (l.kind === 'realm' ? links.realms : links.lands)[l.slot];
     if (record) pins.push({ record, label: l.lines.join(' '), kind: l.kind, ...at(l.x, l.y) });
   }
+  map.landmarks.forEach((l, i) => {
+    const record = links.landmarks?.[i];
+    if (record) pins.push({ record, label: l.name || LANDMARK_LABELS[l.kind], kind: 'landmark', ...at(l.x, l.y - 30 * landmarkScale(l)) });
+  });
   return pins;
 }
