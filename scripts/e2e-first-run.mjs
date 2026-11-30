@@ -451,6 +451,34 @@ try {
     )
       throw new Error(`the world map changed by hand: ${JSON.stringify({ cityBefore, cityNow, strokes: handKept.changes?.strokes?.length, name: handKept.names?.towns?.[0] })}`);
     step('the world map changed by hand: a city moved with the arrow keys, land painted from the sea, and kept as it was changed');
+    // Landmarks (1.1.3): one put down from the list with the keyboard, named, moved with the arrow keys; another put
+    // down with the tool; both kept with the map.
+    await page.getByTestId('world-names-landmarks').locator('summary').click();
+    await page.getByTestId('world-landmark-add').click();
+    await page.getByTestId('world-names-landmarks').locator('ol input.input').first().fill('The Elder Oak');
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-landmark-0').focus();
+    await page.keyboard.press('Shift+ArrowLeft');
+    await page.getByTestId('world-tool-landmark').click();
+    await page.getByTestId('world-landmark-kind').selectOption('castle');
+    const markBox = await page.getByTestId('world-hand').boundingBox();
+    await page.mouse.click(markBox.x + markBox.width * 0.3, markBox.y + markBox.height * 0.6);
+    await page.getByTestId('world-names-landmarks').getByText('2 · A castle').waitFor();
+    if ((await drawnSize()) !== '2000x1126') throw new Error('the world map with landmarks is not a picture the browser can show');
+    await shot(page, '08g-world-map-landmarks');
+    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/world-maps') && r.request().method() === 'POST' && r.ok()), page.getByTestId('world-atlas').click()]);
+    const marksKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes?.landmarks ?? [];
+    if (
+      marksKept.length !== 2 ||
+      marksKept[0].kind !== 'tree' ||
+      marksKept[0].name !== 'The Elder Oak' ||
+      marksKept[0].x !== 960 ||
+      marksKept[0].y !== 600 ||
+      marksKept[1].kind !== 'castle' ||
+      marksKept[1].x !== 600
+    )
+      throw new Error(`the world map's landmarks: ${JSON.stringify(marksKept)}`);
+    step('landmarks on the world map: one put down and moved from the keyboard and named, one put down with the tool, both kept');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

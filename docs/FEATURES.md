@@ -165,7 +165,13 @@ From the first change by hand, every city, every piece of lettering and every na
 
 What it does not do: painting needs a mouse, a pen or a finger (moving, and taking a town away, work from the keyboard); a land raised from the sea gets no name of its own, as lettering can be moved but not added; a city left in the sea when its land is sunk stays there until it is moved; rivers and roads find their own way and cannot be drawn; a map keeps its newest 800 touches of the brush.
 
-It is made by the app itself, with no service from elsewhere, and what you draw is yours to use as you like. Landmarks to place are planned as the next step (docs/WORLD_MAPS_PLAN.md).
+**Landmarks.** Ten single places can be put on a sheet, each drawn as itself in the engraving's manner: **a great tree, an arena, a floating isle, ruins, a tower, a port, a castle, standing stones, a lighthouse** and **a burning mountain**. Choose **Add a landmark** over the sheet, pick which, and click where it should stand: on land, at the shore or out at sea. Trees, hills and mountains keep clear of it. Under **Names → Landmarks** each one has a box for its name (written beneath it; leave it empty for none), a place to say which record it is, a choice of what it is, and **Take it away**; **Put one in the middle** puts one down without a mouse. A landmark is moved like a city, with the Move tool or the arrow keys, and taken away with **Take away**. One that is a record has a pin in the Atlas. A sheet takes up to 24. Putting down a landmark is a change by hand, so it fixes the map as any other does.
+
+**Cities.** A walled city has a gatehouse with a tower each side of the gate; a realm's chief city also has a tower at each end of its wall, and a great hall with a keep over it among its houses.
+
+What landmarks do not do: they come in one size and one drawing each; they do not turn to face anything; a port is not fitted to the shore, so put it where the shore runs below it; rivers and roads do not go round them or to them.
+
+It is made by the app itself, with no service from elsewhere, and what you draw is yours to use as you like. The four steps planned for world maps are done (docs/WORLD_MAPS_PLAN.md).
 
 ## Plans of places
 

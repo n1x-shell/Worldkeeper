@@ -459,13 +459,15 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       placed.push(l);
     }
   }
-  /** Whether a place is kept clear for lettering or for a city. */
+  const landmarks = (hand?.landmarks ?? []).map((l) => ({ kind: l.kind, x: Math.round(l.x), y: Math.round(l.y), name: l.name.trim().slice(0, NAME_LENGTH) }));
+  /** Whether a place is kept clear for lettering, for a city or for a landmark. */
   const kept = (x: number, y: number, pad = 0) =>
     labels.some((l) => l.kind !== 'sea' && Math.abs(x - l.x) < l.w / 2 + pad && Math.abs(y - l.y) < l.h / 2 + pad) ||
     towns.some((t) => {
       const k = t.capital ? 1 : 0.55;
       return Math.abs(x - t.x) < 62 * k + pad && y > t.y - 80 * k - pad && y < t.y + 34 * k + pad;
-    });
+    }) ||
+    landmarks.some((l) => Math.abs(x - l.x) < 60 + pad && y > l.y - 104 - pad && y < l.y + 30 + pad);
 
   // ---- What stands on the land ----------------------------------------------------------------------------------------------
   const peaks: Peak[] = [];
@@ -586,5 +588,5 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     }
   }
 
-  return { seed, coast, rivers, borders, towns, labels, peaks, hills, trees, tufts, roads, ships, swell };
+  return { seed, coast, rivers, borders, towns, labels, landmarks, peaks, hills, trees, tufts, roads, ships, swell };
 }

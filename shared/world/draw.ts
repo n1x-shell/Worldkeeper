@@ -6,6 +6,7 @@
  */
 import { SHEET, type Peak, type Pt, type Town, type Tree, type WorldMap } from './model.js';
 import { chances } from './make.js';
+import { drawLandmark } from './landmarks.js';
 
 const { w: W, h: H } = SHEET;
 const INK = '#3a2d20';
@@ -123,6 +124,8 @@ function city(t: Town): string {
     const tower = r() < (t.capital ? 0.32 : 0.15);
     built.push({ x: t.x + Math.cos(a) * rw * q - 6 * k, y: cy + Math.sin(a) * rh * q, w: (tower ? 12 : 13 + r() * 6) * k, h: (tower ? 22 + r() * 16 : 10 + r() * 7) * k, tower });
   }
+  // A chief city has its great hall and the keep over it, in the middle of the town.
+  if (t.capital) built.push({ x: t.x - 16, y: cy + 3, w: 30, h: 15, tower: false }, { x: t.x - 8, y: cy - 1, w: 16, h: 40, tower: true });
   for (const b of built.sort((p, q) => p.y - q.y)) s += house(b.x, b.y, b.w, b.h, b.tower);
   s += `<path d="M${R(t.x - rw)} ${R(cy)}a${R(rw)} ${R(rh)} 0 0 0 ${R(rw * 2)} 0v${R(9 * k)}a${R(rw)} ${R(rh)} 0 0 1 ${R(-rw * 2)} 0Z" fill="${PAPER}" ${pen} stroke-width="1.6"/>`;
   let stones = '';
@@ -130,7 +133,14 @@ function city(t: Town): string {
     const a = Math.PI - (i / 12) * Math.PI;
     stones += `M${R(t.x + Math.cos(a) * rw)} ${R(cy + Math.sin(a) * rh + 1)}v${R(8 * k)}`;
   }
-  return `${s}<path d="${stones}" ${pen} stroke-width="0.9" fill="none" opacity="0.6"/><path d="M${R(t.x - 5 * k)} ${R(t.y + 23 * k)}v${R(-7 * k)}a${R(5 * k)} ${R(5 * k)} 0 0 1 ${R(10 * k)} 0v${R(7 * k)}Z" fill="${INK}"/>`;
+  s += `<path d="${stones}" ${pen} stroke-width="0.9" fill="none" opacity="0.6"/><path d="M${R(t.x - 5 * k)} ${R(t.y + 23 * k)}v${R(-7 * k)}a${R(5 * k)} ${R(5 * k)} 0 0 1 ${R(10 * k)} 0v${R(7 * k)}Z" fill="${INK}"/>`;
+  // Towers on the wall: one at each end of it for a chief city, and one each side of the gate.
+  const turret = (x: number, base: number, w: number, h: number) =>
+    `<path d="M${R(x - w / 2)} ${R(base)}v${R(-h)}h${R(-w * 0.12)}v${R(-w * 0.45)}h${R(w * 0.3)}v${R(w * 0.2)}h${R(w * 0.17)}v${R(-w * 0.2)}h${R(w * 0.3)}v${R(w * 0.2)}h${R(w * 0.17)}v${R(-w * 0.2)}h${R(w * 0.3)}v${R(w * 0.45)}h${R(-w * 0.12)}v${R(h)}Z" fill="${PAPER}" ${pen} stroke-width="1.4"/>` +
+    `<path d="M${R(x + w * 0.18)} ${R(base - h * 0.9)}v${R(h * 0.8)}M${R(x + w * 0.34)} ${R(base - h * 0.9)}v${R(h * 0.8)}" ${pen} stroke-width="0.9" fill="none" opacity="0.7"/><path d="M${R(x - w * 0.12)} ${R(base - h * 0.7)}v${R(h * 0.22)}" ${pen} stroke-width="1.4"/>`;
+  if (t.capital) s += turret(t.x - rw, cy + 9, 13, 24) + turret(t.x + rw, cy + 9, 13, 24);
+  s += turret(t.x - 12 * k, cy + rh + 9 * k, 9 * k, 17 * k) + turret(t.x + 12 * k, cy + rh + 9 * k, 9 * k, 17 * k);
+  return s;
 }
 
 export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}): WorldDrawing {
@@ -196,6 +206,7 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     })),
     ...map.trees.map((t) => ({ y: t.y, s: t.fir ? fir(t) : broadleaf(t) })),
     ...map.towns.map((t) => ({ y: t.y + (t.capital ? 26 : 14), s: city(t) })),
+    ...map.landmarks.map((l) => ({ y: l.y + 8, s: drawLandmark(l.kind, l.x, l.y) })),
   ];
   for (const t of standing.sort((a, b) => a.y - b.y)) out.push(t.s);
 
@@ -217,6 +228,11 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
       else out.push(`<text ${at} font-family="${CAPS}" font-size="${size}" font-weight="700" letter-spacing="2.5" fill="${INK}" ${halo}>${esc(line)}</text>`);
     });
   }
+  for (const l of map.landmarks)
+    if (l.name)
+      out.push(
+        `<text x="${l.x}" y="${l.y + (l.kind === 'port' ? 38 : 24)}" font-family="${CAPS}" font-size="13" font-weight="700" letter-spacing="1.5" text-anchor="middle" dominant-baseline="central" fill="${INK}" ${halo}>${esc(l.name.toUpperCase())}</text>`,
+      );
   for (const t of map.towns) {
     const text = esc(t.name.toUpperCase());
     if (t.capital) {

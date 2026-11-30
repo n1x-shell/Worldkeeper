@@ -62,8 +62,33 @@ export interface WorldChanges {
   /** Every piece of lettering, where it is written. */
   labels: { kind: Label['kind']; slot: number; x: number; y: number }[];
   strokes: Stroke[];
+  /** The landmarks put on the map (1.1.3), each where it stands and by its name. */
+  landmarks?: Landmark[];
 }
 export const MOST_STROKES = 800;
+/** The single places a map is remembered by, each drawn as itself. */
+export const LANDMARKS = ['tree', 'arena', 'isle', 'ruins', 'tower', 'port', 'castle', 'stones', 'lighthouse', 'volcano'] as const;
+export type LandmarkKind = (typeof LANDMARKS)[number];
+export const LANDMARK_LABELS: Record<LandmarkKind, string> = {
+  tree: 'A great tree',
+  arena: 'An arena',
+  isle: 'A floating isle',
+  ruins: 'Ruins',
+  tower: 'A tower',
+  port: 'A port',
+  castle: 'A castle',
+  stones: 'Standing stones',
+  lighthouse: 'A lighthouse',
+  volcano: 'A burning mountain',
+};
+export interface Landmark {
+  kind: LandmarkKind;
+  x: number;
+  y: number;
+  /** Written under it; empty for none. */
+  name: string;
+}
+export const MOST_LANDMARKS = 24;
 /** The names of a map's parts, each list in the map's own order: lands largest first, realms and towns as they are numbered. */
 export interface WorldNames {
   lands: string[];
@@ -77,6 +102,8 @@ export interface WorldLinks {
   realms: (string | null)[];
   towns: (string | null)[];
   sea: string | null;
+  /** The record each landmark is, in the landmarks' own order (1.1.3). */
+  landmarks?: (string | null)[];
 }
 /** A map as it is kept: its choices and names, how it is shown, and the records its parts are. */
 export interface KeptWorld {
@@ -144,6 +171,8 @@ export interface WorldMap {
   borders: Pt[][];
   towns: Town[];
   labels: Label[];
+  /** The landmarks put on it by hand. */
+  landmarks: Landmark[];
   peaks: Peak[];
   hills: { x: number; y: number; w: number }[];
   trees: Tree[];
