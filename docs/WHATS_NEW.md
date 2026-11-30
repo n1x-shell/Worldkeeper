@@ -2,6 +2,14 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.1
+
+- **A world map named from your world.** On **Draw a world map**, under **Names**, call each land, realm, city and the sea what you call it, and say which of your records it is. Naming a part does not move the map.
+- **Put a world's records on the map** in one go: choose a world or a continent, and its continents become the lands, its regions the realms and its settlements the cities, each on its own land, and each city in the realm it is kept under where there is room.
+- **Pins that open your records.** Made a map in the Atlas, every part that is a record has a pin there. They are for you only until you show them.
+- **A drawn map is kept.** Open it in the Atlas and choose **Change this map** to alter its names, its shape or its records, and draw it again in place. Pins, regions and routes you put on it yourself stay.
+- Maps drawn in 1.1.0 by number are the same maps.
+
 ## 1.1.0
 
 - **World maps, drawn.** In the Atlas, **Draw a world map**: choose the shape of the world (two lands and a sea between, one great land, islands, an inner sea, or a coast), how much of it is sea, mountains and woods, and how many realms and towns, and the app draws a sheet in the manner of an old engraving, on parchment.

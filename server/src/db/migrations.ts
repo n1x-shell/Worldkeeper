@@ -1235,6 +1235,19 @@ CREATE TABLE place_plans (
 );
 `,
   },
+  {
+    version: 39,
+    name: 'world maps, drawn',
+    // What a world map drawn by the app was made from (its choices and names, and the record each part is), kept
+    // beside its Atlas map, so that it can be opened, changed and drawn again.
+    sql: `
+CREATE TABLE world_maps (
+  map_id INTEGER PRIMARY KEY REFERENCES maps(id) ON DELETE CASCADE,
+  kept TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+`,
+  },
 ];
 
 export const LATEST_SCHEMA = () => MIGRATIONS[MIGRATIONS.length - 1].version;

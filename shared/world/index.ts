@@ -2,3 +2,4 @@
 export * from './model.js';
 export { makeWorld } from './make.js';
 export { drawWorld, type WorldDrawOptions } from './draw.js';
+export { NO_LINKS, NO_NAMES, fillNames, roomFor, worldPins, type WorldRecords } from './names.js';

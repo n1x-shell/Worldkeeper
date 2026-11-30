@@ -369,6 +369,20 @@ try {
     const worldMap = worldMaps.find((m) => m.name === 'Ostmark');
     if (worldMaps.length !== mapsBefore + 1 || !worldMap?.image_file || worldMap.player_visible) throw new Error(`the world map in the Atlas: ${JSON.stringify(worldMap)}`);
     step('a world map drawn from a few choices: another on asking, saved as a picture of its size, and made a map in the Atlas for the GM alone');
+    // Named and kept (1.1.1): the map is opened again from the Atlas with what it was made from, a city is called
+    // what the GM calls it, and it is drawn again as the same map, not a second one.
+    await page.getByTestId('atlas-change-world').click();
+    await worldSheet.waitFor();
+    if ((await page.getByLabel('Its title').inputValue()) !== 'Ostmark' || (await page.getByLabel('The shape of it').inputValue()) !== 'isles') throw new Error('the world map came back from the Atlas without its choices');
+    await page.getByTestId('world-names-towns').locator('summary').click();
+    await page.getByTestId('world-names-towns').locator('input.input').first().fill('Harrowgate');
+    await page.getByTestId('world-atlas').click();
+    await page.getByText(/is drawn again in the Atlas/).waitFor();
+    const keptWorld = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    const mapsAfter = await api('/api/maps');
+    if (keptWorld?.settings?.names?.towns?.[0] !== 'Harrowgate' || keptWorld.settings.layout !== 'isles' || mapsAfter.length !== worldMaps.length) throw new Error(`the world map drawn again: ${JSON.stringify({ name: keptWorld?.settings?.names?.towns?.[0], maps: mapsAfter.length })}`);
+    if (mapsAfter.find((m) => m.id === worldMap.id).image_file === worldMap.image_file) throw new Error('drawing the world map again kept the old picture');
+    step('the world map opened again from the Atlas with its choices, a city named, and drawn again as the same map');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

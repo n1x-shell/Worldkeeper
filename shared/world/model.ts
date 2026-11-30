@@ -36,7 +36,34 @@ export interface WorldSettings {
   realms: number;
   /** How many lesser towns, 0 to 14. */
   towns: number;
+  /** What the GM calls its parts (1.1.1). Where one is left empty, the map makes a name up. */
+  names?: WorldNames;
 }
+/** The names of a map's parts, each list in the map's own order: lands largest first, realms and towns as they are numbered. */
+export interface WorldNames {
+  lands: string[];
+  realms: string[];
+  towns: string[];
+  sea: string;
+}
+/** The record each part is, if it is one: the same lists, of record ids. */
+export interface WorldLinks {
+  lands: (string | null)[];
+  realms: (string | null)[];
+  towns: (string | null)[];
+  sea: string | null;
+}
+/** A map as it is kept: its choices and names, how it is shown, and the records its parts are. */
+export interface KeptWorld {
+  settings: WorldSettings;
+  title: string;
+  borders: boolean;
+  roads: boolean;
+  links: WorldLinks;
+}
+export const MOST_REALMS = 10;
+export const MOST_TOWNS = 14;
+export const NAME_LENGTH = 40;
 export const NEW_WORLD: WorldSettings = { seed: 12, layout: 'two', sea: 'some', mountains: 'some', woods: 'some', realms: 7, towns: 7 };
 
 export interface Town {
@@ -45,6 +72,10 @@ export interface Town {
   name: string;
   /** The chief city of a realm. */
   capital: boolean;
+  /** Which realm it stands in, by the realm's number; -1 if the map has none. */
+  realm: number;
+  /** Which named land it stands on, by the land's number; -1 if its land is too small to be named. */
+  land: number;
 }
 export interface Label {
   x: number;
@@ -52,6 +83,8 @@ export interface Label {
   /** Its lines, top to bottom. */
   lines: string[];
   kind: 'realm' | 'land' | 'sea';
+  /** Which realm or land it names, by number (a realm's is its chief city's). */
+  slot: number;
   /** The room it takes on the sheet, which nothing else is drawn in. */
   w: number;
   h: number;

@@ -1,6 +1,6 @@
 # World maps, drawn
 
-Status: **step 1 done (1.1.0)**, 30 November 2026.
+Status: **steps 1 and 2 done (1.1.1)**, 30 November 2026.
 
 The owner asked for a world map "built from the ground up, as a procedural, customizable world map generator" that comes out "with the same style as" the Oros world map, which is a hand illustration.
 
@@ -19,9 +19,19 @@ No art from elsewhere is used: everything on a sheet is drawn by the app, and it
 | Step | Release | Status |
 | --- | --- | --- |
 | 1. The generator and its drawing: five shapes of world, sea, mountains, woods, realms and towns; draw another; picture, drawing, and a map in the Atlas | 1.1.0 | Done. Looked at as pictures; not printed, and not used by a GM |
-| 2. Names from the world's records: lands, realms, cities and seas named from records the GM chooses, and pins on the Atlas map that open them. A map kept with its choices, so it can be drawn again | | To do |
+| 2. Names from the world's records: each land, realm, city and the sea named and tied to a record; a world's records put on the map in one go; pins on the Atlas map that open them; a map kept with its choices and drawn again in place | 1.1.1 | Done. Tried against the Oros library (36 records placed, 12 that would not fit); not used by a GM |
 | 3. Changed by hand: move and rename a city, redraw a coast or a border, clear a wood, raise a range | | To do |
 | 4. Landmarks to place: a great tree, an arena, a floating isle, ruins, a tower, a port, each drawn in code; and a richer drawing of cities | | To do |
+
+## Decided while building step 2
+
+No question was put to the owner for these; each can be changed.
+
+- **Naming a part does not move the map.** A made-up name is always drawn from the map's chances first, whether or not it is used, so a map by number is the same map with or without names.
+- **At most 10 realms and 14 lesser towns on a sheet.** Oros has 13 regions and 35 settlements, so 12 of its records do not fit on one map; the page says so.
+- **Where records go when put on in one go:** a realm on the land (continent) it belongs to; a city in the realm its record is kept under where that realm has a place, otherwise on its own land; never on a land that is another's by name.
+- **Drawing another moves the land under the names.** A part keeps its number, not its place, so after "Draw another" a GM should look again at which name is where. The page says so when any part is a record.
+- **Realms get a pin, not an outline.** The Atlas can hold a region's outline; this step does not draw one from the map's borders.
 
 ## What it cannot do
 

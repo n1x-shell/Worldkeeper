@@ -67,7 +67,9 @@ export function mapDetail(db: DB, id: number) {
     .map((r) => ({ ...(r as Record<string, unknown>), hidden: !!(r as { hidden: number }).hidden }));
   const ss = shapes.list(db, { map_id: id });
   const children = maps.list(db, { parent_map_id: id });
-  return { map, markers: ms, shapes: ss, children };
+  // Whether the app drew it (1.1.1): then it can be opened on the Draw a world map page and drawn again.
+  const drawn = !!db.prepare('SELECT 1 FROM world_maps WHERE map_id = ?').get(id);
+  return { map, markers: ms, shapes: ss, children, drawn };
 }
 
 /**
