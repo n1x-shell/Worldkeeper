@@ -4,6 +4,7 @@ import request from 'supertest';
 import {
   LANDMARKS,
   LANDMARK_LABELS,
+  LANDMARK_SIZES,
   MOST_LANDMARKS,
   NEW_WORLD,
   NO_LINKS,
@@ -12,6 +13,7 @@ import {
   drawWorld,
   makeWorld,
   removeLandmark,
+  sizeLandmarks,
   soundChanges,
   worldPins,
   type KeptWorld,
@@ -69,9 +71,35 @@ describe('landmarks on a world map (1.1.3)', () => {
     ]);
     expect(removeLandmark(s, 0).changes!.landmarks).toEqual([{ kind: 'lighthouse', x: 900, y: 500, name: 'Spire' }]);
     let full: WorldSettings | null = NEW_WORLD;
-    for (let i = 0; i < MOST_LANDMARKS; i++) full = addLandmark(full!, 'stones', 100 + i * 60, 500);
+    for (let i = 0; i < MOST_LANDMARKS; i++) full = addLandmark(full!, 'stones', 100 + (i % 20) * 60, 300 + Math.floor(i / 20) * 150);
     expect(full!.changes!.landmarks).toHaveLength(MOST_LANDMARKS);
     expect(addLandmark(full!, 'stones', 500, 500)).toBeNull();
+  });
+
+  it('is drawn small, middling or large, and keeps that much ground clear', () => {
+    const town = first.towns.find((t) => !t.capital)!;
+    const [x, y] = [town.x + 160, town.y];
+    const small = addLandmark(NEW_WORLD, 'castle', x, y, 'Karn Dur', 'small')!;
+    expect(small.changes!.landmarks).toEqual([{ kind: 'castle', x, y, name: 'Karn Dur', size: 'small' }]);
+    // The middling size is not written down, so a map made before sizes reads the same.
+    expect(addLandmark(NEW_WORLD, 'castle', x, y, '', 'medium')!.changes!.landmarks![0]).toEqual({ kind: 'castle', x, y, name: '' });
+    const large = changeLandmark(small, 0, { size: 'large' });
+    expect(makeWorld(large).landmarks[0].size).toBe('large');
+    expect(changeLandmark(large, 0, { size: 'medium' }).changes!.landmarks![0]).not.toHaveProperty('size');
+    expect(bare(drawWorld(makeWorld(small), { px: 800 }).svg)).toContain(`translate(${x} ${y}) scale(${LANDMARK_SIZES.small})`);
+    expect(bare(drawWorld(makeWorld(large), { px: 800 }).svg)).toContain(`scale(${LANDMARK_SIZES.large})`);
+    // A small one leaves more of the land as it was than a large one does.
+    const standing = (s: WorldSettings) => {
+      const m = makeWorld(s);
+      return m.trees.length + m.peaks.length + m.hills.length + m.tufts.length;
+    };
+    expect(standing(small)).toBeGreaterThanOrEqual(standing(large));
+    // All of them at once.
+    const many = sizeLandmarks(addLandmark(addLandmark(small, 'tree', 300, 400)!, 'ruins', 500, 600, '', 'large')!, 'small');
+    expect(many.changes!.landmarks!.map((l) => l.size)).toEqual(['small', 'small', 'small']);
+    expect(sizeLandmarks(many, 'medium').changes!.landmarks!.every((l) => !('size' in l))).toBe(true);
+    expect(soundChanges({ ...small.changes, landmarks: [{ kind: 'castle', x: 5, y: 5, name: '', size: 'vast' }] })).toBeUndefined();
+    expect(worldPins(makeWorld(small), { ...NO_LINKS, landmarks: ['LOC-0001'] })[0].y).toBeCloseTo((y - 30 * LANDMARK_SIZES.small) / 1126);
   });
 
   it('is read back only if it makes sense, and a map of 1.1.2 with none is as it was', () => {

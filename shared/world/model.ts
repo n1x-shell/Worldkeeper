@@ -122,8 +122,15 @@ export interface Landmark {
   y: number;
   /** Written under it; empty for none. */
   name: string;
+  /** How large it is drawn; middling if it does not say. */
+  size?: LandmarkSize;
 }
-export const MOST_LANDMARKS = 24;
+/** How large a landmark is drawn, as a part of its full drawing. */
+export const LANDMARK_SIZES = { small: 0.55, medium: 1, large: 1.45 } as const;
+export type LandmarkSize = keyof typeof LANDMARK_SIZES;
+/** How large a landmark is, as a number. */
+export const landmarkScale = (l: { size?: LandmarkSize }) => LANDMARK_SIZES[l.size ?? 'medium'];
+export const MOST_LANDMARKS = 80;
 /** The names of a map's parts, each list in the map's own order: lands largest first, realms and towns as they are numbered. */
 export interface WorldNames {
   lands: string[];

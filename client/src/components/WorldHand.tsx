@@ -5,7 +5,23 @@
  */
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Brush as BrushIcon, Hand, Landmark as LandmarkIcon, MapPinMinus, MapPinPlus, Redo2, Undo2 } from 'lucide-react';
-import { BRUSHES, BRUSH_SIZES, LANDMARKS, LANDMARK_LABELS, SHEET, brushed, type Brush, type Label, type LandmarkKind, type Pt, type Stroke, type WorldMap } from '@shared/world/index';
+import {
+  BRUSHES,
+  BRUSH_SIZES,
+  LANDMARKS,
+  LANDMARK_LABELS,
+  LANDMARK_SIZES,
+  SHEET,
+  landmarkScale,
+  brushed,
+  type Brush,
+  type Label,
+  type LandmarkKind,
+  type LandmarkSize,
+  type Pt,
+  type Stroke,
+  type WorldMap,
+} from '@shared/world/index';
 
 export type HandTool = 'none' | 'move' | 'add' | 'landmark' | 'remove' | Brush;
 export type BrushSize = keyof typeof BRUSH_SIZES;
@@ -37,6 +53,8 @@ export function WorldHandTools(props: {
   realms: string[];
   mark: LandmarkKind;
   setMark: (mark: LandmarkKind) => void;
+  markSize: LandmarkSize;
+  setMarkSize: (size: LandmarkSize) => void;
   undo?: () => void;
   redo?: () => void;
 }) {
@@ -74,16 +92,28 @@ export function WorldHandTools(props: {
         </button>
       </div>
       {tool === 'landmark' && (
-        <label className="inline-flex items-center gap-2 text-sm">
-          <span className="text-dim">Landmark</span>
-          <select className="input w-56" value={props.mark} onChange={(e) => props.setMark(e.target.value as LandmarkKind)} data-testid="world-landmark-kind">
-            {LANDMARKS.map((k) => (
-              <option key={k} value={k}>
-                {LANDMARK_LABELS[k]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="inline-flex items-center gap-2">
+            <span className="text-dim">Landmark</span>
+            <select className="input w-56" value={props.mark} onChange={(e) => props.setMark(e.target.value as LandmarkKind)} data-testid="world-landmark-kind">
+              {LANDMARKS.map((k) => (
+                <option key={k} value={k}>
+                  {LANDMARK_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inline-flex items-center gap-2">
+            <span className="text-dim">Size</span>
+            <select className="input w-28" value={props.markSize} onChange={(e) => props.setMarkSize(e.target.value as LandmarkSize)} data-testid="world-landmark-size">
+              {(Object.keys(LANDMARK_SIZES) as LandmarkSize[]).map((z) => (
+                <option key={z} value={z}>
+                  {SIZE_WORDS[z]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       )}
       {isBrush(tool) && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -250,7 +280,8 @@ export function WorldHandOverlay(props: {
           const was: Held = { what: 'landmark', i, x: l.x, y: l.y };
           const now = where(was);
           const called = l.name || LANDMARK_LABELS[l.kind];
-          const frame = { x: now.x - 58, y: now.y - 108, width: 116, height: 122, rx: 12, fill: INK, fillOpacity: same(held, was) ? 0.25 : 0.08, stroke: INK, strokeWidth: 3 };
+          const k = landmarkScale(l);
+          const frame = { x: now.x - 58 * k, y: now.y - 108 * k, width: 116 * k, height: 122 * k, rx: 12, fill: INK, fillOpacity: same(held, was) ? 0.25 : 0.08, stroke: INK, strokeWidth: 3 };
           if (tool === 'move') return <rect key={`m${i}`} {...frame} aria-label={`${called}, a landmark. Arrow keys move it.`} data-testid={`world-landmark-${i}`} {...movable(was)} />;
           return (
             <rect

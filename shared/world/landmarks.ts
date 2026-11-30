@@ -291,6 +291,6 @@ const DRAWN: Record<LandmarkKind, () => string> = {
 };
 
 /** A landmark drawn where it stands. */
-export function drawLandmark(kind: LandmarkKind, x: number, y: number): string {
-  return `<g transform="translate(${Math.round(x)} ${Math.round(y)})">${DRAWN[kind]()}</g>`;
+export function drawLandmark(kind: LandmarkKind, x: number, y: number, scale = 1): string {
+  return `<g transform="translate(${Math.round(x)} ${Math.round(y)})${scale === 1 ? '' : ` scale(${scale})`}">${DRAWN[kind]()}</g>`;
 }

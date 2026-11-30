@@ -49,7 +49,7 @@ const changesSchema = z
       )
       .max(MOST_STROKES),
     landmarks: z
-      .array(z.object({ kind: z.enum(LANDMARKS), x: across, y: down, name }))
+      .array(z.object({ kind: z.enum(LANDMARKS), x: across, y: down, name, size: z.enum(['small', 'medium', 'large']).optional() }))
       .max(MOST_LANDMARKS)
       .optional(),
   })

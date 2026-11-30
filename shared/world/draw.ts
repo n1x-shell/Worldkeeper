@@ -4,7 +4,7 @@
  * them, and a title, a frame and a compass. Everything on the land is drawn from the north down, so that what is
  * nearer stands in front of what is farther.
  */
-import { SHEET, type Peak, type Pt, type Town, type Tree, type WorldMap } from './model.js';
+import { SHEET, landmarkScale, type Peak, type Pt, type Town, type Tree, type WorldMap } from './model.js';
 import { chances } from './make.js';
 import { drawLandmark } from './landmarks.js';
 
@@ -206,7 +206,7 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     })),
     ...map.trees.map((t) => ({ y: t.y, s: t.fir ? fir(t) : broadleaf(t) })),
     ...map.towns.map((t) => ({ y: t.y + (t.capital ? 26 : 14), s: city(t) })),
-    ...map.landmarks.map((l) => ({ y: l.y + 8, s: drawLandmark(l.kind, l.x, l.y) })),
+    ...map.landmarks.map((l) => ({ y: l.y + 8, s: drawLandmark(l.kind, l.x, l.y, landmarkScale(l)) })),
   ];
   for (const t of standing.sort((a, b) => a.y - b.y)) out.push(t.s);
 
@@ -231,7 +231,7 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
   for (const l of map.landmarks)
     if (l.name)
       out.push(
-        `<text x="${l.x}" y="${l.y + (l.kind === 'port' ? 38 : 24)}" font-family="${CAPS}" font-size="13" font-weight="700" letter-spacing="1.5" text-anchor="middle" dominant-baseline="central" fill="${INK}" ${halo}>${esc(l.name.toUpperCase())}</text>`,
+        `<text x="${l.x}" y="${R(l.y + 12 + (l.kind === 'port' ? 26 : 12) * landmarkScale(l))}" font-family="${CAPS}" font-size="${l.size === 'small' ? 11 : l.size === 'large' ? 15 : 13}" font-weight="700" letter-spacing="1.5" text-anchor="middle" dominant-baseline="central" fill="${INK}" ${halo}>${esc(l.name.toUpperCase())}</text>`,
       );
   for (const t of map.towns) {
     const text = esc(t.name.toUpperCase());

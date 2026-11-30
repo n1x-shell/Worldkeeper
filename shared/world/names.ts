@@ -3,7 +3,7 @@
  * from the records a GM has, and where each one's pin goes on the sheet. A city goes in the realm its record is kept
  * under, where there is room for it there.
  */
-import { LANDMARK_LABELS, MOST_REALMS, MOST_TOWNS, SHEET, type WorldLinks, type WorldMap, type WorldNames } from './model.js';
+import { LANDMARK_LABELS, landmarkScale, MOST_REALMS, MOST_TOWNS, SHEET, type WorldLinks, type WorldMap, type WorldNames } from './model.js';
 
 /**
  * A record that could name a part. `id` is the record's (empty for a land that has no record of its own). `under` is
@@ -107,7 +107,7 @@ export function worldPins(map: WorldMap, links: WorldLinks): WorldPin[] {
   }
   map.landmarks.forEach((l, i) => {
     const record = links.landmarks?.[i];
-    if (record) pins.push({ record, label: l.name || LANDMARK_LABELS[l.kind], kind: 'landmark', ...at(l.x, l.y - 30) });
+    if (record) pins.push({ record, label: l.name || LANDMARK_LABELS[l.kind], kind: 'landmark', ...at(l.x, l.y - 30 * landmarkScale(l)) });
   });
   return pins;
 }

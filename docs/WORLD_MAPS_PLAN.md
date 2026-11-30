@@ -53,8 +53,8 @@ No question was put to the owner for these; each can be changed.
 - **Ten landmarks at first, not six.** The six the plan named, and four more that cost little and are asked of most maps: a castle, standing stones, a lighthouse, a burning mountain.
 - **Twelve more, at the owner's word (30 November 2026).** The owner asked which kinds of place in the Oros worldbook had no landmark. Its place records were read and sorted by kind, twelve kinds had none, and the owner said to add all of them: a battlefield, a rift, a great gate, a tomb, a vault door, a great skeleton, a cathedral, a sunken city, sea stacks, a dead wood, a forge and a lone house. Twenty-two in all.
 - **A landmark is a change by hand.** Putting one down fixes the map as moving a city does, so "Draw another" cannot move the land from under it.
-- **One drawing and one size for each kind.** Two great trees on a sheet are the same tree. This is the gap with the Oros map that stays: its landmarks are each a drawing of their own.
-- **Up to 24 on a sheet.**
+- **One drawing for each kind.** Two great trees on a sheet are the same tree. This is the gap with the Oros map that stays: its landmarks are each a drawing of their own.
+- **Three sizes and up to 80 on a sheet, at the owner's word (30 November 2026).** It was 24 and one size. The owner saw a sheet of twenty-two with fourteen towns, found it crowded, and asked for the limit raised and the size made changeable. Each landmark is small (0.55), medium or large (1.45); all can be set at once. Eighty was my choice of number: Oros has about 65 such places.
 - **Its name is written under it, and it may have none.** Its pin in the Atlas is on the landmark, not on its name.
 - **Cities are drawn richer for every map,** old ones too: a map by number has the same land, cities and names as before, and its cities now have gatehouses and wall towers. A picture saved before is not changed; one drawn again is.
 

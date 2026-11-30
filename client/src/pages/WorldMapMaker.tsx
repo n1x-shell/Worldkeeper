@@ -25,11 +25,13 @@ import {
   NO_NAMES,
   LANDMARKS,
   LANDMARK_LABELS,
+  LANDMARK_SIZES,
   MOST_LANDMARKS,
   addLandmark,
   addTown,
   changeLandmark,
   removeLandmark,
+  sizeLandmarks,
   drawWorld,
   fillNames,
   fromChoices,
@@ -44,6 +46,7 @@ import {
   type Amount,
   type KeptWorld,
   type LandmarkKind,
+  type LandmarkSize,
   type Layout,
   type WorldDrawOptions,
   type WorldLinks,
@@ -168,16 +171,18 @@ export function WorldMapMaker() {
   };
   // ---- Landmarks: put down with the tool or from the list, named and made records under Names ------------------------------
   const [mark, setMark] = useState<LandmarkKind>('tree');
+  const [markSize, setMarkSize] = useState<LandmarkSize>('medium');
+  const SIZE_NAMES: Record<LandmarkSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
   const marks = settings.changes?.landmarks ?? [];
   const markLinks = links.landmarks ?? [];
   const putMark = (x: number, y: number) => {
-    const next = addLandmark(settings, mark, x, y);
+    const next = addLandmark(settings, mark, x, y, '', markSize);
     if (!next) return setSaid(`A sheet takes ${MOST_LANDMARKS} landmarks, and this one has them.`);
     hand(withSettings(next));
   };
   const takeMark = (i: number) => hand({ ...kept, settings: removeLandmark(settings, i), links: { ...links, landmarks: markLinks.filter((_, k) => k !== i) } });
   /** A landmark's name or kind changed as it is typed: not one of the changes Undo counts. */
-  const setMarkAs = (i: number, change: { name?: string; kind?: LandmarkKind }) => setKept((k) => ({ ...k, settings: changeLandmark(k.settings, i, change) }));
+  const setMarkAs = (i: number, change: { name?: string; kind?: LandmarkKind; size?: LandmarkSize }) => setKept((k) => ({ ...k, settings: changeLandmark(k.settings, i, change) }));
   const setMarkLink = (i: number, id: string | null) => {
     const record = id ? index.get(id) : null;
     setKept((k) => {
@@ -506,10 +511,29 @@ export function WorldMapMaker() {
                         ))}
                       </select>
                     </Field>
+                    <Field label="Size">
+                      <select className="input w-28" value={markSize} onChange={(e) => setMarkSize(e.target.value as LandmarkSize)}>
+                        {(Object.keys(LANDMARK_SIZES) as LandmarkSize[]).map((z) => (
+                          <option key={z} value={z}>
+                            {SIZE_NAMES[z]}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
                     <button type="button" className="btn" onClick={() => putMark(1000, 600)} data-testid="world-landmark-add">
                       Put one in the middle
                     </button>
                   </div>
+                  {marks.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Make every landmark one size">
+                      <span className="text-dim">Make them all</span>
+                      {(Object.keys(LANDMARK_SIZES) as LandmarkSize[]).map((z) => (
+                        <button key={z} type="button" className="chip border-line" onClick={() => hand(withSettings(sizeLandmarks(settings, z)))} data-testid={`world-landmarks-${z}`}>
+                          {SIZE_NAMES[z]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {marks.length > 0 && (
                     <ol className="space-y-3">
                       {marks.map((l, i) => (
@@ -526,6 +550,18 @@ export function WorldMapMaker() {
                               {LANDMARKS.map((k) => (
                                 <option key={k} value={k}>
                                   {LANDMARK_LABELS[k]}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              className="input w-28"
+                              aria-label={`How large landmark ${i + 1} is`}
+                              value={l.size ?? 'medium'}
+                              onChange={(e) => setMarkAs(i, { size: e.target.value as LandmarkSize })}
+                            >
+                              {(Object.keys(LANDMARK_SIZES) as LandmarkSize[]).map((z) => (
+                                <option key={z} value={z}>
+                                  {SIZE_NAMES[z]}
                                 </option>
                               ))}
                             </select>
@@ -643,6 +679,8 @@ export function WorldMapMaker() {
               realms={realmNames}
               mark={mark}
               setMark={setMark}
+              markSize={markSize}
+              setMarkSize={setMarkSize}
               undo={past.length ? undo : undefined}
               redo={future.length ? redo : undefined}
             />

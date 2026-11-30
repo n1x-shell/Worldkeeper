@@ -461,6 +461,7 @@ try {
     await page.keyboard.press('Shift+ArrowLeft');
     await page.getByTestId('world-tool-landmark').click();
     await page.getByTestId('world-landmark-kind').selectOption('castle');
+    await page.getByTestId('world-landmark-size').selectOption('small');
     const markBox = await page.getByTestId('world-hand').boundingBox();
     await page.mouse.click(markBox.x + markBox.width * 0.3, markBox.y + markBox.height * 0.6);
     await page.getByTestId('world-names-landmarks').getByText('2 · A castle').waitFor();
@@ -475,10 +476,12 @@ try {
       marksKept[0].x !== 960 ||
       marksKept[0].y !== 600 ||
       marksKept[1].kind !== 'castle' ||
+      marksKept[1].size !== 'small' ||
+      marksKept[0].size !== undefined ||
       marksKept[1].x !== 600
     )
       throw new Error(`the world map's landmarks: ${JSON.stringify(marksKept)}`);
-    step('landmarks on the world map: one put down and moved from the keyboard and named, one put down with the tool, both kept');
+    step('landmarks on the world map: one put down and moved from the keyboard and named, one put down small with the tool, both kept');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

@@ -6,6 +6,7 @@ What changed in each version, newest first. Every update keeps your worlds as th
 
 - **Landmarks on a world map.** Twenty-two single places to put on a sheet, each drawn as itself: a great tree, an arena, a floating isle, ruins, a tower, a port, a castle, standing stones, a lighthouse, a burning mountain, a battlefield, a rift, a great gate, a tomb, a vault door, a great skeleton, a cathedral, a sunken city, sea stacks, a dead wood, a forge and a lone house. Choose **Add a landmark** over the sheet and click where it should stand, on land or at sea.
 - **Named, and yours.** Under **Names → Landmarks**, give each one its name, say which of your records it is, change what it is, or take it away. A landmark that is a record has a pin in the Atlas that opens it.
+- **Small, medium or large.** Choose a landmark's size as you put it down, change it afterwards in the list, or make them all one size at once. Small ones are about half the size, for a sheet with many places on it. A sheet takes up to 80.
 - **Moved like a city**: drag it with the Move tool, or Tab to it and use the arrow keys. One can also be put down from the list, without a mouse.
 - **Richer cities.** Every walled city now has a gatehouse, and a realm's chief city has towers on its wall and a great hall and keep in its midst. Maps you drew before are the same maps, drawn with these cities.
 - This is the last of the four steps planned for world maps.
