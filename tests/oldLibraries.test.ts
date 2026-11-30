@@ -25,6 +25,7 @@ const MADE: [string, number][] = [
   ['0.9.14', 37],
   ['1.0.0', 38],
   ['1.1.0', 38],
+  ['1.1.1', 39],
 ];
 
 function unpacked(version: string): string {

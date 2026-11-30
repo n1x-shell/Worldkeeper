@@ -143,6 +143,24 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     return words.length < 3 ? words : [words[0], words.slice(1, -1).join(' '), words[words.length - 1]];
   };
   const own = settings.names;
+  const hand = settings.changes;
+  // Changed by hand, a town put down without a name is not given one that another town on the map has.
+  if (hand) for (const text of own?.towns ?? []) if (text.trim()) taken.add(text.trim());
+  /**
+   * A value as the brush has left it: each touch of the brush that reaches here draws it towards what that brush
+   * paints, fully at the touch's middle and not at all at its edge; later touches are over earlier ones.
+   */
+  const painted = (v: number, x: number, y: number, up: string, down: string, high: number, low: number) => {
+    if (!hand) return v;
+    for (const s of hand.strokes) {
+      if (s.what !== up && s.what !== down) continue;
+      const [dx, dy] = [x - s.x, y - s.y];
+      if (dx > s.r || dx < -s.r || dy > s.r || dy < -s.r) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < s.r) v += ((s.what === up ? high : low) - v) * (1 - step(0.5 * s.r, s.r, d));
+    }
+    return v;
+  };
 
   // ---- The land ---------------------------------------------------------------------------------------------------------
   const nx = Math.ceil(W / C) + 2 * M;
@@ -170,7 +188,15 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   const grain = settings.layout === 'isles' ? 2.3 : 1;
   const landAt = (x: number, y: number) => {
     const [u, v] = [x / W, y / H];
-    return layered(u * 5.2 * grain, v * 3.2 * grain, seed, 5) * 1.15 - 0.62 + shape(u, v) + (layered(u * 15, v * 9, seed + 3, 4) - 0.5) * 0.34 + SEA_LEVEL[settings.sea];
+    return painted(
+      layered(u * 5.2 * grain, v * 3.2 * grain, seed, 5) * 1.15 - 0.62 + shape(u, v) + (layered(u * 15, v * 9, seed + 3, 4) - 0.5) * 0.34 + SEA_LEVEL[settings.sea],
+      x,
+      y,
+      'land',
+      'sea',
+      0.6,
+      -0.6,
+    );
   };
   // Heights at the corners of the squares. The outermost are sea, so that every shore closes on itself out of sight.
   const corner = new Float32Array((nx + 1) * (ny + 1));
@@ -219,8 +245,16 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     return k < 0 ? 0 : fromSea[k];
   };
   const heightAt = (x: number, y: number) =>
-    Math.pow(1 - Math.abs(layered(x / 520, y / 420, seed + 40, 3) * 2 - 1), 2.4) * step(2, 9, inland(x, y)) * step(0.38, 0.6, layered(x / 700, y / 560, seed + 44, 2)) * 1.25;
-  const woodAt = (x: number, y: number) => layered(x / 300, y / 260, seed + 60, 4) * step(1, 4, inland(x, y));
+    painted(
+      Math.pow(1 - Math.abs(layered(x / 520, y / 420, seed + 40, 3) * 2 - 1), 2.4) * step(2, 9, inland(x, y)) * step(0.38, 0.6, layered(x / 700, y / 560, seed + 44, 2)) * 1.25,
+      x,
+      y,
+      'high',
+      'low',
+      1,
+      0,
+    );
+  const woodAt = (x: number, y: number) => painted(layered(x / 300, y / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, 'wood', 'clear', 0.9, 0);
   const high = HEIGHTS[settings.mountains];
   const wooded = WOODS[settings.woods];
 
@@ -253,7 +287,9 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   const towns: Town[] = [];
   const realms = Math.max(1, Math.min(MOST_REALMS, Math.round(settings.realms)));
   const wanted = realms + Math.max(0, Math.min(MOST_TOWNS, Math.round(settings.towns)));
-  for (let tries = 0; tries < 6000 && towns.length < wanted; tries++) {
+  // Changed by hand, each city is where it was put.
+  for (const t of hand?.towns ?? []) towns.push({ x: Math.round(t.x), y: Math.round(t.y), name: called(own?.towns[towns.length], name()), capital: t.capital, realm: -1, land: -1 });
+  for (let tries = 0; tries < (hand ? 0 : 6000) && towns.length < wanted; tries++) {
     const [x, y] = [70 + rnd() * (W - 140), 150 + rnd() * (H - 240)];
     if (inland(x, y) < 2 || heightAt(x, y) > 0.3) continue;
     const apart = towns.length < realms ? 230 : 150;
@@ -274,6 +310,13 @@ export function makeWorld(settings: WorldSettings): WorldMap {
         });
         realm[j * nx + i] = best;
       }
+  // A realm's brush gives ground to that realm, whoever's chief city is nearer.
+  for (const s of hand?.strokes ?? []) {
+    if (s.what !== 'realm' || s.realm == null || s.realm < 0 || s.realm >= capitals.length) continue;
+    for (let j = Math.max(0, Math.floor((s.y - s.r) / C) + M); j < Math.min(ny, Math.ceil((s.y + s.r) / C) + M); j++)
+      for (let i = Math.max(0, Math.floor((s.x - s.r) / C) + M); i < Math.min(nx, Math.ceil((s.x + s.r) / C) + M); i++)
+        if (land[j * nx + i] && Math.hypot(wx(i) + C / 2 - s.x, wy(j) + C / 2 - s.y) < s.r * 0.8) realm[j * nx + i] = s.realm;
+  }
   for (const t of towns) t.realm = realm[square(t.x, t.y)] ?? -1;
   const between: Seg[] = [];
   for (let j = 1; j < ny; j++)
@@ -291,24 +334,25 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   // ---- Lettering ------------------------------------------------------------------------------------------------------------
   const labels: Label[] = [];
   const onSheet = (i: number, j: number) => wx(i) > 40 && wx(i) < W - 40 && wy(j) > 130 && wy(j) < H - 60;
-  capitals.forEach((_, k) => {
-    let [sx, sy, n] = [0, 0, 0];
-    for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++)
-        if (realm[j * nx + i] === k && onSheet(i, j)) {
-          sx += wx(i);
-          sy += wy(j);
-          n++;
-        }
-    if (n < 120) return;
-    const lines = stacked(
-      called(
-        own?.realms[k],
-        fresh(() => pick(REALMS).replace('%s', pick(WORDS))),
-      ),
-    );
-    labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', slot: k, w: Math.max(...lines.map((l) => l.length)) * 19 + 30, h: lines.length * 31 + 16 });
-  });
+  if (!hand)
+    capitals.forEach((_, k) => {
+      let [sx, sy, n] = [0, 0, 0];
+      for (let j = 0; j < ny; j++)
+        for (let i = 0; i < nx; i++)
+          if (realm[j * nx + i] === k && onSheet(i, j)) {
+            sx += wx(i);
+            sy += wy(j);
+            n++;
+          }
+      if (n < 120) return;
+      const lines = stacked(
+        called(
+          own?.realms[k],
+          fresh(() => pick(REALMS).replace('%s', pick(WORDS))),
+        ),
+      );
+      labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', slot: k, w: Math.max(...lines.map((l) => l.length)) * 19 + 30, h: lines.length * 31 + 16 });
+    });
   // Each land of any size is named across its middle. Lands are the squares that touch.
   const part = new Int32Array(nx * ny).fill(-1);
   const lands: { id: number; n: number; sx: number; sy: number }[] = [];
@@ -343,7 +387,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     }
     lands.push(sum);
   }
-  lands
+  (hand ? [] : lands)
     .filter((x) => x.n > 2600)
     .sort((a, b) => b.n - a.n)
     .slice(0, 3)
@@ -358,13 +402,35 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     for (let j = M + 16; j < ny - M - 10; j++)
       for (let i = M + 14; i < nx - M - 14; i++)
         if (fromLand[j * nx + i] > far && !(wx(i) < 330 && wy(j) > H - 330) && !(wy(j) < 200 && Math.abs(wx(i) - W / 2) < 420)) [best, far] = [j * nx + i, fromLand[j * nx + i]];
-    if (best >= 0) {
+    if (best >= 0 && !hand) {
       const lines = stacked(called(own?.sea, pick(SEAS).replace('%s', pick(WORDS))));
       labels.push({ x: wx(best % nx), y: wy((best / nx) | 0), lines, kind: 'sea', slot: 0, w: Math.max(210, Math.max(...lines.map((l) => l.length)) * 30), h: lines.length * 46 });
     }
   }
+  // Changed by hand, each piece of lettering is where it was put, and says what its part is called.
+  for (const l of hand?.labels ?? []) {
+    const [x, y] = [Math.round(l.x), Math.round(l.y)];
+    if (l.kind === 'realm') {
+      const lines = stacked(
+        called(
+          own?.realms[l.slot],
+          fresh(() => pick(REALMS).replace('%s', pick(WORDS))),
+        ),
+      );
+      labels.push({ x, y, lines, kind: 'realm', slot: l.slot, w: Math.max(...lines.map((t) => t.length)) * 19 + 30, h: lines.length * 31 + 16 });
+    } else if (l.kind === 'land') {
+      const text = called(own?.lands[l.slot], name()).toUpperCase();
+      labels.push({ x, y, lines: [text], kind: 'land', slot: l.slot, w: text.length * 50 + 40, h: 80 });
+      // The land it names is the one it is written on (its name sits a little above the land's middle).
+      const on = [0, 40, -40].map((dy) => part[square(x, y + dy)]).find((id) => id !== undefined && id >= 0);
+      for (const t of towns) if (on !== undefined && part[square(t.x, t.y)] === on) t.land = l.slot;
+    } else {
+      const lines = stacked(called(own?.sea, pick(SEAS).replace('%s', pick(WORDS))));
+      labels.push({ x, y, lines, kind: 'sea', slot: 0, w: Math.max(210, Math.max(...lines.map((t) => t.length)) * 30), h: lines.length * 46 });
+    }
+  }
   // Each piece is moved until it sits on no other, nor on a city: the nearest free place, or the least bad.
-  {
+  if (!hand) {
     const over = (a: Label, b: { x: number; y: number; w: number; h: number }) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y));
     const cities = towns.map((t) => ({ x: t.x, y: t.y - (t.capital ? 4 : 2), w: t.capital ? 140 : 77, h: t.capital ? 120 : 66 }));
     const placed: Label[] = [];

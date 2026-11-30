@@ -38,7 +38,32 @@ export interface WorldSettings {
   towns: number;
   /** What the GM calls its parts (1.1.1). Where one is left empty, the map makes a name up. */
   names?: WorldNames;
+  /**
+   * What the GM has changed by hand (1.1.2). Once this is here, every city and every piece of lettering is where it is
+   * put, and the land, the heights, the woods and the realms are as the choices make them and then as they are painted.
+   */
+  changes?: WorldChanges;
 }
+/** What a brush paints: land or sea, high ground or low, woods or open ground, or a realm's ground. */
+export const BRUSHES = ['land', 'sea', 'high', 'low', 'wood', 'clear', 'realm'] as const;
+export type Brush = (typeof BRUSHES)[number];
+/** One touch of a brush: where, how wide, and what it paints. Later touches are over earlier ones. */
+export interface Stroke {
+  x: number;
+  y: number;
+  r: number;
+  what: Brush;
+  /** For a realm's brush: which realm, by number. */
+  realm?: number;
+}
+export interface WorldChanges {
+  /** Every city, where it stands: the chief cities first, in the order of their realms. Their names are in `names`. */
+  towns: { x: number; y: number; capital: boolean }[];
+  /** Every piece of lettering, where it is written. */
+  labels: { kind: Label['kind']; slot: number; x: number; y: number }[];
+  strokes: Stroke[];
+}
+export const MOST_STROKES = 800;
 /** The names of a map's parts, each list in the map's own order: lands largest first, realms and towns as they are numbered. */
 export interface WorldNames {
   lands: string[];

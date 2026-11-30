@@ -1,6 +1,6 @@
 # World maps, drawn
 
-Status: **steps 1 and 2 done (1.1.1)**, 30 November 2026.
+Status: **steps 1 to 3 done (1.1.2)**, 30 November 2026.
 
 The owner asked for a world map "built from the ground up, as a procedural, customizable world map generator" that comes out "with the same style as" the Oros world map, which is a hand illustration.
 
@@ -20,7 +20,7 @@ No art from elsewhere is used: everything on a sheet is drawn by the app, and it
 | --- | --- | --- |
 | 1. The generator and its drawing: five shapes of world, sea, mountains, woods, realms and towns; draw another; picture, drawing, and a map in the Atlas | 1.1.0 | Done. Looked at as pictures; not printed, and not used by a GM |
 | 2. Names from the world's records: each land, realm, city and the sea named and tied to a record; a world's records put on the map in one go; pins on the Atlas map that open them; a map kept with its choices and drawn again in place | 1.1.1 | Done. Tried against the Oros library (36 records placed, 12 that would not fit); not used by a GM |
-| 3. Changed by hand: move and rename a city, redraw a coast or a border, clear a wood, raise a range | | To do |
+| 3. Changed by hand: move a city or a piece of lettering; paint land and sea, heights and lowland, woods and open ground, and a realm's ground; add a town or take one away; undo and redo | 1.1.2 | Done. Tried in a browser with a mouse and with the keyboard; not with a pen or a finger, and not used by a GM |
 | 4. Landmarks to place: a great tree, an arena, a floating isle, ruins, a tower, a port, each drawn in code; and a richer drawing of cities | | To do |
 
 ## Decided while building step 2
@@ -33,11 +33,26 @@ No question was put to the owner for these; each can be changed.
 - **Drawing another moves the land under the names.** A part keeps its number, not its place, so after "Draw another" a GM should look again at which name is where. The page says so when any part is a record.
 - **Realms get a pin, not an outline.** The Atlas can hold a region's outline; this step does not draw one from the map's borders.
 
+## Decided while building step 3
+
+No question was put to the owner for these; each can be changed.
+
+- **The first change by hand fixes the map.** Every city and every piece of lettering is written down where it stands, and every name as it reads, so that painting moves and renames nothing. The cost: from then on the choices at the side, "Draw another" and "Put its records on the map" are held, since each would make the land anew under what was placed. "Start again from the choices" gives up the changes and keeps the names.
+- **A coast and a border are painted, not drawn as lines.** The owner's words for this step were "redraw a coast or a border". A brush that raises or sinks land, and one that gives ground to a realm, do both, and keep the engraving's own way of drawing a shore. Dragging the points of a line was not built.
+- **A brush changes what the map is made from, not the picture.** So rivers, roads, borders and the mountains and trees themselves are made again after each stroke, and may change near it. Rivers and roads cannot be drawn by hand.
+- **A chief city can be moved but not taken away**, and realms cannot be added or removed by hand: their number is as it was when the changes began. Lesser towns can be added (to 14) and taken away.
+- **Lettering can be moved, not added.** A land raised from the sea has no name of its own.
+- **A map keeps its newest 800 touches of the brush**; older ones are dropped. With that many, a map takes about three times as long to make (about 0.7 s where a plain one took 0.2 s).
+- **Undo is the last thirty changes by hand**, on the page only: it is not kept with the map, and it takes back names changed since the change it undoes.
+- **Painting needs a pointer.** Moving a city or lettering, and taking a town away, work from the keyboard; painting and adding a town do not.
+
 ## What it cannot do
 
 It will not make the Oros map. That sheet's great tree, its arena and its floating islands are single drawings by a hand; a generator repeats symbols. Step 4 narrows the gap and will not close it.
 
 ## Not verified
+
+- The tools for changing a map by hand used with a pen or a finger (they were tried with a mouse and the keyboard).
 
 - A sheet printed on paper.
 - The lettering in a saved drawing (SVG) opened in programs other than a browser.

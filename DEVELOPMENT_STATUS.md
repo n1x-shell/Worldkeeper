@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-11-30 · v1.1.1_
+_Last updated: 2026-11-30 · v1.1.2_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,19 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.2: world maps changed by hand (step 3 of 4)
+
+docs/WORLD_MAPS_PLAN.md step 3, and "Decided while building step 3" there for what was chosen without asking.
+
+- **Changes are part of the choices** (`WorldSettings.changes`: every city where it stands, every piece of lettering where it is written, and the touches of a brush in order). `makeWorld` reads them as it makes the map: a touch draws the land, the heights or the woods towards what its brush paints, fully at its middle and not at all at its edge, and later touches are over earlier ones; a realm's brush gives squares to that realm whoever's chief city is nearer. Everything else (shores, rivers, borders, roads, symbols) is made from the changed fields as it always was. With no changes nothing differs: the fifteen maps checked while building are byte for byte what they were.
+- **The first change fixes the map** (`byHand` in `shared/world/edit.ts`): it writes down every city, every piece of lettering and every name, and the map made from that is equal to the one before (a test says so). Then `moveTown`, `moveLabel`, `paint` (with `brushed`, which turns a line drawn into touches that run together), `addTown`, `removeTown`, `fromChoices`; `onLand` says whether a place is land; `soundChanges` reads changes back from the device only if they make sense.
+- **The server** takes `changes` in what is kept, within bounds (places on the sheet, brush sizes, at most 800 touches, between one and ten chief cities). Pins need nothing new: they were already worked out from the kept choices.
+- **The page** (`client/src/components/WorldHand.tsx`): a row of tools, and over the sheet an SVG in the sheet's own units. A city or lettering is dragged, or moved with the arrow keys and put down when the key is let go; a stroke is shown as it is drawn and the map made again when it ends. The choices are disabled while a map is changed by hand. Undo and redo hold the last thirty states on the page.
+- **Tests:** `tests/worldHand.test.ts` (9): the same map at first; a city and lettering moved; land raised and sunk with every city where it was; heights and woods; a realm's ground; a town more and less, chief cities kept; starting again; the most touches kept and made in time; changes read back; kept on the server with pins where cities were put, and refused when out of bounds. The first-run E2E moves a city with the arrow keys, paints land with the mouse and checks what is kept. The accessibility run checks the page with the Move tool in hand, in both themes and on a tablet.
+- **A library made by 1.1.1** joins the old-library fixtures.
+- **Tried by hand in a browser:** a city dragged; the sea's name moved with the arrow keys with the focus kept; an island painted in the sea and mountains raised on it; a town added and taken away; a chief city refused; undo; kept in the Atlas, opened again as a map changed by hand; started again from the choices, and that undone.
+- **Not done:** lettering added for a new land; rivers and roads drawn by hand; realms added or removed by hand; step 4. **Not verified:** a pen or a finger on the tools; use by a GM.
 
 ## v1.1.1: world maps named from records, with pins, kept (step 2 of 4)
 
