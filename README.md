@@ -8,7 +8,7 @@ Build **a world of your own**, with its own worlds, continents and planes, calen
 
 **No account, required cloud service, paid API or AI dependency.** World data lives on your computer in SQLite and an uploads directory, with backups and portable exports.
 
-> **Status:** version 1.0.0, **the beta**. The features are all here and no more are being added for now; what a beta asks for is use. Your worlds are safe across updates (see [the upgrade promise](docs/DATA.md#the-upgrade-promise)), and every release is tested against libraries made by older versions. What has not been done yet: the installers are unsigned and have been run only by automatic checks, not by people on a Mac or a Windows PC; nobody has yet run a real session at a table with it; nobody who uses a screen reader every day has tried it. Keep your own backups, and read [Development Status](DEVELOPMENT_STATUS.md) for what is and is not verified.
+> **Status:** version 1.1.0, **still the beta**. 1.0.0 was the version the features stopped at; one more has been started since, at the owner's wish: world maps drawn by the app (1.1.0 is its first step). What a beta asks for is use. Your worlds are safe across updates (see [the upgrade promise](docs/DATA.md#the-upgrade-promise)), and every release is tested against libraries made by older versions. What has not been done yet: the installers are unsigned and have been run only by automatic checks, not by people on a Mac or a Windows PC; nobody has yet run a real session at a table with it; nobody who uses a screen reader every day has tried it. Keep your own backups, and read [Development Status](DEVELOPMENT_STATUS.md) for what is and is not verified.
 
 ## Screenshots
 
@@ -74,6 +74,12 @@ The region border editor lets the GM draw and adjust regional boundaries directl
 
 ![GM drawing and editing region boundaries on the World Atlas](docs/images/region.jpeg)
 
+Or have the app draw the world. **Atlas → Draw a world map** makes a sheet in the manner of an old engraving from a few choices: the shape of the world, how much is sea, mountains and woods, how many realms and towns. Draw another until it suits, then make it a map in the Atlas and pin your places on it.
+
+| Two lands and a sea between | An inner sea |
+| --- | --- |
+| ![A generated world map on parchment: two lands either side of a dark sea, with hatched mountains, woods, walled cities on name plates and realms lettered across them](docs/images/world-map.jpg) | ![A generated world map of land round an inner sea, with ships on it, forests to the north and a compass in the corner](docs/images/world-map-inner.jpg) |
+
 ### Plans of places
 
 Open a town, a building, a dungeon or a ship and the app lays it out from what its record says, and draws it in ink with a grid: the rooms its text names, numbered in the same order; a settlement's streets, walls and water from its population and its land. Draw another until you like it, keep it, and take it away as a picture with so many pixels to a square, for a virtual tabletop or a mapping tool.
@@ -98,7 +104,7 @@ And join them up. A numbered place can be a record of its own with its own plan:
 
 And put them on the ground they are really on. Any plan can be overgrown, shattered by a rift, aloft on an island in the sky, adrift in the mist between worlds (with lettered doors that open on rooms not next door), unearthly, or in the void among the stars. A **ship** is a fifth kind of plan: a hull and its decks, at sea, in the sky or in the void.
 
-Or paint them. **Painted** draws the same plan on stone, earth, timber and grass from photographs, with its furnishings in timber, stone and cloth, shadows under them, torches and the light they throw, rugs, and wear in the floors; a town gets lit roofs, shadows, stalls in its square and boats at its piers. It is a picture to play on; ink stays the one to print.
+Or paint them. **Painted** draws the same plan on stone, earth, timber and grass from photographs, with its furnishings in timber, stone and cloth, shadows under them, torches and the light they throw, rugs, and wear in the floors; a town gets lit roofs, shadows, stalls in its square and boats at its piers. It is a picture to play on; ink stays the one to print. **[Try the plan generator in your browser](https://n1x-shell.github.io/Worldkeeper/plans/)**: the generator alone, with nothing to install.
 
 | A dungeon, painted | A walled town, painted |
 | --- | --- |

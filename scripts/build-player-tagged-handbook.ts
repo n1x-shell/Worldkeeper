@@ -17,6 +17,9 @@
  * New lore records in packs/worldkeeper/lore/ (archive format) are imported alongside the archive. Drafts folders are skipped
  * everywhere: packs/worldkeeper/player-text/drafts/ and packs/worldkeeper/lore/drafts/ hold material awaiting review.
  *
+ * If the plan generator's demonstration page has been built (npm run build:demo), it is put beside the handbook at
+ * plans/.
+ *
  * Sections are left out when they are GM-only, editorial notes about the source, DM-facing advice, bookkeeping,
  * or mention something that is secret elsewhere in the lore (listed below). Review the output before publishing.
  */
@@ -59,4 +62,11 @@ for (const f of site) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, f.data);
 }
+// The project's own page for trying the plan generator (npm run build:demo) goes beside the handbook, at plans/. It is
+// only ever on this project's site: a handbook a GM publishes from the app does not have it.
+const demo = path.resolve(import.meta.dirname, '../dist-demo');
+if (fs.existsSync(path.join(demo, 'index.html'))) {
+  fs.cpSync(demo, path.join(outDir, 'plans'), { recursive: true });
+  console.log('plans/: the plan generator, to try');
+} else console.log('plans/: left out (run "npm run build:demo" first to include the plan generator)');
 console.log(JSON.stringify(summary));

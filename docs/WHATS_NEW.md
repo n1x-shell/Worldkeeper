@@ -2,6 +2,13 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.0
+
+- **World maps, drawn.** In the Atlas, **Draw a world map**: choose the shape of the world (two lands and a sea between, one great land, islands, an inner sea, or a coast), how much of it is sea, mountains and woods, and how many realms and towns, and the app draws a sheet in the manner of an old engraving, on parchment.
+- **Draw another** until it suits. The same number and choices always give the same map.
+- **Take it away** as a picture or a drawing, or **make it a map in the Atlas**, to pin your places on and measure across like any map you bring in.
+- Its names are made up for now, and its cities are not records yet. Names from your own world, changing a map by hand, and landmarks to place come in the versions after this.
+
 ## 1.0.0
 
 **The beta.** Nothing new to learn in this version: it is the one the features stop at for a while, so that it can be used and its faults found.

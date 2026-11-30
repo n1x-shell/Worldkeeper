@@ -26,6 +26,8 @@ jobs:
       - run: npm test
       # Both builds: the GM app and the player site (npm run build typechecks first).
       - run: npm run build
+      # The page for trying the plan generator in a browser (published beside the handbook's demonstration).
+      - run: npm run build:demo
 
   # In a real browser: the first-run wizard both ways, each on an empty data folder (build your own world, and Oros),
   # then a session at the table. The older smoke test needs the archive, which never goes on GitHub, so it stays a

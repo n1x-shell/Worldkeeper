@@ -40,6 +40,7 @@ const WorldOverview = page(() => import('./pages/WorldPages'), 'WorldOverview');
 const MysteriesPage = page(() => import('./pages/Mysteries'), 'MysteriesPage');
 const AtlasExplorer = page(() => import('./pages/AtlasExplorer'), 'AtlasExplorer');
 const AtlasPage = page(() => import('./pages/Atlas'), 'AtlasPage');
+const WorldMapMaker = page(() => import('./pages/WorldMapMaker'), 'WorldMapMaker');
 const GraphPage = page(() => import('./pages/Graph'), 'GraphPage');
 const DominionsPage = page(() => import('./pages/Special'), 'DominionsPage');
 const EtherealExplorer = page(() => import('./pages/Special'), 'EtherealExplorer');
@@ -170,6 +171,14 @@ export function App() {
               <Suspense fallback={<Loading />}>
                 <AtlasExplorer />
               </Suspense>
+            }
+          />
+          <Route
+            path="atlas/world-map"
+            element={
+              <Page>
+                <WorldMapMaker />
+              </Page>
             }
           />
           <Route

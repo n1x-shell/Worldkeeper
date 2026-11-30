@@ -23,6 +23,7 @@ const MADE: [string, number][] = [
   ['0.6.0', 30],
   ['0.9.0', 33],
   ['0.9.14', 37],
+  ['1.0.0', 38],
 ];
 
 function unpacked(version: string): string {
@@ -38,12 +39,15 @@ describe('libraries made by older versions', () => {
 
   for (const [version, step] of MADE)
     it(`one made by v${version} opens with everything in it, after a copy is made`, async () => {
-      expect(step).toBeLessThan(LATEST_SCHEMA());
+      expect(step).toBeLessThanOrEqual(LATEST_SCHEMA());
+      // One made at the step this version is at needs no update, and so no copy.
+      const updated = step < LATEST_SCHEMA();
       const ctx = new AppContext(resolvePaths(unpacked(version)));
       const gm = createApp(ctx);
       const meta = (await request(gm).get('/api/meta')).body;
       expect(meta).toMatchObject({ version: APP_VERSION, schemaVersion: LATEST_SCHEMA() });
-      expect(meta.upgrade).toMatchObject({ from: step, to: LATEST_SCHEMA() });
+      if (updated) expect(meta.upgrade).toMatchObject({ from: step, to: LATEST_SCHEMA() });
+      else expect(meta.upgrade).toBeNull();
 
       // What was in it is in it.
       const list = (await request(gm).get('/api/entities')).body as { id: string; name: string }[];
@@ -51,11 +55,13 @@ describe('libraries made by older versions', () => {
       const keep = (await request(gm).get(`/api/entities/${list.find((e) => e.name === 'Old Keep')!.id}`)).body.entity as { id: string; body: string; version: number };
       expect(keep.body).toContain('Made by v');
 
-      // A copy of it as it was is in its backups, at the step it was left at.
-      const copies = listBackups(ctx.paths).filter((b) => b.file.includes('pre-update'));
-      expect(copies.length).toBeGreaterThanOrEqual(1);
-      const manifest = JSON.parse(new AdmZip(path.join(ctx.paths.backupsDir, copies[copies.length - 1].file)).readAsText('manifest.json'));
-      expect(manifest.counts.entities).toBe(3);
+      if (updated) {
+        // A copy of it as it was is in its backups, at the step it was left at.
+        const copies = listBackups(ctx.paths).filter((b) => b.file.includes('pre-update'));
+        expect(copies.length).toBeGreaterThanOrEqual(1);
+        const manifest = JSON.parse(new AdmZip(path.join(ctx.paths.backupsDir, copies[copies.length - 1].file)).readAsText('manifest.json'));
+        expect(manifest.counts.entities).toBe(3);
+      } else expect(listBackups(ctx.paths).filter((b) => b.file.includes('pre-update'))).toEqual([]);
 
       // And it is a library like any other: it takes a new record, a change to an old one, and a plan.
       const made = await request(gm).post('/api/entities').send({ name: 'The New Wing', type: 'landmark', realm: 'world' });
