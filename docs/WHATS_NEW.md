@@ -2,6 +2,11 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.4
+
+- **Regions, not realms, on a world map.** The parts of a drawn map that each have a chief city were called "realms". Elsewhere in the app a realm is a world, a continent or a plane, and what goes on those parts of a map are your region records, so the page now says **Regions** throughout: the count, the names, the brush ("A region's ground") and the lines between them. Nothing about a map changes, and maps you kept open as they were.
+- **Try the world map maker in a browser** without installing anything, at the project's demonstration site beside the plan generator.
+
 ## 1.1.3
 
 - **Landmarks on a world map.** Twenty-two single places to put on a sheet, each drawn as itself: a great tree, an arena, a floating isle, ruins, a tower, a port, a castle, standing stones, a lighthouse, a burning mountain, a battlefield, a rift, a great gate, a tomb, a vault door, a great skeleton, a cathedral, a sunken city, sea stacks, a dead wood, a forge and a lone house. Choose **Add a landmark** over the sheet and click where it should stand, on land or at sea.

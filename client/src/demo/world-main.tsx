@@ -133,7 +133,7 @@ function Demo() {
       .replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()) ?? '';
   const parts: Record<Part, { title: string; rows: string[] }> = {
     lands: { title: 'Lands', rows: map.labels.filter((l) => l.kind === 'land').map((l) => written('land', l.slot)) },
-    realms: { title: 'Realms', rows: map.towns.filter((t) => t.capital).map((_, k) => written('realm', k)) },
+    realms: { title: 'Regions', rows: map.towns.filter((t) => t.capital).map((_, k) => written('realm', k)) },
     towns: { title: 'Cities and towns', rows: map.towns.map((t) => t.name) },
   };
   const setName = (part: Part, i: number, text: string) =>
@@ -143,7 +143,7 @@ function Demo() {
       list[i] = text.slice(0, NAME_LENGTH);
       return { ...s, names: { ...(s.names ?? NO_NAMES), [part]: list } };
     });
-  const realmNames = parts.realms.rows.map((name, k) => name || `Realm ${k + 1}`);
+  const realmNames = parts.realms.rows.map((name, k) => name || `Region ${k + 1}`);
   const marks = settings.changes?.landmarks ?? [];
   const putMark = (x: number, y: number) => {
     const next = addLandmark(settings, mark, x, y, '', markSize);
@@ -158,7 +158,7 @@ function Demo() {
   };
   const takeTown = (i: number) => {
     const next = removeTown(settings, i);
-    if (!next) return setSaid('A realm’s chief city stays on the map. Move it instead.');
+    if (!next) return setSaid('A region’s chief city stays on the map. Move it instead.');
     hand(next);
   };
 
@@ -252,7 +252,7 @@ function Demo() {
               {amount('Mountains', 'mountains')}
               {amount('Woods', 'woods')}
               <div className="flex flex-wrap gap-3">
-                {count('Realms', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
+                {count('Regions', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
                 {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}
               </div>
               <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
@@ -365,7 +365,7 @@ function Demo() {
           <Card title="What is shown">
             <div className="flex flex-col gap-1.5">
               <Check checked={shown.borders} onChange={(borders) => setShown((v) => ({ ...v, borders }))}>
-                The lines between realms
+                The lines between regions
               </Check>
               <Check checked={shown.roads} onChange={(roads) => setShown((v) => ({ ...v, roads }))}>
                 Roads and sea ways
@@ -459,7 +459,7 @@ function Demo() {
             </div>
           </div>
           <p className="text-xs text-dim">
-            {map.towns.filter((t) => t.capital).length} realms, {map.towns.length} cities and towns, {map.rivers.length} rivers, {map.landmarks.length} landmarks. The Worldkeeper is free and runs on
+            {map.towns.filter((t) => t.capital).length} regions, {map.towns.length} cities and towns, {map.rivers.length} rivers, {map.landmarks.length} landmarks. The Worldkeeper is free and runs on
             your own computer.{' '}
             <a className="underline" href={`${REPO}/releases/latest`}>
               Get the app

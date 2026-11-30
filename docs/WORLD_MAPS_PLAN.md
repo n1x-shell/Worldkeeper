@@ -58,6 +58,10 @@ No question was put to the owner for these; each can be changed.
 - **Its name is written under it, and it may have none.** Its pin in the Atlas is on the landmark, not on its name.
 - **Cities are drawn richer for every map,** old ones too: a map by number has the same land, cities and names as before, and its cities now have gatehouses and wall towers. A picture saved before is not changed; one drawn again is.
 
+## Regions, not realms (30 November 2026)
+
+The owner said the map's "Realms" should be regions. Everything a GM reads on the page and in the guide says region from 1.1.4. In the code and in what is kept with a map the lists are still named `realms`, so that maps kept by 1.1.1 to 1.1.3 open unchanged; the earlier sections of this document keep the word they were written with.
+
 ## What it cannot do
 
 It will not make the Oros map. That sheet's great tree, its arena and its floating islands are single drawings by a hand; a generator repeats symbols. Step 4 narrowed the gap and did not close it: a GM can now put a great tree, an arena and a floating isle where Oros has them, and each will be the app's drawing of such a thing, not that sheet's.

@@ -25,20 +25,20 @@ import {
 
 export type HandTool = 'none' | 'move' | 'add' | 'landmark' | 'remove' | Brush;
 export type BrushSize = keyof typeof BRUSH_SIZES;
-const BRUSH_WORDS: Record<Brush, string> = { land: 'Land', sea: 'Sea', high: 'Mountains', low: 'Lowland', wood: 'Woods', clear: 'Open ground', realm: 'A realm’s ground' };
+const BRUSH_WORDS: Record<Brush, string> = { land: 'Land', sea: 'Sea', high: 'Mountains', low: 'Lowland', wood: 'Woods', clear: 'Open ground', realm: 'A region’s ground' };
 const TOOL_SAYS: Record<HandTool, string> = {
   none: 'Pick a tool to change the map by hand. Until you do, the map is as the choices make it.',
   move: 'Drag a city, a landmark or a piece of lettering to where it should be. With the keyboard: Tab to one, then the arrow keys (Shift for longer steps).',
   add: 'Click where the new town should stand. It is given a name; change it under Names.',
   landmark: 'Click where the landmark should stand: on land, at the shore or out at sea. Name it under Names, where it can also be made one of your records.',
-  remove: 'Click the town or the landmark to take away. A realm’s chief city stays: move it instead.',
+  remove: 'Click the town or the landmark to take away. A region’s chief city stays: move it instead.',
   land: 'Draw over the sea to raise land from it.',
   sea: 'Draw over land to sink it under the sea. A city left in the sea stays until you move it.',
   high: 'Draw over land to raise mountains and hills.',
   low: 'Draw over heights to level them.',
   wood: 'Draw over land to grow woods on it.',
   clear: 'Draw over woods to clear them.',
-  realm: 'Draw over land to give it to the realm chosen.',
+  realm: 'Draw over land to give it to the region chosen.',
 };
 const isBrush = (tool: HandTool): tool is Brush => (BRUSHES as readonly string[]).includes(tool);
 const SIZE_WORDS: Record<BrushSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
@@ -129,7 +129,7 @@ export function WorldHandTools(props: {
           </label>
           {tool === 'realm' && (
             <label className="inline-flex items-center gap-2">
-              <span className="text-dim">Realm</span>
+              <span className="text-dim">Region</span>
               <select className="input w-56" value={props.realm} onChange={(e) => props.setRealm(Number(e.target.value))} data-testid="world-brush-realm">
                 {props.realms.map((name, k) => (
                   <option key={k} value={k}>

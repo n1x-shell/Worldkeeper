@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-11-30 · v1.1.3_
+_Last updated: 2026-11-30 · v1.1.4_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -73,7 +73,13 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
 
-## The world map maker, to try (no version: the app is unchanged)
+## v1.1.4: regions, not realms, on a world map; and the maker to try
+
+- **Wording only.** The owner said the map's "Realms" should be regions: a realm elsewhere in the app is a world, continent or plane, and the records put on those parts are regions. Every string a GM reads on the Draw a world map page, in its tools and on the demonstration page says region; docs/FEATURES.md and the README too. **Names in the code and in a kept map are unchanged** (`realms`, `MOST_REALMS`, the `realm` brush and label kind), so nothing is migrated and maps kept by 1.1.1 to 1.1.3 open as they were.
+- **A library made by 1.1.3** joins the old-library fixtures.
+- The section below (the maker to try) is part of this release.
+
+## The world map maker, to try
 
 The owner asked for the world map maker on the project's demonstration site, beside the plan generator.
 

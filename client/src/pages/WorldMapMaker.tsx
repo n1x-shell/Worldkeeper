@@ -165,7 +165,7 @@ export function WorldMapMaker() {
   const withSettings = (next: WorldSettings | null): KeptWorld | null => (next ? { ...kept, settings: next } : null);
   const takeAway = (i: number) => {
     const next = removeTown(settings, i);
-    if (!next) return setSaid('A realm’s chief city stays on the map. Move it instead.');
+    if (!next) return setSaid('A region’s chief city stays on the map. Move it instead.');
     // Its name went with it; so does the record it was.
     hand({ ...kept, settings: next, links: { ...links, towns: links.towns.filter((_, k) => k !== i) } });
   };
@@ -266,7 +266,7 @@ export function WorldMapMaker() {
       .replace(/\b\w/g, (c) => c.toUpperCase()) ?? '';
   const parts: Record<Part, { title: string; rows: { made: string; hint?: string }[] }> = {
     lands: { title: 'Lands', rows: map.labels.filter((l) => l.kind === 'land').map((l) => ({ made: madeUp('land', l.slot) })) },
-    realms: { title: 'Realms', rows: bare.towns.filter((t) => t.capital).map((_, k) => ({ made: madeUp('realm', k) })) },
+    realms: { title: 'Regions', rows: bare.towns.filter((t) => t.capital).map((_, k) => ({ made: madeUp('realm', k) })) },
     towns: { title: 'Cities and towns', rows: bare.towns.map((t) => ({ made: t.name, hint: t.capital ? 'Chief city' : undefined })) },
   };
   const hasSea = map.labels.some((l) => l.kind === 'sea');
@@ -324,7 +324,7 @@ export function WorldMapMaker() {
       towns: cities.map((e) => ({ id: e.id, name: e.name, under: e.parent_id, land: landOf(e.realm) })),
     };
   };
-  const realmNames = map.towns.filter((t) => t.capital).map((_, k) => names.realms[k]?.trim() || madeUp('realm', k) || `Realm ${k + 1}`);
+  const realmNames = map.towns.filter((t) => t.capital).map((_, k) => names.realms[k]?.trim() || madeUp('realm', k) || `Region ${k + 1}`);
   const fill = () => {
     const records = recordsOf(chosen);
     if (!records.realms.length && !records.towns.length && !records.lands.length) {
@@ -420,7 +420,7 @@ export function WorldMapMaker() {
               {amount('Mountains', 'mountains')}
               {amount('Woods', 'woods')}
               <div className="flex flex-wrap gap-3">
-                {count('Realms', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
+                {count('Regions', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
                 {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}
               </div>
               <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
@@ -448,7 +448,7 @@ export function WorldMapMaker() {
                 <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3">
                   <Field
                     label="Name it from the records of"
-                    hint="Its continents become the lands, its regions the realms, its settlements the cities: each city in the realm it is kept under, where there is room."
+                    hint="Its continents become the lands, its regions the regions of the map, its settlements the cities: each city in the region it is kept under, where there is room."
                   >
                     <select className="input" value={chosen} onChange={(e) => setScope(e.target.value)}>
                       {places.map((r) => (
@@ -606,7 +606,7 @@ export function WorldMapMaker() {
           <Card title="What is shown">
             <div className="flex flex-col gap-1.5">
               <Check checked={borders} onChange={(v) => setKept((k) => ({ ...k, borders: v }))}>
-                The lines between realms
+                The lines between regions
               </Check>
               <Check checked={roads} onChange={(v) => setKept((k) => ({ ...k, roads: v }))}>
                 Roads and sea ways
@@ -712,7 +712,7 @@ export function WorldMapMaker() {
             </div>
           </div>
           <p className="mt-2 text-xs text-dim">
-            {map.towns.filter((t) => t.capital).length} realms, {map.towns.length} cities and towns, {map.rivers.length} rivers. What you draw here is yours to use as you like.
+            {map.towns.filter((t) => t.capital).length} regions, {map.towns.length} cities and towns, {map.rivers.length} rivers. What you draw here is yours to use as you like.
           </p>
         </div>
       </div>
