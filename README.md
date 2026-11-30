@@ -8,7 +8,7 @@ Build **a world of your own**, with its own worlds, continents and planes, calen
 
 **No account, required cloud service, paid API or AI dependency.** World data lives on your computer in SQLite and an uploads directory, with backups and portable exports.
 
-> **Status:** version 1.1.0, **still the beta**. 1.0.0 was the version the features stopped at; one more has been started since, at the owner's wish: world maps drawn by the app (1.1.0 is its first step). What a beta asks for is use. Your worlds are safe across updates (see [the upgrade promise](docs/DATA.md#the-upgrade-promise)), and every release is tested against libraries made by older versions. What has not been done yet: the installers are unsigned and have been run only by automatic checks, not by people on a Mac or a Windows PC; nobody has yet run a real session at a table with it; nobody who uses a screen reader every day has tried it. Keep your own backups, and read [Development Status](DEVELOPMENT_STATUS.md) for what is and is not verified.
+> **Status:** version 1.1.1, **still the beta**. 1.0.0 was the version the features stopped at; one more has been started since, at the owner's wish: world maps drawn by the app (1.1.1 is its second step of four). What a beta asks for is use. Your worlds are safe across updates (see [the upgrade promise](docs/DATA.md#the-upgrade-promise)), and every release is tested against libraries made by older versions. What has not been done yet: the installers are unsigned and have been run only by automatic checks, not by people on a Mac or a Windows PC; nobody has yet run a real session at a table with it; nobody who uses a screen reader every day has tried it. Keep your own backups, and read [Development Status](DEVELOPMENT_STATUS.md) for what is and is not verified.
 
 ## Screenshots
 
@@ -74,7 +74,7 @@ The region border editor lets the GM draw and adjust regional boundaries directl
 
 ![GM drawing and editing region boundaries on the World Atlas](docs/images/region.jpeg)
 
-Or have the app draw the world. **Atlas → Draw a world map** makes a sheet in the manner of an old engraving from a few choices: the shape of the world, how much is sea, mountains and woods, how many realms and towns. Draw another until it suits, then make it a map in the Atlas and pin your places on it.
+Or have the app draw the world. **Atlas → Draw a world map** makes a sheet in the manner of an old engraving from a few choices: the shape of the world, how much is sea, mountains and woods, how many realms and towns. Draw another until it suits. Call its lands, realms and cities what you call them, or put a whole world's records on it in one go; then make it a map in the Atlas, where each one has a pin that opens its record.
 
 | Two lands and a sea between | An inner sea |
 | --- | --- |

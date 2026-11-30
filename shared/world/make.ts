@@ -4,7 +4,23 @@
  * moved until it sits on nothing else. All of it follows from the number, so the same choices give the same map.
  */
 import { noise } from '../plan/model.js';
-import { CELL as C, MARGIN as M, SHEET, type Amount, type Label, type Peak, type Pt, type Road, type Town, type Tree, type WorldMap, type WorldSettings } from './model.js';
+import {
+  CELL as C,
+  MARGIN as M,
+  MOST_REALMS,
+  MOST_TOWNS,
+  NAME_LENGTH,
+  SHEET,
+  type Amount,
+  type Label,
+  type Peak,
+  type Pt,
+  type Road,
+  type Town,
+  type Tree,
+  type WorldMap,
+  type WorldSettings,
+} from './model.js';
 
 const { w: W, h: H } = SHEET;
 
@@ -112,6 +128,21 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     return text;
   };
   const name = () => fresh(() => `${pick(FIRST)}${rnd() < 0.5 ? pick(MIDDLE) : ''}${pick(LAST)}`);
+  /**
+   * The GM's own name for a part, or the one made up. One is always made up first, whether or not it is used: the
+   * chances that place everything else follow on from it, so naming a part must not move the map.
+   */
+  const called = (own: string | undefined, made: string) => {
+    const text = (own ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH);
+    if (text) taken.add(text);
+    return text || made;
+  };
+  /** A name set on up to three lines: a word, what lies between, and a word. */
+  const stacked = (text: string) => {
+    const words = text.toUpperCase().split(' ').filter(Boolean);
+    return words.length < 3 ? words : [words[0], words.slice(1, -1).join(' '), words[words.length - 1]];
+  };
+  const own = settings.names;
 
   // ---- The land ---------------------------------------------------------------------------------------------------------
   const nx = Math.ceil(W / C) + 2 * M;
@@ -220,14 +251,14 @@ export function makeWorld(settings: WorldSettings): WorldMap {
 
   // ---- Cities, and the realm round each chief city ------------------------------------------------------------------------
   const towns: Town[] = [];
-  const realms = Math.max(1, Math.min(10, Math.round(settings.realms)));
-  const wanted = realms + Math.max(0, Math.min(14, Math.round(settings.towns)));
+  const realms = Math.max(1, Math.min(MOST_REALMS, Math.round(settings.realms)));
+  const wanted = realms + Math.max(0, Math.min(MOST_TOWNS, Math.round(settings.towns)));
   for (let tries = 0; tries < 6000 && towns.length < wanted; tries++) {
     const [x, y] = [70 + rnd() * (W - 140), 150 + rnd() * (H - 240)];
     if (inland(x, y) < 2 || heightAt(x, y) > 0.3) continue;
     const apart = towns.length < realms ? 230 : 150;
     if (towns.some((t) => Math.hypot(t.x - x, t.y - y) < apart)) continue;
-    towns.push({ x: Math.round(x), y: Math.round(y), name: name(), capital: towns.length < realms });
+    towns.push({ x: Math.round(x), y: Math.round(y), name: called(own?.towns[towns.length], name()), capital: towns.length < realms, realm: -1, land: -1 });
   }
   const capitals = towns.filter((t) => t.capital);
   const realm = new Int8Array(nx * ny).fill(-1);
@@ -243,6 +274,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
         });
         realm[j * nx + i] = best;
       }
+  for (const t of towns) t.realm = realm[square(t.x, t.y)] ?? -1;
   const between: Seg[] = [];
   for (let j = 1; j < ny; j++)
     for (let i = 1; i < nx; i++) {
@@ -269,19 +301,21 @@ export function makeWorld(settings: WorldSettings): WorldMap {
           n++;
         }
     if (n < 120) return;
-    const words = fresh(() => pick(REALMS).replace('%s', pick(WORDS)))
-      .toUpperCase()
-      .split(' ');
-    const lines = [words[0], words.slice(1, -1).join(' '), words[words.length - 1]].filter(Boolean);
-    labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', w: Math.max(...lines.map((l) => l.length)) * 19 + 30, h: lines.length * 31 + 16 });
+    const lines = stacked(
+      called(
+        own?.realms[k],
+        fresh(() => pick(REALMS).replace('%s', pick(WORDS))),
+      ),
+    );
+    labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', slot: k, w: Math.max(...lines.map((l) => l.length)) * 19 + 30, h: lines.length * 31 + 16 });
   });
   // Each land of any size is named across its middle. Lands are the squares that touch.
   const part = new Int32Array(nx * ny).fill(-1);
-  const lands: { n: number; sx: number; sy: number }[] = [];
+  const lands: { id: number; n: number; sx: number; sy: number }[] = [];
   for (let k0 = 0; k0 < nx * ny; k0++) {
     if (!land[k0] || part[k0] >= 0) continue;
     const id = lands.length;
-    const sum = { n: 0, sx: 0, sy: 0 };
+    const sum = { id, n: 0, sx: 0, sy: 0 };
     let edge = [k0];
     part[k0] = id;
     while (edge.length) {
@@ -309,13 +343,15 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     }
     lands.push(sum);
   }
-  for (const l of lands
+  lands
     .filter((x) => x.n > 2600)
     .sort((a, b) => b.n - a.n)
-    .slice(0, 3)) {
-    const text = name().toUpperCase();
-    labels.push({ x: l.sx / l.n, y: l.sy / l.n - 40, lines: [text], kind: 'land', w: text.length * 50 + 40, h: 80 });
-  }
+    .slice(0, 3)
+    .forEach((l, slot) => {
+      const text = called(own?.lands[slot], name()).toUpperCase();
+      labels.push({ x: l.sx / l.n, y: l.sy / l.n - 40, lines: [text], kind: 'land', slot, w: text.length * 50 + 40, h: 80 });
+      for (const t of towns) if (part[square(t.x, t.y)] === l.id) t.land = slot;
+    });
   // The sea is named where it is widest.
   {
     let [best, far] = [-1, 5];
@@ -323,8 +359,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       for (let i = M + 14; i < nx - M - 14; i++)
         if (fromLand[j * nx + i] > far && !(wx(i) < 330 && wy(j) > H - 330) && !(wy(j) < 200 && Math.abs(wx(i) - W / 2) < 420)) [best, far] = [j * nx + i, fromLand[j * nx + i]];
     if (best >= 0) {
-      const lines = pick(SEAS).replace('%s', pick(WORDS)).toUpperCase().split(' ');
-      labels.push({ x: wx(best % nx), y: wy((best / nx) | 0), lines, kind: 'sea', w: 210, h: lines.length * 46 });
+      const lines = stacked(called(own?.sea, pick(SEAS).replace('%s', pick(WORDS))));
+      labels.push({ x: wx(best % nx), y: wy((best / nx) | 0), lines, kind: 'sea', slot: 0, w: Math.max(210, Math.max(...lines.map((l) => l.length)) * 30), h: lines.length * 46 });
     }
   }
   // Each piece is moved until it sits on no other, nor on a city: the nearest free place, or the least bad.

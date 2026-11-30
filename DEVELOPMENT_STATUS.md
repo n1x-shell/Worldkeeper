@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-11-30 · v1.1.0_
+_Last updated: 2026-11-30 · v1.1.1_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,19 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.1: world maps named from records, with pins, kept (step 2 of 4)
+
+docs/WORLD_MAPS_PLAN.md step 2.
+
+- **Names** (`WorldSettings.names`: lands, realms, towns, sea, each list in the map's own order). `makeWorld` always draws a made-up name from its chances before deciding whether to use it (`called`), so naming a part moves nothing: for the fifteen maps checked while building, a map with no names is byte for byte the 1.1.0 drawing. A `Town` now says which realm it stands in and which named land it is on; a `Label` says which realm or land it names (`slot`).
+- **From records** (`shared/world/names.ts`): `fillNames(map, records)` gives parts to records (lands in order; a realm onto a realm that lies on its own land; a chief city from the cities kept under that realm's record; then by realm, then by land, then wherever is left but never onto another named land); `roomFor` says how many realms and towns a world needs, within 10 and 14; `worldPins` says where each record's pin is, as parts of the sheet. The page works out a world's records from the record index, the realms and the record types (`recordsOf` in `WorldMapMaker.tsx`): continents are lands (a land's record is its realm's intro record, if it has one), region-like types that are not intros are realms, `settlement` (or any place that is not region-like) is a city.
+- **Kept** (schema step 39, `world_maps`: `map_id`, `kept` JSON, cascade with its map; `server/src/repo/worldMaps.ts`). `POST /api/world-maps` takes the picture and what the map was made from, makes the Atlas map or draws an earlier one again, and replaces the pins of category `world`. **Where the pins go is worked out on the server** from the kept choices with the same `makeWorld`, not taken from the page. A part whose record is missing or archived gets no pin. `GET /api/maps/:id/world` gives it back; a map's detail says whether it was drawn (`drawn`), and the Atlas then offers **Change this map**. A map that was brought in cannot be drawn over (404).
+- **The page** opens a kept map with `?map=`; without it, what was being drawn is remembered on the device as before. After a map is kept the page becomes that map, so keeping again draws it again.
+- **Tests:** `tests/world.test.ts` (names taken and cut, the same map with or without them, each city's realm, records given to parts by realm and by land, pins); `tests/worldMaps.test.ts` (an Atlas map with the right pins in the right places, drawn again in place with the GM's own pins left, told apart from a map brought in, refused when it is not a map's details or a PNG, and in the JSON export). The first-run browser check opens the map again from the Atlas, names a city and draws it again as the same map. `tests/migrations.test.ts` sets a library back by dropping the newest step's table, now `world_maps`.
+- **A library made by 1.1.0** joins the old-library fixtures.
+- **Tried by hand in a browser against a copy of the Oros library:** "Put its records on the map" for Oros placed 36 records and said 12 would not fit; Aetheris's regions came out on one land and Kaelmar's on the other; the map was kept with 36 pins, opened again from the Atlas, and drawn again as the same map.
+- **Not done:** an outline for each realm in the Atlas (a pin only); steps 3 and 4. **Not verified:** use by a GM; a world with more than two continents.
 
 ## v1.1.0: world maps, drawn (step 1 of 4)
 

@@ -56,6 +56,8 @@ interface Detail {
   markers: MarkerRow[];
   shapes: ShapeRow[];
   children: MapRow[];
+  /** Drawn by the app on the Draw a world map page: it can be opened there again and drawn again. */
+  drawn?: boolean;
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -153,6 +155,11 @@ export function AtlasPage() {
             {current && (
               <Link className="btn" to={`/atlas/explore/${current}`} title="Full-screen map with fog of war and the party">
                 <Maximize2 size={14} /> Explore
+              </Link>
+            )}
+            {current && data?.drawn && (
+              <Link className="btn" to={`/atlas/world-map?map=${current}`} title="Its names, its shape, and which records its parts are" data-testid="atlas-change-world">
+                <PenLine size={14} /> Change this map
               </Link>
             )}
             <Link className="btn" to="/atlas/world-map" title="The app draws a world map for you, from a few choices" data-testid="atlas-draw-world">

@@ -79,6 +79,7 @@ export const TABLES = [
   'statblocks',
   'entity_images',
   'place_plans',
+  'world_maps',
   'homebrew',
   'progress_awards',
   'session_attendance',

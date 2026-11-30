@@ -16,6 +16,7 @@ import { campaignLayers, regionPanel } from '../repo/mapLayers.js';
 import { journey } from '../repo/journey.js';
 import { sniffImage } from '../lib/images.js';
 import { forgetPlan, planInfo, planToMap, savePlan, suggestKeyItem, writeKey } from '../repo/plans.js';
+import { keptWorld, saveWorld } from '../repo/worldMaps.js';
 import { handBack, hold } from '../lib/handBack.js';
 
 const IMAGE_TYPES: Record<string, string> = {
@@ -93,6 +94,35 @@ export function atlasRoutes(ctx: AppContext) {
       const name = `map-${id}-${randomBytes(6).toString('hex')}${ext}`;
       fs.writeFileSync(path.join(ctx.paths.uploadsDir, name), req.file.buffer);
       return maps.update(ctx.db, id, { image_file: name, kind: 'image', width: size.width, height: size.height });
+    }),
+  );
+  // World maps drawn by the app (1.1.1): what one was made from, and keeping one as an Atlas map with its pins.
+  r.get(
+    '/maps/:id/world',
+    h((req) => {
+      const id = intParam(req.params.id);
+      maps.get(ctx.db, id);
+      return { kept: keptWorld(ctx.db, id) };
+    }),
+  );
+  r.post(
+    '/world-maps',
+    upload.single('image'),
+    h((req) => {
+      if (!req.file) throw badRequest('The map’s picture is missing');
+      const ext = sniffImage(req.file.buffer);
+      const size = ext ? imageSize(req.file.buffer) : null;
+      if (ext !== '.png' || !size) throw badRequest('The map’s picture must be a PNG image');
+      const body = req.body as { world?: unknown; map?: unknown };
+      let kept: unknown;
+      try {
+        kept = JSON.parse(String(body.world ?? ''));
+      } catch {
+        throw badRequest('The map’s details are missing');
+      }
+      const mapId = body.map == null || body.map === '' ? null : Number(body.map);
+      if (mapId != null && !Number.isInteger(mapId)) throw badRequest('That is not a map');
+      return saveWorld(ctx.db, ctx.paths.uploadsDir, { buffer: req.file.buffer, ext, ...size }, kept, mapId);
     }),
   );
   // Pictures on records (v0.9.3): any record's pictures, the first being the record's picture.

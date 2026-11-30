@@ -155,7 +155,11 @@ Maps support draggable record-linked markers, categories, layers, region boundar
 - **Take it away** as a **picture (PNG)** 2,000, 3,000 or 4,000 pixels across, or a **drawing (SVG)**, which carries its own lettering and looks the same on any computer.
 - **Make it a map in the Atlas** adds it as a map like any you bring in, for you only until you show it to the players: pin your places on it, draw regions and routes, and measure across it.
 
-The names on it are made up, and nothing on it is a record of yours yet. It is made by the app itself, with no service from elsewhere, and what you draw is yours to use as you like. Names from your own world, changing a map by hand and landmarks to place are planned as the next steps (docs/WORLD_MAPS_PLAN.md).
+**Names.** Left alone, a map's names are made up. Under **Names**, each land, realm, city and the sea has a box for what you call it and a place to say which record it is. Naming a part moves nothing: the map is the same map. **Put its records on the map** does it in one go for a world or a continent you choose: its continents become the lands, its regions the realms, its settlements the cities. A realm goes on the land it belongs to; a city goes in the realm its record is kept under where there is room, and otherwise somewhere on its own land. The number of realms and towns is set to what the world has, up to 10 realms and 14 lesser towns; the page says how many would not fit. Any of it can then be changed by hand.
+
+**Kept, with pins.** A map made into an Atlas map is kept with what it was made from. Each part that is a record has a pin there that opens it: a city where it stands, a realm, a land or the sea where it is named. The pins are hidden from players until you show them, like any pin. In the Atlas, **Change this map** opens it on this page again; **Draw the Atlas map again** replaces its picture and the pins this page made, and leaves the pins, regions and routes you put there yourself. A part whose record has been archived gets no pin.
+
+It is made by the app itself, with no service from elsewhere, and what you draw is yours to use as you like. Changing a map by hand and landmarks to place are planned as the next steps (docs/WORLD_MAPS_PLAN.md).
 
 ## Plans of places
 
