@@ -98,7 +98,7 @@ And join them up. A numbered place can be a record of its own with its own plan:
 
 And put them on the ground they are really on. Any plan can be overgrown, shattered by a rift, aloft on an island in the sky, adrift in the mist between worlds (with lettered doors that open on rooms not next door), unearthly, or in the void among the stars. A **ship** is a fifth kind of plan: a hull and its decks, at sea, in the sky or in the void.
 
-Or paint them. **Painted** draws the same plan on stone, earth, timber and grass from photographs, with its furnishings in timber, stone and cloth, shadows under them, torches and the light they throw, rugs, and wear in the floors; a town gets lit roofs, shadows, stalls in its square and boats at its piers. It is a picture to play on; ink stays the one to print.
+Or paint them. **Painted** draws the same plan on stone, earth, timber and grass from photographs, with its furnishings in timber, stone and cloth, shadows under them, torches and the light they throw, rugs, and wear in the floors; a town gets lit roofs, shadows, stalls in its square and boats at its piers. It is a picture to play on; ink stays the one to print. **[Try the plan generator in your browser](https://n1x-shell.github.io/Worldkeeper/plans/)**: the generator alone, with nothing to install.
 
 | A dungeon, painted | A walled town, painted |
 | --- | --- |

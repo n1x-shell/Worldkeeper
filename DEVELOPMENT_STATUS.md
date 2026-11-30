@@ -73,6 +73,16 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
 
+## After 1.0.0: the demonstration site (30 November 2026)
+
+No version change: none of this is in the app.
+
+- **The Player Handbook on GitHub Pages** (the `gh-pages` branch) was last built from v0.4.0. It was rebuilt from main at 1.0.0 with `scripts/build-player-tagged-handbook.ts` and pushed by hand on 29 November. It shows the same 643 records as before. It is not rebuilt by the release workflow.
+- **The plan generator, to try** (`client/plan-demo/`, `client/src/demo/plan-main.tsx`, `vite.demo.config.ts`, `npm run build:demo` → `dist-demo/`): one page with the generator's choices, the drawing in ink or painted, the list of numbered places, and PNG and SVG to save. It runs wholly in the browser on `shared/plan`; there is no server, so nothing is kept, keyed or changed by hand. It imports only the plan code, two plain UI files, the picture helper and the styles (`tests/planDemo.test.ts` checks that, and that everything it offers can be drawn).
+- **Where it is published:** `scripts/build-player-tagged-handbook.ts` copies `dist-demo/` to `plans/` beside the handbook when it has been built. It is this project's page only: a handbook a GM publishes from the app (`buildPlayerSite`) does not include it, because a player handbook should not hand out a GM's copy of a plan. The handbook's service worker fetches navigations fresh, so `plans/` opens as itself.
+- `toPng` moved from the plan page to `client/src/lib/planPicture.ts` so both use it. CI builds the demo.
+- **To republish both:** `npm run build && npm run build:demo`, then the script with an empty data folder and an output folder, then commit the output folder's contents to `gh-pages`.
+
 ## v1.0.0: the beta
 
 docs/BETA_PLAN.md decision 8 and section 6. No new features. The owner numbered the beta 1.0.0.

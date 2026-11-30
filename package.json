@@ -26,6 +26,7 @@
     "publish:check": "tsx scripts/publish-check.ts",
     "desktop:smoke": "node scripts/desktop-smoke.mjs --find",
     "build:player": "vite build --config vite.player.config.ts",
+    "build:demo": "vite build --config vite.demo.config.ts",
     "lint": "oxlint --type-aware",
     "deadcode": "knip",
     "audit": "npm audit --audit-level=high"
