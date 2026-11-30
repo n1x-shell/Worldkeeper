@@ -107,6 +107,7 @@ const GM = [
   ['the GM screen', '/dm'],
   ['dice and rolls', '/dice'],
   ['the atlas', '/atlas'],
+  ['a world map, drawn', '/atlas/world-map'],
   ['the timeline', '/timeline'],
   ['generators', '/generators'],
   ['tags', '/tags'],

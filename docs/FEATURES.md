@@ -139,11 +139,23 @@ World views connect the timeline, cosmology, pantheon, peoples, magical systems 
 
 ## World Atlas
 
-Import maps in PNG, JPEG, WEBP or GIF format, or create abstract diagrams for unusual spaces such as the Ethereal Realm. Navigate World → Continent → Region → Settlement → Building, including drill-down from markers to more detailed maps.
+Import maps in PNG, JPEG, WEBP or GIF format, have the app **draw a world map** for you (below), or create abstract diagrams for unusual spaces such as the Ethereal Realm. Navigate World → Continent → Region → Settlement → Building, including drill-down from markers to more detailed maps.
 
 Maps support draggable record-linked markers, categories, layers, region boundaries, routes and GM-only or player-visible items. The **Unplaced locations** view includes source wording such as “east of centre” or “half a day from…” and leaves placement to the GM; it does not fabricate coordinates.
 
 **Disclosure caution:** Map assets, marker labels, and descriptive metadata should be reviewed before they are made available to players. A location name can disclose lore even when the associated record is hidden. See [Player View & Publishing](PLAYER_VIEW.md).
+
+### A world map, drawn
+
+**Atlas → Draw a world map** makes a sheet in the manner of an old engraving: parchment, a dark sea with lighter lines round every shore, mountains with their shaded sides hatched, woods drawn tree by tree, walled cities, realms lettered across them with a broken red line between one and the next, roads, ships, a title in its frame and a compass.
+
+- **The shape of the world:** two lands and a sea between, one great land, islands, an inner sea, or a coast. Then how much is **sea**, **mountains** and **woods**, and how many **realms** (each with its chief city) and **lesser towns**.
+- **Draw another** gives a new world for the same choices. The **map number** with the choices always gives the same map, so a map can be had again by its number.
+- **What is shown:** the lines between realms, and roads and sea ways, can each be left off. The **title** is yours; leave it empty for none.
+- **Take it away** as a **picture (PNG)** 2,000, 3,000 or 4,000 pixels across, or a **drawing (SVG)**, which carries its own lettering and looks the same on any computer.
+- **Make it a map in the Atlas** adds it as a map like any you bring in, for you only until you show it to the players: pin your places on it, draw regions and routes, and measure across it.
+
+The names on it are made up, and nothing on it is a record of yours yet. It is made by the app itself, with no service from elsewhere, and what you draw is yours to use as you like. Names from your own world, changing a map by hand and landmarks to place are planned as the next steps (docs/WORLD_MAPS_PLAN.md).
 
 ## Plans of places
 

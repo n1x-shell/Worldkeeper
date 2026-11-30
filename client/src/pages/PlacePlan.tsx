@@ -11,6 +11,7 @@ import { ArrowLeft, BookmarkPlus, Check as Tick, Download, FileText, ImagePlus, 
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { toPng } from '../lib/planPicture';
+import { saveFile } from '../lib/saveFile';
 import { useRealms } from '../components/realms';
 import { Card, Check, ErrorBox, Field, Loading, PageHeader, Segmented, ask, toast } from '../components/ui';
 import {
@@ -144,20 +145,6 @@ function readView(): View {
 const PIXELS = [50, 70, 100, 140, 200] as const;
 /** The largest picture a browser will reliably make. */
 const MOST_PIXELS = 16000;
-
-/** Save a file the page has made: it goes by way of the app's own address, which works in the desktop app too. */
-async function saveFile(blob: Blob, name: string) {
-  const form = new FormData();
-  form.append('name', name);
-  form.append('file', blob, name);
-  const { token } = await api.post<{ token: string }>('/api/plan-files', form);
-  const a = document.createElement('a');
-  a.href = `/api/plan-files/${token}`;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
 
 const Select = <T extends string>({
   label,

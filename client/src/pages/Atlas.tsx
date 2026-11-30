@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import L from 'leaflet';
 import { ImageOverlay, MapContainer, Marker, Polygon, Polyline, Rectangle, Tooltip, useMapEvents, useMap } from 'react-leaflet';
-import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, ArrowUpLeft, Maximize2 } from 'lucide-react';
+import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, ArrowUpLeft, Maximize2, PenLine } from 'lucide-react';
 import { api, qs, useApi } from '../lib/api';
 import { CampaignChips, useMapReveals } from '../components/MapReveals';
 import { useAppState } from '../lib/store';
@@ -146,7 +146,8 @@ export function AtlasPage() {
     <div className="space-y-3">
       <PageHeader
         title="World Atlas"
-        subtitle="Upload your maps and place locations on them." note="The source gives positions in words, so no coordinates are invented."
+        subtitle="Upload your maps and place locations on them."
+        note="The source gives positions in words, so no coordinates are invented."
         actions={
           <>
             {current && (
@@ -154,6 +155,9 @@ export function AtlasPage() {
                 <Maximize2 size={14} /> Explore
               </Link>
             )}
+            <Link className="btn" to="/atlas/world-map" title="The app draws a world map for you, from a few choices" data-testid="atlas-draw-world">
+              <PenLine size={14} /> Draw a world map
+            </Link>
             <button className="btn-primary" onClick={() => setCreating(true)}>
               <Plus size={14} /> New map
             </button>
@@ -189,13 +193,21 @@ export function AtlasPage() {
                   <span className="text-gold font-display">{data.map.name}</span>
                   {data.map.entity_id && <EntityLink id={data.map.entity_id} className="text-xs" />}
                   <span className="ml-auto flex gap-1">
-                    <button className={mode.kind === 'draw' && mode.shape === 'region' ? 'btn-primary' : 'btn'} onClick={() => setMode({ kind: 'draw', shape: 'region', points: [] })} title="Draw region boundary">
+                    <button
+                      className={mode.kind === 'draw' && mode.shape === 'region' ? 'btn-primary' : 'btn'}
+                      onClick={() => setMode({ kind: 'draw', shape: 'region', points: [] })}
+                      title="Draw region boundary"
+                    >
                       <Hexagon size={14} />
                     </button>
                     <button className={mode.kind === 'draw' && mode.shape === 'route' ? 'btn-primary' : 'btn'} onClick={() => setMode({ kind: 'draw', shape: 'route', points: [] })} title="Draw route">
                       <Spline size={14} />
                     </button>
-                    <button className={mode.kind === 'place' && !mode.entityId ? 'btn-primary' : 'btn'} onClick={() => setMode({ kind: 'place', entityId: null, label: 'Label' })} title="Add a free label marker">
+                    <button
+                      className={mode.kind === 'place' && !mode.entityId ? 'btn-primary' : 'btn'}
+                      onClick={() => setMode({ kind: 'place', entityId: null, label: 'Label' })}
+                      title="Add a free label marker"
+                    >
                       <MapPin size={14} />
                     </button>
                   </span>
@@ -382,7 +394,11 @@ function MapTree({ maps, current, onPick }: { maps: MapRow[]; current?: number; 
       .filter((m) => m.parent_map_id === parent)
       .map((m) => (
         <div key={m.id}>
-          <button onClick={() => onPick(m.id)} className={`w-full text-left px-2 py-1 rounded-sm text-sm hover:bg-raised ${current === m.id ? 'text-gold bg-gold/10' : ''}`} style={{ paddingLeft: 8 + depth * 14 }}>
+          <button
+            onClick={() => onPick(m.id)}
+            className={`w-full text-left px-2 py-1 rounded-sm text-sm hover:bg-raised ${current === m.id ? 'text-gold bg-gold/10' : ''}`}
+            style={{ paddingLeft: 8 + depth * 14 }}
+          >
             {m.name}
             {!m.player_visible && <EyeOff size={11} className="inline ml-1 text-dim" />}
           </button>
@@ -509,7 +525,11 @@ function MapSettings({
               <button className="btn-ghost" onClick={() => onDeleteShape(s.id)} aria-label="Delete shape">
                 <Trash2 size={13} />
               </button>
-              {many && s.hidden && <div className="basis-full pl-5"><CampaignChips reveals={reveals} kind="shape" refId={s.id} everyone={false} onChange={() => void reloadReveals()} /></div>}
+              {many && s.hidden && (
+                <div className="basis-full pl-5">
+                  <CampaignChips reveals={reveals} kind="shape" refId={s.id} everyone={false} onChange={() => void reloadReveals()} />
+                </div>
+              )}
             </div>
           ))}
         </div>

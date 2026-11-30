@@ -1,0 +1,98 @@
+/**
+ * A world map (1.1.0): a sheet in the manner of an old engraving, made from a number and a few choices. This file is
+ * what a map is, as plain facts: where the land is, its heights and woods, its cities and realms, and what is written
+ * on it. Making one is in make.ts, drawing one in draw.ts. Nothing here is a picture.
+ */
+export type Pt = [number, number];
+
+/** The sheet, in its own units: a map is always this size, and is drawn larger or smaller. */
+export const SHEET = { w: 2000, h: 1126 } as const;
+/** The land is worked out on squares of this many units. */
+export const CELL = 8;
+/** Squares kept beyond the sheet on every side, so that a coast runs off the edge and does not stop at it. */
+export const MARGIN = 6;
+
+export const LAYOUTS = ['two', 'one', 'isles', 'inner', 'shore'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+export const LAYOUT_LABELS: Record<Layout, { label: string; hint: string }> = {
+  two: { label: 'Two lands and a sea between', hint: 'A channel down the middle of the sheet, a land on each side.' },
+  one: { label: 'One great land', hint: 'A continent with the sea all round it.' },
+  isles: { label: 'Islands', hint: 'Many lands, none of them large.' },
+  inner: { label: 'An inner sea', hint: 'Land round the edges, and a sea in the middle of it.' },
+  shore: { label: 'A coast', hint: 'Land to the west and open sea to the east.' },
+};
+export const AMOUNTS = ['few', 'some', 'many'] as const;
+export type Amount = (typeof AMOUNTS)[number];
+
+/** What a GM chooses. The same choices and number always give the same map. */
+export interface WorldSettings {
+  seed: number;
+  layout: Layout;
+  /** How much of the sheet is sea. */
+  sea: Amount;
+  mountains: Amount;
+  woods: Amount;
+  /** How many realms the land is divided among (each with its chief city), 1 to 10. */
+  realms: number;
+  /** How many lesser towns, 0 to 14. */
+  towns: number;
+}
+export const NEW_WORLD: WorldSettings = { seed: 12, layout: 'two', sea: 'some', mountains: 'some', woods: 'some', realms: 7, towns: 7 };
+
+export interface Town {
+  x: number;
+  y: number;
+  name: string;
+  /** The chief city of a realm. */
+  capital: boolean;
+}
+export interface Label {
+  x: number;
+  y: number;
+  /** Its lines, top to bottom. */
+  lines: string[];
+  kind: 'realm' | 'land' | 'sea';
+  /** The room it takes on the sheet, which nothing else is drawn in. */
+  w: number;
+  h: number;
+}
+export interface Peak {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  seed: number;
+}
+export interface Tree {
+  x: number;
+  y: number;
+  size: number;
+  fir: boolean;
+}
+export interface Road {
+  from: Pt;
+  by: Pt;
+  to: Pt;
+  /** A way over water: drawn pale, on the dark of the sea. */
+  sea: boolean;
+}
+
+export interface WorldMap {
+  seed: number;
+  /** The shores, each a closed ring: the land is inside an odd number of them. */
+  coast: Pt[][];
+  rivers: Pt[][];
+  /** The lines between realms. */
+  borders: Pt[][];
+  towns: Town[];
+  labels: Label[];
+  peaks: Peak[];
+  hills: { x: number; y: number; w: number }[];
+  trees: Tree[];
+  /** Tufts of grass on open ground. */
+  tufts: Pt[];
+  roads: Road[];
+  ships: Pt[];
+  /** Short strokes of swell on the open sea. */
+  swell: { x: number; y: number; len: number }[];
+}

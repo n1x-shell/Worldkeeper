@@ -340,6 +340,35 @@ try {
     const starwind = (await api(`/api/entities/${decodeURIComponent(page.url().split('/e/')[1].split('/')[0])}/plan`)).saved;
     if (starwind?.kind !== 'ship' || starwind.land !== 'void' || starwind.key?.length !== 9) throw new Error(`the ship was not kept as drawn: ${JSON.stringify({ kind: starwind?.kind, land: starwind?.land, key: starwind?.key?.length })}`);
     step('a ship drawn for no record: at sea, then among the stars on a black sheet, and kept as a record on that ground');
+    // A world map, drawn (1.1.0): from the Atlas, a sheet made from a few choices; another on asking; saved as a picture
+    // of the size it says; and made a map in the Atlas, where it is the GM's alone until shown.
+    await page.goto(`${base}/atlas`);
+    await page.getByTestId('atlas-draw-world').click();
+    const worldSheet = page.getByTestId('world-drawing');
+    await worldSheet.waitFor();
+    const drawnSize = () => worldSheet.evaluate((img) => img.decode().then(() => [img.naturalWidth, img.naturalHeight].join('x'), () => 'not a picture'));
+    if ((await drawnSize()) !== '2000x1126') throw new Error(`the world map is ${await drawnSize()}, not 2000x1126`);
+    const mapNumber = await page.getByLabel('Map number').inputValue();
+    await page.getByTestId('world-another').click();
+    if ((await page.getByLabel('Map number').inputValue()) === mapNumber) throw new Error('"Draw another" kept the same world map');
+    await page.getByLabel('The shape of it').selectOption('isles');
+    await page.getByLabel('Its title').fill('Ostmark');
+    if ((await drawnSize()) !== '2000x1126') throw new Error('the world map of islands is not a picture the browser can show');
+    const [worldFile] = await Promise.all([page.waitForEvent('download'), page.getByTestId('world-png').click()]);
+    const worldPath = path.join(os.tmpdir(), `wk-e2e-world-${Date.now()}.png`);
+    await worldFile.saveAs(worldPath);
+    const worldPng = fs.readFileSync(worldPath);
+    fs.rmSync(worldPath, { force: true });
+    if (worldFile.suggestedFilename() !== 'Ostmark.png' || worldPng.subarray(1, 4).toString() !== 'PNG' || worldPng.readUInt32BE(16) !== 2000 || worldPng.readUInt32BE(20) !== 1126) throw new Error(`the world map's picture: ${worldFile.suggestedFilename()}, ${worldPng.readUInt32BE(16)} x ${worldPng.readUInt32BE(20)}`);
+    await shot(page, '08e-world-map');
+    const mapsBefore = (await api('/api/maps')).length;
+    await page.getByTestId('world-atlas').click();
+    await page.getByTestId('world-open').click();
+    await page.waitForURL(/\/atlas\/\d+$/);
+    const worldMaps = await api('/api/maps');
+    const worldMap = worldMaps.find((m) => m.name === 'Ostmark');
+    if (worldMaps.length !== mapsBefore + 1 || !worldMap?.image_file || worldMap.player_visible) throw new Error(`the world map in the Atlas: ${JSON.stringify(worldMap)}`);
+    step('a world map drawn from a few choices: another on asking, saved as a picture of its size, and made a map in the Atlas for the GM alone');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();
