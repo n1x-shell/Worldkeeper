@@ -368,8 +368,8 @@ try {
     if (starwind?.kind !== 'ship' || starwind.land !== 'void' || starwind.key?.length !== 9)
       throw new Error(`the ship was not kept as drawn: ${JSON.stringify({ kind: starwind?.kind, land: starwind?.land, key: starwind?.key?.length })}`);
     step('a ship drawn for no record: at sea, then among the stars on a black sheet, and kept as a record on that ground');
-    // A world map, drawn (1.1.0): from the Atlas, a sheet made from a few choices; another on asking; saved as a picture
-    // of the size it says; and made a map in the Atlas, where it is the GM's alone until shown.
+    // A world map, drawn (1.1.0 to 1.1.4). The page opens on the map of Oros, drawn by the maker's own means; a new
+    // world is made from a few choices, another on asking; it is saved as a picture and made a map in the Atlas.
     await page.goto(`${base}/atlas`);
     await page.getByTestId('atlas-draw-world').click();
     const worldSheet = page.getByTestId('world-drawing');
@@ -382,11 +382,16 @@ try {
         ),
       );
     if ((await drawnSize()) !== '2000x1126') throw new Error(`the world map is ${await drawnSize()}, not 2000x1126`);
+    if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Hollow Refuge' || !(await page.getByTestId('world-by-hand').isVisible()))
+      throw new Error('the world map page did not open on the map of Oros');
+    await shot(page, '08d-world-map-oros');
+    await page.getByTestId('world-new').click();
     const mapNumber = await page.getByLabel('Map number').inputValue();
     await page.getByTestId('world-another').click();
     if ((await page.getByLabel('Map number').inputValue()) === mapNumber) throw new Error('"Draw another" kept the same world map');
     await page.getByLabel('The shape of it').selectOption('isles');
     await page.getByLabel('Its title').fill('Ostmark');
+    await page.waitForTimeout(600);
     if ((await drawnSize()) !== '2000x1126') throw new Error('the world map of islands is not a picture the browser can show');
     const [worldFile] = await Promise.all([page.waitForEvent('download'), page.getByTestId('world-png').click()]);
     const worldPath = path.join(os.tmpdir(), `wk-e2e-world-${Date.now()}.png`);
@@ -397,77 +402,72 @@ try {
       throw new Error(`the world map's picture: ${worldFile.suggestedFilename()}, ${worldPng.readUInt32BE(16)} x ${worldPng.readUInt32BE(20)}`);
     await shot(page, '08e-world-map');
     const mapsBefore = (await api('/api/maps')).length;
-    await page.getByTestId('world-atlas').click();
+    const keptAgain = () => Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/world-maps') && r.request().method() === 'POST' && r.ok()), page.getByTestId('world-atlas').click()]);
+    await keptAgain();
     await page.getByTestId('world-open').click();
     await page.waitForURL(/\/atlas\/\d+$/);
     const worldMaps = await api('/api/maps');
     const worldMap = worldMaps.find((m) => m.name === 'Ostmark');
     if (worldMaps.length !== mapsBefore + 1 || !worldMap?.image_file || worldMap.player_visible) throw new Error(`the world map in the Atlas: ${JSON.stringify(worldMap)}`);
-    step('a world map drawn from a few choices: another on asking, saved as a picture of its size, and made a map in the Atlas for the GM alone');
+    step('the world map page opens on Oros; a new world from a few choices, another on asking, saved as a picture of its size, and made a map in the Atlas for the GM alone');
     // Named and kept (1.1.1): the map is opened again from the Atlas with what it was made from, a city is called
-    // what the GM calls it, and it is drawn again as the same map, not a second one.
+    // what the GM calls it in the list beside the sheet, and it is drawn again as the same map, not a second one.
     await page.getByTestId('atlas-change-world').click();
     await worldSheet.waitFor();
     if ((await page.getByLabel('Its title').inputValue()) !== 'Ostmark' || (await page.getByLabel('The shape of it').inputValue()) !== 'isles')
       throw new Error('the world map came back from the Atlas without its choices');
-    await page.getByTestId('world-names-towns').locator('summary').click();
-    await page.getByTestId('world-names-towns').locator('input.input').first().fill('Harrowgate');
-    await page.getByTestId('world-atlas').click();
-    await page.getByText(/is drawn again in the Atlas/).waitFor();
+    await page.getByTestId('world-name-towns-0').fill('Harrowgate');
+    await page.keyboard.press('Enter');
+    await keptAgain();
     const keptWorld = (await api(`/api/maps/${worldMap.id}/world`)).kept;
     const mapsAfter = await api('/api/maps');
     if (keptWorld?.settings?.names?.towns?.[0] !== 'Harrowgate' || keptWorld.settings.layout !== 'isles' || mapsAfter.length !== worldMaps.length)
       throw new Error(`the world map drawn again: ${JSON.stringify({ name: keptWorld?.settings?.names?.towns?.[0], maps: mapsAfter.length })}`);
     if (mapsAfter.find((m) => m.id === worldMap.id).image_file === worldMap.image_file) throw new Error('drawing the world map again kept the old picture');
-    step('the world map opened again from the Atlas with its choices, a city named, and drawn again as the same map');
+    step('the world map opened again from the Atlas with its choices, a city named in the list, and drawn again as the same map');
     // Changed by hand (1.1.2): a city is moved with the arrow keys and land is painted with the brush; the choices
     // are held from then on, and the map is kept as it was changed.
-    await page.getByTestId('world-tool-move').click();
-    const cityBefore = await page.getByTestId('world-town-0').evaluate((el) => ({ x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy')) }));
+    const cityBefore = await page.getByTestId('world-town-0').evaluate((el) => ({ x: Number(el.getAttribute('x')) + 64, y: Number(el.getAttribute('y')) + 78 }));
     await page.getByTestId('world-town-0').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Shift+ArrowDown');
     await page.getByTestId('world-by-hand').waitFor();
     if (!(await page.getByTestId('world-another').isDisabled())) throw new Error('a world map changed by hand can still be drawn anew under what was placed');
-    await page.getByTestId('world-tool-land').click();
+    await page.getByTestId('world-tool-paint').click();
+    await page.getByTestId('world-brush-land').click();
     const handBox = await page.getByTestId('world-hand').boundingBox();
     await page.mouse.move(handBox.x + handBox.width * 0.5, handBox.y + handBox.height * 0.5);
     await page.mouse.down();
     await page.mouse.move(handBox.x + handBox.width * 0.56, handBox.y + handBox.height * 0.54, { steps: 6 });
     await page.mouse.up();
-    await page.getByTestId('world-undo').waitFor();
     if ((await drawnSize()) !== '2000x1126') throw new Error('the world map changed by hand is not a picture the browser can show');
     await shot(page, '08f-world-map-by-hand');
-    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/world-maps') && r.request().method() === 'POST' && r.ok()), page.getByTestId('world-atlas').click()]);
+    await keptAgain();
     const handKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings;
     const cityNow = handKept.changes?.towns?.[0];
-    if (
-      !cityNow ||
-      !cityBefore ||
-      cityNow.x !== cityBefore.x + 8 ||
-      cityNow.y !== cityBefore.y + 40 ||
-      !handKept.changes.strokes.some((s) => s.what === 'land') ||
-      handKept.names.towns[0] !== 'Harrowgate'
-    )
+    if (!cityNow || cityNow.x !== cityBefore.x + 8 || cityNow.y !== cityBefore.y + 40 || !handKept.changes.strokes.some((s) => s.what === 'land') || handKept.names.towns[0] !== 'Harrowgate')
       throw new Error(`the world map changed by hand: ${JSON.stringify({ cityBefore, cityNow, strokes: handKept.changes?.strokes?.length, name: handKept.names?.towns?.[0] })}`);
     step('the world map changed by hand: a city moved with the arrow keys, land painted from the sea, and kept as it was changed');
-    // Landmarks (1.1.3): one put down from the list with the keyboard, named, moved with the arrow keys; another put
-    // down with the tool; both kept with the map.
-    await page.getByTestId('world-names-landmarks').locator('summary').click();
-    await page.getByTestId('world-landmark-add').click();
-    await page.getByTestId('world-names-landmarks').locator('ol input.input').first().fill('The Elder Oak');
+    // Landmarks (1.1.3): one put down without a pointer, named where it is picked, and moved with the arrow keys;
+    // another put down small with a click; both kept with the map.
+    await page.getByTestId('world-tool-add').click();
+    await page.getByTestId('world-adding').selectOption('landmark');
+    await page.getByTestId('world-add-middle').click();
     await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-picked-name').fill('The Elder Oak');
+    await page.keyboard.press('Enter');
     await page.getByTestId('world-landmark-0').focus();
     await page.keyboard.press('Shift+ArrowLeft');
-    await page.getByTestId('world-tool-landmark').click();
+    await page.getByTestId('world-tool-add').click();
     await page.getByTestId('world-landmark-kind').selectOption('castle');
     await page.getByTestId('world-landmark-size').selectOption('small');
     const markBox = await page.getByTestId('world-hand').boundingBox();
     await page.mouse.click(markBox.x + markBox.width * 0.3, markBox.y + markBox.height * 0.6);
-    await page.getByTestId('world-names-landmarks').getByText('2 · A castle').waitFor();
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-landmark-1').waitFor({ state: 'attached' });
     if ((await drawnSize()) !== '2000x1126') throw new Error('the world map with landmarks is not a picture the browser can show');
     await shot(page, '08g-world-map-landmarks');
-    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/world-maps') && r.request().method() === 'POST' && r.ok()), page.getByTestId('world-atlas').click()]);
+    await keptAgain();
     const marksKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes?.landmarks ?? [];
     if (
       marksKept.length !== 2 ||
@@ -475,13 +475,43 @@ try {
       marksKept[0].name !== 'The Elder Oak' ||
       marksKept[0].x !== 960 ||
       marksKept[0].y !== 600 ||
+      marksKept[0].size !== undefined ||
       marksKept[1].kind !== 'castle' ||
       marksKept[1].size !== 'small' ||
-      marksKept[0].size !== undefined ||
       marksKept[1].x !== 600
     )
       throw new Error(`the world map's landmarks: ${JSON.stringify(marksKept)}`);
-    step('landmarks on the world map: one put down and moved from the keyboard and named, one put down small with the tool, both kept');
+    step('landmarks on the world map: one put down and moved from the keyboard and named, one put down small with a click, both kept');
+    // Cleared (1.1.4): everything but the land and the water is taken off, a chief city and its region are put back,
+    // and Undo brings back what was cleared.
+    await page.getByTestId('world-clear').click();
+    await page.getByText('No cities or towns.').waitFor();
+    await page.getByTestId('world-tool-add').click();
+    await page.getByTestId('world-adding').selectOption('capital');
+    const addBox = await page.getByTestId('world-hand').boundingBox();
+    // On land wherever the islands are: the land painted a moment ago, in the middle of the sheet.
+    await page.mouse.click(addBox.x + addBox.width * 0.53, addBox.y + addBox.height * 0.52);
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-picked-name').fill('Newhold');
+    await page.keyboard.press('Enter');
+    await keptAgain();
+    const clearedKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings;
+    if (
+      clearedKept.changes.towns.length !== 1 ||
+      !clearedKept.changes.towns[0].capital ||
+      clearedKept.names.towns[0] !== 'Newhold' ||
+      clearedKept.changes.landmarks ||
+      !clearedKept.changes.bare ||
+      clearedKept.changes.labels.length !== 1
+    )
+      throw new Error(
+        `the world map cleared and begun again: ${JSON.stringify({ towns: clearedKept.changes.towns, names: clearedKept.names, labels: clearedKept.changes.labels, bare: clearedKept.changes.bare })}`,
+      );
+    await page.getByTestId('world-undo').click();
+    await page.getByTestId('world-undo').click();
+    await page.getByTestId('world-name-towns-0').waitFor();
+    if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the world map that was cleared');
+    step('the world map cleared to its land and water, a chief city and its region put back and named, and the clearing undone');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

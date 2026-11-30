@@ -58,6 +58,36 @@ No question was put to the owner for these; each can be changed.
 - **Its name is written under it, and it may have none.** Its pin in the Atlas is on the landmark, not on its name.
 - **Cities are drawn richer for every map,** old ones too: a map by number has the same land, cities and names as before, and its cities now have gatehouses and wall towers. A picture saved before is not changed; one drawn again is.
 
+## Regions, not realms (30 November 2026)
+
+The owner said the map's "Realms" should be regions. Everything a GM reads on the page and in the guide says region from 1.1.4. In the code and in what is kept with a map the lists are still named `realms`, so that maps kept by 1.1.1 to 1.1.3 open unchanged; the earlier sections of this document keep the word they were written with.
+
+## Oros as the page's first map, a clear button, and the page made over (30 November 2026)
+
+The owner asked for three things together: a replica of the Oros world map made in the maker "as if you manually placed each thing and shaped the map with the paint tool", as close as possible, and made the page's default; a clear button that removes everything except the water; and the interface refined, "especially where you name lands and landmarks, towns", because it felt clunky.
+
+**The replica** (`shared/world/oros.ts`, made by a script and kept as a map changed by hand):
+
+- **Shores:** the painted sheet in `packs/worldkeeper/maps` was read for its dark sea, and land and sea touches were laid wherever the map was not yet that shape, pass after pass, until none was wrong on a 16-unit lattice. About 2,100 touches. The frame hides the sea at the top and bottom of the painted sheet; it is carried to the edge.
+- **Cities and landmarks** stand where that map's pins are. The six regions of Aetheris have their chief cities; every other settlement with a pin is a lesser town (25 of them).
+- **Regions:** each region's ground is painted to the outline kept with that map (about 1,300 touches).
+- **Heights and woods** are painted by eye from the sheet, about 80 touches.
+
+Decided without asking, each of which can be changed:
+
+- **All Kaelmar is one region, not lettered,** with Kaelholm its chief city. The painted sheet letters no region of Kaelmar and draws no border there, though the lore has six.
+- **Every settlement with a pin is on it,** named, though the painted sheet letters only Ashvale, Kaelholm and Hollow Refuge. The west of Kaelmar and the Hollow Marches are crowded for it.
+- **Thirteen landmarks from the pins,** small, and five more without names for what the sheet draws: the great tree by the Rootspire, the arena by Varkhaal, and three floating isles.
+- **Lettering was moved off its place on the sheet** where it sat on something: the Hollow Marches, the Tyrant's Dominion, the Fractured Nexus and Kaelmar.
+- **It names its parts and does not say which records they are.** App code holds no record of the bundled world by its id (a test guards that). The app's page ties each part to the record of that name in the library, where there is exactly one.
+- **It is not the painted sheet.** The Rift is one symbol, not a canyon across the north-west; the cities are the app's cities; there are no clouds, no fens and no drawn roots.
+
+**What had to change to make it possible:** a map worked by hand now takes 6,000 touches of the brush (it was 800) and they are looked up by place, so a map with thousands is made as quickly as one with none; 40 lesser towns (it was 14); a chief city and its region can be added and taken away; a land's name and the sea's can be added and taken away; and a map may have no city at all.
+
+**Clear** (`cleared`): every city, piece of lettering, landmark and region goes, and the land is swept bare of heights and woods (`changes.bare`); the land and sea touches stay. Rivers stay too, being water.
+
+**The page made over** (`client/src/components/WorldMapStudio.tsx`, which the app's page and the page for trying it both are): a thing is picked on the sheet and named in a bar above it; the list beside the sheet is one line a thing, in four tabs; four tools instead of eleven buttons; names are given when the typing stops, so the map is not made again at every letter. Decided without asking: **"Make a new world from the choices" drops the names**, where "Start again from the choices" kept them, since a new world under Oros's names made no sense.
+
 ## What it cannot do
 
 It will not make the Oros map. That sheet's great tree, its arena and its floating islands are single drawings by a hand; a generator repeats symbols. Step 4 narrowed the gap and did not close it: a GM can now put a great tree, an arena and a floating isle where Oros has them, and each will be the app's drawing of such a thing, not that sheet's.

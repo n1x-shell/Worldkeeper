@@ -64,8 +64,13 @@ export interface WorldChanges {
   strokes: Stroke[];
   /** The landmarks put on the map (1.1.3), each where it stands and by its name. */
   landmarks?: Landmark[];
+  /**
+   * The land swept bare (1.1.5): no heights and no woods but those painted. Without it the heights and woods are as the
+   * choices make them, and then as they are painted.
+   */
+  bare?: boolean;
 }
-export const MOST_STROKES = 800;
+export const MOST_STROKES = 6000;
 /** The single places a map is remembered by, each drawn as itself. */
 export const LANDMARKS = [
   'tree',
@@ -157,6 +162,8 @@ export interface KeptWorld {
 }
 export const MOST_REALMS = 10;
 export const MOST_TOWNS = 14;
+/** How many lesser towns a map changed by hand takes: more than the choices make, since each is put where it is wanted. */
+export const MOST_HAND_TOWNS = 40;
 export const NAME_LENGTH = 40;
 export const NEW_WORLD: WorldSettings = { seed: 12, layout: 'two', sea: 'some', mountains: 'some', woods: 'some', realms: 7, towns: 7 };
 

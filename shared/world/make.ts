@@ -152,9 +152,24 @@ export function makeWorld(settings: WorldSettings): WorldMap {
    * A value as the brush has left it: each touch of the brush that reaches here draws it towards what that brush
    * paints, fully at the touch's middle and not at all at its edge; later touches are over earlier ones.
    */
+  // The touches of the brush, sorted into the squares of the sheet each reaches, in the order they were made: a place
+  // then asks only of the touches near it, however many there are on the whole map.
+  const NEAR = 96;
+  const [nearX, nearY] = [Math.ceil(W / NEAR) + 2, Math.ceil(H / NEAR) + 2];
+  const near: number[][] = [];
+  const nearAt = (x: number, y: number) => Math.max(0, Math.min(nearY - 1, Math.floor(y / NEAR) + 1)) * nearX + Math.max(0, Math.min(nearX - 1, Math.floor(x / NEAR) + 1));
+  if (hand?.strokes.length) {
+    for (let k = 0; k < nearX * nearY; k++) near.push([]);
+    hand.strokes.forEach((s, k) => {
+      const [x0, x1] = [Math.max(0, Math.floor((s.x - s.r) / NEAR) + 1), Math.min(nearX - 1, Math.floor((s.x + s.r) / NEAR) + 1)];
+      const [y0, y1] = [Math.max(0, Math.floor((s.y - s.r) / NEAR) + 1), Math.min(nearY - 1, Math.floor((s.y + s.r) / NEAR) + 1)];
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) near[cy * nearX + cx].push(k);
+    });
+  }
   const painted = (v: number, x: number, y: number, up: string, down: string, high: number, low: number) => {
-    if (!hand) return v;
-    for (const s of hand.strokes) {
+    if (!near.length) return v;
+    for (const k of near[nearAt(x, y)]) {
+      const s = hand!.strokes[k];
       if (s.what !== up && s.what !== down) continue;
       const [dx, dy] = [x - s.x, y - s.y];
       if (dx > s.r || dx < -s.r || dy > s.r || dy < -s.r) continue;
@@ -248,7 +263,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   };
   const heightAt = (x: number, y: number) =>
     painted(
-      Math.pow(1 - Math.abs(layered(x / 520, y / 420, seed + 40, 3) * 2 - 1), 2.4) * step(2, 9, inland(x, y)) * step(0.38, 0.6, layered(x / 700, y / 560, seed + 44, 2)) * 1.25,
+      hand?.bare ? 0 : Math.pow(1 - Math.abs(layered(x / 520, y / 420, seed + 40, 3) * 2 - 1), 2.4) * step(2, 9, inland(x, y)) * step(0.38, 0.6, layered(x / 700, y / 560, seed + 44, 2)) * 1.25,
       x,
       y,
       'high',
@@ -256,7 +271,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       1,
       0,
     );
-  const woodAt = (x: number, y: number) => painted(layered(x / 300, y / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, 'wood', 'clear', 0.9, 0);
+  const woodAt = (x: number, y: number) => painted(hand?.bare ? 0 : layered(x / 300, y / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, 'wood', 'clear', 0.9, 0);
   const high = HEIGHTS[settings.mountains];
   const wooded = WOODS[settings.woods];
 

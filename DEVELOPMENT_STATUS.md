@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-11-30 · v1.1.3_
+_Last updated: 2026-11-30 · v1.1.4_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,28 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.4: regions, not realms, on a world map; and the maker to try
+
+- **Wording only.** The owner said the map's "Realms" should be regions: a realm elsewhere in the app is a world, continent or plane, and the records put on those parts are regions. Every string a GM reads on the Draw a world map page, in its tools and on the demonstration page says region; docs/FEATURES.md and the README too. **Names in the code and in a kept map are unchanged** (`realms`, `MOST_REALMS`, the `realm` brush and label kind), so nothing is migrated and maps kept by 1.1.1 to 1.1.3 open as they were.
+- **A library made by 1.1.3** joins the old-library fixtures.
+- The section below (the maker to try) is part of this release.
+- **Oros as the first map** (`shared/world/oros.ts`, `OROS_WORLD`; docs/WORLD_MAPS_PLAN.md says how it was made and what was decided). A map changed by hand like any other: about 3,500 touches of the brush, 32 cities, 18 landmarks, 9 pieces of lettering. It holds names and no record ids (`tests/noSettingIds.test.ts`); the app's page ties parts to records by name where the library has exactly one of that name. It is made by a script from the painted sheet, its pins and its region outlines; the script is not in the repository.
+- **The engine, to carry it:** `MOST_STROKES` 6,000 (was 800), with the touches sorted into squares of the sheet so a place asks only of those near it (a map with 800 touches took 0.7 s and takes 0.25 s; Oros takes about 0.23 s); `MOST_HAND_TOWNS` 40 for a map worked by hand; `changes.bare` for land with no heights or woods but those painted; a map may have no chief city (the server and `soundChanges` allow none).
+- **New operations** (`shared/world/edit.ts`): `addTown(…, capital)` adds a chief city with its region's lettering; `removeTown` takes any town, and with a chief city its region's name, lettering and painted ground, renumbering the regions after it; `addLabel` and `removeLabel` for a land's name and the sea's; `cleared`.
+- **The page made over:** `client/src/components/WorldMapStudio.tsx` is the whole maker and asks nothing of a server; `pages/WorldMapMaker.tsx` gives it records and the Atlas, and `demo/world-main.tsx` gives it nothing. `WorldHand.tsx` is now only what lies over the sheet: things are picked with a click (`Picked`), outlined only under the pointer, with the keyboard, or when picked. Names are given 450 ms after typing stops, or on leaving the box. The `?tool=move` address is gone.
+- **Tests:** `tests/worldHand.test.ts` gains five: cleared and built up again; a chief city added with its region and removed with it; lettering added and removed; Oros made, with its sea, lands, regions, chief cities each in its own region, and every town of Kaelmar in Kaelmar's; Oros kept by the server as it is. The first-run E2E is rewritten for the new page and adds: the page opens on Oros; a map cleared, a chief city put back and named, and the clearing undone.
+- **Tried by hand in a browser:** a city picked with a click and renamed in the bar; the same name seen in the list; the brushes; a landmark added and picked; the map cleared, a chief city and a land's name put back; three undos back to Oros; a new world from the choices and another.
+- **Not done:** Kaelmar's six regions on the Oros map; a lesser town made a chief city in place; the list filtered or searched. **Not verified:** the new page with a pen or a finger, with a screen reader, or by a GM; how close the replica is, other than by eye against the painted sheet.
+
+## The world map maker, to try
+
+The owner asked for the world map maker on the project's demonstration site, beside the plan generator.
+
+- **One page** (`client/world-demo/`, `client/src/demo/world-main.tsx`, `vite.world-demo.config.ts`; `npm run build:demo` now builds both pages, this one to `dist-demo-world/`): the choices, names typed in, the tools for changing a map by hand (the app's own `WorldHand` component), landmarks in their sizes, and the picture or the drawing to take away. No server: nothing is kept (not even on the device), parts are not records, and there is no Atlas.
+- **Published** by `scripts/build-player-tagged-handbook.ts` at `world-maps/` beside the handbook, as `plans/` is. The two pages link to each other. Like the plan page it is only on this project's site; a handbook a GM publishes does not have it.
+- **Tests:** `tests/worldDemo.test.ts` (what the page may import, its page's rules for what it loads, that it is built and published with the plan page). **Tried in a browser** from the built files: drawn, drawn again, another shape, two landmarks placed with the tool (one small), one named, a city moved with the arrow keys, land painted and undone, the picture saved at 2000 × 1126 and the drawing saved; no request left the page's own address.
+- **Not done:** the release workflow does not rebuild the site; it is republished by hand.
 
 ## v1.1.3: landmarks on world maps, and richer cities (step 4 of 4)
 

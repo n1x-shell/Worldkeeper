@@ -11,7 +11,7 @@ import {
   MOST_LANDMARKS,
   MOST_REALMS,
   MOST_STROKES,
-  MOST_TOWNS,
+  MOST_HAND_TOWNS,
   NAME_LENGTH,
   SHEET,
   type Brush,
@@ -39,7 +39,7 @@ export function soundChanges(v: unknown): WorldChanges | undefined {
   if (!c || !Array.isArray(c.towns) || !Array.isArray(c.labels) || !Array.isArray(c.strokes)) return undefined;
   const at = (p: { x?: unknown; y?: unknown } | null) => !!p && typeof p.x === 'number' && typeof p.y === 'number' && p.x >= 0 && p.x <= SHEET.w && p.y >= 0 && p.y <= SHEET.h;
   const capitals = c.towns.filter((t) => t.capital).length;
-  if (!c.towns.every(at) || capitals < 1 || capitals > MOST_REALMS || c.towns.length - capitals > MOST_TOWNS) return undefined;
+  if (!c.towns.every(at) || capitals > MOST_REALMS || c.towns.length - capitals > MOST_HAND_TOWNS) return undefined;
   if (c.labels.length > MOST_REALMS + 4 || !c.labels.every((l) => at(l) && ['realm', 'land', 'sea'].includes(l.kind) && Number.isInteger(l.slot) && l.slot >= 0 && l.slot < MOST_REALMS))
     return undefined;
   if (
@@ -61,6 +61,7 @@ export function soundChanges(v: unknown): WorldChanges | undefined {
     labels: c.labels.map((l) => ({ kind: l.kind, slot: l.slot, x: l.x, y: l.y })),
     strokes: c.strokes.map((s) => ({ x: s.x, y: s.y, r: s.r, what: s.what, ...(s.realm === undefined ? {} : { realm: s.realm }) })),
     ...(marks.length ? { landmarks: marks.map((l) => sized({ kind: l.kind, x: l.x, y: l.y, name: l.name }, l.size)) } : {}),
+    ...(c.bare === true ? { bare: true } : {}),
   };
 }
 
@@ -131,28 +132,93 @@ export function paint(settings: WorldSettings, strokes: Stroke[]): WorldSettings
   return changed(settings, (c) => ({ ...c, strokes: [...c.strokes, ...strokes].slice(-MOST_STROKES) }));
 }
 
-/** A lesser town more, where the GM puts it, by the name given. Null if the sheet has all the towns it takes. */
-export function addTown(settings: WorldSettings, x: number, y: number, name: string): WorldSettings | null {
+/**
+ * A town more, where the GM puts it, by the name given: a lesser town, or the chief city of a region more, which comes
+ * with its region's name lettered above it. Null if the sheet has all it takes of that.
+ */
+export function addTown(settings: WorldSettings, x: number, y: number, name: string, capital = false): WorldSettings | null {
   const s = byHand(settings);
-  if (s.towns >= MOST_TOWNS) return null;
+  const chief = s.changes!.towns.filter((t) => t.capital).length;
+  if (capital ? chief >= MOST_REALMS : s.changes!.towns.length - chief >= MOST_HAND_TOWNS) return null;
   const [px, py] = inSheet(x, y);
+  const names = s.names!;
+  const towns = [...names.towns];
+  while (towns.length < s.changes!.towns.length) towns.push('');
+  const realms = [...names.realms];
+  while (realms.length < chief) realms.push('');
+  return {
+    ...s,
+    realms: chief + (capital ? 1 : 0),
+    towns: s.changes!.towns.length - chief + (capital ? 0 : 1),
+    names: { ...names, towns: [...towns, name.trim().slice(0, NAME_LENGTH)], realms: capital ? [...realms, ''] : names.realms },
+    changes: {
+      ...s.changes!,
+      towns: [...s.changes!.towns, { x: px, y: py, capital }],
+      labels: capital ? [...s.changes!.labels, { kind: 'realm', slot: chief, x: px, y: Math.max(40, py - 110) }] : s.changes!.labels,
+    },
+  };
+}
+/**
+ * A town taken away. With a chief city goes its region: its name, its lettering and the ground painted for it; the
+ * regions after it are numbered one less. Null if there is no such town.
+ */
+export function removeTown(settings: WorldSettings, i: number): WorldSettings | null {
+  const s = byHand(settings);
+  const c = s.changes!;
+  const town = c.towns[i];
+  if (!town) return null;
+  const names = s.names!;
+  const towns = c.towns.filter((_, k) => k !== i);
+  const chief = towns.filter((t) => t.capital).length;
+  const base = { ...s, realms: chief, towns: towns.length - chief, names: { ...names, towns: names.towns.filter((_, k) => k !== i) } };
+  if (!town.capital) return { ...base, changes: { ...c, towns } };
+  const k = c.towns.slice(0, i).filter((t) => t.capital).length;
+  return {
+    ...base,
+    names: { ...base.names, realms: names.realms.filter((_, n) => n !== k) },
+    changes: {
+      ...c,
+      towns,
+      labels: c.labels.filter((l) => !(l.kind === 'realm' && l.slot === k)).map((l) => (l.kind === 'realm' && l.slot > k ? { ...l, slot: l.slot - 1 } : l)),
+      strokes: c.strokes.filter((t) => !(t.what === 'realm' && t.realm === k)).map((t) => (t.what === 'realm' && t.realm !== undefined && t.realm > k ? { ...t, realm: t.realm - 1 } : t)),
+    },
+  };
+}
+/** The name of a land more, or the sea's name where it has none, lettered where the GM puts it. Null if there is no room for another. */
+export function addLabel(settings: WorldSettings, kind: 'land' | 'sea', x: number, y: number): WorldSettings | null {
+  const s = byHand(settings);
+  const have = s.changes!.labels.filter((l) => l.kind === kind).length;
+  if (have >= (kind === 'land' ? 3 : 1)) return null;
+  const [px, py] = inSheet(x, y);
+  const names = s.names!;
+  const lands = [...names.lands];
+  while (lands.length < have) lands.push('');
+  return { ...s, names: kind === 'land' ? { ...names, lands: [...lands, ''] } : names, changes: { ...s.changes!, labels: [...s.changes!.labels, { kind, slot: have, x: px, y: py }] } };
+}
+/** A land's name or the sea's taken off the map. A region's name goes with its chief city, not by this. */
+export function removeLabel(settings: WorldSettings, kind: 'land' | 'sea', slot: number): WorldSettings {
+  const s = byHand(settings);
   const names = s.names!;
   return {
     ...s,
-    towns: s.towns + 1,
-    names: { ...names, towns: [...names.towns, name.trim().slice(0, NAME_LENGTH)] },
-    changes: { ...s.changes!, towns: [...s.changes!.towns, { x: px, y: py, capital: false }] },
+    names: kind === 'land' ? { ...names, lands: names.lands.filter((_, k) => k !== slot) } : { ...names, sea: '' },
+    changes: { ...s.changes!, labels: s.changes!.labels.filter((l) => !(l.kind === kind && l.slot === slot)).map((l) => (l.kind === kind && l.slot > slot ? { ...l, slot: l.slot - 1 } : l)) },
   };
 }
-/** A lesser town taken away. A realm's chief city stays: null for one of those. */
-export function removeTown(settings: WorldSettings, i: number): WorldSettings | null {
+/**
+ * The map swept clear of all but its shores: no city, no lettering, no landmark, no region, no height and no wood.
+ * The land and the water are as they were. What is wanted is then put back by hand.
+ */
+export function cleared(settings: WorldSettings): WorldSettings {
   const s = byHand(settings);
-  const town = s.changes!.towns[i];
-  if (!town || town.capital) return null;
-  const names = s.names!;
-  return { ...s, towns: s.towns - 1, names: { ...names, towns: names.towns.filter((_, k) => k !== i) }, changes: { ...s.changes!, towns: s.changes!.towns.filter((_, k) => k !== i) } };
+  return {
+    ...s,
+    realms: 0,
+    towns: 0,
+    names: { lands: [], realms: [], towns: [], sea: '' },
+    changes: { towns: [], labels: [], strokes: s.changes!.strokes.filter((t) => t.what === 'land' || t.what === 'sea'), bare: true },
+  };
 }
-/** A landmark put on the map. Null if the sheet has all the landmarks it takes. */
 /** A landmark that says its size only when it is not the middling one. */
 const sized = (l: Landmark, size: LandmarkSize | undefined): Landmark => (size && size !== 'medium' ? { ...l, size } : l);
 export function addLandmark(settings: WorldSettings, kind: LandmarkKind, x: number, y: number, name = '', size?: LandmarkSize): WorldSettings | null {
