@@ -161,7 +161,12 @@ try {
 
     // The plan of a place (v0.9.24): drawn from the record's rooms, kept, and taken away as a picture of so many
     // pixels to a square. The picture is made by the browser itself, which no other test can stand in for.
-    const vault = await post('/api/entities', { name: 'The Sunken Vault', type: 'dungeon', realm: (await api('/api/realms'))[0]?.id ?? 'world', body: '## Rooms\n\n1. **Entry stair**\n2. **Guard room**\n3. **Great hall**\n4. **Crypt**\n5. **Treasury**\n' });
+    const vault = await post('/api/entities', {
+      name: 'The Sunken Vault',
+      type: 'dungeon',
+      realm: (await api('/api/realms'))[0]?.id ?? 'world',
+      body: '## Rooms\n\n1. **Entry stair**\n2. **Guard room**\n3. **Great hall**\n4. **Crypt**\n5. **Treasury**\n',
+    });
     await page.goto(`${base}/e/${vault.id}`);
     await page.getByTestId('plan-panel').getByRole('link', { name: 'Draw a plan' }).click();
     await page.getByTestId('plan-drawing').waitFor();
@@ -184,14 +189,20 @@ try {
     fs.rmSync(file, { force: true });
     const [across, down] = [png.readUInt32BE(16), png.readUInt32BE(20)];
     const size = await page.getByTestId('plan-drawing').evaluate((img) => [img.naturalWidth, img.naturalHeight]);
-    if (png.subarray(1, 4).toString() !== 'PNG' || across !== size[0] || down !== size[1] || across % 70 || down % 70) throw new Error(`the plan's picture is ${across} × ${down} pixels, not the ${size.join(' × ')} of the drawing at 70 pixels to a square`);
+    if (png.subarray(1, 4).toString() !== 'PNG' || across !== size[0] || down !== size[1] || across % 70 || down % 70)
+      throw new Error(`the plan's picture is ${across} × ${down} pixels, not the ${size.join(' × ')} of the drawing at 70 pixels to a square`);
     if (download.suggestedFilename() !== 'The Sunken Vault.png') throw new Error(`the plan's picture is called ${download.suggestedFilename()}`);
     // Painted (v0.9.29): the same plan on stone and rock from photographs, as a picture of the same size; ink is the one it comes back to.
     await page.getByLabel('Style').selectOption('painted');
     const inked = async () => decodeURIComponent((await page.getByTestId('plan-drawing').getAttribute('src')) ?? '');
     for (let tries = 0; tries < 80 && !(await inked()).includes('<image'); tries++) await page.waitForTimeout(100);
     if (!(await inked()).includes('<image')) throw new Error('the painted style has no pictures in it');
-    const paintedSize = await page.getByTestId('plan-drawing').evaluate((img) => img.decode().then(() => [img.naturalWidth, img.naturalHeight], () => [0, 0]));
+    const paintedSize = await page.getByTestId('plan-drawing').evaluate((img) =>
+      img.decode().then(
+        () => [img.naturalWidth, img.naturalHeight],
+        () => [0, 0],
+      ),
+    );
     if (paintedSize.join() !== size.join()) throw new Error(`painted, the plan is ${paintedSize.join(' × ')}, not ${size.join(' × ')}`);
     if ((await page.getByLabel('Paper').count()) || (await page.getByLabel('Rock').count())) throw new Error('painted, the plan still asks about paper and rock');
     const [paintedFile] = await Promise.all([page.waitForEvent('download'), page.getByTestId('plan-png').click()]);
@@ -199,7 +210,8 @@ try {
     await paintedFile.saveAs(paintedPath);
     const paintedPng = fs.readFileSync(paintedPath);
     fs.rmSync(paintedPath, { force: true });
-    if (paintedPng.readUInt32BE(16) !== across || paintedPng.length < png.length * 2) throw new Error(`the painted picture is ${paintedPng.length} bytes beside ink's ${png.length}: the photographs are not in it`);
+    if (paintedPng.readUInt32BE(16) !== across || paintedPng.length < png.length * 2)
+      throw new Error(`the painted picture is ${paintedPng.length} bytes beside ink's ${png.length}: the photographs are not in it`);
     // Dressing is on until it is turned off, and the picture is plainer without it.
     const dressedSheet = await inked();
     if (!dressedSheet.includes('url(#t-glow)')) throw new Error('the painted plan has no torchlight');
@@ -240,18 +252,23 @@ try {
       if (second?.items.length === 2 && second.items[0].creatures[0].count === 3) break;
       await page.waitForTimeout(250);
     }
-    if (!second || second.aloud !== 'Two benches and an overturned table.' || second.items.map((i) => i.kind).join() !== 'encounter,trap') throw new Error(`the key was not kept as it was written: ${JSON.stringify(second)}`);
+    if (!second || second.aloud !== 'Two benches and an overturned table.' || second.items.map((i) => i.kind).join() !== 'encounter,trap')
+      throw new Error(`the key was not kept as it was written: ${JSON.stringify(second)}`);
     await page.getByText('This is the plan kept with the record').waitFor();
     if (second.items[0].creatures[0].id !== 'srd:skeleton' || second.items[0].creatures[0].count !== 3) throw new Error('the creature typed was not matched to its stat block');
     if (!second.items[1].dc || !second.items[1].title) throw new Error('the suggested trap has no difficulty or no name');
     // Keying a room does not move a wall.
     if ((await page.getByTestId('plan-drawing').evaluate((img) => [img.naturalWidth, img.naturalHeight])).join() !== size.join()) throw new Error('keying a room redrew the plan');
     await page.reload();
-    await page.getByTestId('plan-key').getByRole('button', { name: /Guard room.*Encounter.*Trap/s }).waitFor();
+    await page
+      .getByTestId('plan-key')
+      .getByRole('button', { name: /Guard room.*Encounter.*Trap/s })
+      .waitFor();
     await page.getByRole('button', { name: 'Write the key into the record' }).click();
     await page.getByText('The key is in the record’s text').waitFor();
     const written = (await api(`/api/entities/${vault.id}`)).entity.body;
-    if (!/## Map key \(GM only\)[\s\S]*### 2\. Guard room[\s\S]*> Two benches[\s\S]*- \*\*Encounter:\*\* 3 × Skeleton\.[\s\S]*- \*\*Trap \(DC \d+/.test(written)) throw new Error(`the key in the record's text is not as keyed:\n${written}`);
+    if (!/## Map key \(GM only\)[\s\S]*### 2\. Guard room[\s\S]*> Two benches[\s\S]*- \*\*Encounter:\*\* 3 × Skeleton\.[\s\S]*- \*\*Trap \(DC \d+/.test(written))
+      throw new Error(`the key in the record's text is not as keyed:\n${written}`);
     await shot(page, '08-plan');
     step('its key: a room opened from the drawing, an encounter and a suggested trap keyed to it, kept unasked, there on coming back, written into the record for the GM only');
 
@@ -268,7 +285,10 @@ try {
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await page.getByTestId('plan-said').getByText(`A new room, numbered ${places + 1}.`).waitFor();
+    await page
+      .getByTestId('plan-said')
+      .getByText(`A new room, numbered ${places + 1}.`)
+      .waitFor();
     const named = page.getByTestId('key-room').getByLabel('Its name');
     if ((await named.inputValue()) !== 'A new room') throw new Error('the room drawn by hand did not open in the key');
     await named.fill('Hidden shrine');
@@ -284,7 +304,8 @@ try {
       if (byHand.drawn?.features.some((f) => f.kind === 'altar') && byHand.key?.[places]?.name === 'Hidden shrine') break;
       await page.waitForTimeout(250);
     }
-    if (!byHand?.drawn || byHand.drawn.areas.length !== places + 1 || byHand.key.length !== places + 1 || byHand.key[places].name !== 'Hidden shrine') throw new Error(`the plan changed by hand was not kept as drawn: ${JSON.stringify({ areas: byHand?.drawn?.areas.length, key: byHand?.key?.length })}`);
+    if (!byHand?.drawn || byHand.drawn.areas.length !== places + 1 || byHand.key.length !== places + 1 || byHand.key[places].name !== 'Hidden shrine')
+      throw new Error(`the plan changed by hand was not kept as drawn: ${JSON.stringify({ areas: byHand?.drawn?.areas.length, key: byHand?.key?.length })}`);
     if (byHand.key[1].items.length !== 2) throw new Error('drawing a room lost what was keyed to another');
     await page.getByTestId('plan-undo').click();
     await page.getByTestId('plan-undo').click();
@@ -308,7 +329,8 @@ try {
     const wayDown = upper.key.flatMap((r) => r.items).find((i) => i.kind === 'way');
     if (!wayDown?.entity || wayDown.title !== 'Stairs down') throw new Error(`no way on was keyed for the level below: ${JSON.stringify(wayDown)}`);
     const lower = await api(`/api/entities/${wayDown.entity}/plan`);
-    if (lower.entity.name !== 'The Lower Vault' || !lower.saved?.from || lower.joined.from[0]?.id !== vault.id || lower.joined.within?.id !== vault.id) throw new Error(`the level below is not joined to the one above: ${JSON.stringify(lower.joined)}`);
+    if (lower.entity.name !== 'The Lower Vault' || !lower.saved?.from || lower.joined.from[0]?.id !== vault.id || lower.joined.within?.id !== vault.id)
+      throw new Error(`the level below is not joined to the one above: ${JSON.stringify(lower.joined)}`);
     await page.getByTestId('plan-join-way').click();
     await page.getByTestId('plan-join-from').waitFor();
     await page.getByTestId('plan-drawing').waitFor();
@@ -331,14 +353,20 @@ try {
     for (let tries = 0; tries < 40 && !(await sheet()).includes('#0b0c11'); tries++) await page.waitForTimeout(100);
     if (!(await sheet()).includes('#0b0c11')) throw new Error('the void did not blacken the sheet');
     // The drawing is a picture the browser can show, not only words that say so.
-    const shown = await page.getByTestId('plan-drawing').evaluate((img) => img.decode().then(() => img.naturalWidth, () => 0));
+    const shown = await page.getByTestId('plan-drawing').evaluate((img) =>
+      img.decode().then(
+        () => img.naturalWidth,
+        () => 0,
+      ),
+    );
     if (!shown) throw new Error('the ship’s drawing is not a picture the browser can show');
     await shot(page, '08d-ship-in-the-void');
     await page.getByTestId('plan-record').click();
     await page.waitForURL(/\/e\/.+\/plan$/);
     await page.getByTestId('plan-drawing').waitFor();
     const starwind = (await api(`/api/entities/${decodeURIComponent(page.url().split('/e/')[1].split('/')[0])}/plan`)).saved;
-    if (starwind?.kind !== 'ship' || starwind.land !== 'void' || starwind.key?.length !== 9) throw new Error(`the ship was not kept as drawn: ${JSON.stringify({ kind: starwind?.kind, land: starwind?.land, key: starwind?.key?.length })}`);
+    if (starwind?.kind !== 'ship' || starwind.land !== 'void' || starwind.key?.length !== 9)
+      throw new Error(`the ship was not kept as drawn: ${JSON.stringify({ kind: starwind?.kind, land: starwind?.land, key: starwind?.key?.length })}`);
     step('a ship drawn for no record: at sea, then among the stars on a black sheet, and kept as a record on that ground');
     // A world map, drawn (1.1.0): from the Atlas, a sheet made from a few choices; another on asking; saved as a picture
     // of the size it says; and made a map in the Atlas, where it is the GM's alone until shown.
@@ -346,7 +374,13 @@ try {
     await page.getByTestId('atlas-draw-world').click();
     const worldSheet = page.getByTestId('world-drawing');
     await worldSheet.waitFor();
-    const drawnSize = () => worldSheet.evaluate((img) => img.decode().then(() => [img.naturalWidth, img.naturalHeight].join('x'), () => 'not a picture'));
+    const drawnSize = () =>
+      worldSheet.evaluate((img) =>
+        img.decode().then(
+          () => [img.naturalWidth, img.naturalHeight].join('x'),
+          () => 'not a picture',
+        ),
+      );
     if ((await drawnSize()) !== '2000x1126') throw new Error(`the world map is ${await drawnSize()}, not 2000x1126`);
     const mapNumber = await page.getByLabel('Map number').inputValue();
     await page.getByTestId('world-another').click();
@@ -359,7 +393,8 @@ try {
     await worldFile.saveAs(worldPath);
     const worldPng = fs.readFileSync(worldPath);
     fs.rmSync(worldPath, { force: true });
-    if (worldFile.suggestedFilename() !== 'Ostmark.png' || worldPng.subarray(1, 4).toString() !== 'PNG' || worldPng.readUInt32BE(16) !== 2000 || worldPng.readUInt32BE(20) !== 1126) throw new Error(`the world map's picture: ${worldFile.suggestedFilename()}, ${worldPng.readUInt32BE(16)} x ${worldPng.readUInt32BE(20)}`);
+    if (worldFile.suggestedFilename() !== 'Ostmark.png' || worldPng.subarray(1, 4).toString() !== 'PNG' || worldPng.readUInt32BE(16) !== 2000 || worldPng.readUInt32BE(20) !== 1126)
+      throw new Error(`the world map's picture: ${worldFile.suggestedFilename()}, ${worldPng.readUInt32BE(16)} x ${worldPng.readUInt32BE(20)}`);
     await shot(page, '08e-world-map');
     const mapsBefore = (await api('/api/maps')).length;
     await page.getByTestId('world-atlas').click();
@@ -373,16 +408,49 @@ try {
     // what the GM calls it, and it is drawn again as the same map, not a second one.
     await page.getByTestId('atlas-change-world').click();
     await worldSheet.waitFor();
-    if ((await page.getByLabel('Its title').inputValue()) !== 'Ostmark' || (await page.getByLabel('The shape of it').inputValue()) !== 'isles') throw new Error('the world map came back from the Atlas without its choices');
+    if ((await page.getByLabel('Its title').inputValue()) !== 'Ostmark' || (await page.getByLabel('The shape of it').inputValue()) !== 'isles')
+      throw new Error('the world map came back from the Atlas without its choices');
     await page.getByTestId('world-names-towns').locator('summary').click();
     await page.getByTestId('world-names-towns').locator('input.input').first().fill('Harrowgate');
     await page.getByTestId('world-atlas').click();
     await page.getByText(/is drawn again in the Atlas/).waitFor();
     const keptWorld = (await api(`/api/maps/${worldMap.id}/world`)).kept;
     const mapsAfter = await api('/api/maps');
-    if (keptWorld?.settings?.names?.towns?.[0] !== 'Harrowgate' || keptWorld.settings.layout !== 'isles' || mapsAfter.length !== worldMaps.length) throw new Error(`the world map drawn again: ${JSON.stringify({ name: keptWorld?.settings?.names?.towns?.[0], maps: mapsAfter.length })}`);
+    if (keptWorld?.settings?.names?.towns?.[0] !== 'Harrowgate' || keptWorld.settings.layout !== 'isles' || mapsAfter.length !== worldMaps.length)
+      throw new Error(`the world map drawn again: ${JSON.stringify({ name: keptWorld?.settings?.names?.towns?.[0], maps: mapsAfter.length })}`);
     if (mapsAfter.find((m) => m.id === worldMap.id).image_file === worldMap.image_file) throw new Error('drawing the world map again kept the old picture');
     step('the world map opened again from the Atlas with its choices, a city named, and drawn again as the same map');
+    // Changed by hand (1.1.2): a city is moved with the arrow keys and land is painted with the brush; the choices
+    // are held from then on, and the map is kept as it was changed.
+    await page.getByTestId('world-tool-move').click();
+    const cityBefore = await page.getByTestId('world-town-0').evaluate((el) => ({ x: Number(el.getAttribute('cx')), y: Number(el.getAttribute('cy')) }));
+    await page.getByTestId('world-town-0').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.getByTestId('world-by-hand').waitFor();
+    if (!(await page.getByTestId('world-another').isDisabled())) throw new Error('a world map changed by hand can still be drawn anew under what was placed');
+    await page.getByTestId('world-tool-land').click();
+    const handBox = await page.getByTestId('world-hand').boundingBox();
+    await page.mouse.move(handBox.x + handBox.width * 0.5, handBox.y + handBox.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(handBox.x + handBox.width * 0.56, handBox.y + handBox.height * 0.54, { steps: 6 });
+    await page.mouse.up();
+    await page.getByTestId('world-undo').waitFor();
+    if ((await drawnSize()) !== '2000x1126') throw new Error('the world map changed by hand is not a picture the browser can show');
+    await shot(page, '08f-world-map-by-hand');
+    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/world-maps') && r.request().method() === 'POST' && r.ok()), page.getByTestId('world-atlas').click()]);
+    const handKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings;
+    const cityNow = handKept.changes?.towns?.[0];
+    if (
+      !cityNow ||
+      !cityBefore ||
+      cityNow.x !== cityBefore.x + 8 ||
+      cityNow.y !== cityBefore.y + 40 ||
+      !handKept.changes.strokes.some((s) => s.what === 'land') ||
+      handKept.names.towns[0] !== 'Harrowgate'
+    )
+      throw new Error(`the world map changed by hand: ${JSON.stringify({ cityBefore, cityNow, strokes: handKept.changes?.strokes?.length, name: handKept.names?.towns?.[0] })}`);
+    step('the world map changed by hand: a city moved with the arrow keys, land painted from the sea, and kept as it was changed');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

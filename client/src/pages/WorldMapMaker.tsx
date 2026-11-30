@@ -6,10 +6,13 @@
  * Named from the world (1.1.1): each land, realm, city and sea can be called what the GM calls it, and be one of their
  * records; a world's records can be put on the map in one go. A map made into an Atlas map is kept with its choices,
  * so it can be opened here again and drawn again, and each part that is a record has a pin there that opens it.
+ *
+ * Changed by hand (1.1.2): cities and lettering moved, land and heights and woods and realms painted, a town added or
+ * taken away, with the tools over the sheet. From the first change, nothing moves that the GM did not move.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Download, Map as MapIcon, RefreshCw, Wand2 } from 'lucide-react';
+import { Download, Map as MapIcon, RefreshCw, RotateCcw, Wand2 } from 'lucide-react';
 import {
   AMOUNTS,
   LAYOUTS,
@@ -20,10 +23,18 @@ import {
   NEW_WORLD,
   NO_LINKS,
   NO_NAMES,
+  addTown,
   drawWorld,
   fillNames,
+  fromChoices,
   makeWorld,
+  moveLabel,
+  moveTown,
+  onLand,
+  paint,
+  removeTown,
   roomFor,
+  soundChanges,
   type Amount,
   type KeptWorld,
   type Layout,
@@ -38,6 +49,7 @@ import { useAppState } from '../lib/store';
 import { toPng } from '../lib/planPicture';
 import { saveFile } from '../lib/saveFile';
 import { EntityPicker } from '../components/EntityPicker';
+import { WorldHandOverlay, WorldHandTools, type BrushSize, type HandTool } from '../components/WorldHand';
 import { Card, Check, Field, PageHeader } from '../components/ui';
 
 const KEY = 'wk.world.map';
@@ -61,6 +73,9 @@ function remembered(): KeptWorld {
     const ids = (v: unknown, most: number) => (Array.isArray(v) ? v.slice(0, most).map((x) => (typeof x === 'string' && x.length <= 60 ? x : null)) : []);
     const names = (s.names ?? {}) as Partial<WorldNames>;
     const links = (k.links ?? {}) as Partial<WorldLinks>;
+    // Changed by hand, it has the cities that were put on it, however many the choices said.
+    const changes = soundChanges(s.changes);
+    const chief = changes?.towns.filter((t) => t.capital).length ?? 0;
     return {
       settings: {
         seed: whole(s.seed, 1, 2147483647, NEW_WORLD.seed),
@@ -68,14 +83,15 @@ function remembered(): KeptWorld {
         sea: amount(s.sea, NEW_WORLD.sea),
         mountains: amount(s.mountains, NEW_WORLD.mountains),
         woods: amount(s.woods, NEW_WORLD.woods),
-        realms: whole(s.realms, 1, MOST_REALMS, NEW_WORLD.realms),
-        towns: whole(s.towns, 0, MOST_TOWNS, NEW_WORLD.towns),
+        realms: changes ? chief : whole(s.realms, 1, MOST_REALMS, NEW_WORLD.realms),
+        towns: changes ? changes.towns.length - chief : whole(s.towns, 0, MOST_TOWNS, NEW_WORLD.towns),
         names: {
           lands: texts(names.lands, 3),
           realms: texts(names.realms, MOST_REALMS),
           towns: texts(names.towns, MOST_REALMS + MOST_TOWNS),
           sea: typeof names.sea === 'string' ? names.sea.slice(0, NAME_LENGTH) : '',
         },
+        ...(changes ? { changes } : {}),
       },
       title: typeof k.title === 'string' ? k.title.slice(0, 40) : FRESH.title,
       borders: k.borders !== false,
@@ -103,6 +119,46 @@ export function WorldMapMaker() {
   const [said, setSaid] = useState('');
   const [made, setMade] = useState<{ id: number; name: string; pins: number; again: boolean } | null>(null);
   const [scope, setScope] = useState('');
+  // ---- Changing it by hand: the tool in hand, and what was done, to take back ---------------------------------------------
+  // An address can ask for the page with the Move tool in hand (the checks of the page use it).
+  const [tool, setTool] = useState<HandTool>(() => (params.get('tool') === 'move' ? 'move' : 'none'));
+  const [size, setSize] = useState<BrushSize>('medium');
+  const [brushRealm, setBrushRealm] = useState(0);
+  const [past, setPast] = useState<KeptWorld[]>([]);
+  const [future, setFuture] = useState<KeptWorld[]>([]);
+  const changedByHand = !!settings.changes;
+  const hand = (next: KeptWorld | null) => {
+    if (!next) return;
+    setPast((p) => [...p.slice(-29), kept]);
+    setFuture([]);
+    setKept(next);
+    setSaid('');
+    // What was said of the Atlas map was said of the map before this change.
+    setMade(null);
+  };
+  const undo = () => {
+    setPast(past.slice(0, -1));
+    setFuture([kept, ...future]);
+    setKept(past[past.length - 1]);
+  };
+  const redo = () => {
+    setPast([...past, kept]);
+    setFuture(future.slice(1));
+    setKept(future[0]);
+  };
+  const withSettings = (next: WorldSettings | null): KeptWorld | null => (next ? { ...kept, settings: next } : null);
+  const takeAway = (i: number) => {
+    const next = removeTown(settings, i);
+    if (!next) return setSaid('A realm’s chief city stays on the map. Move it instead.');
+    // Its name went with it; so does the record it was.
+    hand({ ...kept, settings: next, links: { ...links, towns: links.towns.filter((_, k) => k !== i) } });
+  };
+  const putDown = (x: number, y: number) => {
+    if (!onLand(map, x, y)) return setSaid('That is the sea. Put the town on land, or paint land there first.');
+    const next = addTown(settings, x, y, '');
+    if (!next) return setSaid(`A sheet takes ${MOST_TOWNS} lesser towns, and this one has them.`);
+    hand(withSettings(next));
+  };
 
   // A map opened from the Atlas is the one kept there; otherwise the page picks up where it was left on this device.
   useEffect(() => {
@@ -151,7 +207,7 @@ export function WorldMapMaker() {
     () => makeWorld({ ...settings, names: undefined }),
     // Names move nothing, so only the choices matter here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [settings.seed, settings.layout, settings.sea, settings.mountains, settings.woods, settings.realms, settings.towns],
+    [settings.seed, settings.layout, settings.sea, settings.mountains, settings.woods, settings.realms, settings.towns, settings.changes],
   );
   const drawing = useMemo(() => drawWorld(map, { title, borders, roads, px, fonts }), [map, title, borders, roads, px, fonts]);
   // Shown from a file of its own in the browser's keeping: a sheet is a couple of megabytes, too long for an address.
@@ -229,6 +285,7 @@ export function WorldMapMaker() {
       towns: cities.map((e) => ({ id: e.id, name: e.name, under: e.parent_id, land: landOf(e.realm) })),
     };
   };
+  const realmNames = map.towns.filter((t) => t.capital).map((_, k) => names.realms[k]?.trim() || madeUp('realm', k) || `Realm ${k + 1}`);
   const fill = () => {
     const records = recordsOf(chosen);
     if (!records.realms.length && !records.towns.length && !records.lands.length) {
@@ -270,12 +327,20 @@ export function WorldMapMaker() {
     });
   const count = (label: string, value: number, low: number, high: number, change: (n: number) => void, hint?: string) => (
     <Field label={label} hint={hint}>
-      <input className="input w-24" type="number" min={low} max={high} value={value} onChange={(e) => change(Math.max(low, Math.min(high, Math.round(Number(e.target.value)) || low)))} />
+      <input
+        className="input w-24"
+        type="number"
+        min={low}
+        max={high}
+        value={value}
+        disabled={changedByHand}
+        onChange={(e) => change(Math.max(low, Math.min(high, Math.round(Number(e.target.value)) || low)))}
+      />
     </Field>
   );
   const amount = (label: string, which: 'sea' | 'mountains' | 'woods') => (
     <Field label={label}>
-      <select className="input" value={settings[which]} onChange={(e) => set({ [which]: e.target.value as Amount })}>
+      <select className="input" value={settings[which]} disabled={changedByHand} onChange={(e) => set({ [which]: e.target.value as Amount })}>
         {AMOUNTS.map((a) => (
           <option key={a} value={a}>
             {AMOUNT_WORDS[which][a]}
@@ -304,7 +369,7 @@ export function WorldMapMaker() {
                 <input className="input" value={title} maxLength={40} onChange={(e) => setKept((k) => ({ ...k, title: e.target.value }))} />
               </Field>
               <Field label="The shape of it" hint={LAYOUT_LABELS[settings.layout].hint}>
-                <select className="input" value={settings.layout} onChange={(e) => set({ layout: e.target.value as Layout })}>
+                <select className="input" value={settings.layout} disabled={changedByHand} onChange={(e) => set({ layout: e.target.value as Layout })}>
                   {LAYOUTS.map((l) => (
                     <option key={l} value={l}>
                       {LAYOUT_LABELS[l].label}
@@ -320,12 +385,21 @@ export function WorldMapMaker() {
                 {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}
               </div>
               <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
-                <button type="button" className="btn-primary" onClick={() => set({ seed: 1 + Math.floor(Math.random() * 2147483646) })} data-testid="world-another">
+                <button type="button" className="btn-primary" disabled={changedByHand} onClick={() => set({ seed: 1 + Math.floor(Math.random() * 2147483646) })} data-testid="world-another">
                   <RefreshCw size={14} /> Draw another
                 </button>
                 {count('Map number', settings.seed, 1, 2147483647, (seed) => set({ seed }), 'The same number and choices always give the same map.')}
               </div>
-              {linked > 0 && <p className="text-xs text-dim">Drawing another moves the land under the names: a part keeps its number, so check each is where you want it.</p>}
+              {changedByHand && (
+                <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3" data-testid="world-by-hand">
+                  <p className="text-xs text-dim">This map is changed by hand, so these choices are held as they were: changing them would move the land under what you have placed.</p>
+                  <button type="button" className="btn" onClick={() => hand(withSettings(fromChoices(settings)))} data-testid="world-hand-reset">
+                    <RotateCcw size={14} /> Start again from the choices
+                  </button>
+                  <p className="text-xs text-dim">That gives up what was moved and painted. The names stay, and Undo brings it back.</p>
+                </div>
+              )}
+              {linked > 0 && !changedByHand && <p className="text-xs text-dim">Drawing another moves the land under the names: a part keeps its number, so check each is where you want it.</p>}
             </div>
           </Card>
 
@@ -345,7 +419,14 @@ export function WorldMapMaker() {
                       ))}
                     </select>
                   </Field>
-                  <button type="button" className="btn" onClick={fill} data-testid="world-fill">
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={changedByHand}
+                    title={changedByHand ? 'Start again from the choices first: this makes the map anew.' : undefined}
+                    onClick={fill}
+                    data-testid="world-fill"
+                  >
                     <Wand2 size={14} /> Put its records on the map
                   </button>
                 </div>
@@ -464,14 +545,43 @@ export function WorldMapMaker() {
         </div>
         <div className="min-w-0">
           <div className="panel elev-1 overflow-auto p-2">
-            {src && (
-              <img
-                src={src}
-                alt={`A world map${title.trim() ? ` titled ${title.trim()}` : ''}: ${LAYOUT_LABELS[settings.layout].label.toLowerCase()}, ${map.towns.length} cities and towns`}
-                className="mx-auto block h-auto w-full"
-                data-testid="world-drawing"
-              />
-            )}
+            <WorldHandTools
+              tool={tool}
+              setTool={(t) => {
+                setTool(t);
+                setSaid('');
+              }}
+              size={size}
+              setSize={setSize}
+              realm={Math.min(brushRealm, realmNames.length - 1)}
+              setRealm={setBrushRealm}
+              realms={realmNames}
+              undo={past.length ? undo : undefined}
+              redo={future.length ? redo : undefined}
+            />
+            <div className="relative">
+              {src && (
+                <img
+                  src={src}
+                  alt={`A world map${title.trim() ? ` titled ${title.trim()}` : ''}: ${LAYOUT_LABELS[settings.layout].label.toLowerCase()}, ${map.towns.length} cities and towns`}
+                  className="mx-auto block h-auto w-full"
+                  data-testid="world-drawing"
+                />
+              )}
+              {tool !== 'none' && (
+                <WorldHandOverlay
+                  map={map}
+                  tool={tool}
+                  size={size}
+                  realm={Math.min(brushRealm, realmNames.length - 1)}
+                  onMoveTown={(i, x, y) => hand(withSettings(moveTown(settings, i, x, y)))}
+                  onMoveLabel={(kind, slot, x, y) => hand(withSettings(moveLabel(settings, kind, slot, x, y)))}
+                  onPaint={(strokes) => strokes.length && hand(withSettings(paint(settings, strokes)))}
+                  onAdd={putDown}
+                  onRemove={takeAway}
+                />
+              )}
+            </div>
           </div>
           <p className="mt-2 text-xs text-dim">
             {map.towns.filter((t) => t.capital).length} realms, {map.towns.length} cities and towns, {map.rivers.length} rivers. What you draw here is yours to use as you like.

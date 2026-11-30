@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.2
+
+- **Change a world map by hand.** Over the sheet on **Draw a world map** there are now tools. **Move** a city or a piece of lettering by dragging it, or Tab to it and use the arrow keys.
+- **Paint the world.** With a brush in three sizes: raise **land** from the sea or sink it, raise **mountains** or level them, grow **woods** or clear them, and give ground to **a realm**. Shores, rivers, borders and roads are drawn again to suit.
+- **Add a town** where you click, and **take a town away**. A realm's chief city stays on the map; move it instead.
+- **Nothing moves that you did not move.** From your first change every city, every piece of lettering and every name stays where it is. The choices at the side are held from then on; **Start again from the choices** gives up what was moved and painted.
+- **Undo and Redo** for what is done by hand. A map changed by hand is kept in the Atlas as it was changed, and its pins follow its cities.
+- Painting needs a mouse, a pen or a finger; moving, and taking a town away, can be done from the keyboard.
+
 ## 1.1.1
 
 - **A world map named from your world.** On **Draw a world map**, under **Names**, call each land, realm, city and the sea what you call it, and say which of your records it is. Naming a part does not move the map.
