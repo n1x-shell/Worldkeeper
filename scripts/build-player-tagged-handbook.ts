@@ -17,8 +17,8 @@
  * New lore records in packs/worldkeeper/lore/ (archive format) are imported alongside the archive. Drafts folders are skipped
  * everywhere: packs/worldkeeper/player-text/drafts/ and packs/worldkeeper/lore/drafts/ hold material awaiting review.
  *
- * If the plan generator's demonstration page has been built (npm run build:demo), it is put beside the handbook at
- * plans/.
+ * If the demonstration pages have been built (npm run build:demo), they are put beside the handbook: the plan generator
+ * at plans/ and the world map maker at world-maps/.
  *
  * Sections are left out when they are GM-only, editorial notes about the source, DM-facing advice, bookkeeping,
  * or mention something that is secret elsewhere in the lore (listed below). Review the output before publishing.
@@ -69,4 +69,10 @@ if (fs.existsSync(path.join(demo, 'index.html'))) {
   fs.cpSync(demo, path.join(outDir, 'plans'), { recursive: true });
   console.log('plans/: the plan generator, to try');
 } else console.log('plans/: left out (run "npm run build:demo" first to include the plan generator)');
+// And the page for trying the world map maker, at world-maps/.
+const worldDemo = path.resolve(import.meta.dirname, '../dist-demo-world');
+if (fs.existsSync(path.join(worldDemo, 'index.html'))) {
+  fs.cpSync(worldDemo, path.join(outDir, 'world-maps'), { recursive: true });
+  console.log('world-maps/: the world map maker, to try');
+} else console.log('world-maps/: left out (run "npm run build:demo" first to include the world map maker)');
 console.log(JSON.stringify(summary));

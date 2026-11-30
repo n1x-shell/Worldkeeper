@@ -73,6 +73,15 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
 
+## The world map maker, to try (no version: the app is unchanged)
+
+The owner asked for the world map maker on the project's demonstration site, beside the plan generator.
+
+- **One page** (`client/world-demo/`, `client/src/demo/world-main.tsx`, `vite.world-demo.config.ts`; `npm run build:demo` now builds both pages, this one to `dist-demo-world/`): the choices, names typed in, the tools for changing a map by hand (the app's own `WorldHand` component), landmarks in their sizes, and the picture or the drawing to take away. No server: nothing is kept (not even on the device), parts are not records, and there is no Atlas.
+- **Published** by `scripts/build-player-tagged-handbook.ts` at `world-maps/` beside the handbook, as `plans/` is. The two pages link to each other. Like the plan page it is only on this project's site; a handbook a GM publishes does not have it.
+- **Tests:** `tests/worldDemo.test.ts` (what the page may import, its page's rules for what it loads, that it is built and published with the plan page). **Tried in a browser** from the built files: drawn, drawn again, another shape, two landmarks placed with the tool (one small), one named, a city moved with the arrow keys, land painted and undone, the picture saved at 2000 × 1126 and the drawing saved; no request left the page's own address.
+- **Not done:** the release workflow does not rebuild the site; it is republished by hand.
+
 ## v1.1.3: landmarks on world maps, and richer cities (step 4 of 4)
 
 docs/WORLD_MAPS_PLAN.md step 4, and "Decided while building step 4" there for what was chosen without asking. With this the four steps the owner chose are done.

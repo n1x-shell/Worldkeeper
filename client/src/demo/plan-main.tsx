@@ -358,6 +358,10 @@ function Demo() {
               Get the app
             </a>
             {' · '}
+            <a className="underline" href="../world-maps/">
+              Draw a world map
+            </a>
+            {' · '}
             <a className="underline" href="../">
               The Player Handbook of its world, Oros
             </a>

@@ -84,6 +84,8 @@ Or have the app draw the world. **Atlas → Draw a world map** makes a sheet in 
 
 ![A world map with landmarks put on it and named after places in Oros: a great tree, a tower, an arena, ruins, a cathedral, a floating isle, sea stacks, a sunken city and a rift in the sea, a lighthouse, a forge, a great gate, a castle, a burning mountain, standing stones, a dead wood, a great skeleton and a vault door](docs/images/world-map-landmarks.jpg)
 
+**[Try the world map maker in your browser](https://n1x-shell.github.io/Worldkeeper/world-maps/)**: the maker and its tools for changing a map by hand, with nothing to install. Nothing there is kept, and its parts are not records; those are in the app.
+
 ### Plans of places
 
 Open a town, a building, a dungeon or a ship and the app lays it out from what its record says, and draws it in ink with a grid: the rooms its text names, numbered in the same order; a settlement's streets, walls and water from its population and its land. Draw another until you like it, keep it, and take it away as a picture with so many pixels to a square, for a virtual tabletop or a mapping tool.
