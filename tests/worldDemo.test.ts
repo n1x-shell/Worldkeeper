@@ -11,13 +11,16 @@ describe('the world map maker, to try', () => {
     expect(source).not.toMatch(/\/api\//);
     expect(source).not.toMatch(/from '\.\.\/lib\/(api|store|saveFile)'/);
     expect(source).not.toMatch(/EntityPicker|useAppState|localStorage/);
-    // Only what makes and draws a map, the tools for changing one by hand, the few plain controls, and the styles.
-    const imports = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => m.startsWith('.') || m.startsWith('@shared'));
-    expect(imports.sort()).toEqual(['../components/WorldHand', '../components/ui/inputs', '../components/ui/surfaces', '../lib/planPicture', '@shared/version', '@shared/world/index'].sort());
-    expect(source).toContain("import('../lib/worldFonts')");
-    // The tools it borrows from the app ask nothing of a server either.
+    // The page is the app's own maker and nothing else.
+    const local = (text: string) => [...text.matchAll(/from '([^']+)'/g)].map((m) => m[1]).filter((m) => m.startsWith('.') || m.startsWith('@shared'));
+    expect(local(source).sort()).toEqual(['../components/WorldMapStudio', '@shared/version', '@shared/world/index'].sort());
+    // And the maker, with the tools it lays over the sheet, asks nothing of a server either.
+    const studio = fs.readFileSync(path.join(root, 'client/src/components/WorldMapStudio.tsx'), 'utf8');
+    expect(studio).not.toMatch(/\/api\/|EntityPicker|useAppState|localStorage/);
+    expect(local(studio).sort()).toEqual(['../lib/planPicture', './WorldHand', './ui/inputs', './ui/surfaces', '@shared/world/index'].sort());
+    expect(studio).toContain("import('../lib/worldFonts')");
     const tools = fs.readFileSync(path.join(root, 'client/src/components/WorldHand.tsx'), 'utf8');
-    expect([...tools.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort()).toEqual(['@shared/world/index', 'lucide-react', 'react']);
+    expect(local(tools)).toEqual(['@shared/world/index']);
   });
 
   it('is its own page, which loads nothing from elsewhere', () => {

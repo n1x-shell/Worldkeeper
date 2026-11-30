@@ -1,0 +1,772 @@
+/**
+ * The world map maker itself (1.1.4): the sheet, the tools over it, and what is beside it. It asks nothing of a server,
+ * so the app's page and the page for trying it in a browser are both this, each with what it adds: the app gives it
+ * records to tie parts to and the Atlas to keep a map in; the other gives it nothing.
+ *
+ * How it is worked: pick anything on the sheet with a click and name it, tie it to a record, change it or take it away
+ * in the bar above the sheet; drag it, or use the arrow keys, to move it. Paint, Add and Remove are the other tools.
+ * Everything on the map is also listed beside it, one line each, for naming many things quickly.
+ */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Brush as BrushIcon, Download, Eraser, Link2, MapPinPlus, MousePointer2, Redo2, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
+import {
+  AMOUNTS,
+  BRUSHES,
+  BRUSH_SIZES,
+  LANDMARKS,
+  LANDMARK_LABELS,
+  LANDMARK_SIZES,
+  LAYOUTS,
+  LAYOUT_LABELS,
+  MOST_HAND_TOWNS,
+  MOST_LANDMARKS,
+  MOST_REALMS,
+  MOST_TOWNS,
+  NAME_LENGTH,
+  NO_LINKS,
+  NO_NAMES,
+  OROS_WORLD,
+  addLabel,
+  addLandmark,
+  addTown,
+  changeLandmark,
+  cleared,
+  drawWorld,
+  fromChoices,
+  makeWorld,
+  moveLabel,
+  moveTown,
+  onLand,
+  paint,
+  removeLabel,
+  removeLandmark,
+  removeTown,
+  sizeLandmarks,
+  type Amount,
+  type Brush,
+  type KeptWorld,
+  type LandmarkKind,
+  type LandmarkSize,
+  type Layout,
+  type WorldDrawOptions,
+  type WorldLinks,
+  type WorldSettings,
+} from '@shared/world/index';
+import { WorldHandOverlay, samePick, type BrushSize, type HandTool, type Picked } from './WorldHand';
+import { Check, Field, Segmented, Tabs } from './ui/inputs';
+import { Card } from './ui/surfaces';
+import { toPng } from '../lib/planPicture';
+
+const WIDTHS = [2000, 3000, 4000] as const;
+const AMOUNT_WORDS: Record<'sea' | 'mountains' | 'woods', Record<Amount, string>> = {
+  sea: { few: 'Little', some: 'Some', many: 'Much' },
+  mountains: { few: 'Few', some: 'Some', many: 'Many' },
+  woods: { few: 'Few', some: 'Some', many: 'Many' },
+};
+const BRUSH_WORDS: Record<Brush, string> = { land: 'Land', sea: 'Sea', high: 'Mountains', low: 'Lowland', wood: 'Woods', clear: 'Open ground', realm: 'A region’s ground' };
+const BRUSH_SAYS: Record<Brush, string> = {
+  land: 'Draw over the sea to raise land from it.',
+  sea: 'Draw over land to sink it under the sea.',
+  high: 'Draw over land to raise mountains and hills.',
+  low: 'Draw over heights to level them.',
+  wood: 'Draw over land to grow woods on it.',
+  clear: 'Draw over woods to clear them.',
+  realm: 'Draw over land to give it to the region chosen.',
+};
+const SIZE_WORDS: Record<BrushSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
+const ADDING = ['town', 'capital', 'landmark', 'land', 'sea'] as const;
+type Adding = (typeof ADDING)[number];
+const ADD_WORDS: Record<Adding, string> = { town: 'A town', capital: 'A chief city and its region', landmark: 'A landmark', land: 'A land’s name', sea: 'The sea’s name' };
+type List = 'towns' | 'regions' | 'landmarks' | 'lands';
+type Run = (what: string, fn: () => Promise<void> | void) => Promise<void>;
+
+/** A name typed without the map being made again at every letter: it is given when the typing stops, or on leaving. */
+function NameInput(props: { value: string; onCommit: (text: string) => void; placeholder?: string; label: string; className?: string; onFocus?: () => void; testid?: string }) {
+  const [draft, setDraft] = useState(props.value);
+  const waiting = useRef<number | undefined>(undefined);
+  const given = useRef(props.value);
+  useEffect(() => {
+    if (props.value !== given.current) {
+      given.current = props.value;
+      setDraft(props.value);
+    }
+  }, [props.value]);
+  const give = (text: string) => {
+    window.clearTimeout(waiting.current);
+    if (text === given.current) return;
+    given.current = text;
+    props.onCommit(text);
+  };
+  useEffect(() => () => window.clearTimeout(waiting.current), []);
+  return (
+    <input
+      className={`input ${props.className ?? ''}`}
+      aria-label={props.label}
+      value={draft}
+      maxLength={NAME_LENGTH}
+      placeholder={props.placeholder}
+      data-testid={props.testid}
+      onFocus={props.onFocus}
+      onChange={(e) => {
+        const text = e.target.value;
+        setDraft(text);
+        window.clearTimeout(waiting.current);
+        waiting.current = window.setTimeout(() => give(text), 450);
+      }}
+      onBlur={() => give(draft)}
+      onKeyDown={(e) => e.key === 'Enter' && give(draft)}
+    />
+  );
+}
+
+export function WorldMapStudio(props: {
+  kept: KeptWorld;
+  onKept: (next: KeptWorld) => void;
+  /** How a file the page has made is handed to the reader. */
+  save: (blob: Blob, name: string) => Promise<void> | void;
+  /** In the app: something to choose a record with, and what a record is called. */
+  renderRecordPicker?: (value: string | null, onChange: (id: string | null) => void) => ReactNode;
+  recordName?: (id: string) => string | undefined;
+  /** In the app: what else there is to start a new world from (the records of a world). */
+  newWorldExtra?: ReactNode;
+  /** In the app: what else can be done with the drawing (keeping it in the Atlas). */
+  renderTakeAway?: (c: { drawing: { svg: string; width: number; height: number }; file: string; busy: string; run: Run }) => ReactNode;
+  /** Something the page has to say, shown when the maker has nothing of its own to say. */
+  note?: string;
+  /** Told when a change is made by hand, so the page can drop what it said of the map before. */
+  onChanged?: () => void;
+}) {
+  const { kept } = props;
+  const { settings, title, borders, roads, links } = kept;
+  const names = settings.names ?? NO_NAMES;
+  const byHand = !!settings.changes;
+  const marks = settings.changes?.landmarks ?? [];
+  const [px, setPx] = useState<number>(2000);
+  const [fonts, setFonts] = useState<WorldDrawOptions['fonts']>();
+  const [busy, setBusy] = useState('');
+  const [said, setSaid] = useState('');
+  const [tool, setTool] = useState<HandTool>('select');
+  const [brush, setBrush] = useState<Brush>('land');
+  const [size, setSize] = useState<BrushSize>('medium');
+  const [brushRealm, setBrushRealm] = useState(0);
+  const [adding, setAdding] = useState<Adding>('town');
+  const [mark, setMark] = useState<LandmarkKind>('tree');
+  const [markSize, setMarkSize] = useState<LandmarkSize>('medium');
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [list, setList] = useState<List>('towns');
+  const [past, setPast] = useState<KeptWorld[]>([]);
+  const [future, setFuture] = useState<KeptWorld[]>([]);
+
+  /** A change that Undo takes back. */
+  const hand = (next: KeptWorld | null) => {
+    if (!next) return;
+    setPast((p) => [...p.slice(-29), kept]);
+    setFuture([]);
+    props.onKept(next);
+    setSaid('');
+    props.onChanged?.();
+  };
+  const withSettings = (next: WorldSettings | null): KeptWorld | null => (next ? { ...kept, settings: next } : null);
+  const undo = () => {
+    setPast(past.slice(0, -1));
+    setFuture([kept, ...future]);
+    props.onKept(past[past.length - 1]);
+    setPicked(null);
+  };
+  const redo = () => {
+    setPast([...past, kept]);
+    setFuture(future.slice(1));
+    props.onKept(future[0]);
+    setPicked(null);
+  };
+
+  useEffect(() => {
+    let live = true;
+    void import('../lib/worldFonts').then((m) => live && setFonts(m.WORLD_FONTS)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const map = useMemo(() => makeWorld(settings), [settings]);
+  const drawing = useMemo(() => drawWorld(map, { title, borders, roads, px, fonts }), [map, title, borders, roads, px, fonts]);
+  // Shown from a file of its own in the browser's keeping: a sheet is a couple of megabytes, too long for an address.
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    const url = URL.createObjectURL(new Blob([drawing.svg], { type: 'image/svg+xml' }));
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [drawing]);
+
+  // ---- Everything on the map, each with what it is called -----------------------------------------------------------------
+  const tidy = (text: string) => text.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
+  const written = (kind: 'land' | 'realm' | 'sea', slot: number) => tidy(map.labels.find((l) => l.kind === kind && l.slot === slot)?.lines.join(' ') ?? '');
+  const chiefs = map.towns.map((t, i) => ({ t, i })).filter((c) => c.t.capital);
+  const regionNames = chiefs.map((_, k) => names.realms[k]?.trim() || written('realm', k) || `Region ${k + 1}`);
+  /** What a picked thing is: the kind of thing, its name as typed, its name as shown, and the record it is. */
+  const about = (p: Picked): { kind: string; value: string; shown: string; link: string | null } | null => {
+    if (p.what === 'town') {
+      const t = map.towns[p.i];
+      return t ? { kind: t.capital ? 'Chief city' : 'Town', value: names.towns[p.i] ?? '', shown: t.name, link: links.towns[p.i] ?? null } : null;
+    }
+    if (p.what === 'landmark') {
+      const l = marks[p.i];
+      return l ? { kind: LANDMARK_LABELS[l.kind], value: l.name, shown: 'Its name, if it is to have one', link: links.landmarks?.[p.i] ?? null } : null;
+    }
+    const lettered = map.labels.some((l) => l.kind === p.kind && l.slot === p.slot);
+    // A region is its chief city's whether or not its name is lettered on the sheet.
+    if (!lettered && !(p.kind === 'realm' && p.slot < chiefs.length)) return null;
+    if (p.kind === 'sea') return { kind: 'The sea', value: names.sea, shown: written('sea', 0), link: links.sea };
+    const part = p.kind === 'realm' ? 'realms' : 'lands';
+    return {
+      kind: p.kind === 'realm' ? 'Region' : 'Land',
+      value: names[part][p.slot] ?? '',
+      shown: written(p.kind, p.slot) || (p.kind === 'realm' ? 'Not lettered on the sheet' : ''),
+      link: links[part][p.slot] ?? null,
+    };
+  };
+  const listed = <T,>(of: T[], i: number, value: T, empty: T): T[] => {
+    const next = [...of];
+    while (next.length <= i) next.push(empty);
+    next[i] = value;
+    return next;
+  };
+  /** A name changed as it is typed: not one of the changes Undo counts. */
+  const setName = (p: Picked, text: string) => {
+    const t = text.slice(0, NAME_LENGTH);
+    if (p.what === 'landmark') return props.onKept({ ...kept, settings: changeLandmark(settings, p.i, { name: t }) });
+    const n = settings.names ?? NO_NAMES;
+    const next =
+      p.what === 'town'
+        ? { ...n, towns: listed(n.towns, p.i, t, '') }
+        : p.kind === 'sea'
+          ? { ...n, sea: t }
+          : p.kind === 'realm'
+            ? { ...n, realms: listed(n.realms, p.slot, t, '') }
+            : { ...n, lands: listed(n.lands, p.slot, t, '') };
+    props.onKept({ ...kept, settings: { ...settings, names: next } });
+  };
+  const setLink = (p: Picked, id: string | null) => {
+    const l: WorldLinks =
+      p.what === 'town'
+        ? { ...links, towns: listed(links.towns, p.i, id, null) }
+        : p.what === 'landmark'
+          ? { ...links, landmarks: listed(links.landmarks ?? [], p.i, id, null) }
+          : p.kind === 'sea'
+            ? { ...links, sea: id }
+            : p.kind === 'realm'
+              ? { ...links, realms: listed(links.realms, p.slot, id, null) }
+              : { ...links, lands: listed(links.lands, p.slot, id, null) };
+    // A part that becomes a record takes the record's name.
+    const called = id ? props.recordName?.(id) : undefined;
+    const base = { ...kept, links: l };
+    if (!called) return props.onKept(base);
+    const t = called.slice(0, NAME_LENGTH);
+    if (p.what === 'landmark') return props.onKept({ ...base, settings: changeLandmark(settings, p.i, { name: t }) });
+    const n = settings.names ?? NO_NAMES;
+    const next =
+      p.what === 'town'
+        ? { ...n, towns: listed(n.towns, p.i, t, '') }
+        : p.kind === 'sea'
+          ? { ...n, sea: t }
+          : p.kind === 'realm'
+            ? { ...n, realms: listed(n.realms, p.slot, t, '') }
+            : { ...n, lands: listed(n.lands, p.slot, t, '') };
+    props.onKept({ ...base, settings: { ...settings, names: next } });
+  };
+  const without = <T,>(of: T[] | undefined, i: number) => (of ?? []).filter((_, k) => k !== i);
+  const remove = (p: Picked) => {
+    setPicked(null);
+    if (p.what === 'landmark') return hand({ ...kept, settings: removeLandmark(settings, p.i), links: { ...links, landmarks: without(links.landmarks, p.i) } });
+    if (p.what === 'town') {
+      const town = map.towns[p.i];
+      const k = map.towns.slice(0, p.i).filter((t) => t.capital).length;
+      const next = removeTown(settings, p.i);
+      if (!next) return;
+      return hand({ ...kept, settings: next, links: { ...links, towns: without(links.towns, p.i), realms: town?.capital ? without(links.realms, k) : links.realms } });
+    }
+    if (p.kind === 'realm') return setSaid('A region’s name goes with its chief city: take the city away and its region goes too.');
+    hand({ ...kept, settings: removeLabel(settings, p.kind, p.slot), links: p.kind === 'sea' ? { ...links, sea: null } : { ...links, lands: without(links.lands, p.slot) } });
+  };
+  const move = (p: Picked, x: number, y: number) =>
+    hand(withSettings(p.what === 'town' ? moveTown(settings, p.i, x, y) : p.what === 'landmark' ? changeLandmark(settings, p.i, { x, y }) : moveLabel(settings, p.kind, p.slot, x, y)));
+  const addAt = (x: number, y: number) => {
+    if (adding === 'landmark') {
+      const next = addLandmark(settings, mark, x, y, '', markSize);
+      if (!next) return setSaid(`A sheet takes ${MOST_LANDMARKS} landmarks, and this one has them.`);
+      hand(withSettings(next));
+      return setPicked({ what: 'landmark', i: marks.length });
+    }
+    if (adding === 'land' || adding === 'sea') {
+      const next = addLabel(settings, adding, x, y);
+      if (!next) return setSaid(adding === 'sea' ? 'The sea has its name on the map already. Pick it to change or move it.' : 'A sheet names three lands, and this one has them.');
+      hand(withSettings(next));
+      return setPicked({ what: 'label', kind: adding, slot: next.changes!.labels.filter((l) => l.kind === adding).length - 1 });
+    }
+    if (!onLand(map, x, y)) return setSaid('That is the sea. Put it on land, or paint land there first.');
+    const next = addTown(settings, x, y, '', adding === 'capital');
+    if (!next) return setSaid(adding === 'capital' ? `A sheet takes ${MOST_REALMS} regions, and this one has them.` : `A sheet takes ${MOST_HAND_TOWNS} lesser towns, and this one has them.`);
+    hand(withSettings(next));
+    setPicked({ what: 'town', i: next.changes!.towns.length - 1 });
+  };
+  const pick = (p: Picked | null) => {
+    setPicked(p);
+    if (p) setList(p.what === 'town' ? 'towns' : p.what === 'landmark' ? 'landmarks' : p.kind === 'realm' ? 'regions' : 'lands');
+  };
+  const fromList = (p: Picked) => {
+    setPicked(p);
+    setTool('select');
+  };
+  /** A world made anew from the choices: nothing of this one is kept, not its names nor which records its parts were. */
+  const newWorld = () => {
+    setPicked(null);
+    const { names: _names, ...fresh } = fromChoices(settings);
+    hand({ ...kept, settings: { ...fresh, realms: Math.max(1, Math.min(MOST_REALMS, settings.realms)), towns: Math.max(0, Math.min(MOST_TOWNS, settings.towns)) }, links: NO_LINKS });
+  };
+  const chosen = picked ? about(picked) : null;
+
+  const file = (title.trim() || 'World map').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+  const run: Run = async (what, fn) => {
+    setBusy(what);
+    setSaid('');
+    try {
+      await fn();
+    } catch (e) {
+      setSaid((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+  const set = (more: Partial<WorldSettings>) => props.onKept({ ...kept, settings: { ...settings, ...more } });
+  const count = (label: string, value: number, low: number, high: number, change: (n: number) => void, hint?: string) => (
+    <Field label={label} hint={hint}>
+      <input
+        className="input w-24"
+        type="number"
+        min={low}
+        max={high}
+        value={value}
+        disabled={byHand}
+        onChange={(e) => change(Math.max(low, Math.min(high, Math.round(Number(e.target.value)) || low)))}
+      />
+    </Field>
+  );
+  const amount = (label: string, which: 'sea' | 'mountains' | 'woods') => (
+    <Field label={label}>
+      <select className="input" value={settings[which]} disabled={byHand} onChange={(e) => set({ [which]: e.target.value as Amount })}>
+        {AMOUNTS.map((a) => (
+          <option key={a} value={a}>
+            {AMOUNT_WORDS[which][a]}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+  const choose = <T extends string>(label: string, value: T, options: readonly T[], words: Record<T, string>, change: (v: T) => void, width = 'w-44', testid?: string) => (
+    <label className="inline-flex items-center gap-2 text-sm">
+      <span className="text-dim">{label}</span>
+      <select className={`input ${width}`} value={value} onChange={(e) => change(e.target.value as T)} data-testid={testid}>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {words[o]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const SIZES = Object.keys(LANDMARK_SIZES) as LandmarkSize[];
+
+  /** One line of the list beside the map: a thing's name to type, and a way to take it away. */
+  const row = (of: List, p: Picked, n: number, hint?: string) => {
+    const a = about(p);
+    if (!a) return null;
+    const on = samePick(picked, p);
+    return (
+      <li key={`${p.what}${p.what === 'label' ? p.kind + p.slot : p.i}`} className={`flex items-center gap-1.5 rounded-sm px-1 py-0.5 ${on ? 'bg-raised/60' : ''}`}>
+        <span className="w-5 shrink-0 text-right text-xs text-dim">{n}</span>
+        <NameInput
+          value={a.value}
+          onCommit={(text) => setName(p, text)}
+          placeholder={a.shown}
+          label={`${a.kind} ${n}${hint ? `, ${hint}` : ''}: its name`}
+          className="h-8 min-w-0 flex-1 py-1 text-sm"
+          onFocus={() => fromList(p)}
+          testid={`world-name-${of}-${n - 1}`}
+        />
+        {a.link && <Link2 size={13} className="shrink-0 text-gold" aria-label="It is one of your records" />}
+        {hint && <span className="shrink-0 text-[11px] text-dim">{hint}</span>}
+        {!(p.what === 'label' && p.kind === 'realm') && (
+          <button type="button" className="shrink-0 rounded-sm p-1 text-dim hover:text-ink" aria-label={`Take ${a.value || a.shown || a.kind} away`} onClick={() => remove(p)}>
+            <X size={14} />
+          </button>
+        )}
+      </li>
+    );
+  };
+  const lands = map.labels.filter((l) => l.kind === 'land').sort((a, b) => a.slot - b.slot);
+  const rows: Record<List, ReactNode[]> = {
+    towns: map.towns.map((t, i) => row('towns', { what: 'town', i }, i + 1, t.capital ? 'chief city' : undefined)),
+    regions: chiefs.map((_, k) => row('regions', { what: 'label', kind: 'realm', slot: k }, k + 1)),
+    landmarks: marks.map((l, i) => row('landmarks', { what: 'landmark', i }, i + 1, LANDMARK_LABELS[l.kind].replace(/^An? /, ''))),
+    lands: [
+      ...lands.map((l) => row('lands', { what: 'label', kind: 'land', slot: l.slot }, l.slot + 1)),
+      map.labels.some((l) => l.kind === 'sea') ? row('lands', { what: 'label', kind: 'sea', slot: 0 }, lands.length + 1, 'the sea') : null,
+    ],
+  };
+  const counts: Record<List, number> = { towns: map.towns.length, regions: rows.regions.filter(Boolean).length, landmarks: marks.length, lands: rows.lands.filter(Boolean).length };
+  const tab = (word: string, n: number) => (
+    <span className="-mx-1.5 inline-flex items-baseline gap-1">
+      {word} <span className="text-xs">{n}</span>
+    </span>
+  );
+  const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const EMPTY: Record<List, string> = {
+    towns: 'No cities or towns. Choose Add over the sheet, then “A town” or “A chief city and its region”.',
+    regions: 'No regions. A region comes with its chief city: choose Add, then “A chief city and its region”.',
+    landmarks: 'No landmarks. Choose Add over the sheet, then “A landmark”.',
+    lands: 'Nothing is lettered. Choose Add, then “A land’s name” or “The sea’s name”.',
+  };
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[23rem_minmax(0,1fr)]">
+      <div className="order-2 space-y-4 xl:order-1">
+        <Card title="On the map" aside={some(map.towns.length + marks.length, 'place', 'places')}>
+          <div className="space-y-2" data-testid="world-list">
+            <Tabs
+              tabs={[
+                { id: 'towns', label: tab('Towns', counts.towns) },
+                { id: 'regions', label: tab('Regions', counts.regions) },
+                { id: 'landmarks', label: tab('Landmarks', counts.landmarks) },
+                { id: 'lands', label: tab('Lands', counts.lands) },
+              ]}
+              value={list}
+              onChange={setList}
+            />
+            {counts[list] ? (
+              <ol className="max-h-[26rem] space-y-0.5 overflow-y-auto pr-1" data-testid={`world-list-${list}`}>
+                {rows[list]}
+              </ol>
+            ) : (
+              <p className="py-2 text-xs text-dim">{EMPTY[list]}</p>
+            )}
+            {list === 'landmarks' && marks.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" role="group" aria-label="Make every landmark one size">
+                <span className="text-dim">Make them all</span>
+                {SIZES.map((z) => (
+                  <button key={z} type="button" className="chip border-line" onClick={() => hand(withSettings(sizeLandmarks(settings, z)))} data-testid={`world-landmarks-${z}`}>
+                    {SIZE_WORDS[z]}
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-dim">Type a name to change it. A name left empty is made up. Pick a thing here or on the sheet to tie it to a record, move it or take it away.</p>
+          </div>
+        </Card>
+
+        <Card title="The sheet">
+          <div className="space-y-3">
+            <Field label="Its title" hint="Written in the frame at the top. Leave it empty for none.">
+              <input className="input" value={title} maxLength={40} onChange={(e) => props.onKept({ ...kept, title: e.target.value })} />
+            </Field>
+            <div className="flex flex-col gap-1.5">
+              <Check checked={borders} onChange={(v) => props.onKept({ ...kept, borders: v })}>
+                The lines between regions
+              </Check>
+              <Check checked={roads} onChange={(v) => props.onKept({ ...kept, roads: v })}>
+                Roads and sea ways
+              </Check>
+            </div>
+            <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
+              <Field label="Pixels across">
+                <select className="input w-28" value={px} onChange={(e) => setPx(Number(e.target.value))}>
+                  {WIDTHS.map((w) => (
+                    <option key={w} value={w}>
+                      {w}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <button
+                type="button"
+                className="btn"
+                disabled={!!busy}
+                onClick={() => void run('png', async () => props.save(await toPng(drawing.svg, drawing.width, drawing.height), `${file}.png`))}
+                data-testid="world-png"
+              >
+                <Download size={14} /> {busy === 'png' ? 'Making it…' : 'Picture (PNG)'}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={!!busy}
+                onClick={() => void run('svg', () => props.save(new Blob([drawing.svg], { type: 'image/svg+xml' }), `${file}.svg`))}
+                data-testid="world-svg"
+              >
+                <Download size={14} /> Drawing (SVG)
+              </button>
+            </div>
+            {props.renderTakeAway?.({ drawing, file, busy, run })}
+            <p className="text-xs text-dim" role="status" data-testid="world-said">
+              {said || props.note || `The picture is ${drawing.width} × ${drawing.height} pixels. What you draw here is yours to use as you like.`}
+            </p>
+          </div>
+        </Card>
+
+        <Card title="Another world">
+          <div className="space-y-3">
+            {byHand && (
+              <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3" data-testid="world-by-hand">
+                <p className="text-xs text-dim">This map is worked by hand, so the choices below are held: changing them would make the land anew under what is placed.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn-primary" onClick={newWorld} data-testid="world-new">
+                    <RefreshCw size={14} /> Make a new world from the choices
+                  </button>
+                </div>
+                <p className="text-xs text-dim">That gives up this map for one the app makes, with names of its own. Undo brings this one back.</p>
+              </div>
+            )}
+            <Field label="The shape of it" hint={LAYOUT_LABELS[settings.layout].hint}>
+              <select className="input" value={settings.layout} disabled={byHand} onChange={(e) => set({ layout: e.target.value as Layout })}>
+                {LAYOUTS.map((l) => (
+                  <option key={l} value={l}>
+                    {LAYOUT_LABELS[l].label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid grid-cols-3 gap-2">
+              {amount('Sea', 'sea')}
+              {amount('Mountains', 'mountains')}
+              {amount('Woods', 'woods')}
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {count('Regions', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
+              {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <button type="button" className="btn-primary" disabled={byHand} onClick={() => set({ seed: 1 + Math.floor(Math.random() * 2147483646) })} data-testid="world-another">
+                <RefreshCw size={14} /> Draw another
+              </button>
+              {count('Map number', settings.seed, 1, 2147483647, (seed) => set({ seed }), 'The same number and choices always give the same map.')}
+            </div>
+            {props.newWorldExtra}
+            <div className="border-t border-line pt-3">
+              <button type="button" className="btn" onClick={() => (setPicked(null), hand(OROS_WORLD))} data-testid="world-oros">
+                Start from the map of Oros
+              </button>
+              <p className="mt-1 text-xs text-dim">The world that comes with the app, drawn here by hand: a map to learn the tools on, or to make your own from.</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <div className="order-1 min-w-0 space-y-2 xl:sticky xl:top-4 xl:order-2 xl:self-start">
+        <div className="panel elev-1 p-2">
+          <div className="mb-2 space-y-2" data-testid="world-tools">
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented
+                label="What the pointer does on the sheet"
+                value={tool}
+                onChange={(t) => {
+                  setTool(t);
+                  setSaid('');
+                }}
+                options={[
+                  {
+                    value: 'select',
+                    label: (
+                      <span className="inline-flex items-center gap-1.5" data-testid="world-tool-move">
+                        <MousePointer2 size={14} /> Select
+                      </span>
+                    ),
+                    title: 'Pick a thing to name or change it; drag it to move it',
+                  },
+                  {
+                    value: 'paint',
+                    label: (
+                      <span className="inline-flex items-center gap-1.5" data-testid="world-tool-paint">
+                        <BrushIcon size={14} /> Paint
+                      </span>
+                    ),
+                    title: 'Land and sea, mountains, woods, and whose ground is whose',
+                  },
+                  {
+                    value: 'add',
+                    label: (
+                      <span className="inline-flex items-center gap-1.5" data-testid="world-tool-add">
+                        <MapPinPlus size={14} /> Add
+                      </span>
+                    ),
+                    title: 'A town, a chief city and its region, a landmark, or lettering',
+                  },
+                  {
+                    value: 'remove',
+                    label: (
+                      <span className="inline-flex items-center gap-1.5" data-testid="world-tool-remove">
+                        <Eraser size={14} /> Remove
+                      </span>
+                    ),
+                    title: 'Click a thing to take it away',
+                  },
+                ]}
+              />
+              <span className="grow" />
+              <button type="button" className="btn" disabled={!past.length} onClick={undo} data-testid="world-undo">
+                <Undo2 size={14} /> Undo
+              </button>
+              <button type="button" className="btn" disabled={!future.length} onClick={redo} data-testid="world-redo">
+                <Redo2 size={14} /> Redo
+              </button>
+              <button
+                type="button"
+                className="btn"
+                title="Take everything off the map but its land and water"
+                onClick={() => {
+                  setPicked(null);
+                  hand({ ...kept, settings: cleared(settings), links: NO_LINKS });
+                  setSaid('Cleared to the land and the water. Undo brings it all back.');
+                }}
+                data-testid="world-clear"
+              >
+                <Trash2 size={14} /> Clear
+              </button>
+            </div>
+
+            <div className="flex min-h-[4.75rem] flex-wrap content-center items-center gap-x-3 gap-y-2 rounded-sm border border-line bg-raised/30 px-2 py-1.5" data-testid="world-tool-bar">
+              {tool === 'select' &&
+                (picked && chosen ? (
+                  <>
+                    <span className="label !mb-0">{chosen.kind}</span>
+                    <NameInput
+                      key={`${picked.what}${picked.what === 'label' ? picked.kind + picked.slot : picked.i}`}
+                      value={chosen.value}
+                      onCommit={(text) => setName(picked, text)}
+                      placeholder={chosen.shown}
+                      label={`${chosen.kind}: its name`}
+                      className="h-8 w-56 py-1 text-sm"
+                      testid="world-picked-name"
+                    />
+                    {props.renderRecordPicker && <div className="w-64">{props.renderRecordPicker(chosen.link, (id) => setLink(picked, id))}</div>}
+                    {picked.what === 'landmark' && marks[picked.i] && (
+                      <>
+                        {choose('It is', marks[picked.i].kind, LANDMARKS, LANDMARK_LABELS, (kind) => props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { kind }) }))}
+                        {choose(
+                          'Size',
+                          marks[picked.i].size ?? 'medium',
+                          SIZES,
+                          SIZE_WORDS,
+                          (z) => props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { size: z }) }),
+                          'w-28',
+                          'world-picked-size',
+                        )}
+                      </>
+                    )}
+                    <span className="grow" />
+                    {!(picked.what === 'label' && picked.kind === 'realm') && (
+                      <button type="button" className="btn" onClick={() => remove(picked)} data-testid="world-picked-remove">
+                        <X size={14} /> Take it away
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-dim" data-testid="world-tool-says">
+                    Click a city, a landmark or a piece of lettering to name it or change it; drag it to move it. With the keyboard: Tab to one, Enter to pick it, the arrow keys to move it (Shift for
+                    longer steps).
+                  </p>
+                ))}
+              {tool === 'paint' && (
+                <>
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="What the brush paints">
+                    {BRUSHES.map((b) => (
+                      <button
+                        key={b}
+                        type="button"
+                        className={`chip ${brush === b ? 'border-gold text-gold' : 'border-line'}`}
+                        aria-pressed={brush === b}
+                        onClick={() => setBrush(b)}
+                        data-testid={`world-brush-${b}`}
+                      >
+                        {BRUSH_WORDS[b]}
+                      </button>
+                    ))}
+                  </div>
+                  {choose('Brush', size, Object.keys(BRUSH_SIZES) as BrushSize[], SIZE_WORDS, setSize, 'w-28')}
+                  {brush === 'realm' && (
+                    <label className="inline-flex items-center gap-2 text-sm">
+                      <span className="text-dim">Region</span>
+                      <select
+                        className="input w-56"
+                        value={Math.min(brushRealm, Math.max(0, regionNames.length - 1))}
+                        onChange={(e) => setBrushRealm(Number(e.target.value))}
+                        data-testid="world-brush-realm"
+                      >
+                        {regionNames.map((name, k) => (
+                          <option key={k} value={k}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <p className="w-full text-xs text-dim" data-testid="world-tool-says">
+                    {brush === 'realm' && !regionNames.length ? 'There is no region to paint for yet: add a chief city and its region first.' : BRUSH_SAYS[brush]} Painting needs a mouse, a pen or a
+                    finger.
+                  </p>
+                </>
+              )}
+              {tool === 'add' && (
+                <>
+                  {choose('Put down', adding, ADDING, ADD_WORDS, setAdding, 'w-60', 'world-adding')}
+                  {adding === 'landmark' && (
+                    <>
+                      {choose('Which', mark, LANDMARKS, LANDMARK_LABELS, setMark, 'w-48', 'world-landmark-kind')}
+                      {choose('Size', markSize, SIZES, SIZE_WORDS, setMarkSize, 'w-28', 'world-landmark-size')}
+                    </>
+                  )}
+                  <button type="button" className="btn" onClick={() => addAt(1000, 600)} title="For when there is no pointer: it can then be moved with the arrow keys" data-testid="world-add-middle">
+                    Put one in the middle
+                  </button>
+                  <p className="w-full text-xs text-dim" data-testid="world-tool-says">
+                    Click on the sheet where it should stand. It is picked as it is put down, so its name can be typed at once.
+                  </p>
+                </>
+              )}
+              {tool === 'remove' && (
+                <p className="text-xs text-dim" data-testid="world-tool-says">
+                  Click a town, a landmark or a land’s name to take it away. With a chief city goes its region. Undo brings back what was taken.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="relative overflow-hidden">
+            {src && (
+              <img
+                src={src}
+                alt={`A world map${title.trim() ? ` titled ${title.trim()}` : ''}: ${map.towns.length} cities and towns in ${chiefs.length} regions, ${marks.length} landmarks`}
+                className="mx-auto block h-auto w-full"
+                data-testid="world-drawing"
+              />
+            )}
+            <WorldHandOverlay
+              map={map}
+              tool={tool}
+              brush={brush}
+              size={size}
+              realm={Math.min(brushRealm, Math.max(0, regionNames.length - 1))}
+              picked={picked}
+              onPick={pick}
+              onMove={move}
+              onPaint={(strokes) => strokes.length && hand(withSettings(paint(settings, strokes)))}
+              onAdd={addAt}
+              onRemove={remove}
+            />
+          </div>
+        </div>
+        <p className="text-xs text-dim">
+          {some(chiefs.length, 'region', 'regions')}, {some(map.towns.length, 'city or town', 'cities and towns')}, {some(marks.length, 'landmark', 'landmarks')},{' '}
+          {some(map.rivers.length, 'river', 'rivers')}.
+        </p>
+      </div>
+    </div>
+  );
+}

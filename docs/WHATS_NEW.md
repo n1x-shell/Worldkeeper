@@ -4,6 +4,14 @@ What changed in each version, newest first. Every update keeps your worlds as th
 
 ## 1.1.4
 
+- **The world map page opens on Oros.** The world that comes with the app is drawn there by the maker's own means: its two lands and the sea between them, its regions, its 32 cities and towns and its landmarks, each where the Atlas map has it. It is a map like any other, so every part of it can be moved, painted over, renamed or taken away. If you were drawing a map of your own, the page still opens on that.
+- **Pick a thing to work on it.** Click any city, landmark or piece of lettering on the sheet: its name, its record, and (for a landmark) what it is and how large, are in the bar above the sheet, with **Take it away**. Drag it to move it. Nothing is marked on the sheet until the pointer is over it.
+- **Everything on the map, one line each.** Beside the sheet, **Towns**, **Regions**, **Landmarks** and **Lands** list what is on the map: type in a line to rename, or click the cross to take away. This replaces the long folded lists.
+- **Four tools:** **Select**, **Paint** (which then offers its brushes), **Add** and **Remove**.
+- **Add more kinds of thing:** a town, **a chief city with its region**, a landmark, a land's name, or the sea's name. A chief city can now be taken away too, and its region goes with it.
+- **Clear.** One button takes everything off the map but its land and water: no cities, lettering, landmarks, regions, mountains or woods. Build it up again by hand; Undo brings it all back.
+- **Room for more.** A map worked by hand takes 40 lesser towns (it was 14) and far more brush strokes, and stays quick with thousands of them.
+- **Start from the map of Oros** at any time, or **make a new world from the choices**.
 - **Regions, not realms, on a world map.** The parts of a drawn map that each have a chief city were called "realms". Elsewhere in the app a realm is a world, a continent or a plane, and what goes on those parts of a map are your region records, so the page now says **Regions** throughout: the count, the names, the brush ("A region's ground") and the lines between them. Nothing about a map changes, and maps you kept open as they were.
 - **Try the world map maker in a browser** without installing anything, at the project's demonstration site beside the plan generator.
 

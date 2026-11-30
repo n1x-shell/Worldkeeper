@@ -108,7 +108,6 @@ const GM = [
   ['dice and rolls', '/dice'],
   ['the atlas', '/atlas'],
   ['a world map, drawn', '/atlas/world-map'],
-  ['a world map, with a city to move by hand', '/atlas/world-map?tool=move'],
   ['the timeline', '/timeline'],
   ['generators', '/generators'],
   ['tags', '/tags'],

@@ -8,7 +8,7 @@ Build **a world of your own**, with its own worlds, continents and planes, calen
 
 **No account, required cloud service, paid API or AI dependency.** World data lives on your computer in SQLite and an uploads directory, with backups and portable exports.
 
-> **Status:** version 1.1.4, **still the beta**. 1.0.0 was the version the features stopped at; one more has been started since, at the owner's wish: world maps drawn by the app (its four steps were finished in 1.1.3; 1.1.4 is its wording put right). What a beta asks for is use. Your worlds are safe across updates (see [the upgrade promise](docs/DATA.md#the-upgrade-promise)), and every release is tested against libraries made by older versions. What has not been done yet: the installers are unsigned and have been run only by automatic checks, not by people on a Mac or a Windows PC; nobody has yet run a real session at a table with it; nobody who uses a screen reader every day has tried it. Keep your own backups, and read [Development Status](DEVELOPMENT_STATUS.md) for what is and is not verified.
+> **Status:** version 1.1.4, **still the beta**. 1.0.0 was the version the features stopped at; one more has been started since, at the owner's wish: world maps drawn by the app (its four steps were finished in 1.1.3; 1.1.4 makes the page over and opens it on Oros). What a beta asks for is use. Your worlds are safe across updates (see [the upgrade promise](docs/DATA.md#the-upgrade-promise)), and every release is tested against libraries made by older versions. What has not been done yet: the installers are unsigned and have been run only by automatic checks, not by people on a Mac or a Windows PC; nobody has yet run a real session at a table with it; nobody who uses a screen reader every day has tried it. Keep your own backups, and read [Development Status](DEVELOPMENT_STATUS.md) for what is and is not verified.
 
 ## Screenshots
 
@@ -74,17 +74,17 @@ The region border editor lets the GM draw and adjust regional boundaries directl
 
 ![GM drawing and editing region boundaries on the World Atlas](docs/images/region.jpeg)
 
-Or have the app draw the world. **Atlas → Draw a world map** makes a sheet in the manner of an old engraving from a few choices: the shape of the world, how much is sea, mountains and woods, how many regions and towns. Draw another until it suits. Call its lands, regions and cities what you call them, or put a whole world's records on it in one go; then make it a map in the Atlas, where each one has a pin that opens its record. And change it by hand: move a city or its lettering, paint land out of the sea, raise mountains, grow or clear woods, give ground to a region, add a town or take one away. Put landmarks on it, each drawn as itself, named and tied to its record: twenty-two kinds, from a great tree, an arena and a floating isle to a rift, a battlefield, a sunken city and a vault door.
+Or have the app draw the world. **Atlas → Draw a world map** opens on Oros, drawn by the app in the manner of an old engraving, as a map to learn on. Pick anything on the sheet to name it, tie it to one of your records, or take it away; drag it to move it. Paint land out of the sea, raise mountains, grow or clear woods, give ground to a region. Add towns, chief cities with their regions, lettering, and landmarks in twenty-two kinds and three sizes. Clear the map to its land and water and build your own, or have the app make a new world from a few choices. Then make it a map in the Atlas, where each part that is a record has a pin that opens it.
 
-| Two lands and a sea between | An inner sea |
+![The world map page: the tools over the sheet, the map of Oros with Kaelholm picked, and the list of everything on the map beside it](docs/images/world-map-by-hand.jpg)
+
+| Oros, as the app draws it | A world made from a few choices |
 | --- | --- |
-| ![A generated world map on parchment: two lands either side of a dark sea, with hatched mountains, woods, walled cities on name plates and regions lettered across them](docs/images/world-map.jpg) | ![A generated world map of land round an inner sea, with ships on it, forests to the north and a compass in the corner](docs/images/world-map-inner.jpg) |
-
-![A world map being changed by hand: a row of tools above the sheet, a ring on every city and a frame round every piece of lettering to drag, and an island with a town on it painted into the sea](docs/images/world-map-by-hand.jpg)
+| ![The world of Oros drawn by the app: Kaelmar in the west and Aetheris in the east with the Black Tides between, regions lettered, cities and landmarks named](docs/images/world-map-oros.jpg) | ![A generated world map of land round an inner sea, with ships on it, forests to the north and a compass in the corner](docs/images/world-map-inner.jpg) |
 
 ![A world map with landmarks put on it and named after places in Oros: a great tree, a tower, an arena, ruins, a cathedral, a floating isle, sea stacks, a sunken city and a rift in the sea, a lighthouse, a forge, a great gate, a castle, a burning mountain, standing stones, a dead wood, a great skeleton and a vault door](docs/images/world-map-landmarks.jpg)
 
-**[Try the world map maker in your browser](https://n1x-shell.github.io/Worldkeeper/world-maps/)**: the maker and its tools for changing a map by hand, with nothing to install. Nothing there is kept, and its parts are not records; those are in the app.
+**[Try the world map maker in your browser](https://n1x-shell.github.io/Worldkeeper/world-maps/)**: the same maker, with nothing to install. Nothing there is kept, and its parts are not records; those are in the app.
 
 ### Plans of places
 
