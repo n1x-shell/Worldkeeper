@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-01 · v1.1.10_
+_Last updated: 2026-12-01 · v1.1.11_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,22 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.11: zoom, and a part made again
+
+Step 6, the last, of the six in docs/WORLD_MAPS_PLAN.md ("Six steps more").
+
+- **The sheet drawn larger** (`WorldMapStudio`). The sheet is in a frame of its own shape (`world-frame`); `zoom` is how many times the frame's width the sheet is drawn, 1 to 4 (`ZOOMS` for the buttons; the wheel with Ctrl or ⌘ by a fifth at a time, about the pointer). Larger than its frame, the frame scrolls: so the wheel, the bars and the arrow keys (the frame takes the keyboard then, and says what it is) are the browser's own. The picture is the same drawing shown larger, and stays sharp because it is a drawing; the overlay over it measures the pointer by its own box, so every tool works unchanged.
+- **Moving it.** `WorldHandOverlay` has `onPan`, given only when the sheet is larger than its frame: with Select a drag that begins on bare paper moves the sheet (a click there still picks nothing); and a sixth kind of tool, `look`, under which no handle is drawn and a drag anywhere moves it. `look` is not among the five tools: it is the hand beside the size (`world-zoom-hand`), and choosing a tool puts it down. A thing chosen in the list is brought into view (`reveal`); a thing given the keyboard is brought into view by the browser.
+- **A part made again.** `makeWorld(settings, again?)` takes a second word, `WorldAgain`, used only by two operations in `shared/world/edit.ts`:
+  - `otherPlaces(settings, cast, { region?, chiefs?, stay? })`. Inside `makeWorld`, after the regions are found: each lesser town asked for is tried in up to 900 places within the box about its region (as the map places a town: two squares in from the shore, off the mountains, out of a chasm, not on a name or a landmark, 150 units from other towns, and where one of two is a chief city their drawn widths apart; after 600 tries, 105), and must fall in the region it was in. With `chiefs`, the chief cities go first (230 apart, each on the land it was on), the regions are found again, and each region's name is put across the middle of its new ground and shifted off cities and other names as on a made map. A lesser town the sea was painted over is put back on land. The operation writes the places back into the map's changes; nothing else of it changes.
+  - `otherNames(settings, cast, { manner, region?, stay? })`. The parts asked for are left unnamed and the map is made once in the manner asked, with its names drawn from `cast` and not the map's own number; the names it gives are written down. The map's own manner, for what is added later, is not changed. Parts not lettered on the sheet keep the names they have.
+  - To keep a chief city on its land, the finding of lands in `makeWorld` was moved ahead of the towns. Nothing it gives has changed (the 772 tests before it pass as they were).
+- **The page.** A card, **Draw a part again** (`world-again`): which part, the two ticks, the manner, and the two buttons. The parts left alone are those tied to records (`links`).
+- **Tests:** `tests/worldAgain.test.ts` (6): places on the whole map and in one region, towns told to stay, the chief cities and their regions, a map changed by hand and Oros, names for a region, names for the whole map but for what is tied to records. The browser test draws the sheet twice as large, nearer with the wheel, carries it with the hand, moves a town on it from the keyboard and finds that kept; then has other places found for a made world's towns (all of them, no chief city, each still its record) and other names (none of the records'). Old libraries: `made-by-1.1.10` added.
+- **Tried by hand in a browser, not in a test:** the arrow keys on the frame; a thing in the list and a thing given the keyboard brought into view; an imitated finger with the hand on, and on bare paper with Select; and the accessibility rules (axe-core, WCAG 2.1 and 2.2 A and AA) on the page with the sheet at twice its size and the hand on, which found nothing. The accessibility test itself looks at the page with the sheet whole.
+- **What it costs.** A brush stroke took 0.9 to 1.2 s to show with the whole sheet in view and 1.1 to 1.5 s at four times, five strokes each, in headless Chromium.
+- **Not verified:** a real finger or pen; pinching (the sheet takes a finger's touches for its tools, so the browser does not pinch it); WebKit; a GM using it.
 
 ## v1.1.10: shores, sea and the Rift given relief
 

@@ -2,6 +2,18 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.11
+
+- **The sheet drawn larger.** Beside Undo and Clear are three buttons: smaller, the size (click it for the whole sheet), and larger, up to four times. Drawn larger, the sheet stays sharp, and every tool works on it as before. Move over it with the wheel, with its bars, or with the arrow keys when the frame has the keyboard; **Ctrl and the wheel** draw it nearer or farther about the pointer.
+- **A hand to move the sheet.** The fourth button is a hand: while it is on, a drag anywhere moves the sheet and nothing on it is picked or changed. Without it, Select moves the sheet when you drag bare paper. Choosing a tool puts the hand down.
+- **Found for you.** With the sheet drawn larger, a thing chosen in the list beside it, or reached with Tab, is brought into view.
+- **Draw a part again.** A new card under The sheet. Choose the whole map or one region, then:
+  - **Other places for the towns**: each lesser town is found another place by chance, in its own region, on the land as it is now. Its name, its engraving and its record go with it. On the whole map you can have **the chief cities too**, each on its own land, with their regions and the regions' names following them. You can **leave those tied to a record** where they are.
+  - **Other names**, in a manner you choose: the towns and the region, each named to suit where it stands; on the whole map the lands and the sea too. Anything tied to one of your records keeps its record's name.
+  - Nothing else on the map is touched, and Undo takes either back. Until now, once a map was changed by hand the app would try nothing on it again.
+- Painting with the sheet at four times took about a quarter longer to show than with the whole sheet in view (1.1 to 1.5 seconds against 0.9 to 1.2, in a test browser).
+- Not checked by a person: any of it with a finger or a pen (a finger was only imitated); pinching to draw the sheet larger does not work on the sheet itself.
+
 ## 1.1.10
 
 - **Cliffs.** Where mountains come down to the sea the shore is now a cliff: below it, on the side that looks south or west, its face is drawn, lit and hatched down its fall, with a line where it meets the water. A fifteenth brush, **A cliff**, makes any shore one; **Lowland** takes a cliff away.

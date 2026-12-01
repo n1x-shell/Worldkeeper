@@ -232,14 +232,14 @@ Shown the first sheets drawn with engravings, the owner asked for more, a messag
 
 After 1.1.5 the owner asked for an analysis: three improvements to the map of Oros against the painted sheet, and three to the map maker. Six were proposed, and the owner's answer was "Do it all". They are done in the order proposed, each its own release and pull request.
 
-| Step | Version | What                                                                                                    | State     |
-| ---- | ------- | ------------------------------------------------------------------------------------------------------- | --------- |
-| 1    | 1.1.6   | The chief places drawn large, each as itself                                                            | Done      |
-| 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Done      |
-| 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Done      |
-| 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Done      |
-| 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Done      |
-| 6    | 1.1.11  | Zoom, and remaking only a part                                                                          | Not begun |
+| Step | Version | What                                                                                                    | State |
+| ---- | ------- | ------------------------------------------------------------------------------------------------------- | ----- |
+| 1    | 1.1.6   | The chief places drawn large, each as itself                                                            | Done  |
+| 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Done  |
+| 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Done  |
+| 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Done  |
+| 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Done  |
+| 6    | 1.1.11  | Zoom, and remaking only a part                                                                          | Done  |
 
 ### Step 1: the chief places (1.1.6)
 
@@ -349,6 +349,29 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 - **The sea wavers by a filter, not by drawing each line.** It is one mark on the sheet. It was timed in a browser and costs nothing that could be measured.
 
 **Not verified.** The look other than by eye, in pictures of Oros and of one made world; the sea's filter in WebKit, which draws the sheet in the desktop app on a Mac, and in a PNG saved from it; a GM using it.
+
+### Step 6: zoom, and a part made again (1.1.11)
+
+**What was wrong.** The sheet was always shown whole, some thousand pixels across on most screens, and it holds hundreds of things, each to be picked with a pointer. And the first change by hand fixed every town and every name for good: after it, the only way to have the app try again was to give the whole map up for a new one.
+
+**What was done.** The sheet can be drawn up to four times as large and moved about in its frame. One part of a map can be made again and the rest left: other places for the towns of a region or of the whole map (with the chief cities and their regions, if asked), and other names in a manner.
+
+![The world map page with the sheet drawn three times as large, about Kaelholm](images/world-map-zoom.jpg)
+
+**Decided without asking.**
+
+- **Not layers with locks.** The proposal said "layers that can be locked", so that Draw another would remake what was not locked. What was built asks the other way about: say what is to be made again, and everything else is left. It is one choice and a button where locks would be a list of ticks to set right before each try, and it does the two things the proposal named: keep the coast and find the towns other places, and name one region again in another manner.
+- **The land is not made again.** Other shores under towns that stay would drown some and strand others. A new land is Make a new world.
+- **A town stays in its region.** A town is its region's in the records (it is kept under it), so another place for it is another place in that region. With the chief cities moved, the regions are wherever those now are, and each town goes with its own.
+- **A chief city stays on its land.** A region does not cross the sea because it was drawn again.
+- **Names tied to records are never changed; places are, unless told not to.** A record's name is the record's, and the map only shows it. Where a town stands on the sheet is the map's to say, so by default every town is found another place, records or no; a tick leaves those.
+- **A scrolling frame, not a camera.** The sheet is drawn larger inside a frame that scrolls, so the wheel, the bars, the arrow keys and the bringing into view of what has the keyboard are the browser's own and behave as they do everywhere. The cost is that the sheet cannot be dragged past its edge or turned.
+- **A hand as a switch, not a sixth tool.** It is beside the size, and can be had only while the sheet is larger than its frame.
+- **How large it is drawn is not kept.** A map opens whole.
+
+**Not verified.** A finger or a pen (a finger was imitated in a test browser, at a person's speed); pinching, which does not work on the sheet; WebKit; a GM using it.
+
+**The six steps are done.** What was asked for after 1.1.5 is all on the branch, as 1.1.6 to 1.1.11.
 
 ## What it cannot do
 

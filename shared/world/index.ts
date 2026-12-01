@@ -24,6 +24,8 @@ export {
   moveLine,
   moveTown,
   onLand,
+  otherNames,
+  otherPlaces,
   ownLines,
   paint,
   removeLabel,

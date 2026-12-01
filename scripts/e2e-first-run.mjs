@@ -708,6 +708,76 @@ try {
     step(
       `a road drawn with the pen and bent by one of its points, the map’s ${penKept.lines.length - 1} rivers made the GM’s own, a wall drawn, ice and a cliff painted, all kept, the sheet still a picture, and the road a route on the Atlas map`,
     );
+
+    // The sheet drawn larger, and a part made again (1.1.11).
+    const frame = page.getByTestId('world-frame');
+    const framed = () => frame.evaluate((el) => ({ all: el.scrollWidth, seen: el.clientWidth, left: Math.round(el.scrollLeft), top: Math.round(el.scrollTop) }));
+    await page.getByTestId('world-zoom-in').click();
+    await page.getByTestId('world-zoom-in').click();
+    const twice = await framed();
+    if ((await page.getByTestId('world-zoom-fit').innerText()).trim() !== '200%' || Math.abs(twice.all - 2 * twice.seen) > 40)
+      throw new Error(`the sheet drawn twice as large: ${JSON.stringify(twice)}`);
+    // Ctrl and the wheel draw it nearer still; the wheel alone moves over it.
+    const frameBox = await frame.boundingBox();
+    await page.mouse.move(frameBox.x + frameBox.width * 0.6, frameBox.y + frameBox.height * 0.4);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.querySelector('[data-testid="world-zoom-fit"]')?.textContent?.trim() === '240%');
+    const nearer = await framed();
+    await page.mouse.wheel(0, 120);
+    await page.waitForFunction((was) => (document.querySelector('[data-testid="world-frame"]')?.scrollTop ?? 0) > was, nearer.top);
+    // The hand: a drag anywhere moves the sheet, and picks and changes nothing on it.
+    await page.getByTestId('world-zoom-hand').click();
+    const held = await framed();
+    await page.mouse.move(frameBox.x + frameBox.width * 0.5, frameBox.y + frameBox.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(frameBox.x + frameBox.width * 0.5 - 90, frameBox.y + frameBox.height * 0.5 - 40, { steps: 5 });
+    await page.mouse.up();
+    const carried = await framed();
+    if (carried.left <= held.left || carried.top <= held.top || (await page.locator('[data-testid="world-hand"] [aria-pressed="true"]').count()))
+      throw new Error(`the hand: ${JSON.stringify({ held, carried })}`);
+    await page.getByTestId('world-zoom-hand').click();
+    // Drawn larger, a town is picked where it is drawn and moved from the keyboard.
+    const zoomed = page.getByTestId('world-town-0');
+    await zoomed.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    if ((await zoomed.getAttribute('aria-pressed')) !== 'true') throw new Error('a town was not picked with the sheet drawn larger');
+    await page.getByTestId('world-zoom-fit').click();
+    const whole = await framed();
+    if (whole.all !== whole.seen || whole.left !== 0) throw new Error(`the whole sheet again: ${JSON.stringify(whole)}`);
+    await shot(page, '08l-world-map-zoom');
+    await keptAgain();
+    const zoomKept = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    if (zoomKept.settings.changes.towns[0].x !== penKept.towns[0].x + 8) throw new Error(`a town moved with the sheet drawn larger: ${penKept.towns[0].x} to ${zoomKept.settings.changes.towns[0].x}`);
+    // Other places for the towns of the whole map: every lesser town, each tied to its record still; no chief city.
+    await page.getByTestId('world-again-places').click();
+    const placedSaid = await page.getByTestId('world-said').innerText();
+    const placed = Number(placedSaid.match(/^(\d+) towns? ha(?:s|ve) another place/)?.[1] ?? 0);
+    // Other names: every town here is one of the records, and a record's name is not the map's to change.
+    await page.getByTestId('world-again-manner').selectOption('grim');
+    await page.getByTestId('world-again-names').click();
+    const namedSaid = await page.getByTestId('world-said').innerText();
+    if (!/made again|tied to a record/.test(namedSaid)) throw new Error(`other names: ${namedSaid}`);
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid="world-drawing"]');
+      return !!img && img.complete && img.naturalWidth > 0;
+    });
+    await keptAgain();
+    const againKept = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    const [townsThen, townsNow] = [zoomKept.settings.changes.towns, againKept.settings.changes.towns];
+    const movedTowns = townsNow.filter((t, i) => t.x !== townsThen[i].x || t.y !== townsThen[i].y);
+    if (!placed || movedTowns.length !== placed || movedTowns.some((t) => t.capital) || townsNow.length !== townsThen.length)
+      throw new Error(`other places for the towns: said “${placedSaid}”, ${movedTowns.length} moved, ${movedTowns.filter((t) => t.capital).length} of them chief cities`);
+    if (JSON.stringify(againKept.links.towns) !== JSON.stringify(zoomKept.links.towns)) throw new Error('the towns are no longer tied to the records they were');
+    againKept.links.towns.forEach((id, i) => {
+      if (id && againKept.settings.names.towns[i] !== zoomKept.settings.names.towns[i])
+        throw new Error(`a town tied to a record was named again: ${zoomKept.settings.names.towns[i]} to ${againKept.settings.names.towns[i]}`);
+    });
+    step(
+      `the sheet drawn twice as large and nearer by the wheel, carried about by the hand, a town moved on it; then ${placed} towns found other places, each still its record, and names made again but for the records’ (${namedSaid.split('.')[0]})`,
+    );
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

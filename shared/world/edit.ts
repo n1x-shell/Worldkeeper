@@ -36,6 +36,7 @@ import {
   type WorldView,
 } from './model.js';
 import { makeWorld } from './make.js';
+import type { NameManner } from '../placenames/index.js';
 
 /** A city as the changes by hand hold it. */
 type HandTown = WorldChanges['towns'][number];
@@ -434,6 +435,71 @@ export function ownLines(settings: WorldSettings, what: 'rivers' | 'roads'): Wor
         }));
   const lines = [...(s.changes!.lines ?? []), ...found.filter((l) => l.pts.length > 1)].slice(0, MOST_LINES);
   return findsOwn({ ...s, changes: { ...s.changes!, ...(lines.length ? { lines } : {}) } }, what, false);
+}
+/** A part of a map made again (1.1.11): the map with it, and how many things were changed. */
+export interface Remade {
+  settings: WorldSettings;
+  count: number;
+}
+/**
+ * Other places for a map's towns (1.1.11): each lesser town is found another place by chance, within the region it
+ * stands in, on the land as it now is; all of them, or those of one region. With `chiefs`, the chief cities are found
+ * other places first, each on its own land, and the regions and their names go with them. `stay` are towns left where
+ * they are. Nothing else is touched: each town keeps its name, its look and what it is tied to.
+ */
+export function otherPlaces(settings: WorldSettings, cast: number, ask: { region?: number; chiefs?: boolean; stay?: number[] } = {}): Remade {
+  const s = byHand(settings);
+  const map = makeWorld(s, { cast, places: ask });
+  let count = 0;
+  const towns = s.changes!.towns.map((t, i) => {
+    const now = map.towns[i];
+    if (!now || (now.x === Math.round(t.x) && now.y === Math.round(t.y))) return t;
+    count++;
+    return { ...t, x: now.x, y: now.y };
+  });
+  const labels = ask.chiefs
+    ? s.changes!.labels.map((l) => {
+        const now = l.kind === 'realm' ? map.labels.find((m) => m.kind === 'realm' && m.slot === l.slot) : undefined;
+        return now ? { ...l, x: now.x, y: now.y } : l;
+      })
+    : s.changes!.labels;
+  return { settings: { ...s, changes: { ...s.changes!, towns, labels } }, count };
+}
+/**
+ * Other names for a map's parts (1.1.11), in a manner: for the towns of the whole map or of one region, and for the
+ * region itself; and on the whole map for its lands and its sea. Each is made to suit its ground, as the map names
+ * things. `stay` are the parts whose names are left: those a GM has tied to records, which are called what their
+ * records are. A part that is not lettered on the sheet keeps the name it has.
+ */
+export function otherNames(
+  settings: WorldSettings,
+  cast: number,
+  ask: { manner: NameManner; region?: number; stay?: { towns?: number[]; realms?: number[]; lands?: number[]; sea?: boolean } },
+): Remade {
+  const s = byHand(settings);
+  const was = s.names ?? { lands: [], realms: [], towns: [], sea: '' };
+  const now = makeWorld(s);
+  const whole = ask.region === undefined;
+  const lettered = (kind: Label['kind'], slot: number) => now.labels.some((l) => l.kind === kind && l.slot === slot);
+  const asked = {
+    towns: now.towns.map((t, i) => (whole || t.realm === ask.region) && !ask.stay?.towns?.includes(i)),
+    realms: now.towns.filter((t) => t.capital).map((_, k) => (whole || k === ask.region) && !ask.stay?.realms?.includes(k) && lettered('realm', k)),
+    lands: was.lands.map((_, j) => whole && !ask.stay?.lands?.includes(j) && lettered('land', j)),
+    sea: whole && !ask.stay?.sea && lettered('sea', 0),
+  };
+  // The parts asked for are left unnamed, and the map names them: in the manner asked, from another number.
+  const blank = <T>(of: T[], which: boolean[], empty: T) => which.map((gone, i) => (gone ? empty : (of[i] ?? empty)));
+  const unnamed: WorldNames = { towns: blank(was.towns, asked.towns, ''), realms: blank(was.realms, asked.realms, ''), lands: blank(was.lands, asked.lands, ''), sea: asked.sea ? '' : was.sea };
+  const map = makeWorld({ ...s, manner: ask.manner, names: unnamed }, { cast, names: true });
+  const said = (kind: Label['kind'], slot: number) => title(map.labels.find((l) => l.kind === kind && l.slot === slot)?.lines.join(' ') ?? '');
+  const names: WorldNames = {
+    towns: asked.towns.map((gone, i) => (gone ? map.towns[i].name : (was.towns[i] ?? ''))),
+    realms: asked.realms.map((gone, k) => (gone ? said('realm', k) : (was.realms[k] ?? ''))),
+    lands: asked.lands.map((gone, j) => (gone ? said('land', j) : (was.lands[j] ?? ''))),
+    sea: asked.sea ? said('sea', 0) : was.sea,
+  };
+  const count = [...asked.towns, ...asked.realms, ...asked.lands, asked.sea].filter(Boolean).length;
+  return { settings: { ...s, names }, count };
 }
 /** A landmark taken off the map. */
 export function removeLandmark(settings: WorldSettings, i: number): WorldSettings {

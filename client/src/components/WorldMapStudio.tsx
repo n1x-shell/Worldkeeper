@@ -7,8 +7,30 @@
  * in the bar above the sheet; drag it, or use the arrow keys, to move it. Paint, Add and Remove are the other tools.
  * Everything on the map is also listed beside it, one line each, for naming many things quickly.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Brush as BrushIcon, Check as Tick, Download, Eraser, Link2, Map as MapIcon, MapPinPlus, MousePointer2, PenLine, Redo2, RefreshCw, Route, Trash2, Undo2, Wand2, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Brush as BrushIcon,
+  Check as Tick,
+  Download,
+  Eraser,
+  Hand as HandIcon,
+  Link2,
+  Map as MapIcon,
+  MapPinPlus,
+  MousePointer2,
+  PenLine,
+  Redo2,
+  RefreshCw,
+  Route,
+  Shuffle,
+  Trash2,
+  Type,
+  Undo2,
+  Wand2,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import {
   LINES,
   LINE_LABELS,
@@ -54,6 +76,8 @@ import {
   moveLine,
   moveTown,
   onLand,
+  otherNames,
+  otherPlaces,
   ownLines,
   paint,
   removeLabel,
@@ -168,6 +192,9 @@ function NameInput(props: { value: string; onCommit: (text: string) => void; pla
   );
 }
 
+/** How many times its frame's width the sheet can be drawn (1.1.11), by the buttons; and the most, by the wheel. */
+const ZOOMS = [1, 1.5, 2, 3, 4];
+const ZOOM_MOST = ZOOMS[ZOOMS.length - 1];
 /** A map number at random: for another world, and for a bare land. */
 const anySeed = () => 1 + Math.floor(Math.random() * 2147483646);
 /** The lines the pen draws. A border is not one of them: borders follow the regions' ground, and are only carried onto a part drawn closer. */
@@ -236,6 +263,57 @@ export function WorldMapStudio(props: {
   const [list, setList] = useState<List>('towns');
   const [past, setPast] = useState<KeptWorld[]>([]);
   const [future, setFuture] = useState<KeptWorld[]>([]);
+  // The sheet drawn larger than its frame (1.1.11): how many times, and the frame it is moved about in.
+  const [zoom, setZoom] = useState(1);
+  // The hand: while it is on, a drag anywhere moves the sheet and nothing on it is picked or changed.
+  const [looking, setLooking] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  // What is to stay where it is in the frame while the sheet is drawn larger or smaller: a place on the sheet (as parts
+  // of its width and height), and where in the frame that place is.
+  const stays = useRef<{ fx: number; fy: number; px: number; py: number } | null>(null);
+  const zoomTo = (next: number, about?: { clientX: number; clientY: number }) => {
+    const el = frame.current;
+    const k = Math.round(Math.max(1, Math.min(ZOOM_MOST, next)) * 100) / 100;
+    if (!el || k === zoom) return;
+    const box = el.getBoundingClientRect();
+    const [px, py] = about ? [about.clientX - box.left, about.clientY - box.top] : [el.clientWidth / 2, el.clientHeight / 2];
+    stays.current = { fx: (el.scrollLeft + px) / el.scrollWidth, fy: (el.scrollTop + py) / el.scrollHeight, px, py };
+    setZoom(k);
+  };
+  useLayoutEffect(() => {
+    const [el, s] = [frame.current, stays.current];
+    if (!el || !s) return;
+    el.scrollLeft = s.fx * el.scrollWidth - s.px;
+    el.scrollTop = s.fy * el.scrollHeight - s.py;
+    stays.current = null;
+  }, [zoom]);
+  // Ctrl (or ⌘) and the wheel draw it nearer or farther about the pointer. A wheel alone moves over the sheet, as it
+  // moves over anything that is larger than its frame.
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoomTo(zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e);
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  });
+  /** A place on the sheet brought into view, if the sheet is larger than its frame and the place is out of it. */
+  const reveal = (x: number, y: number) => {
+    const el = frame.current;
+    if (!el || zoom === 1) return;
+    const [cx, cy] = [(x / SHEET.w) * el.scrollWidth, (y / SHEET.h) * el.scrollHeight];
+    const edge = 60;
+    if (cx > el.scrollLeft + edge && cx < el.scrollLeft + el.clientWidth - edge && cy > el.scrollTop + edge && cy < el.scrollTop + el.clientHeight - edge) return;
+    el.scrollTo({ left: cx - el.clientWidth / 2, top: cy - el.clientHeight / 2 });
+  };
+  // A part made again (1.1.11): which part (a region, or the whole map), and how.
+  const [againWhere, setAgainWhere] = useState<number | null>(null);
+  const [againChiefs, setAgainChiefs] = useState(false);
+  const [againStay, setAgainStay] = useState(false);
+  const [againManner, setAgainManner] = useState<NameManner | null>(null);
 
   /** A change that Undo takes back. */
   const hand = (next: KeptWorld | null) => {
@@ -413,6 +491,33 @@ export function WorldMapStudio(props: {
   const fromList = (p: Picked) => {
     setPicked(p);
     setTool('select');
+    // With the sheet drawn larger, what is chosen in the list is brought into view.
+    const at = p.what === 'town' ? map.towns[p.i] : p.what === 'landmark' ? map.landmarks[p.i] : p.what === 'label' ? map.labels.find((l) => l.kind === p.kind && l.slot === p.slot) : undefined;
+    if (at) reveal(at.x, at.y);
+  };
+  // ---- A part made again (1.1.11) -------------------------------------------------------------------------------------------
+  const againRegion = againWhere !== null && againWhere < chiefs.length ? againWhere : undefined;
+  const tied = (of: (string | null)[] | undefined) => (of ?? []).map((id, i) => (id ? i : -1)).filter((i) => i >= 0);
+  const tiedTowns = tied(links.towns);
+  const placesAgain = () => {
+    setPicked(null);
+    const made = otherPlaces(settings, anySeed(), { region: againRegion, chiefs: againRegion === undefined && againChiefs, stay: againStay ? tiedTowns : [] });
+    if (!made.count) {
+      if (againStay && tiedTowns.length) return setSaid('No town was moved: those there are tied to records, and were left where they are.');
+      return setSaid(againRegion === undefined ? 'There is no town to find another place for.' : `${regionNames[againRegion]} has no lesser town to find another place for.`);
+    }
+    hand(withSettings(made.settings));
+    setSaid(`${some(made.count, 'town has', 'towns have')} another place. Undo puts ${made.count === 1 ? 'it' : 'them'} back.`);
+  };
+  const namesAgain = () => {
+    const made = otherNames(settings, anySeed(), {
+      manner: againManner ?? settings.manner ?? 'land',
+      region: againRegion,
+      stay: { towns: tiedTowns, realms: tied(links.realms), lands: tied(links.lands), sea: !!links.sea },
+    });
+    if (!made.count) return setSaid('Everything there is tied to a record, and is called what its record is.');
+    hand(withSettings(made.settings));
+    setSaid(`${some(made.count, 'name', 'names')} made again. Undo brings back ${made.count === 1 ? 'the old one' : 'the old ones'}.`);
   };
   /** A world made anew from the choices: nothing of this one is kept, not its names nor which records its parts were. */
   const newWorld = () => {
@@ -667,6 +772,62 @@ export function WorldMapStudio(props: {
           </div>
         </Card>
 
+        <Card title="Draw a part again">
+          <div className="space-y-3" data-testid="world-again">
+            <p className="text-xs text-dim">One part of the map made again by chance, the rest left as it is. Undo takes it back.</p>
+            <Field label="Which part">
+              <select className="input" value={againRegion ?? ''} onChange={(e) => setAgainWhere(e.target.value === '' ? null : Number(e.target.value))} data-testid="world-again-where">
+                <option value="">The whole map</option>
+                {regionNames.map((n, k) => (
+                  <option key={k} value={k}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3">
+              <p className="label !mb-0">Where its towns stand</p>
+              {againRegion === undefined && chiefs.length > 0 && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={againChiefs} onChange={(e) => setAgainChiefs(e.target.checked)} data-testid="world-again-chiefs" />
+                  The chief cities too, and their regions with them
+                </label>
+              )}
+              {tiedTowns.length > 0 && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={againStay} onChange={(e) => setAgainStay(e.target.checked)} data-testid="world-again-stay" />
+                  Leave those tied to a record where they are
+                </label>
+              )}
+              <button type="button" className="btn" onClick={placesAgain} data-testid="world-again-places">
+                <Shuffle size={14} /> Other places for the towns
+              </button>
+              <p className="text-xs text-dim">
+                Each town is found another place in its own region, on the land as it is now. Its name, its engraving and its record go with it. A road you drew to a town stays where you drew it.
+              </p>
+            </div>
+            <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3">
+              <p className="label !mb-0">What its parts are called</p>
+              <Field label="In the manner of">
+                <select className="input" value={againManner ?? settings.manner ?? 'land'} onChange={(e) => setAgainManner(e.target.value as NameManner)} data-testid="world-again-manner">
+                  {NAME_MANNERS.map((m) => (
+                    <option key={m} value={m}>
+                      {MANNER_LABELS[m]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <button type="button" className="btn" onClick={namesAgain} data-testid="world-again-names">
+                <Type size={14} /> Other names
+              </button>
+              <p className="text-xs text-dim">
+                {againRegion === undefined ? 'Every town and region, the lands and the sea' : 'The region and its towns'}, each named to suit where it stands. A part tied to one of your records keeps
+                its record’s name.
+              </p>
+            </div>
+          </div>
+        </Card>
+
         <Card title="Another world">
           <div className="space-y-3">
             {byHand && (
@@ -774,6 +935,7 @@ export function WorldMapStudio(props: {
                 value={tool}
                 onChange={(t) => {
                   setTool(t);
+                  setLooking(false);
                   setPen([]);
                   setSaid('');
                 }}
@@ -845,6 +1007,53 @@ export function WorldMapStudio(props: {
               >
                 <Trash2 size={14} /> Clear
               </button>
+              <span className="inline-flex items-center gap-1" role="group" aria-label="How large the sheet is drawn">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={zoom <= 1}
+                  onClick={() => zoomTo([...ZOOMS].reverse().find((z) => z < zoom - 0.01) ?? 1)}
+                  aria-label="Draw the sheet smaller"
+                  title="Draw the sheet smaller"
+                  data-testid="world-zoom-out"
+                >
+                  <ZoomOut size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="btn min-w-[3.75rem] justify-center tabular-nums"
+                  disabled={zoom <= 1}
+                  onClick={() => zoomTo(1)}
+                  title="Show the whole sheet"
+                  aria-label={`The sheet is drawn at ${Math.round(zoom * 100)} per cent. Show the whole sheet`}
+                  data-testid="world-zoom-fit"
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={zoom >= ZOOM_MOST}
+                  onClick={() => zoomTo(ZOOMS.find((z) => z > zoom + 0.01) ?? ZOOM_MOST)}
+                  aria-label="Draw the sheet larger"
+                  title="Draw the sheet larger, to work on a part of it"
+                  data-testid="world-zoom-in"
+                >
+                  <ZoomIn size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={looking && zoom > 1 ? 'btn-primary' : 'btn'}
+                  disabled={zoom <= 1}
+                  aria-pressed={looking && zoom > 1}
+                  onClick={() => setLooking(!looking)}
+                  aria-label="Move the sheet: while this is on, dragging moves the sheet and changes nothing on it"
+                  title="Move the sheet: while this is on, dragging moves the sheet and changes nothing on it"
+                  data-testid="world-zoom-hand"
+                >
+                  <HandIcon size={14} />
+                </button>
+              </span>
             </div>
 
             <div className="flex min-h-[4.75rem] flex-wrap content-center items-center gap-x-3 gap-y-2 rounded-sm border border-line bg-raised/30 px-2 py-1.5" data-testid="world-tool-bar">
@@ -1179,38 +1388,62 @@ export function WorldMapStudio(props: {
             </div>
           </div>
 
-          <div className="relative overflow-hidden" style={{ aspectRatio: `${SHEET.w} / ${SHEET.h}` }}>
-            {src && (
-              <img
-                src={src}
-                alt={`A world map${title.trim() ? ` titled ${title.trim()}` : ''}: ${map.towns.length} cities and towns in ${chiefs.length} regions, ${marks.length} landmarks`}
-                className="mx-auto block h-auto w-full"
-                data-testid="world-drawing"
+          {/* The frame the sheet is seen in. Drawn larger, the sheet is moved about in it: by its bars, by the wheel, by
+              the arrow keys when the frame has the keyboard, and with Select by dragging the paper. */}
+          <div
+            ref={frame}
+            className={`relative ${zoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}
+            style={{ aspectRatio: `${SHEET.w} / ${SHEET.h}` }}
+            {...(zoom > 1 ? { tabIndex: 0, role: 'group', 'aria-label': 'The sheet, drawn larger than its frame. The arrow keys move over it.' } : {})}
+            data-testid="world-frame"
+          >
+            <div className="relative" style={{ width: `${zoom * 100}%`, aspectRatio: `${SHEET.w} / ${SHEET.h}` }}>
+              {src && (
+                <img
+                  src={src}
+                  alt={`A world map${title.trim() ? ` titled ${title.trim()}` : ''}: ${map.towns.length} cities and towns in ${chiefs.length} regions, ${marks.length} landmarks`}
+                  className="mx-auto block h-auto w-full"
+                  data-testid="world-drawing"
+                />
+              )}
+              <WorldHandOverlay
+                onPan={
+                  zoom > 1
+                    ? (dx, dy) => {
+                        const el = frame.current;
+                        if (el) [el.scrollLeft, el.scrollTop] = [el.scrollLeft - dx, el.scrollTop - dy];
+                      }
+                    : undefined
+                }
+                map={map}
+                tool={looking && zoom > 1 ? 'look' : tool}
+                brush={brush}
+                size={size}
+                realm={Math.min(brushRealm, Math.max(0, regionNames.length - 1))}
+                picked={picked}
+                onPick={pick}
+                onMove={move}
+                onPaint={(strokes) => strokes.length && hand(withSettings(paint(settings, strokes)))}
+                onAdd={addAt}
+                onRemove={remove}
+                lines={lines}
+                pen={pen}
+                onPen={(p) => setPen((was) => (was.length && Math.hypot(was[was.length - 1][0] - p[0], was[was.length - 1][1] - p[1]) < 6 ? was : [...was, [Math.round(p[0]), Math.round(p[1])]]))}
+                onPenDone={penDone}
+                onPoint={(i, n, at) => lines[i] && hand(withSettings(at ? moveLine(settings, i, at[0], at[1], n) : changeLine(settings, i, { pts: lines[i].pts.filter((_, k) => k !== n) })))}
               />
-            )}
-            <WorldHandOverlay
-              map={map}
-              tool={tool}
-              brush={brush}
-              size={size}
-              realm={Math.min(brushRealm, Math.max(0, regionNames.length - 1))}
-              picked={picked}
-              onPick={pick}
-              onMove={move}
-              onPaint={(strokes) => strokes.length && hand(withSettings(paint(settings, strokes)))}
-              onAdd={addAt}
-              onRemove={remove}
-              lines={lines}
-              pen={pen}
-              onPen={(p) => setPen((was) => (was.length && Math.hypot(was[was.length - 1][0] - p[0], was[was.length - 1][1] - p[1]) < 6 ? was : [...was, [Math.round(p[0]), Math.round(p[1])]]))}
-              onPenDone={penDone}
-              onPoint={(i, n, at) => lines[i] && hand(withSettings(at ? moveLine(settings, i, at[0], at[1], n) : changeLine(settings, i, { pts: lines[i].pts.filter((_, k) => k !== n) })))}
-            />
+            </div>
           </div>
         </div>
         <p className="text-xs text-dim">
           {some(chiefs.length, 'region', 'regions')}, {some(map.towns.length, 'city or town', 'cities and towns')}, {some(marks.length, 'landmark', 'landmarks')},{' '}
           {some(map.rivers.length, 'river', 'rivers')}.
+          {zoom > 1 && (
+            <span data-testid="world-zoom-says">
+              {' '}
+              Drawn larger: move over the sheet with the wheel or its bars, with the hand beside the size, or with Select by dragging bare paper. Ctrl and the wheel draw it nearer or farther.
+            </span>
+          )}
         </p>
       </div>
     </div>

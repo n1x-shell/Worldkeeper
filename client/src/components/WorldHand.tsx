@@ -23,7 +23,8 @@ import {
   type WorldMap,
 } from '@shared/world/index';
 
-export type HandTool = 'select' | 'paint' | 'add' | 'remove' | 'draw';
+/** What the pointer does on the sheet. `look` (1.1.11) only moves the sheet about in its frame: nothing is picked or changed. */
+export type HandTool = 'select' | 'paint' | 'add' | 'remove' | 'draw' | 'look';
 export type BrushSize = keyof typeof BRUSH_SIZES;
 /** A thing on the map that can be picked: a city, a landmark, or a piece of lettering. */
 export type Picked = { what: 'town'; i: number } | { what: 'landmark'; i: number } | { what: 'line'; i: number } | { what: 'label'; kind: Label['kind']; slot: number };
@@ -53,6 +54,12 @@ export function WorldHandOverlay(props: {
   onPenDone: () => void;
   /** One point of a line put somewhere else; or, given nowhere, taken out of the line. */
   onPoint: (line: number, point: number, at: Pt | null) => void;
+  /**
+   * The sheet drawn larger than its frame (1.1.11): with Select, a drag over empty paper moves the sheet under the
+   * pointer, and with the hand (`look`) a drag anywhere does. Told how far the pointer has gone, in the screen's own
+   * units. Not given when the whole sheet is in view.
+   */
+  onPan?: (dx: number, dy: number) => void;
 }) {
   const { map, tool, picked } = props;
   const sheet = useRef<SVGSVGElement>(null);
@@ -62,6 +69,8 @@ export function WorldHandOverlay(props: {
   const [over, setOver] = useState<Pt | null>(null);
   // One point of the picked line, while it is dragged.
   const [knot, setKnot] = useState<{ line: number; point: number; at: Pt } | null>(null);
+  // Where the pointer went down on empty paper with Select, and whether it has since been dragged.
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const at = (e: { clientX: number; clientY: number }): Pt => {
     const box = sheet.current!.getBoundingClientRect();
     return [((e.clientX - box.left) / box.width) * SHEET.w, ((e.clientY - box.top) / box.height) * SHEET.h];
@@ -143,17 +152,28 @@ export function WorldHandOverlay(props: {
       ref={sheet}
       viewBox={`0 0 ${SHEET.w} ${SHEET.h}`}
       className="absolute inset-0 h-full w-full touch-none select-none"
-      style={{ cursor: tool === 'paint' || tool === 'add' || tool === 'draw' ? 'crosshair' : undefined }}
+      style={{ cursor: tool === 'paint' || tool === 'add' || tool === 'draw' ? 'crosshair' : (tool === 'select' || tool === 'look') && props.onPan ? 'grab' : undefined }}
       data-testid="world-hand"
       onPointerDown={(e) => {
         if (tool === 'add') props.onAdd(...at(e));
         if (tool === 'draw') props.onPen(at(e));
-        if (tool === 'select') props.onPick(null);
+        if (tool === 'select' || tool === 'look') {
+          // A click on empty paper picks nothing; a drag moves the sheet, if there is more of it than is in view.
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY, moved: false };
+        }
         if (tool !== 'paint') return;
         e.currentTarget.setPointerCapture(e.pointerId);
         setPath([at(e)]);
       }}
       onPointerMove={(e) => {
+        const d = drag.current;
+        if (d && (tool === 'select' || tool === 'look')) {
+          const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
+          if (!props.onPan || (!d.moved && Math.hypot(dx, dy) < 5)) return;
+          drag.current = { x: e.clientX, y: e.clientY, moved: true };
+          return props.onPan(dx, dy);
+        }
         if (tool === 'draw') setOver(at(e));
         if (tool !== 'paint') return;
         const p = at(e);
@@ -162,11 +182,18 @@ export function WorldHandOverlay(props: {
       }}
       onPointerLeave={() => setOver(null)}
       onPointerUp={() => {
+        if (drag.current) {
+          if (!drag.current.moved && tool === 'select') props.onPick(null);
+          drag.current = null;
+        }
         if (!path || tool !== 'paint') return;
         props.onPaint(brushed(path, r, props.brush, props.realm));
         setPath(null);
       }}
-      onPointerCancel={() => setPath(null)}
+      onPointerCancel={() => {
+        drag.current = null;
+        setPath(null);
+      }}
       onDoubleClick={() => tool === 'draw' && props.onPenDone()}
     >
       {tool === 'draw' && (

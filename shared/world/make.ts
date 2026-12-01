@@ -126,9 +126,26 @@ function rounded(pts: Pt[], closed: boolean, times = 2): Pt[] {
   return pts.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
 }
 
-export function makeWorld(settings: WorldSettings): WorldMap {
+/**
+ * A part of a map made again (1.1.11), the rest left as it is. `cast` is the number the part's chances are drawn from.
+ * It is asked only of a map changed by hand, and what it gives is written back into that map's changes.
+ */
+export interface WorldAgain {
+  cast: number;
+  /**
+   * Other places for the lesser towns, each within the region it stands in: all of them, or those of one region.
+   * `chiefs` moves the chief cities too, and the regions go with them. `stay` are the towns left where they are.
+   */
+  places?: { region?: number; chiefs?: boolean; stay?: number[] };
+  /** The names the map makes up are made from this number, not from the map's own. */
+  names?: boolean;
+}
+
+export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap {
   const seed = Math.max(1, Math.round(settings.seed)) | 0;
-  const rnd = chances(seed * 7919 + 1);
+  // The number names are made from: the map's own, unless they are being made again.
+  const naming = again?.names ? Math.max(1, Math.round(again.cast)) | 0 : seed;
+  const rnd = chances(naming * 7919 + 1);
   const pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
   const taken = new Set<string>();
   /** A name not used yet on this map. */
@@ -163,7 +180,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   const PY = (y: number) => (view ? view.y + y / vk : y);
   // Names from the lists (1.1.5), if the map asks for them: each to suit its ground, and none like another. The GM's
   // own names are told to it first, so that nothing made up is like one of them.
-  const namer = settings.manner ? placeNamer(seed) : null;
+  const namer = settings.manner ? placeNamer(naming) : null;
   if (namer) for (const text of [...(own?.towns ?? []), ...(own?.realms ?? []), ...(own?.lands ?? []), own?.sea]) namer.keep(text);
   /** What is asked of a name: the ground it is for, and the world's manner if it has one. */
   const inManner = (ground: NameAsk): NameAsk => (settings.manner && settings.manner !== 'land' ? { ...ground, [settings.manner]: 4 } : ground);
@@ -407,6 +424,42 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     return { w: Math.round(Math.max(210, longest * 30) * k), h: Math.round(lines.length * 46 * k) };
   };
 
+  const onSheet = (i: number, j: number) => wx(i) > 40 && wx(i) < W - 40 && wy(j) > 130 && wy(j) < H - 60;
+  // The lands: the squares of land that touch, each land with how much of it is on the sheet and where its middle is.
+  const part = new Int32Array(nx * ny).fill(-1);
+  const lands: { id: number; n: number; sx: number; sy: number }[] = [];
+  for (let k0 = 0; k0 < nx * ny; k0++) {
+    if (!land[k0] || part[k0] >= 0) continue;
+    const id = lands.length;
+    const sum = { id, n: 0, sx: 0, sy: 0 };
+    let edge = [k0];
+    part[k0] = id;
+    while (edge.length) {
+      const next: number[] = [];
+      for (const k of edge) {
+        const [i, j] = [k % nx, (k / nx) | 0];
+        if (onSheet(i, j)) {
+          sum.n++;
+          sum.sx += wx(i);
+          sum.sy += wy(j);
+        }
+        for (const [di, dj] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const [a, b] = [i + di, j + dj];
+          if (a < 0 || b < 0 || a >= nx || b >= ny || !land[b * nx + a] || part[b * nx + a] >= 0) continue;
+          part[b * nx + a] = id;
+          next.push(b * nx + a);
+        }
+      }
+      edge = next;
+    }
+    lands.push(sum);
+  }
+
   // ---- Cities, and the realm round each chief city ------------------------------------------------------------------------
   const towns: Town[] = [];
   const realms = Math.max(1, Math.min(MOST_REALMS, Math.round(settings.realms)));
@@ -455,25 +508,81 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       if (!(own?.towns[i] ?? '').trim() && made) t.name = made;
     });
   const capitals = towns.filter((t) => t.capital);
-  const realm = new Int8Array(nx * ny).fill(-1);
-  if (capitals.length)
+  /** Whose ground each square of land is: the region of the chief city nearest it, by a way that wanders a little. */
+  const regions = () => {
+    const realm = new Int8Array(nx * ny).fill(-1);
+    if (capitals.length)
+      for (let j = 0; j < ny; j++)
+        for (let i = 0; i < nx; i++) {
+          if (!land[j * nx + i]) continue;
+          const [x, y] = [wx(i) + (layered(i / 26, j / 26, seed + 80, 2) - 0.5) * 260, wy(j) + (layered(i / 26, j / 26, seed + 81, 2) - 0.5) * 260];
+          let [best, near] = [0, Infinity];
+          capitals.forEach((c, k) => {
+            const far = Math.hypot(c.x - x, c.y - y);
+            if (far < near) [best, near] = [k, far];
+          });
+          realm[j * nx + i] = best;
+        }
+    // A realm's brush gives ground to that realm, whoever's chief city is nearer.
+    for (const s of hand?.strokes ?? []) {
+      if (s.what !== 'realm' || s.realm == null || s.realm < 0 || s.realm >= capitals.length) continue;
+      for (let j = Math.max(0, Math.floor((s.y - s.r) / C) + M); j < Math.min(ny, Math.ceil((s.y + s.r) / C) + M); j++)
+        for (let i = Math.max(0, Math.floor((s.x - s.r) / C) + M); i < Math.min(nx, Math.ceil((s.x + s.r) / C) + M); i++)
+          if (land[j * nx + i] && Math.hypot(wx(i) + C / 2 - s.x, wy(j) + C / 2 - s.y) < s.r * 0.8) realm[j * nx + i] = s.realm;
+    }
+    return realm;
+  };
+  let realm = regions();
+  // Places made again (1.1.11): the lesser towns, and if asked the chief cities, each found another place by chance, as
+  // the map finds a place for a town: on land a little in from the shore, off the mountains, apart from the others.
+  const replaced = !!(again?.places && hand);
+  if (again?.places && hand) {
+    const ask = again.places;
+    const r = chances(Math.max(1, Math.round(again.cast)) * 7919 + 13);
+    const stay = new Set(ask.stay ?? []);
+    const was = towns.map((t) => realm[square(t.x, t.y)] ?? -1);
+    const room = (o: Town) => townFigure(o, settings.fine).wide / 2;
+    // Not where a name is written, nor on a landmark: both stay where the GM has them.
+    const taken = (x: number, y: number) =>
+      (hand.labels ?? []).some((l) => l.kind !== 'sea' && Math.abs(l.x - x) < 150 && Math.abs(l.y - y) < 46) || (hand.landmarks ?? []).some((l) => Math.hypot(l.x - x, l.y - y) < 64);
+    const free = (x: number, y: number) => inland(x, y) >= 2 && heightAt(x, y) <= 0.3 && !inChasm(x, y) && !taken(x, y);
+    /** Somewhere else for a town: within a box, where `fits`, and `apart` from every other town. */
+    const elsewhere = (t: Town, box: [number, number, number, number], apart: number, fits: (x: number, y: number) => boolean) => {
+      for (let tries = 0; tries < 900; tries++) {
+        const [x, y] = [box[0] + r() * (box[2] - box[0]), box[1] + r() * (box[3] - box[1])];
+        if (!free(x, y) || !fits(x, y)) continue;
+        // After many tries a town is let stand a little nearer its neighbours than the map would put it.
+        const least = tries < 600 ? apart : apart * 0.7;
+        if (towns.some((o) => o !== t && Math.hypot(o.x - x, o.y - y) < Math.max(least, o.capital || t.capital ? room(o) + room(t) + 40 : 0))) continue;
+        [t.x, t.y] = [Math.round(x), Math.round(y)];
+        return true;
+      }
+      return false;
+    };
+    const sheet: [number, number, number, number] = [70, 150, W - 70, H - 90];
+    if (ask.chiefs) {
+      // A chief city stays on the land it is on: a region does not cross the sea because it was drawn again.
+      const landOf = (x: number, y: number) => part[square(x, y)] ?? -1;
+      towns.forEach((t, i) => {
+        if (!t.capital || stay.has(i)) return;
+        const on = landOf(t.x, t.y);
+        elsewhere(t, sheet, 230, (x, y) => on < 0 || landOf(x, y) === on);
+      });
+      realm = regions();
+    }
+    // The ground of each region, as a box about it, so that a small region is not looked for all over the sheet.
+    const boxes = capitals.map((): [number, number, number, number] => [W, H, 0, 0]);
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
-        if (!land[j * nx + i]) continue;
-        const [x, y] = [wx(i) + (layered(i / 26, j / 26, seed + 80, 2) - 0.5) * 260, wy(j) + (layered(i / 26, j / 26, seed + 81, 2) - 0.5) * 260];
-        let [best, near] = [0, Infinity];
-        capitals.forEach((c, k) => {
-          const far = Math.hypot(c.x - x, c.y - y);
-          if (far < near) [best, near] = [k, far];
-        });
-        realm[j * nx + i] = best;
+        const b = boxes[realm[j * nx + i]];
+        if (b) [b[0], b[1], b[2], b[3]] = [Math.min(b[0], wx(i)), Math.min(b[1], wy(j)), Math.max(b[2], wx(i) + C), Math.max(b[3], wy(j) + C)];
       }
-  // A realm's brush gives ground to that realm, whoever's chief city is nearer.
-  for (const s of hand?.strokes ?? []) {
-    if (s.what !== 'realm' || s.realm == null || s.realm < 0 || s.realm >= capitals.length) continue;
-    for (let j = Math.max(0, Math.floor((s.y - s.r) / C) + M); j < Math.min(ny, Math.ceil((s.y + s.r) / C) + M); j++)
-      for (let i = Math.max(0, Math.floor((s.x - s.r) / C) + M); i < Math.min(nx, Math.ceil((s.x + s.r) / C) + M); i++)
-        if (land[j * nx + i] && Math.hypot(wx(i) + C / 2 - s.x, wy(j) + C / 2 - s.y) < s.r * 0.8) realm[j * nx + i] = s.realm;
+    towns.forEach((t, i) => {
+      if (t.capital || stay.has(i) || (ask.region !== undefined && was[i] !== ask.region)) return;
+      const b = boxes[was[i]];
+      const box: [number, number, number, number] = b && b[2] > b[0] ? [Math.max(sheet[0], b[0]), Math.max(sheet[1], b[1]), Math.min(sheet[2], b[2]), Math.min(sheet[3], b[3])] : sheet;
+      elsewhere(t, box, 150, (x, y) => was[i] < 0 || realm[square(x, y)] === was[i]);
+    });
   }
   for (const t of towns) t.realm = realm[square(t.x, t.y)] ?? -1;
   const between: Seg[] = [];
@@ -539,10 +648,9 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   // The lists have few seas: one map in three has one of them, and the others a sea named as before.
   const seaMade = (y: number) => {
     const old = pick(SEAS).replace('%s', pick(WORDS));
-    return (namer && seed % 3 === 0 && namer.sea(PY(y) < H * 0.3 ? { north: 1 } : {}, 300)) || old;
+    return (namer && naming % 3 === 0 && namer.sea(PY(y) < H * 0.3 ? { north: 1 } : {}, 300)) || old;
   };
   const labels: Label[] = [];
-  const onSheet = (i: number, j: number) => wx(i) > 40 && wx(i) < W - 40 && wy(j) > 130 && wy(j) < H - 60;
   if (!hand)
     capitals.forEach((_, k) => {
       let [sx, sy, n] = [0, 0, 0];
@@ -557,40 +665,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       const lines = lettered(called(own?.realms[k], realmMade(k)));
       labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', slot: k, ...sized('realm', lines) });
     });
-  // Each land of any size is named across its middle. Lands are the squares that touch.
-  const part = new Int32Array(nx * ny).fill(-1);
-  const lands: { id: number; n: number; sx: number; sy: number }[] = [];
-  for (let k0 = 0; k0 < nx * ny; k0++) {
-    if (!land[k0] || part[k0] >= 0) continue;
-    const id = lands.length;
-    const sum = { id, n: 0, sx: 0, sy: 0 };
-    let edge = [k0];
-    part[k0] = id;
-    while (edge.length) {
-      const next: number[] = [];
-      for (const k of edge) {
-        const [i, j] = [k % nx, (k / nx) | 0];
-        if (onSheet(i, j)) {
-          sum.n++;
-          sum.sx += wx(i);
-          sum.sy += wy(j);
-        }
-        for (const [di, dj] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]) {
-          const [a, b] = [i + di, j + dj];
-          if (a < 0 || b < 0 || a >= nx || b >= ny || !land[b * nx + a] || part[b * nx + a] >= 0) continue;
-          part[b * nx + a] = id;
-          next.push(b * nx + a);
-        }
-      }
-      edge = next;
-    }
-    lands.push(sum);
-  }
+  // Each land of any size is named across its middle.
   (hand ? [] : lands)
     .filter((x) => x.n > 2600)
     .sort((a, b) => b.n - a.n)
@@ -612,9 +687,22 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     }
   }
   // Changed by hand, each piece of lettering is where it was put, and says what its part is called.
+  const regionsMoved = !!(replaced && again?.places?.chiefs);
   for (const l of hand?.labels ?? []) {
-    const [x, y] = [Math.round(l.x), Math.round(l.y)];
+    let [x, y] = [Math.round(l.x), Math.round(l.y)];
     if (l.kind === 'realm') {
+      // A region whose chief city has been found another place (1.1.11) is named across the middle of its new ground.
+      if (regionsMoved) {
+        let [sx, sy, n] = [0, 0, 0];
+        for (let j = 0; j < ny; j++)
+          for (let i = 0; i < nx; i++)
+            if (realm[j * nx + i] === l.slot && onSheet(i, j)) {
+              sx += wx(i);
+              sy += wy(j);
+              n++;
+            }
+        if (n) [x, y] = [Math.round(sx / n), Math.round(sy / n)];
+      }
       const lines = lettered(called(own?.realms[l.slot], realmMade(l.slot)));
       labels.push({ x, y, lines, kind: 'realm', slot: l.slot, ...sized('realm', lines) });
     } else if (l.kind === 'land') {
@@ -628,8 +716,9 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       labels.push({ x, y, lines, kind: 'sea', slot: 0, ...sized('sea', lines) });
     }
   }
-  // Each piece is moved until it sits on no other, nor on a city: the nearest free place, or the least bad.
-  if (!hand) {
+  // Each piece is moved until it sits on no other, nor on a city: the nearest free place, or the least bad. On a map
+  // changed by hand each is where it was put, but for the names of regions that have just been moved.
+  if (!hand || regionsMoved) {
     const over = (a: Label, b: { x: number; y: number; w: number; h: number }) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y));
     const cities = towns.map((t) => {
       const k = townScale(t, settings.fine);
@@ -637,6 +726,10 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     });
     const placed: Label[] = [];
     for (const l of [...labels].sort((a, b) => b.w * b.h - a.w * a.h)) {
+      if (hand && l.kind !== 'realm') {
+        placed.push(l);
+        continue;
+      }
       const [x0, y0] = [l.x, l.y];
       let best = { x: x0, y: y0, cost: Infinity };
       for (const dy of [0, 45, -45, 90, -90, 140, -140, 200, -200, 260, -260])
