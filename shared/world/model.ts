@@ -75,6 +75,7 @@ export const CLOSER = { least: 1.5, most: 8 } as const;
 /** The lines that can be laid on a map as they are to be drawn (1.1.7). */
 export const LINES = ['river', 'road', 'track', 'seaway', 'border', 'wall'] as const;
 export type LineKind = (typeof LINES)[number];
+export const LINE_LABELS: Record<LineKind, string> = { river: 'A river', road: 'A road', track: 'A track', seaway: 'A sea way', border: 'A border', wall: 'A wall' };
 /** A line through its points: a river, a road, a track, a way over the sea, a border between regions, or a wall. */
 export interface WorldLine {
   kind: LineKind;
@@ -316,6 +317,8 @@ export interface WorldLinks {
 export interface KeptWorld {
   /** The Atlas map this one is a part of, drawn closer (1.1.7): it is filed under that map. */
   under?: number;
+  /** The record of what it is a sheet of (1.1.8), a region's or a city's: that record's pin on the larger map opens it. */
+  of?: string;
   settings: WorldSettings;
   title: string;
   borders: boolean;

@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { DB } from '../db/connection.js';
 import { notFound } from '../lib/errors.js';
-import { maps, markers } from './maps.js';
+import { maps, markers, shapes } from './maps.js';
 import { NAME_MANNERS } from '../../../shared/placenames/index.js';
 import {
   AMOUNTS,
@@ -157,6 +157,7 @@ const viewSchema = z.object({
 });
 const keptSchema = z.object({
   under: z.number().int().positive().optional(),
+  of: z.string().max(60).optional(),
   settings: z.object({
     seed: z.number().int().min(1).max(2147483647),
     layout: z.enum(LAYOUTS),
@@ -211,6 +212,29 @@ function pinWorld(db: DB, mid: number, kept: KeptWorld, width: number, height: n
   }
 }
 
+/** The layer the routes made from a drawn map's own roads are on: made afresh each time the map is kept, and no others touched. */
+const WAYS = 'Ways of the map';
+/**
+ * The roads, tracks and sea ways drawn on a map by hand (1.1.8) are routes on its Atlas map, hidden like its pins until
+ * they are shown: so that each has its length and its days of travel there. A wall is not a way, nor is a river.
+ */
+function routeWorld(db: DB, mid: number, kept: KeptWorld, width: number, height: number) {
+  db.prepare('DELETE FROM map_shapes WHERE map_id = ? AND layer = ?').run(mid, WAYS);
+  const called = { road: 'Road', track: 'Track', seaway: 'Sea way' } as const;
+  for (const line of kept.settings.changes?.lines ?? []) {
+    if (line.kind !== 'road' && line.kind !== 'track' && line.kind !== 'seaway') continue;
+    shapes.create(db, {
+      map_id: mid,
+      kind: 'route',
+      label: called[line.kind],
+      // The Atlas measures up from the bottom of a map; a sheet, down from its top.
+      points: line.pts.map(([x, y]): [number, number] => [Math.round((x / SHEET.w) * width * 10) / 10, Math.round((1 - y / SHEET.h) * height * 10) / 10]),
+      layer: WAYS,
+      hidden: true,
+    });
+  }
+}
+
 /**
  * Which records a kept map's parts are, changed without drawing it again (1.1.7): for when records are made from the
  * map. Its pins are made afresh to suit, on the picture it has.
@@ -242,7 +266,7 @@ function wayDown(db: DB, mapId: number) {
   for (const part of parts) {
     const parsed = keptSchema.safeParse(JSON.parse(part.kept));
     if (!parsed.success) continue;
-    const of = parsed.data.links.realms[0] ?? parsed.data.links.towns[0];
+    const of = parsed.data.of ?? parsed.data.links.realms[0] ?? parsed.data.links.towns[0];
     if (of) lead.run(part.id, mapId, of);
   }
 }
@@ -282,6 +306,7 @@ export function saveWorld(db: DB, uploadsDir: string, image: { buffer: Buffer; e
         maps.update(db, mid, { parent_map_id: over.id, ...(!existing && over.scale_miles && closer > 1 ? { scale_miles: Math.round((over.scale_miles / closer) * 10) / 10 } : {}) });
       }
       pinWorld(db, mid, kept, image.width, image.height);
+      routeWorld(db, mid, kept, image.width, image.height);
       db.prepare(`INSERT INTO world_maps (map_id, kept) VALUES (?, ?) ON CONFLICT(map_id) DO UPDATE SET kept = excluded.kept, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`).run(
         mid,
         JSON.stringify(kept),

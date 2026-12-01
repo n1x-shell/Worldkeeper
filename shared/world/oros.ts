@@ -135,12 +135,42 @@ export const OROS_WORLD: KeptWorld = {
         { kind: 'isle', x: 1420, y: 181, name: '', size: 'small' },
       ],
       bare: true,
+      lines: [
+        {
+          kind: 'track',
+          pts: [
+            [350, 371],
+            [470, 412],
+            [593, 453],
+            [700, 462],
+            [792, 465],
+          ],
+        },
+        {
+          kind: 'seaway',
+          pts: [
+            [792, 465],
+            [940, 452],
+            [1096, 472],
+          ],
+        },
+        {
+          kind: 'track',
+          pts: [
+            [1096, 472],
+            [1214, 483],
+            [1305, 506],
+            [1428, 531],
+          ],
+        },
+      ],
+      only: ['roads'],
     },
   },
   title: 'The World',
   borders: true,
   // The app's roads join each town to its nearest; the painted sheet has one way, which they are not.
-  roads: false,
+  roads: true,
   // Which record each part is, is not written here: the app ties parts to the records of the library by their names.
   links: { lands: [], realms: [], towns: [], sea: null },
 };

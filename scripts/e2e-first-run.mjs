@@ -649,6 +649,37 @@ try {
     await page.getByTestId('world-name-towns-0').waitFor();
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('the way back from a part drawn closer did not come to the larger map');
     step('a region drawn four times closer as a sheet of its own, filed under the world map with its region’s pin leading down to it, and the way back');
+    // The pen (1.1.8): a road drawn point by point and bent by one of its points; the map's own rivers made the GM's;
+    // all kept, and the road a route on the Atlas map.
+    await page.getByTestId('world-tool-draw').click();
+    await page.getByTestId('world-line-kind-road').click();
+    await page.getByTestId('world-hand').scrollIntoViewIfNeeded();
+    const penBox = await page.getByTestId('world-hand').boundingBox();
+    for (const [fx, fy] of [
+      [0.3, 0.3],
+      [0.4, 0.35],
+      [0.5, 0.3],
+    ])
+      await page.mouse.click(penBox.x + penBox.width * fx, penBox.y + penBox.height * fy);
+    if (await page.getByTestId('world-pen-done').isDisabled()) throw new Error('three clicks with the pen made no line to finish');
+    await page.getByTestId('world-pen-done').click();
+    await page.getByTestId('world-own-rivers').click();
+    await page.getByTestId('world-own-rivers').waitFor({ state: 'detached' });
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-line-0').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-line-is').waitFor();
+    await page.getByTestId('world-line-0-point-1').focus();
+    await page.keyboard.press('Shift+ArrowDown');
+    await shot(page, '08k-world-map-pen');
+    await keptAgain();
+    const penKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes;
+    const road = penKept.lines?.[0];
+    if (road?.kind !== 'road' || road.pts.length !== 3 || Math.abs(road.pts[1][1] - (0.35 * 1126 + 40)) > 4 || !penKept.only?.includes('rivers') || !penKept.lines.some((l) => l.kind === 'river'))
+      throw new Error(`the pen: ${JSON.stringify({ road, only: penKept.only, lines: penKept.lines?.map((l) => l.kind) })}`);
+    const routes = (await api(`/api/maps/${worldMap.id}/detail`)).shapes.filter((s) => s.layer === 'Ways of the map');
+    if (routes.length !== 1 || routes[0].kind !== 'route' || routes[0].label !== 'Road') throw new Error(`the road drawn on the map is not a route on its Atlas map: ${JSON.stringify(routes)}`);
+    step(`a road drawn with the pen and bent by one of its points, the map’s ${penKept.lines.length - 1} rivers made the GM’s own, all kept, and the road a route on the Atlas map`);
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

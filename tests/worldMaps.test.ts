@@ -128,6 +128,7 @@ describe('a drawn world map, kept', () => {
     expect(back.settings.view?.k).toBe(3);
     expect(back.settings.changes?.only).toEqual(['rivers', 'roads']);
     expect(back.links.realms).toEqual([marches]);
+    expect(back.of).toBe(marches);
     // On the larger map, the region's pin opens the part; a city's does not.
     const pins = ctx.db.prepare(`SELECT entity_id, child_map_id FROM map_markers WHERE map_id = ? AND category = 'world'`).all(world) as { entity_id: string; child_map_id: number | null }[];
     expect(pins.find((p) => p.entity_id === marches)?.child_map_id).toBe(id);
@@ -138,6 +139,11 @@ describe('a drawn world map, kept', () => {
     expect((ctx.db.prepare(`SELECT child_map_id FROM map_markers WHERE map_id = ? AND entity_id = ?`).get(world, marches) as { child_map_id: number }).child_map_id).toBe(id);
     await keep(part, id);
     expect((ctx.db.prepare('SELECT scale_miles FROM maps WHERE id = ?').get(id) as { scale_miles: number }).scale_miles).toBe(750);
+    // A part about a city leads from the city's pin, though the part's own lists do not say which record it is.
+    const about = closerSheet(kept, { town: 0 }, 6, world)!;
+    expect(about.of).toBe(refuge);
+    const aboutId = (await keep({ ...about, links: { ...about.links, realms: [], towns: [] } })).body.map.id as number;
+    expect((ctx.db.prepare(`SELECT child_map_id FROM map_markers WHERE map_id = ? AND entity_id = ?`).get(world, refuge) as { child_map_id: number }).child_map_id).toBe(aboutId);
     // A part of a map that is gone is kept all the same, under nothing.
     const loose = await keep({ ...part, under: 9999 });
     expect(loose.status).toBe(200);

@@ -39,7 +39,7 @@ No question was put to the owner for these; each can be changed.
 
 - **The first change by hand fixes the map.** Every city and every piece of lettering is written down where it stands, and every name as it reads, so that painting moves and renames nothing. The cost: from then on the choices at the side, "Draw another" and "Put its records on the map" are held, since each would make the land anew under what was placed. "Start again from the choices" gives up the changes and keeps the names.
 - **A coast and a border are painted, not drawn as lines.** The owner's words for this step were "redraw a coast or a border". A brush that raises or sinks land, and one that gives ground to a realm, do both, and keep the engraving's own way of drawing a shore. Dragging the points of a line was not built.
-- **A brush changes what the map is made from, not the picture.** So rivers, roads, borders and the mountains and trees themselves are made again after each stroke, and may change near it. Rivers and roads cannot be drawn by hand.
+- **A brush changes what the map is made from, not the picture.** So rivers, roads, borders and the mountains and trees themselves are made again after each stroke, and may change near it. Rivers and roads cannot be drawn by hand (they can from 1.1.8: step 3 of the six, below).
 - **A chief city can be moved but not taken away**, and realms cannot be added or removed by hand: their number is as it was when the changes began. Lesser towns can be added (to 14) and taken away.
 - **Lettering can be moved, not added.** A land raised from the sea has no name of its own.
 - **A map keeps its newest 800 touches of the brush**; older ones are dropped. With that many, a map takes about three times as long to make (about 0.7 s where a plain one took 0.2 s).
@@ -236,7 +236,7 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 | ---- | ------- | ------------------------------------------------------------------------------------------------------- | --------- |
 | 1    | 1.1.6   | The chief places drawn large, each as itself                                                            | Done      |
 | 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Done      |
-| 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Not begun |
+| 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Done      |
 | 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Not begun |
 | 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Not begun |
 | 6    | 1.1.11  | Zoom, and remaking only a part                                                                          | Not begun |
@@ -287,6 +287,27 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 - **The pins on an Atlas map are changed from the page only while nothing else is unkept**, since they are placed by the map as it was kept.
 
 **Not verified.** A GM using it; more than the two parts of Oros and one of a made world that were looked at.
+
+### Step 3: the pen (1.1.8)
+
+**What was asked.** "A pen for rivers, roads, sea ways and walls. Today these find their own way and are redrawn after every brush stroke. Click points to lay one down, then drag the points to change it. Drawn roads would carry into the Atlas as routes with their miles and days."
+
+**What was done.** All of it (docs/FEATURES.md, "Draw" and "Lines, once drawn"), and Oros has the painted sheet's one dotted way.
+
+![The map maker with a road picked: its three points, each with a handle, and the bar that says what the line is](images/world-map-pen.jpg)
+
+**Decided without asking.**
+
+- **What the map finds stays unless it is turned off.** A river drawn is beside the map's own rivers, not instead of them. Two ticks turn the map's own off, and **Make them mine** turns them into lines to change one by one. The other way (the first line drawn replacing all the map's) would have made one stroke take ten rivers away.
+- **A line goes where it is drawn.** It is not fitted to the land: a road does not look for a pass and a river is not made to reach the sea.
+- **Borders are not drawn with the pen.** A border follows the ground of the regions, which the region's brush paints. Lines of that kind exist only on a part drawn closer, carried from the larger map.
+- **Routes in the Atlas are roads, tracks and sea ways**, on a layer of their own so that they can be made afresh without touching routes drawn there by hand.
+- **Oros has only its one way.** The painted sheet draws no roads but that one, so the map's own are turned off there.
+- **The pen needs a pointer.** Laying points from the keyboard was left out; moving and bending a line that exists is done from the keyboard.
+
+**Put right on the way.** A region drawn closer could be left without its chief city (step 2); it cannot now.
+
+**Not verified.** A pen or a finger; a GM using it.
 
 ## What it cannot do
 

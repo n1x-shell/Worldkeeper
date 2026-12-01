@@ -50,7 +50,11 @@ export function closerWindow(map: WorldMap, about: CloserAbout, times: number, a
     middle = [(clamp(room[0], 0, W) + clamp(room[2], 0, W)) / 2, (clamp(room[1], 0, H) + clamp(room[3], 0, H)) / 2];
   }
   const [ww, wh] = [W / k, H / k];
-  return { x: clamp(middle[0] - ww / 2, 0, W - ww), y: clamp(middle[1] - wh / 2, 0, H - wh), k };
+  let [x, y] = [middle[0] - ww / 2, middle[1] - wh / 2];
+  // A region's sheet has the region's chief city on it, well within its edges, though the region be larger than the sheet.
+  const chief = 'region' in about ? map.towns[about.region] : undefined;
+  if (chief?.capital) [x, y] = [clamp(x, chief.x - ww * 0.82, chief.x - ww * 0.18), clamp(y, chief.y - wh * 0.78, chief.y - wh * 0.3)];
+  return { x: clamp(x, 0, W - ww), y: clamp(y, 0, H - wh), k };
 }
 
 /**
@@ -91,6 +95,8 @@ export function closerSheet(kept: KeptWorld, about: CloserAbout, times: number, 
     };
   });
 
+  // What it is a sheet of, if that is one of the records: the city it is about, or the region.
+  const of = ('town' in about ? kept.links.towns[about.town] : kept.links.realms[slot]) ?? undefined;
   // Its lettering: the region's name where it was, if that is on the sheet, and the sea's.
   const named = map.labels.find((l) => l.kind === 'realm' && l.slot === slot);
   const name = (named?.lines.join(' ') ?? s.names?.realms[slot] ?? '').trim();
@@ -177,6 +183,7 @@ export function closerSheet(kept: KeptWorld, about: CloserAbout, times: number, 
 
   return {
     ...(under === undefined ? {} : { under }),
+    ...(of ? { of } : {}),
     settings: {
       seed: s.seed,
       layout: s.layout,

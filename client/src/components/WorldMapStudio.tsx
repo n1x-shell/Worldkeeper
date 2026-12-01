@@ -8,8 +8,11 @@
  * Everything on the map is also listed beside it, one line each, for naming many things quickly.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Brush as BrushIcon, Download, Eraser, Link2, Map as MapIcon, MapPinPlus, MousePointer2, PenLine, Redo2, RefreshCw, Trash2, Undo2, Wand2, X } from 'lucide-react';
+import { Brush as BrushIcon, Check as Tick, Download, Eraser, Link2, Map as MapIcon, MapPinPlus, MousePointer2, PenLine, Redo2, RefreshCw, Route, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import {
+  LINES,
+  LINE_LABELS,
+  MOST_LINES,
   GREAT_PLACES,
   AMOUNTS,
   BRUSHES,
@@ -33,10 +36,13 @@ import {
   SHEET,
   addLabel,
   addLandmark,
+  addLine,
   addTown,
   changeLandmark,
+  changeLine,
   cleared,
   drawWorld,
+  findsOwn,
   fromChoices,
   greatTown,
   letterAll,
@@ -45,11 +51,14 @@ import {
   looksOf,
   makeWorld,
   moveLabel,
+  moveLine,
   moveTown,
   onLand,
+  ownLines,
   paint,
   removeLabel,
   removeLandmark,
+  removeLine,
   removeTown,
   sizeLandmarks,
   sizeTown,
@@ -58,6 +67,8 @@ import {
   type KeptWorld,
   type LandmarkKind,
   type LandmarkSize,
+  type LineKind,
+  type Pt,
   type Layout,
   type NameManner,
   type WorldArt,
@@ -149,6 +160,19 @@ function NameInput(props: { value: string; onCommit: (text: string) => void; pla
   );
 }
 
+/** A map number at random: for another world, and for a bare land. */
+const anySeed = () => 1 + Math.floor(Math.random() * 2147483646);
+/** The lines the pen draws. A border is not one of them: borders follow the regions' ground, and are only carried onto a part drawn closer. */
+const DRAWN_LINES: LineKind[] = ['river', 'road', 'track', 'seaway', 'wall'];
+const LINE_HINTS: Record<LineKind, string> = {
+  river: 'A river, from its spring to the sea or a lake.',
+  road: 'A made road, ruled firm.',
+  track: 'A track or a lesser way, dotted.',
+  seaway: 'A way over the sea, dotted pale on the water.',
+  wall: 'A wall across the country, heavy and broken by its towers.',
+  border: 'A border between regions.',
+};
+
 export function WorldMapStudio(props: {
   kept: KeptWorld;
   onKept: (next: KeptWorld) => void;
@@ -181,6 +205,17 @@ export function WorldMapStudio(props: {
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState('');
   const [tool, setTool] = useState<HandTool>('select');
+  // The pen (1.1.8): the kind of line it draws, and the points of the line being drawn.
+  const [line, setLine] = useState<LineKind>('river');
+  const [pen, setPen] = useState<Pt[]>([]);
+  const lines = settings.changes?.lines ?? [];
+  const penDone = () => {
+    if (pen.length < 2) return;
+    const next = addLine(settings, line, pen);
+    setPen([]);
+    if (!next) return setSaid(`A sheet takes ${MOST_LINES} lines drawn on it, and this one has them.`);
+    hand(withSettings(next));
+  };
   const [brush, setBrush] = useState<Brush>('land');
   const [size, setSize] = useState<BrushSize>('medium');
   const [brushRealm, setBrushRealm] = useState(0);
@@ -243,6 +278,8 @@ export function WorldMapStudio(props: {
   const regionNames = chiefs.map((_, k) => names.realms[k]?.trim() || written('realm', k) || `Region ${k + 1}`);
   /** What a picked thing is: the kind of thing, its name as typed, its name as shown, and the record it is. */
   const about = (p: Picked): { kind: string; value: string; shown: string; link: string | null } | null => {
+    // A line has no name and is no record: it has a bar of its own.
+    if (p.what === 'line') return null;
     if (p.what === 'town') {
       const t = map.towns[p.i];
       return t ? { kind: t.capital ? 'Chief city' : 'Town', value: names.towns[p.i] ?? '', shown: t.name, link: links.towns[p.i] ?? null } : null;
@@ -271,6 +308,7 @@ export function WorldMapStudio(props: {
   };
   /** A name changed as it is typed: not one of the changes Undo counts. */
   const setName = (p: Picked, text: string) => {
+    if (p.what === 'line') return;
     const t = text.slice(0, NAME_LENGTH);
     if (p.what === 'landmark') return props.onKept({ ...kept, settings: changeLandmark(settings, p.i, { name: t }) });
     const n = settings.names ?? NO_NAMES;
@@ -285,6 +323,7 @@ export function WorldMapStudio(props: {
     props.onKept({ ...kept, settings: { ...settings, names: next } });
   };
   const setLink = (p: Picked, id: string | null) => {
+    if (p.what === 'line') return;
     const l: WorldLinks =
       p.what === 'town'
         ? { ...links, towns: listed(links.towns, p.i, id, null) }
@@ -315,6 +354,7 @@ export function WorldMapStudio(props: {
   const without = <T,>(of: T[] | undefined, i: number) => (of ?? []).filter((_, k) => k !== i);
   const remove = (p: Picked) => {
     setPicked(null);
+    if (p.what === 'line') return hand(withSettings(removeLine(settings, p.i)));
     if (p.what === 'landmark') return hand({ ...kept, settings: removeLandmark(settings, p.i), links: { ...links, landmarks: without(links.landmarks, p.i) } });
     if (p.what === 'town') {
       const town = map.towns[p.i];
@@ -327,7 +367,17 @@ export function WorldMapStudio(props: {
     hand({ ...kept, settings: removeLabel(settings, p.kind, p.slot), links: p.kind === 'sea' ? { ...links, sea: null } : { ...links, lands: without(links.lands, p.slot) } });
   };
   const move = (p: Picked, x: number, y: number) =>
-    hand(withSettings(p.what === 'town' ? moveTown(settings, p.i, x, y) : p.what === 'landmark' ? changeLandmark(settings, p.i, { x, y }) : moveLabel(settings, p.kind, p.slot, x, y)));
+    hand(
+      withSettings(
+        p.what === 'town'
+          ? moveTown(settings, p.i, x, y)
+          : p.what === 'landmark'
+            ? changeLandmark(settings, p.i, { x, y })
+            : p.what === 'line'
+              ? moveLine(settings, p.i, x, y)
+              : moveLabel(settings, p.kind, p.slot, x, y),
+      ),
+    );
   const addAt = (x: number, y: number) => {
     if (adding === 'landmark') {
       const put = addLandmark(settings, mark, x, y, '', markSize);
@@ -350,7 +400,7 @@ export function WorldMapStudio(props: {
   };
   const pick = (p: Picked | null) => {
     setPicked(p);
-    if (p) setList(p.what === 'town' ? 'towns' : p.what === 'landmark' ? 'landmarks' : p.kind === 'realm' ? 'regions' : 'lands');
+    if (p && p.what !== 'line') setList(p.what === 'town' ? 'towns' : p.what === 'landmark' ? 'landmarks' : p.kind === 'realm' ? 'regions' : 'lands');
   };
   const fromList = (p: Picked) => {
     setPicked(p);
@@ -396,7 +446,7 @@ export function WorldMapStudio(props: {
   const bareLand = () => {
     setPicked(null);
     const { names: _names, fine: _fine, ...fresh } = fromChoices(settings);
-    hand({ ...kept, settings: cleared({ ...fresh, manner: settings.manner ?? 'land', seed: 1 + Math.floor(Math.random() * 2147483646), realms: 1, towns: 0 }), links: NO_LINKS });
+    hand({ ...kept, settings: cleared({ ...fresh, manner: settings.manner ?? 'land', seed: anySeed(), realms: 1, towns: 0 }), links: NO_LINKS });
     setSaid('A bare land. Paint its mountains and woods, then Add its cities, its landmarks and its names.');
   };
 
@@ -666,7 +716,7 @@ export function WorldMapStudio(props: {
               {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}
             </div>
             <div className="flex flex-wrap items-end gap-2">
-              <button type="button" className="btn-primary" disabled={byHand} onClick={() => set({ seed: 1 + Math.floor(Math.random() * 2147483646) })} data-testid="world-another">
+              <button type="button" className="btn-primary" disabled={byHand} onClick={() => set({ seed: anySeed() })} data-testid="world-another">
                 <RefreshCw size={14} /> Draw another
               </button>
               {count('Map number', settings.seed, 1, 2147483647, (seed) => set({ seed }), 'The same number and choices always give the same map.')}
@@ -716,6 +766,7 @@ export function WorldMapStudio(props: {
                 value={tool}
                 onChange={(t) => {
                   setTool(t);
+                  setPen([]);
                   setSaid('');
                 }}
                 options={[
@@ -745,6 +796,15 @@ export function WorldMapStudio(props: {
                       </span>
                     ),
                     title: 'A town, a chief city and its region, a landmark, or lettering',
+                  },
+                  {
+                    value: 'draw',
+                    label: (
+                      <span className="inline-flex items-center gap-1.5" data-testid="world-tool-draw">
+                        <Route size={14} /> Draw
+                      </span>
+                    ),
+                    title: 'A river, a road, a track, a sea way or a wall, drawn point by point',
                   },
                   {
                     value: 'remove',
@@ -780,7 +840,29 @@ export function WorldMapStudio(props: {
             </div>
 
             <div className="flex min-h-[4.75rem] flex-wrap content-center items-center gap-x-3 gap-y-2 rounded-sm border border-line bg-raised/30 px-2 py-1.5" data-testid="world-tool-bar">
+              {tool === 'select' && picked?.what === 'line' && lines[picked.i] && (
+                <>
+                  <span className="label !mb-0">{LINE_LABELS[lines[picked.i].kind]}</span>
+                  {choose(
+                    'It is',
+                    lines[picked.i].kind,
+                    lines[picked.i].kind === 'border' ? LINES : DRAWN_LINES,
+                    LINE_LABELS,
+                    (kind) => hand(withSettings(changeLine(settings, picked.i, { kind }))),
+                    'w-36',
+                    'world-line-is',
+                  )}
+                  <span className="text-xs text-dim" data-testid="world-tool-says">
+                    {lines[picked.i].pts.length} points. Drag the line to move it, or one of its points to bend it; on a point, the arrow keys move it and Delete takes it out.
+                  </span>
+                  <span className="grow" />
+                  <button type="button" className="btn" onClick={() => remove(picked)} data-testid="world-picked-remove">
+                    <X size={14} /> Take it away
+                  </button>
+                </>
+              )}
               {tool === 'select' &&
+                picked?.what !== 'line' &&
                 (picked && chosen ? (
                   <>
                     <span className="label !mb-0">{chosen.kind}</span>
@@ -1027,9 +1109,63 @@ export function WorldMapStudio(props: {
                   </p>
                 </>
               )}
+              {tool === 'draw' && (
+                <>
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="The line the pen draws">
+                    {DRAWN_LINES.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`chip ${line === k ? 'border-gold text-gold' : 'border-line'}`}
+                        aria-pressed={line === k}
+                        onClick={() => setLine(k)}
+                        data-testid={`world-line-kind-${k}`}
+                      >
+                        {LINE_LABELS[k]}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="btn-primary" disabled={pen.length < 2} onClick={penDone} data-testid="world-pen-done">
+                    <Tick size={14} /> Finish the line
+                  </button>
+                  <button type="button" className="btn" disabled={!pen.length} onClick={() => setPen(pen.slice(0, -1))} data-testid="world-pen-back">
+                    <Undo2 size={14} /> Take back a point
+                  </button>
+                  <button type="button" className="btn" disabled={!pen.length} onClick={() => setPen([])} data-testid="world-pen-leave">
+                    <X size={14} /> Leave it
+                  </button>
+                  <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-1 border-t border-line pt-2 text-sm" role="group" aria-label="What the map finds for itself">
+                    {(['rivers', 'roads'] as const).map((what) => {
+                      const finds = !(settings.changes?.only ?? []).includes(what);
+                      return (
+                        <span key={what} className="inline-flex items-center gap-2" data-testid={`world-finds-${what}`}>
+                          <Check checked={finds} onChange={(v) => hand(withSettings(findsOwn(settings, what, v)))}>
+                            {what === 'rivers' ? 'The map finds rivers of its own' : 'The map finds roads of its own'}
+                          </Check>
+                          {finds && (
+                            <button
+                              type="button"
+                              className="chip border-line"
+                              onClick={() => hand(withSettings(ownLines(settings, what)))}
+                              title={`Those it has found become lines of yours, to bend, move or take away; and it finds no more`}
+                              data-testid={`world-own-${what}`}
+                            >
+                              Make them mine
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <p className="w-full text-xs text-dim" data-testid="world-tool-says">
+                    {LINE_HINTS[line]} Click along it, point after point; a double click, or Finish the line, ends it.{' '}
+                    {pen.length ? `${pen.length} ${pen.length === 1 ? 'point' : 'points'} so far.` : ''} Afterwards, Select picks a line: drag it, drag one of its points, or take it away.
+                  </p>
+                </>
+              )}
               {tool === 'remove' && (
                 <p className="text-xs text-dim" data-testid="world-tool-says">
-                  Click a town, a landmark or a land’s name to take it away. With a chief city goes its region. Undo brings back what was taken.
+                  Click a town, a landmark, a line or a land’s name to take it away. With a chief city goes its region. Undo brings back what was taken.
                 </p>
               )}
             </div>
@@ -1056,6 +1192,11 @@ export function WorldMapStudio(props: {
               onPaint={(strokes) => strokes.length && hand(withSettings(paint(settings, strokes)))}
               onAdd={addAt}
               onRemove={remove}
+              lines={lines}
+              pen={pen}
+              onPen={(p) => setPen((was) => (was.length && Math.hypot(was[was.length - 1][0] - p[0], was[was.length - 1][1] - p[1]) < 6 ? was : [...was, [Math.round(p[0]), Math.round(p[1])]]))}
+              onPenDone={penDone}
+              onPoint={(i, n, at) => lines[i] && hand(withSettings(at ? moveLine(settings, i, at[0], at[1], n) : changeLine(settings, i, { pts: lines[i].pts.filter((_, k) => k !== n) })))}
             />
           </div>
         </div>

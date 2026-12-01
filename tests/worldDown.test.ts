@@ -65,12 +65,17 @@ describe('a part of a world map drawn closer (1.1.7)', () => {
     expect(part.title).toBe(first.labels.find((l) => l.kind === 'realm' && l.slot === slot)!.lines.join(' '));
     // Its chief city is the region's, first and alone; every other city in the window is a town, each where it was.
     const chief = first.towns[slot];
-    if (chief.x > v.x + 10 && chief.x < v.x + SHEET.w / 3 - 10 && chief.y > v.y + 10 && chief.y < v.y + SHEET.h / 3 - 10) {
-      expect(map.towns[0]).toMatchObject({ capital: true, name: chief.name });
-      expect(Math.abs(map.towns[0].x - (chief.x - v.x) * 3)).toBeLessThan(62);
-      expect(part.settings.realms).toBe(1);
-      expect(part.settings.names?.realms).toEqual([part.title]);
-    }
+    expect(map.towns[0]).toMatchObject({ capital: true, name: chief.name });
+    expect(Math.abs(map.towns[0].x - (chief.x - v.x) * 3)).toBeLessThan(62);
+    expect(part.settings.realms).toBe(1);
+    expect(part.settings.names?.realms).toEqual([part.title]);
+    // Whichever region it is and however close, the region's chief city is on its sheet: also where the region is larger than the window.
+    first.rooms.forEach((_, k) => {
+      for (const times of [2, 4, 6]) {
+        const one = closerSheet(NEW, { region: k }, times)!;
+        expect(makeWorld(one.settings).towns[0], `region ${k}, ${times} times`).toMatchObject({ capital: true, name: first.towns[k].name });
+      }
+    });
     expect(map.towns.filter((t) => t.capital).length).toBeLessThanOrEqual(1);
     for (const t of map.towns) expect(first.towns.some((o) => o.name === t.name)).toBe(true);
     // The larger map's rivers and roads run as they did: laid on it as lines, and it finds none of its own.
@@ -117,6 +122,10 @@ describe('a part of a world map drawn closer (1.1.7)', () => {
     expect(with1.links.towns[0]).toBe(`SET-${town}`);
     expect(with1.links.realms).toEqual([`REG-${oros.towns[town].realm}`]);
     expect(with1.links.sea).toBe('SEA-1');
+    // And it says what it is a sheet of: the city's record, or the region's.
+    expect(with1.of).toBe(`SET-${town}`);
+    expect(closerSheet(linked, { region: 2 }, 3)!.of).toBe('REG-2');
+    expect(part).not.toHaveProperty('of');
   });
 
   it('names the regions about it, carries landmarks and great places, and has no chief city when the region’s is off the sheet', () => {

@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-01 · v1.1.7_
+_Last updated: 2026-12-01 · v1.1.8_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,18 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.8: a pen for rivers, roads, sea ways and walls
+
+Step 3 of the six in docs/WORLD_MAPS_PLAN.md ("Six steps more").
+
+- **Operations** (`shared/world/edit.ts`): `addLine` (its points kept to a tenth of a unit, none on the one before, thinned to 120, a little off the sheet's edge at most; 160 lines to a sheet), `changeLine` (kind, points), `moveLine` (the whole line, or one point), `removeLine`, `findsOwn` (whether the map finds rivers or roads for itself), `ownLines` (those it found made lines of the GM's own: a found road is a track, or a sea way over water). `cleared` keeps rivers drawn and takes the rest.
+- **The page.** A fifth tool, **Draw**: the kind of line, Finish the line, Take back a point, Leave it, and the two ticks for what the map finds. `WorldHandOverlay` draws the line as it is laid, and under Select and Remove gives every line a handle along it, and a picked line a handle on each point. A picked line has a bar of its own (what it is, how many points, Take it away). `Picked` has a fourth kind, `line`.
+- **Server.** `routeWorld`: each road, track and sea way of a kept map is a route (`map_shapes`, layer "Ways of the map", hidden) made afresh when the map is kept; other routes are not touched.
+- **Oros** (`shared/world/oros.ts`): the painted sheet's one dotted way as a track, a sea way and a track, `only: ['roads']`, and roads shown.
+- **Put right from 1.1.7.** `closerWindow` now keeps a region's chief city on its sheet (the window was about the middle of the region's ground, and a region larger than the window could leave its city off; the browser test caught it, on a world it happened to make). `KeptWorld.of` is the record a part is a sheet of, which `wayDown` goes by.
+- **Tests:** `tests/worldPen.test.ts` (5); every region of the made world at 2, 4 and 6 times has its chief city (`tests/worldDown.test.ts`); a part about a city leads from the city's pin (`tests/worldMaps.test.ts`). The browser test draws a road with three clicks, makes the map's eleven rivers its own, picks the road and moves a point from the keyboard, keeps the map, and finds the road a route on the Atlas map.
+- **Not verified:** a pen or a finger; a GM using it; that a line's handle is easy to find where many things lie together (a line is under cities and landmarks, which are picked first).
 
 ## v1.1.7: the map as the way down into the world
 

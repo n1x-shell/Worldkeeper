@@ -83,6 +83,7 @@ function sound(k: Partial<KeptWorld>): KeptWorld {
   const towns = MOST_REALMS + MOST_HAND_TOWNS;
   return {
     ...(typeof k.under === 'number' && Number.isInteger(k.under) && k.under > 0 ? { under: k.under } : {}),
+    ...(typeof k.of === 'string' && k.of.length <= 60 ? { of: k.of } : {}),
     settings: {
       seed: whole(s.seed, 1, 2147483647, NEW_WORLD.seed),
       layout: LAYOUTS.includes(s.layout as Layout) ? (s.layout as Layout) : NEW_WORLD.layout,

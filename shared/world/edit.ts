@@ -25,9 +25,11 @@ import {
   type Landmark,
   type LandmarkKind,
   type LandmarkSize,
+  type LineKind,
   type Pt,
   type Stroke,
   type WorldChanges,
+  type WorldLine,
   type WorldMap,
   type WorldNames,
   type WorldSettings,
@@ -358,6 +360,80 @@ export function letterAll(settings: WorldSettings, what: 'towns' | 'landmarks', 
   return changed(settings, (c) =>
     what === 'towns' ? { ...c, towns: c.towns.map((t) => tidyTown({ ...t, quiet: !lettered })) } : { ...c, landmarks: (c.landmarks ?? []).map((l) => tidy({ ...l, quiet: !lettered })) },
   );
+}
+// ---- Lines drawn by hand (1.1.8): rivers, roads, tracks, sea ways and walls ------------------------------------------------------
+/** A point of a line as it is kept: on the sheet (a line may run off its edge a little), to a tenth of a unit. */
+const linePoint = ([x, y]: Pt): Pt => [Math.round(Math.max(-40, Math.min(SHEET.w + 40, x)) * 10) / 10, Math.round(Math.max(-40, Math.min(SHEET.h + 40, y)) * 10) / 10];
+/** A line's points as they are kept: none on top of the one before, and no more than a line takes (every so-many kept, and the last). */
+function linePoints(pts: Pt[]): Pt[] {
+  const apart = pts.map(linePoint).filter((p, i, all) => i === 0 || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) >= 2);
+  const each = Math.ceil(apart.length / MOST_LINE_POINTS);
+  return apart.filter((_, i) => i % each === 0 || i === apart.length - 1);
+}
+/** A line laid on the map through the points given: a river, a road, a track, a sea way, a wall or a border. Null if it has fewer than two points, or the map has as many lines as it takes. */
+export function addLine(settings: WorldSettings, kind: LineKind, pts: Pt[]): WorldSettings | null {
+  const line = linePoints(pts);
+  const s = byHand(settings);
+  if (line.length < 2 || (s.changes!.lines ?? []).length >= MOST_LINES) return null;
+  return { ...s, changes: { ...s.changes!, lines: [...(s.changes!.lines ?? []), { kind, pts: line }] } };
+}
+/** A line made another kind of line, or run through other points. One left with fewer than two points is as it was. */
+export function changeLine(settings: WorldSettings, i: number, change: { kind?: LineKind; pts?: Pt[] }): WorldSettings {
+  return changed(settings, (c) => ({
+    ...c,
+    lines: (c.lines ?? []).map((l, k) => {
+      if (k !== i) return l;
+      const pts = change.pts ? linePoints(change.pts) : l.pts;
+      return { kind: change.kind ?? l.kind, pts: pts.length < 2 ? l.pts : pts };
+    }),
+  }));
+}
+/** A whole line moved, so that its first point is where it is put; or one of its points moved, and the rest left. */
+export function moveLine(settings: WorldSettings, i: number, x: number, y: number, point?: number): WorldSettings {
+  const line = settings.changes?.lines?.[i];
+  if (!line) return settings;
+  if (point !== undefined) return changeLine(settings, i, { pts: line.pts.map((p, n) => (n === point ? [x, y] : p)) });
+  const [dx, dy] = [x - line.pts[0][0], y - line.pts[0][1]];
+  return changeLine(settings, i, { pts: line.pts.map(([px, py]): Pt => [px + dx, py + dy]) });
+}
+/** A line taken off the map. */
+export function removeLine(settings: WorldSettings, i: number): WorldSettings {
+  return changed(settings, ({ lines, ...c }) => {
+    const left = (lines ?? []).filter((_, k) => k !== i);
+    return left.length ? { ...c, lines: left } : c;
+  });
+}
+/** Whether the map finds rivers (or roads) for itself, beside those drawn on it; or has only those drawn. */
+export function findsOwn(settings: WorldSettings, what: 'rivers' | 'roads', finds: boolean): WorldSettings {
+  return changed(settings, ({ only, ...c }) => {
+    const now = (['rivers', 'roads'] as const).filter((o) => (o === what ? !finds : (only ?? []).includes(o)));
+    return now.length ? { ...c, only: now } : c;
+  });
+}
+/**
+ * The rivers (or the roads and sea ways) the map found for itself made lines of the GM's own, to be changed like any
+ * drawn by hand; from then on the map finds none of that kind. A road found is a track, or a sea way where it crosses water.
+ */
+export function ownLines(settings: WorldSettings, what: 'rivers' | 'roads'): WorldSettings {
+  const s = byHand(settings);
+  if ((s.changes!.only ?? []).includes(what)) return s;
+  const map = makeWorld(s);
+  const drawn = (s.changes!.lines ?? []).filter((l) => l.kind === 'river').length;
+  const found: WorldLine[] =
+    what === 'rivers'
+      ? // Those found are before those drawn in the map's list, and are thinned: a found river has a point every few units.
+        map.rivers.slice(0, map.rivers.length - drawn).map((r) => ({ kind: 'river' as const, pts: linePoints(r.filter((_, i) => i % 6 === 0 || i === r.length - 1)) }))
+      : map.roads.map((r) => ({
+          kind: r.sea ? ('seaway' as const) : ('track' as const),
+          pts: linePoints(
+            Array.from({ length: 9 }, (_, i): Pt => {
+              const [a, b] = [1 - i / 8, i / 8];
+              return [a * a * r.from[0] + 2 * a * b * r.by[0] + b * b * r.to[0], a * a * r.from[1] + 2 * a * b * r.by[1] + b * b * r.to[1]];
+            }),
+          ),
+        }));
+  const lines = [...(s.changes!.lines ?? []), ...found.filter((l) => l.pts.length > 1)].slice(0, MOST_LINES);
+  return findsOwn({ ...s, changes: { ...s.changes!, ...(lines.length ? { lines } : {}) } }, what, false);
 }
 /** A landmark taken off the map. */
 export function removeLandmark(settings: WorldSettings, i: number): WorldSettings {

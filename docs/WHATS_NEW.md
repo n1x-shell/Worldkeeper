@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.8
+
+- **A pen.** A fifth tool over the sheet, **Draw**, lays a line point by point: **a river**, **a road** (ruled firm), **a track** (dotted), **a sea way** (dotted pale on the water) or **a wall** (heavy, broken by its towers). Click along it; a double click, or **Finish the line**, ends it; **Take back a point** and **Leave it** undo as you go. Until now rivers and roads found their own way and could not be drawn.
+- **Bend it afterwards.** With **Select**, a line is picked like anything else: drag it to move it, drag one of its points to bend it, change what kind of line it is, or take it away. From the keyboard: Tab to a line, Enter to pick it, the arrow keys to move it; Tab to one of its points, the arrow keys to move the point, Delete to take it out. **Remove** takes a line with a click.
+- **What the map finds for itself.** Under Draw: **The map finds rivers of its own** and **The map finds roads of its own**. Untick one and the map has only those you have drawn. **Make them mine** turns the ones it found into lines of yours, to bend or take away one by one.
+- **Routes in the Atlas.** Each road, track and sea way you have drawn becomes a route on the Atlas map when the map is kept there (for you only until you show it), so it has its length, and its days of travel once the map has a scale.
+- **Oros has its one way.** The dotted way of the painted map is on the map of Oros: from the Rift across Kaelmar, over the Black Tides, and into the Hollow Marches. It is all the roads that map has, as on the painted one.
+- **A region drawn closer always has its chief city on its sheet**, also where the region is larger than the sheet (in 1.1.7 it could be left off, and the part was then tied to nothing in the Atlas). A part now says what it is a sheet of, so the pin that opens it is the right one whatever is on it.
+- Not checked by a person: drawing with a pen or a finger (it was tried with a mouse and the keyboard); a GM using it.
+
 ## 1.1.7
 
 The world map is now the way down into the rest of a world.
