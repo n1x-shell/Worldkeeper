@@ -238,7 +238,7 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 | 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Done      |
 | 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Done      |
 | 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Done      |
-| 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Not begun |
+| 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Done      |
 | 6    | 1.1.11  | Zoom, and remaking only a part                                                                          | Not begun |
 
 ### Step 1: the chief places (1.1.6)
@@ -330,11 +330,31 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 
 **Not verified.** The look of ice and pits other than by eye; a GM using it.
 
+### Step 5: shores, sea and the Rift (1.1.10)
+
+**What was wrong.** On the painted sheet the land stands up out of the water: the north of Aetheris ends in a pale cliff hatched down its face, small islands and rocks lie off every rough shore, the sea is worked all over by a hand, and the Rift is a canyon with a lit wall and a floor far below. The map maker drew every shore as the same line, an empty sea ruled dead straight, and every chasm with a wall of one depth.
+
+**What was done.** Cliffs, found by the map where mountains meet the sea and painted with a brush of their own; rocks off the shore; the sea's ruling made to waver and its shore lines broken; and each chasm's wall measured from its own width.
+
+![The Black Tides between Kaelmar and Aetheris on the painted map and as the map maker draws it: cliffs under the mountains, rocks off them, the sea ruled by a hand](images/world-map-oros-shore.jpg)
+
+**Decided without asking.**
+
+- **A cliff shows only where its shore looks south or west.** The sheet is lit from the north-west and seen from the south, as the engravings on it are. A shore that looks north or east has its face turned away, and is drawn as any shore.
+- **The map finds cliffs of its own**, on a made world as on a painted one: where ground of a mountain's height is within 40 units of the sea. A GM who does not want one paints Lowland there.
+- **Maps kept before this are drawn with them.** A kept map is its settings, drawn afresh each time, so an older map gains cliffs where its mountains meet its sea, and rocks. Nothing it had is moved (the rocks draw their chances from a stream of their own; tested for the ships). The other way, a switch on each map for the old drawing, would be a setting nobody would ask for.
+- **Rocks are put by chance, not by a brush.** They are one in six of the places under a cliff and one in eighty elsewhere. A GM who wants a rock in a place puts Sea stacks there, which were already a landmark.
+- **The painted sheet's islets are rocks here.** Its small pale islands are land with a shore. Here they are engravings of rocks standing in the water: smaller, and all of a kind.
+- **No beach.** The painted sheet has a pale strand along some low shores. It was not attempted: at this size it is a line a little paler than the line already there.
+- **The sea wavers by a filter, not by drawing each line.** It is one mark on the sheet. It was timed in a browser and costs nothing that could be measured.
+
+**Not verified.** The look other than by eye, in pictures of Oros and of one made world; the sea's filter in WebKit, which draws the sheet in the desktop app on a Mac, and in a PNG saved from it; a GM using it.
+
 ## What it cannot do
 
 It will not make the Oros map. That sheet's great tree, its arena and its floating islands are single drawings by a hand; a generator repeats symbols. Step 4 narrowed the gap and did not close it: a GM can now put a great tree, an arena and a floating isle where Oros has them, and each will be the app's drawing of such a thing, not that sheet's.
 
-From 1.1.6 the sheet's own chief places are on the map as themselves (the great places, above), so that gap is closed for those eight. What stays: the painted sheet's ground between places, its shores and its one dotted way, which are steps 3 to 5 of the six.
+From 1.1.6 the sheet's own chief places are on the map as themselves (the great places, above), so that gap is closed for those eight. Its one dotted way (1.1.8), its ground between places (1.1.9) and its shores (1.1.10) have since been given the map maker's own means. What stays is what those means are not: the painted sheet recedes to a horizon in the north, its islets are land, and every part of it was drawn for its place by a hand.
 
 ## Not verified
 

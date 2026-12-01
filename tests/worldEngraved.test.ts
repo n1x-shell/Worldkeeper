@@ -172,10 +172,12 @@ describe('the engravings of a world map (1.1.5)', () => {
       return { svg: bare(drawWorld(makeWorld(s), { art: ART }).svg), lines: drawWorld(makeWorld(s)).svg };
     };
     // What stands on the sheet for the landmark: the scrub of the open ground, the ships and the compass are there besides.
+    // The rocks that lie off the shores of the sheet (1.1.10) are engravings of rocks too, and are not the landmark's.
+    const offshore = makeWorld(cleared(NEW_WORLD)).skerries.length;
     const count = (svg: string) =>
       Object.fromEntries(
         KINDS.filter((k) => !['scrub', 'ship', 'compass'].includes(k))
-          .map((k) => [k, uses(svg, k).length] as const)
+          .map((k) => [k, uses(svg, k).length - (k === 'rock' ? offshore : 0)] as const)
           .filter(([, n]) => n),
       );
     // One engraving each: what is built, and the country a piece at a time.

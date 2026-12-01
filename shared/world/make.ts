@@ -381,6 +381,22 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       .map((l) => rounded(l, true, 1));
   }
   const inChasm = (x: number, y: number) => riven && chasmAt(x, y) > 0.3;
+  // Shores (1.1.10). A shore is a cliff where high ground comes down to the sea (on a land swept bare, where heights are
+  // painted by it), and wherever the cliff's brush has been; Lowland takes a cliff away.
+  const cliffAt = (x: number, y: number) => {
+    let most = 0;
+    for (const [dx, dy] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]] as const) most = Math.max(most, heightAt(x + dx, y + dy)); // prettier-ignore
+    return painted(step(high - 0.1, high + 0.12, most), x, y, { cliff: 1, low: 0 });
+  };
+  const cliffs: WorldMap['cliffs'] = [];
+  for (let j = 1; j < ny - 1; j++)
+    for (let i = 1; i < nx - 1; i++) {
+      // The squares of land that touch the sea.
+      if (!land[j * nx + i] || (land[j * nx + i - 1] && land[j * nx + i + 1] && land[(j - 1) * nx + i] && land[(j + 1) * nx + i])) continue;
+      const [x, y] = [wx(i) + C / 2, wy(j) + C / 2];
+      if (x < -C || y < -C || x > W + C || y > H + C || cliffAt(x, y) < 0.5) continue;
+      cliffs.push([x, y, 14]);
+    }
 
   /** The room a piece of lettering takes: less when the sheet is drawn fine. */
   const sized = (kind: Label['kind'], lines: string[]) => {
@@ -885,10 +901,22 @@ export function makeWorld(settings: WorldSettings): WorldMap {
 
   // ---- The sea: ships on open water, and the swell ---------------------------------------------------------------------------------
   const ships: Pt[] = [];
+  const skerries: Pt[] = [];
   const swell: WorldMap['swell'] = [];
   {
     const r = chances(seed + 31);
     const written = (x: number, y: number, pad: number) => labels.some((l) => Math.abs(x - l.x) < l.w / 2 + pad && Math.abs(y - l.y) < l.h / 2 + pad);
+    // Rocks off the shore (1.1.10): thick under a cliff, and here and there off any shore; never where a name is written.
+    const k = chances(seed + 37);
+    for (let j = M; j < ny - M; j += 2)
+      for (let i = M; i < nx - M; i += 2) {
+        const [x, y, luck] = [wx(i) + k() * C * 2, wy(j) + k() * C * 2, k()];
+        const at = square(x, y);
+        if (at < 0 || land[at] || fromLand[at] < 2 * vk || fromLand[at] > 7 * vk || skerries.length >= 160) continue;
+        const rough = cliffs.some(([cx, cy]) => Math.abs(cx - x) < 70 && Math.abs(cy - y) < 70);
+        if (luck > (rough ? 0.16 : 0.012) || written(x, y, 20) || skerries.some((s) => Math.hypot(s[0] - x, s[1] - y) < 24)) continue;
+        skerries.push([Math.round(x), Math.round(y)]);
+      }
     for (let tries = 0; tries < 400 && ships.length < 3; tries++) {
       const [x, y] = [W * 0.1 + r() * W * 0.8, 160 + r() * (H - 300)];
       const k = square(x, y);
@@ -956,6 +984,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     rooms,
     cracks,
     cover,
+    cliffs,
+    skerries,
     ...(settings.fine ? { fine: true as const } : {}),
   };
 }

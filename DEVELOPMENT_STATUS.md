@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-01 · v1.1.9_
+_Last updated: 2026-12-01 · v1.1.10_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,20 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.10: shores, sea and the Rift given relief
+
+Step 5 of the six in docs/WORLD_MAPS_PLAN.md ("Six steps more").
+
+- **Cliffs** (`WorldMap.cliffs`). `makeWorld` goes over every square of land that touches the sea and asks `cliffAt`: the greatest height there and 40 units to each side, taken between a little under the height at which mountains are drawn and a little over it; the `cliff` brush (new, the fifteenth of `BRUSHES`) makes it one outright and `low` takes it away. Each such square is a place on the list, with a reach of 14.
+- **Their drawing.** The shape of the land is drawn again 9.5 units west and 17 south of itself, in a pale tone with two hatchings over it, cut to the sea and to the places that are cliff; then a shade under the lip and a line at the foot. So a face shows only where the shore looks south or west, which is the side a sheet lit from the north-west would show.
+- **Rocks** (`WorldMap.skerries`). Places in the sea two to seven squares from land, on a grid of every second square, shaken: one in six where a cliff is within 70 units, one in eighty elsewhere, none within 24 of another or under lettering, 160 at most. They are drawn as the `rock` engravings, 10 to 25 units wide, with a stroke of water at the foot; without the engravings they are not drawn. They are taken from a stream of chances of their own (`seed + 37`), so that nothing a map already had is moved by them: tested for the ships.
+- **The sea.** The ruling of the water goes through a filter that shifts it by a slow noise (`w-rough`); the two pale lines along the shore are dashed when the sheet is engraved.
+- **Chasms.** Each chasm has a clip of its own (`w-chasm-0`, `w-chasm-1`, …) and a wall 0.8 of its girth (twice its area over the length of its edge), no less than 5 and no more than 58 (48 on a sheet with many regions); a pale line along the near lip. On Oros the Rift's wall is 47 where it was 38, and the crack north of it 12.5 where it was 38.
+- **Oros** (`shared/world/oros.ts`): twelve strokes of the cliff's brush; its map has 225 places of cliff and 29 rocks. The file's short codes gained `k`.
+- **What it costs.** Painting a sheet (Oros, and one made world) to a 1600 by 900 picture in headless Chromium took 385 to 600 ms with the sea's filter and 355 to 615 ms without, twenty goes of each: no difference that could be told from chance.
+- **Tests:** `tests/worldShore.test.ts` (5): the brush and Lowland; cliffs of the map's own finding, and none far inland; the drawing's marks; a wall for each chasm by its width; the cliffs and Rift of Oros. `tests/worldEngraved.test.ts` and `tests/worldGround.test.ts` changed to suit. The browser test paints a cliff across the sheet and checks it is kept. Old libraries: `made-by-1.1.9` added.
+- **Not verified:** the look other than by eye, in pictures of Oros and of one made world; the sea's filter in WebKit (the desktop app on a Mac) and in a saved PNG; a GM using it.
 
 ## v1.1.9: the ground between places
 

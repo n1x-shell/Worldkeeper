@@ -93,7 +93,7 @@ export type Cover = 'tree' | 'knoll' | 'house' | 'field' | 'ruin' | 'dead' | 'ro
  * barrens, and from 1.1.9 ice, ruined ground and farmland, or open ground, each of which takes the place of the
  * others); a chasm in the earth; or a region's ground.
  */
-export const BRUSHES = ['land', 'sea', 'high', 'low', 'wood', 'pine', 'marsh', 'waste', 'ice', 'ruin', 'farm', 'clear', 'chasm', 'realm'] as const;
+export const BRUSHES = ['land', 'sea', 'high', 'low', 'wood', 'pine', 'marsh', 'waste', 'ice', 'ruin', 'farm', 'clear', 'chasm', 'cliff', 'realm'] as const;
 export type Brush = (typeof BRUSHES)[number];
 /** One touch of a brush: where, how wide, and what it paints. Later touches are over earlier ones. */
 export interface Stroke {
@@ -415,6 +415,13 @@ export interface WorldMap {
   ships: Pt[];
   /** Short strokes of swell on the open sea. */
   swell: { x: number; y: number; len: number }[];
+  /**
+   * Where the shore is a cliff (1.1.10): places along it, each with how far about it the cliff reaches. A shore is a cliff
+   * where high ground comes down to the sea, and where the cliff's brush has been.
+   */
+  cliffs: [number, number, number][];
+  /** Rocks in the sea off a rough shore (1.1.10). */
+  skerries: Pt[];
   /** The cracks of the ice, where ice is painted (1.1.9): each a short broken line. */
   cracks: Pt[][];
   /**

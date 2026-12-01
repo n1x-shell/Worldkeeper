@@ -102,6 +102,7 @@ const BRUSH_WORDS: Record<Brush, string> = {
   farm: 'Farmland',
   clear: 'Open ground',
   chasm: 'A chasm',
+  cliff: 'A cliff',
   realm: 'A region’s ground',
 };
 const BRUSH_SAYS: Record<Brush, string> = {
@@ -118,6 +119,7 @@ const BRUSH_SAYS: Record<Brush, string> = {
   farm: 'Draw over land to till it: hedged fields and farmhouses.',
   clear: 'Draw over woods, marsh, barrens, ice, ruin or farmland to make it open ground again.',
   chasm: 'Draw over land to open a chasm in it. A small brush makes a crack, a large one a canyon.',
+  cliff: 'Draw along a shore to make it a cliff: its face is drawn where it looks south or west, and rocks lie off it. Lowland takes it away.',
   realm: 'Draw over land to give it to the region chosen.',
 };
 const SIZE_WORDS: Record<BrushSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };

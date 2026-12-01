@@ -69,7 +69,8 @@ describe('the ground of a world map (1.1.5)', () => {
     expect(near(map.trees, 12)).toBe(0);
     expect(map.trees.length).toBeGreaterThan(50);
     const svg = plain(drawWorld(map, { px: 800 }).svg);
-    expect(svg).toContain('id="w-chasm"');
+    // Each chasm has a shape of its own to be drawn within (1.1.10).
+    expect(svg).toContain('id="w-chasm-0"');
     expect(svg).not.toMatch(/NaN|Infinity|undefined/);
     // A chasm is in land only: the sea is not riven.
     const [sx, sy] = (() => {

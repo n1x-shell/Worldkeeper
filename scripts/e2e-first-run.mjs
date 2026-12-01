@@ -683,6 +683,12 @@ try {
     await page.mouse.down();
     await page.mouse.move(penBox.x + penBox.width * 0.66, penBox.y + penBox.height * 0.52, { steps: 4 });
     await page.mouse.up();
+    // Shores (1.1.10): the cliff's brush, drawn across the sheet where it will cross a shore.
+    await page.getByTestId('world-brush-cliff').click();
+    await page.mouse.move(penBox.x + penBox.width * 0.2, penBox.y + penBox.height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(penBox.x + penBox.width * 0.8, penBox.y + penBox.height * 0.47, { steps: 12 });
+    await page.mouse.up();
     await page.getByTestId('world-tool-move').click();
     // The sheet is still a picture: a drawing a browser refuses shows as nothing at all.
     await page.waitForFunction(() => {
@@ -693,14 +699,14 @@ try {
     await keptAgain();
     const penKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes;
     const road = penKept.lines?.[0];
-    if (!penKept.lines?.some((l) => l.kind === 'wall') || !penKept.strokes.some((s) => s.what === 'ice'))
-      throw new Error(`a wall drawn and ice painted: ${JSON.stringify({ lines: penKept.lines?.map((l) => l.kind), brushes: [...new Set(penKept.strokes.map((s) => s.what))] })}`);
+    if (!penKept.lines?.some((l) => l.kind === 'wall') || !penKept.strokes.some((s) => s.what === 'ice') || !penKept.strokes.some((s) => s.what === 'cliff'))
+      throw new Error(`a wall drawn, ice and a cliff painted: ${JSON.stringify({ lines: penKept.lines?.map((l) => l.kind), brushes: [...new Set(penKept.strokes.map((s) => s.what))] })}`);
     if (road?.kind !== 'road' || road.pts.length !== 3 || Math.abs(road.pts[1][1] - (0.35 * 1126 + 40)) > 4 || !penKept.only?.includes('rivers') || !penKept.lines.some((l) => l.kind === 'river'))
       throw new Error(`the pen: ${JSON.stringify({ road, only: penKept.only, lines: penKept.lines?.map((l) => l.kind) })}`);
     const routes = (await api(`/api/maps/${worldMap.id}/detail`)).shapes.filter((s) => s.layer === 'Ways of the map');
     if (routes.length !== 1 || routes[0].kind !== 'route' || routes[0].label !== 'Road') throw new Error(`the road drawn on the map is not a route on its Atlas map: ${JSON.stringify(routes)}`);
     step(
-      `a road drawn with the pen and bent by one of its points, the map’s ${penKept.lines.length - 1} rivers made the GM’s own, a wall drawn and ice painted, all kept, the sheet still a picture, and the road a route on the Atlas map`,
+      `a road drawn with the pen and bent by one of its points, the map’s ${penKept.lines.length - 1} rivers made the GM’s own, a wall drawn, ice and a cliff painted, all kept, the sheet still a picture, and the road a route on the Atlas map`,
     );
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();

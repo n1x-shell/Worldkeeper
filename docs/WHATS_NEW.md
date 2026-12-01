@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.10
+
+- **Cliffs.** Where mountains come down to the sea the shore is now a cliff: below it, on the side that looks south or west, its face is drawn, lit and hatched down its fall, with a line where it meets the water. A fifteenth brush, **A cliff**, makes any shore one; **Lowland** takes a cliff away.
+- **Rocks off the shore.** Small rocks stand in the water, thick under a cliff and here and there off any other shore, each an engraving of a rock with the water at its foot. They are put by chance from the map's own number, so the same map always has the same rocks, and none stands under a name.
+- **The sea is drawn by a hand.** The ruled lines of the water waver a little, and the two pale lines that follow every shore are broken here and there. Only on a sheet drawn with the engravings.
+- **A canyon is as deep as it is wide.** Every chasm had a wall of one depth, so that a narrow crack was drawn as a pit and the Rift no deeper than a crack. The wall is now measured from the chasm's own width, each chasm by itself, and its near lip catches the light.
+- **On Oros:** cliffs under the mountains on both shores of the Black Tides and down the west of Aetheris, rocks off them, and the Rift a quarter deeper than it was.
+- **Your maps change with it.** A map is drawn afresh from what was kept each time it is shown, so a map kept before this version has the cliffs and rocks too, where its mountains meet its sea. Nothing on it moves: its cities, names, ships and landmarks stay where they were.
+- Not checked by a person: the look of any of it other than in pictures of Oros and of one made world; and the wavering of the sea in the desktop app on a Mac (it is drawn by the system's own browser there, which was not tried).
+
 ## 1.1.9
 
 - **Three brushes more**, among those that say what lies on the ground. **Ice** freezes land into a sheet broken in plates, each crack dark with a pale line beside it; mountains painted on it stand in it. **Ruined ground** lays land waste: ruins, dead trees, stones and the pits of old blows, thinly. **Farmland** tills it: hedged fields, vineyards and farmhouses. Each takes the place of whatever lay there, and **Open ground** clears them.

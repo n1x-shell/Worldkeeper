@@ -13,6 +13,8 @@ const INK = '#3a2d20';
 const PAPER = '#f3d9b5';
 const SEA = '#2b2520';
 const R = Math.round;
+/** How far a cliff of the shore falls to the water, in the sheet's units. */
+const FACE = 19;
 const R1 = (v: number) => Math.round(v * 10) / 10;
 const pen = `stroke="${INK}" stroke-linecap="round" stroke-linejoin="round"`;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -140,9 +142,20 @@ function chasmDrawn(d: string, clip: string, deep: number, line = 2.6): string {
   return (
     `<g filter="url(#w-crag)"><g clip-path="url(#${clip})"><path d="${d}" fill="#ecd3ab"/><path d="${d}" fill="url(#w-cliff)"/><path d="${d}" fill="url(#w-cliff2)"/>` +
     `<g transform="translate(0 ${R(deep * 0.56)})" filter="url(#w-crag)"><path d="${d}" fill="${INK}" opacity="0.4"/></g>` +
-    `<g transform="translate(0 ${R(deep)})" filter="url(#w-crag)"><path d="${d}" fill="${SEA}"/></g></g>` +
+    `<g transform="translate(0 ${R(deep)})" filter="url(#w-crag)"><path d="${d}" fill="${SEA}"/></g>` +
+    // The near lip catches the light: a pale line along the side toward the reader (1.1.10).
+    `<path d="${d}" transform="translate(0 -1.6)" fill="none" stroke="#f3d9b5" stroke-width="2.2" opacity="0.5"/></g>` +
     `<path d="${d}" fill="none" ${pen} stroke-width="${line}"/></g>`
   );
+}
+/** How wide a closed shape is, taken all along it: twice its area over the length of its edge. */
+function girth(ring: Pt[]): number {
+  let [area, edge] = [0, 0];
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+    edge += Math.hypot(ring[i][0] - ring[j][0], ring[i][1] - ring[j][1]);
+  }
+  return edge ? Math.abs(area) / edge : 0;
 }
 /** The landmarks that are one engraving each: which, and the room (across and up) it is fitted to at its middle size. */
 const ENGRAVED: Partial<Record<LandmarkKind, [StampKind, number, number]>> = {
@@ -572,8 +585,14 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     `<clipPath id="w-frame"><rect x="31" y="31" width="${W - 62}" height="${H - 62}"/></clipPath>` +
     `<pattern id="w-ruled" width="160" height="6.5" patternUnits="userSpaceOnUse"><path d="M0 3q20 -1.3 40 0t40 0t40 0t40 0" fill="none" stroke="#8d7c62" stroke-width="0.7" opacity="0.3"/></pattern>` +
     `<pattern id="w-pool" width="60" height="3.6" patternUnits="userSpaceOnUse"><path d="M0 1.8q15 -0.9 30 0t30 0" fill="none" stroke="${INK}" stroke-width="0.8" opacity="0.6"/></pattern>` +
-    (chasm ? `<clipPath id="w-chasm"><path d="${chasm}" clip-rule="evenodd"/></clipPath>` : '') +
-    (chasm || ink
+    map.chasms.map((l, n) => `<clipPath id="w-chasm-${n}"><path d="${path(l, true)}"/></clipPath>`).join('') +
+    // The cliffs of the shore (1.1.10): the stretches of it that are cliff, each with room below it for its face.
+    (map.cliffs.length
+      ? `<clipPath id="w-cliffs"><path d="${map.cliffs.map(([x, y, r]) => `M${R1(x - r - FACE * 0.5)} ${R1(y + FACE * 0.4)}a${R1(r + FACE * 0.5)} ${R1(r + FACE * 0.6)} 0 1 0 ${R1(2 * r + FACE)} 0a${R1(r + FACE * 0.5)} ${R1(r + FACE * 0.6)} 0 1 0 ${R1(-2 * r - FACE)} 0`).join('')}"/></clipPath>`
+      : '') +
+    // The roughness of the water: what makes the ruling of the sea waver.
+    `<filter id="w-rough" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.05" numOctaves="2" seed="${seed + 6}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter>` +
+    (chasm || ink || map.cliffs.length
       ? `<pattern id="w-cliff" width="6" height="18" patternUnits="userSpaceOnUse"><path d="M1.5 0V11M4.5 5V18" stroke="${INK}" stroke-width="1.1" opacity="0.8"/></pattern>` +
         `<pattern id="w-cliff2" width="11" height="29" patternUnits="userSpaceOnUse"><path d="M3 2V19M8.5 13V29" stroke="${INK}" stroke-width="1.3" opacity="0.55"/></pattern>` +
         `<filter id="w-crag" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="${seed + 4}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter>`
@@ -590,16 +609,18 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
   // coast, and short strokes of swell.
   let sea = `<rect width="${W}" height="${H}" fill="${SEA}"/><rect width="${W}" height="${H}" filter="url(#w-wash)" opacity="0.22"/>`;
   // One fine line round every coast, a little way off it, and a fainter one beyond.
-  for (const [wide, colour, opacity] of [
-    [24, '#a89a7e', 0.16],
-    [22.4, SEA, 1],
-    [11.5, '#bcab89', 0.34],
-    [9.9, SEA, 1],
+  // Engraved, each is broken here and there, as a line drawn round a shore by hand is (1.1.10).
+  for (const [wide, colour, opacity, broken] of [
+    [24, '#a89a7e', 0.16, '74 9 37 6'],
+    [22.4, SEA, 1, ''],
+    [11.5, '#bcab89', 0.34, '46 7 23 5'],
+    [9.9, SEA, 1, ''],
   ] as const)
-    sea += `<path d="${coast}" fill="none" stroke="${colour}" stroke-width="${wide}" stroke-linejoin="round" opacity="${opacity}"/>`;
+    sea += `<path d="${coast}" fill="none" stroke="${colour}" stroke-width="${wide}" stroke-linejoin="round" opacity="${opacity}"${ink && broken ? ` stroke-dasharray="${broken}"` : ''}/>`;
   const swell = map.swell.map((s) => `M${s.x} ${s.y}q${R(s.len / 2)} -4 ${s.len} 0`).join('');
   // Engraved, the sea is ruled across with fine lines, as a graver rules water.
-  if (ink) sea += `<rect width="${W}" height="${H}" fill="url(#w-ruled)"/>`;
+  // The ruling is not dead straight: the water is rough, and the graver's lines waver with it (1.1.10).
+  if (ink) sea += `<rect width="${W}" height="${H}" fill="url(#w-ruled)" filter="url(#w-rough)"/>`;
   out.push(`<g clip-path="url(#w-sea)">${sea}<path d="${swell}" fill="none" stroke="#a89878" stroke-width="1.1" stroke-linecap="round" opacity="0.38"/></g>`);
   // Water shut within the land is not the deep: a pool is grey, and ruled close.
   const pools = ink
@@ -613,7 +634,19 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
   // The land: the line of its coast. Its tones are laid over it later, when everything stands on it.
   out.push(`<path d="${coast}" fill="none" ${pen} stroke-width="${map.fine ? 1.9 : 2.4}"/>`);
   // Chasms: the far wall lit and hatched, the floor dark below it.
-  if (chasm) out.push(chasmDrawn(chasm, 'w-chasm', map.fine ? 38 : 46));
+  // The cliffs of the shore (1.1.10): below a shore that is cliff, where it looks south or west, its face: lit and
+  // hatched down its fall, darker toward its foot, with a line where it meets the water.
+  if (map.cliffs.length) {
+    const fall = `translate(${R1(-FACE * 0.5)} ${R1(FACE * 0.9)})`;
+    out.push(
+      `<g clip-path="url(#w-sea)"><g clip-path="url(#w-cliffs)"><g transform="${fall}"><path d="${coast}" fill="#ecd3ab"/><path d="${coast}" fill="url(#w-cliff)"/><path d="${coast}" fill="url(#w-cliff2)"/></g>` +
+        `<g transform="translate(${R1(-FACE * 0.5)} ${R1(FACE * 0.45)})"><path d="${coast}" fill="none" stroke="${INK}" stroke-width="${R1(FACE * 0.5)}" stroke-linejoin="round" opacity="0.16"/></g>` +
+        `<g transform="${fall}"><path d="${coast}" fill="none" ${pen} stroke-width="1.7" opacity="0.85"/></g></g></g>`,
+    );
+  }
+  // Chasms: the far wall lit and hatched, the floor dark below it. Each has a wall as deep as it is wide (1.1.10), so
+  // that a canyon is a canyon and a crack is still a dark line.
+  map.chasms.forEach((ring, n) => out.push(chasmDrawn(path(ring, true), `w-chasm-${n}`, Math.max(5, Math.min(map.fine ? 48 : 58, girth(ring) * 0.8)))));
   if (map.dots.length) {
     // The stipple of barren ground: scattered, as a hand scatters it, and here and there a heavier point.
     const spot = (big: boolean) =>
@@ -825,6 +858,16 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
   // Toward the frame the land thins into the paper, as where a draughtsman left the edges of the sheet unworked.
   out.push(`<g clip-path="url(#w-land)"><rect x="31" y="31" width="${W - 62}" height="${H - 62}" fill="none" stroke="${PAPER}" stroke-width="96" opacity="0.82" filter="url(#w-mist)"/></g>`);
 
+  // Rocks off the shore (1.1.10): each a small engraving of a rock, pale on the dark of the sea, with the water at its foot.
+  if (ink)
+    for (const [x, y] of map.skerries) {
+      const i = Math.floor(chance(x, y, 6) * 97);
+      const wide = (map.fine ? 13 : 17) * (0.75 + chance(x, y, 4) * 0.7);
+      out.push(
+        `<path d="M${R1(x - wide * 0.7)} ${R1(y + 2.5)}q${R1(wide * 0.7)} -2.4 ${R1(wide * 1.4)} 0" fill="none" stroke="#a89878" stroke-width="1" stroke-linecap="round" opacity="0.5"/>` +
+          ink.put('rock', i, x, y + 2, wide / ink.of('rock', i).w, chance(x, y, 7) < 0.5, 0.95),
+      );
+    }
   if (ink)
     map.ships.forEach(([x, y], n) => {
       const s = ink.of('ship', n + seed);
