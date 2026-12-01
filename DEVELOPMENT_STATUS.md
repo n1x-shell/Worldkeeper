@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-11-30 · v1.1.4_
+_Last updated: 2026-12-01 · v1.1.5_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -73,6 +73,39 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
 
+## v1.1.5: the map of Oros compared with the painted sheet, and worked over; engravings
+
+docs/WORLD_MAPS_PLAN.md has the comparison (with both sheets, a table of what differed and what was done, what is still unlike, and what was decided without asking), and under **Engravings** what the owner then asked for, the decision it reverses, the sets taken and their terms, and how each of the owner's four rules is kept.
+
+- **Engravings** (`WorldDrawOptions.art`, a `WorldArt`: thirty-four kinds, each a list of `{src, w, h}`). With them `drawWorld` puts pictures where it drew lines; without them, or if any is not a PNG written out as letters, it draws by lines as before (`soundArt`). `engraver(art)` writes each picture into `<defs>` once and places it with `<use>`. `wooded(trees, fine)` gathers a wood into clumps and single trees; `chance(x, y, salt)` gives a place its number. `ENGRAVED` says which landmark kinds are one picture and the room each is fitted to; `engraved(landmark)` draws every kind, putting seven of them together of several pictures; `chasmDrawn` draws a chasm and a rift alike. `pool` finds the shores that are a pool's; `eased` rounds the steps out of a border.
+- **The order of the sheet:** paper; sea, ruled; pools; coast; chasms; stipple; rivers; roads; everything that stands, north to south; the tones of the land (multiply); the red lines; the mist at the frame; ships; lettering; the paper's stains (multiply); frame, title, compass.
+- **The pictures** are `client/src/assets/world/` (411 PNGs, 1.7 MB, with `stamps.json` and `SOURCES.md`), read by `client/src/lib/worldArt.ts` with `import.meta.glob` and loaded only when a world map is first drawn; the Studio shows nothing until they are in, so a sheet is not seen drawn one way and then another. They are a lazy chunk of their own, about 2.3 MB (1.7 MB gzipped).
+- **Looks** (`look` on a city in `changes.towns` and on a landmark; `Town.look`): which engraving of its kind a thing is drawn with, 0 to `MOST_LOOKS`; absent, by its place (`chance`) or, for a chief city, by its order. `lookTown`; `changeLandmark` takes it. `looksOf(what)` says which kind of engraving a city, a town or a kind of landmark is drawn with, for the page to offer them; none for a rift and a name alone.
+- **The country a piece at a time:** eight landmark kinds (`mountain`, `range`, `hill`, `wood`, `pinewood`, `grove`, `onetree`, `ship`). `LANDMARK_ROOM` gives them and a great tree their room, which `make.ts` keeps clear (only their own ground), `draw.ts` fits their engraving to, and `WorldHand.tsx` sizes their handle by. `MOST_LANDMARKS` is 200. `LANDMARK_GROUPS` sorts every kind into one group for the page's menu.
+- **Cities kept apart** (`settled(rooms)` in `draw.ts`): the drawing moves and shrinks cities that would overlap; `stood` is where each is drawn, and lettering and shade follow it. The map itself is untouched.
+- **The page** (`WorldMapStudio.tsx`): "Begin with" over the tools (`world-start-made`, `world-start-bare`, `world-start-oros`); "Drawn as" for a picked thing (`world-looks`, `world-look-<n>`, `world-look-any`) and under Add (`world-add-looks`, `world-add-look-<n>`); the kinds of landmark in `<optgroup>`s.
+- **The great trees** are cut from two plates of Strutt's _Sylva Britannica_ by a script of their own (the plate's ruled sky is taken out by its long level strokes, then the tree is what is joined to its trunk), and are in the public domain by age, not CC0.
+- **Place names** (`shared/placenames/`: `towns.json`, `regions.json`, `index.ts`; docs/PLACE_NAMES.md). `placeNamer(seed)` gives `town(ask, key)`, `region`, `land`, `sea` and `sign`, each a name from the lists whose `fits` answer the ask (tags by weight), and the least `alike` to those the sheet has. `tooClose` is the rule the lists themselves are held to. `WorldSettings.manner` turns it on for a map: `make.ts` works out each town's ground (`groundAt`) and each region's (`realmGround`), still makes the old name first so that the land does not move, and letters long names evenly on up to three lines. `addTown` writes a made-up name down at once on such a map. `suggestPlaceName(plan, seed, besides)` is the plan page's Suggest. `tests/placeNames.test.ts` (9) reads whatever the lists hold: well formed, nothing twice or too near, no place of Oros, fitting and unlike names, plans by kind, maps by ground and manner, old maps unchanged.
+- **Names off the sheet, and turned:** `quiet` on a city in `changes.towns` and on a landmark; `turn` on a name alone (whole degrees, -90 to 90). `letterTown`, `letterAll`; `changeLandmark` takes both. The server's schema for a kept map takes them. Oros is made with them.
+- **The paper** is `#f3d9b5` (it was `#e9d3a7`), nearer the painted sheet's, in `draw.ts`, `landmarks.ts` and baked into the pictures: the three must agree.
+- **Tests:** `tests/worldEngraved.test.ts` (11): the pictures are PNGs of the sizes listed, small, all accounted for and credited, and there are many of each; a sheet is made of them, each written once; clumps, turning and sizes; north to south, and the order of tones, red lines, lettering and stains; nothing that is not a picture is taken; every kind of landmark is an engraving or several, and every kind is in one group; a piece of country keeps only its own ground; a look chosen for a town and a landmark, kept and forgotten; five cities put on one another drawn apart, with their places unchanged; names off the sheet; a name turned. The E2E journey chooses a look for a town, puts down a mountain as a chosen engraving, and begins again both ways.
+- **Not verified:** PNG export and the multiply blend in WebKit (the desktop app on macOS and Linux); only Chromium was tried.
+
+- **Four brushes** (`BRUSHES` is now eleven). `painted(value, x, y, to)` takes what each brush makes of a value, so one stroke can set several: the ground brushes (`wood`, `pine`, `marsh`, `waste`, `clear`) each set their own field and unset the others. `firAt` is the old rule for pine or broad (north and height) unless painted, and the two wood brushes paint past the mark so a wood is one kind to its edge. `marshAt`, `wasteAt` and `chasmAt` are nothing unless such a stroke exists, so a map without them costs nothing more.
+- **Chasms** (`WorldMap.chasms`): `outline(at)` is the shore tracing made a function of any corner values; a chasm is where `chasmAt` is over a half on land, with a broken edge from noise. Trees, peaks, hills and grass keep out. Drawn with the far wall lit and hatched and the floor dark, by drawing the same shape shifted down inside its own clip.
+- **Marsh and barrens** (`WorldMap.reeds`, `dots`): scattered on their own jittered lattices, like the tufts.
+- **Fine drawing** (`WorldSettings.fine`, `WorldMap.fine`): peaks at 0.54 of their size on a closer lattice; lettering at 0.76 (`sized` gives each piece of lettering its room, so the ground kept clear and the handles shrink with it); lesser towns at 0.45 and chief cities at 0.9. Cities, shores and names are where they were.
+- **A name alone** (`LANDMARKS` gains `name`): no drawing; lettered in capitals at 14, 19 or 27, and turned if it is given a turn.
+- **Small names** (`draw.ts`): each lesser town's and landmark's name tries beneath, right, left and above, and takes the place that lies least on lettering, cities, landmarks and names already written.
+- **The frame:** everything of the map is clipped to the inner line of the frame.
+- **Rivers on land swept bare** (`changes.bare`) are given more of their own way and are kept only if they reach a sea on the sheet; up to six.
+- **Generated maps:** `makeWorld` gives the same land, cities, names, peaks and trees for the same choices. The drawing differs by the margin and, rarely, by where a small name is written, so the fingerprint of the fifteen drawings is new.
+- **Oros** (`shared/world/oros.ts`, about 3,660 touches): made again by the script with the new brushes. Land or sea as the painted sheet is at 97.3% of 31,200 places.
+- **Tests:** `tests/worldGround.test.ts` (8): pines and woods; marsh, barrens and open ground; a chasm opened, kept clear, in land only, and closed; fine drawing with nothing moved; a name alone; small names off one another, and beneath when alone; the frame, and rivers on bare land; the Rift, fens, barrens and the two kinds of wood on Oros.
+- **A library made by 1.1.4** joins the old-library fixtures.
+- **Tried by hand in a browser:** the four new brushes shown; a chasm and a marsh painted on Oros; a name alone put down and named; fine drawing turned off and on.
+- **Not done:** roads drawn by hand; rivers drawn by hand; lettering of lands and regions turned along a feature (a name alone can be). **Not verified:** the likeness other than by eye and by the one measure of the shores; use by a GM.
+
 ## v1.1.4: regions, not realms, on a world map; and the maker to try
 
 - **Wording only.** The owner said the map's "Realms" should be regions: a realm elsewhere in the app is a world, continent or plane, and the records put on those parts are regions. Every string a GM reads on the Draw a world map page, in its tools and on the demonstration page says region; docs/FEATURES.md and the README too. **Names in the code and in a kept map are unchanged** (`realms`, `MOST_REALMS`, the `realm` brush and label kind), so nothing is migrated and maps kept by 1.1.1 to 1.1.3 open as they were.
@@ -100,7 +133,7 @@ The owner asked for the world map maker on the project's demonstration site, bes
 docs/WORLD_MAPS_PLAN.md step 4, and "Decided while building step 4" there for what was chosen without asking. With this the four steps the owner chose are done.
 
 - **Landmarks** (`LANDMARKS`, twenty-two kinds: ten at first, and twelve added at the owner's word after the Oros worldbook's place records were sorted by kind and twelve kinds found to have no landmark; `shared/world/landmarks.ts` draws each about the place it stands, as paths in the sheet's ink and paper). They are kept in `WorldSettings.changes.landmarks` (kind, place, name), so a landmark is a change by hand, and a 1.1.2 map with none reads as it did. `makeWorld` gives them back on the map and keeps trees, hills, peaks and grass clear of each; `drawWorld` sorts them among what stands on the land and letters each name beneath.
-- **Operations** (`shared/world/edit.ts`): `addLandmark` (to 80), `changeLandmark` (place, name, kind, size), `sizeLandmarks` (all at once), `removeLandmark`. A landmark's `size` is small, medium or large (`LANDMARK_SIZES`: 0.55, 1, 1.45) and is written down only when it is not medium; the drawing is scaled, its name lettered to suit, and the ground kept clear and its handle on the page are as large as it is; `soundChanges` and the server's schema take landmarks within bounds. `WorldLinks.landmarks` (optional) says which record each is, and `worldPins` gives each a pin on the landmark.
+- **Operations** (`shared/world/edit.ts`): `addLandmark` (to 80 then; 200 from 1.1.5), `changeLandmark` (place, name, kind, size), `sizeLandmarks` (all at once), `removeLandmark`. A landmark's `size` is small, medium or large (`LANDMARK_SIZES`: 0.55, 1, 1.45) and is written down only when it is not medium; the drawing is scaled, its name lettered to suit, and the ground kept clear and its handle on the page are as large as it is; `soundChanges` and the server's schema take landmarks within bounds. `WorldLinks.landmarks` (optional) says which record each is, and `worldPins` gives each a pin on the landmark.
 - **The page:** an "Add a landmark" tool with a choice of kind; landmarks are moved and taken away with the same tools as cities; Names → Landmarks lists them with name, record, kind and "Take it away", and "Put one in the middle" puts one down from the keyboard.
 - **Cities** (`city()` in `draw.ts`): a gatehouse for every walled city; for a chief city a tower at each end of the wall, and a great hall and keep. **This changes the drawing of every map**, old ones too, but not what a map is: the fingerprint of the fifteen drawings checked while building is new, and `makeWorld` gives the same land, cities and names for the same choices.
 - **Tests:** `tests/worldLandmarks.test.ts` (6): each kind drawn as itself; one put down with nothing else moved and its ground clear; moved, named, changed and removed, and the most a sheet takes; read back only if sound, and a 1.1.2 map unchanged; pins; kept on the server with its pin and refused when not a landmark. The first-run E2E puts one down from the list, names it, moves it with the arrow keys, puts another down with the tool and checks both are kept.
@@ -1075,7 +1108,7 @@ Step 2 of [docs/OWN_WORLD_PLAN.md](docs/OWN_WORLD_PLAN.md).
 - **IDs:** any type's prefix links (`[A-Z]{2,5}-…`, checked against the whole archive: no false matches). New records get their type's prefix with four digits (`SET-0001`, `TAV-0001`), which an archive's three-digit IDs never take; `CUS-` is only for the Custom type now.
 - **Import and export:** the importer reads `Category:` through the registry (after the setting's own import rules, which move into its pack in step 3); on the real archive this changes one record, LOC-042 The Radiant Expanse, which says `Category: Region` and is now a region. The Markdown export writes the original Category and realm when they still read back as the record's type and realm, and otherwise the type's label and the realm's name, so an export re-imports with every record's type and realm, the GM's own and changed ones included. JSON exports carry the types table.
 - **Templates with guidance** (`shared/templates.ts`, `assets/templates/*.md`, 32 of them, one per type; migration 21; `/api/templates`; shipped with the desktop app): each template lists its type's facts and sections, each with guidance, an example quoted from the setting's records, and whether it is GM only (`(GM only)` on the heading, which the reveal rules already honour). Built-in templates are written at every start; the archive's stay as imported; the GM's own come first. **Library → Templates** shows every type and its templates; duplicate any to make it your own, then edit it in Markdown with a live preview. **New record** shows what the template asks for and starts the record with its facts and sections.
-- **Facts features read first:** a region's *Ruling faction* (State of the World), a people's *Common names* (the name generator) and *Found in* (the handbook's continents for a people) are read before the prose they used to be parsed from. Tests in `tests/facts.test.ts`.
+- **Facts features read first:** a region's _Ruling faction_ (State of the World), a people's _Common names_ (the name generator) and _Found in_ (the handbook's continents for a people) are read before the prose they used to be parsed from. Tests in `tests/facts.test.ts`.
 
 ## v0.4.1: realms as data (own-world step 1)
 
@@ -1118,7 +1151,7 @@ The first step of [docs/OWN_WORLD_PLAN.md](docs/OWN_WORLD_PLAN.md). Realms are n
 
 ## v0.3.12
 
-- **The world map is drawn to scale, and every travel time follows it** (owner decisions, DEC-910). The map is about 2,700 miles across (`scale_miles` in `assets/maps/world-map.pins.json`), as the known world; the pins stay where they were, and the times were rewritten to match them at a normal pace (24 miles a day on foot, about 50 by ship). The Hollow Marches are about a month across: the Crossroads of Fate about three days from Hollow Refuge, the Bloodmarked Fields about a week, Blackveil Fortress about a week and a half. Dominion borders are one to two weeks from the Refuge and the capitals two to three and a half weeks; Ashvale's villages are two to four weeks from the town; Kaelholm to Ashvale is about 1,300 km (800 miles). The crossing of the Black Tides stays about two weeks (about 600 miles). Updated: all 34 timed route labels and their 31 matching links, *Distances in Aetheris* [RUL-651], *Crossing the Black Tides* [RUL-652], the capitals, the towns, Tollrock, Kittiwake, two histories, the handbook's pages, and three adventures (the dead man now walks three days and nights to the waystone).
+- **The world map is drawn to scale, and every travel time follows it** (owner decisions, DEC-910). The map is about 2,700 miles across (`scale_miles` in `assets/maps/world-map.pins.json`), as the known world; the pins stay where they were, and the times were rewritten to match them at a normal pace (24 miles a day on foot, about 50 by ship). The Hollow Marches are about a month across: the Crossroads of Fate about three days from Hollow Refuge, the Bloodmarked Fields about a week, Blackveil Fortress about a week and a half. Dominion borders are one to two weeks from the Refuge and the capitals two to three and a half weeks; Ashvale's villages are two to four weeks from the town; Kaelholm to Ashvale is about 1,300 km (800 miles). The crossing of the Black Tides stays about two weeks (about 600 miles). Updated: all 34 timed route labels and their 31 matching links, _Distances in Aetheris_ [RUL-651], _Crossing the Black Tides_ [RUL-652], the capitals, the towns, Tollrock, Kittiwake, two histories, the handbook's pages, and three adventures (the dead man now walks three days and nights to the waystone).
 - **Errata** (`assets/lore/errata.json`, `server/src/errata.ts`): corrections to wording a library already has, applied by Apply additions and the handbook build only where the old wording is still there: records' text, fields and player text (the archive's own records too: Hollow Refuge, the Hollow Marches, the Bloodmarked Fields, the Crossroads, the Rift, the five dominions, the world layout, the dominions directory), and adventures by title, including campaign copies. Record changes are revisions and show in Canon Review. Route labels (`assets/maps/world-map.moves.json`) and curated links (`was_label` in `links.json`) are relabelled the same way, only where unchanged; Apply additions also sets the world map's scale if it has none. On the old test library all 84 errata, 34 route labels and 31 links applied, and nothing the GM changed was touched.
 - The maps zoom in to four times the image's size (was about 1.4).
 
@@ -1217,6 +1250,7 @@ The first step of [docs/OWN_WORLD_PLAN.md](docs/OWN_WORLD_PLAN.md). Realms are n
 ## Completed functionality from v0.1 (working and tested)
 
 **Core / data engine**
+
 - SQLite database with versioned migrations, WAL, FTS5 full-text search.
 - Markdown import: ZIP upload or folder (CLI), recursive discovery, multi-block files, ID preservation, duplicate resolution via locator/standalone rule, worked examples and templates excluded, link resolution, source citation retention, preview report, explicit confirmation, automatic pre-import backup, single-transaction commit with rollback, idempotent re-import, conflict detection that never overwrites local edits, protected setting bibles.
 - Records: view, autosaving editor (visible save state, optimistic concurrency, change reason), revisions with diff and restore, duplicate-as-draft (PROPOSED), archive, favorite, Markdown export, template-based creation with duplicate-name warning, all missing values left `UNDEFINED`.
@@ -1224,6 +1258,7 @@ The first step of [docs/OWN_WORLD_PLAN.md](docs/OWN_WORLD_PLAN.md). Realms are n
 - Global search (Ctrl+K): names, IDs, aliases, tags, full text, source documents, sessions, quests, notes, adventures; filters by kind, realm, type, canon.
 
 **World**
+
 - Dashboard with real branch data, world/campaign date, active campaign, open quests, faction agendas, campaign world events, mysteries, recent/favorite/key records, Continue Last Session (no events are fabricated).
 - World Overview, realm hubs (Aetheris, Kaelmar, Ethereal Realm), World Timeline (imported table + DM-added PROPOSED rows), Cosmology, Pantheon, Cultures, Magic, all encyclopedia category lists, Mysteries and Secrets, Source Documents viewer.
 - Kaelmar: Thirteen Vaults tracker (location, purpose, key, canon state, campaign state with Sealed/Opened/Damaged/…, clues, guardians, consequences, associated records). All sealed by default.
@@ -1231,9 +1266,11 @@ The first step of [docs/OWN_WORLD_PLAN.md](docs/OWN_WORLD_PLAN.md). Realms are n
 - Ethereal Realm explorer: border vs deep layers, access sections highlighted, links to ways in/out, dangers, Thinning and Unmaking, inhabitants.
 
 **Atlas**
+
 - Map hierarchy (parent maps, drill-down via marker → local map), image upload (PNG/JPEG/WEBP/GIF, magic-byte checked), abstract diagram maps, zoom/pan, draggable markers linked to records, marker categories and layers, layer toggles, region polygons and routes, hidden/visible per marker and shape, per-map player visibility, side panel with record excerpt, unplaced-locations list showing the source's written placement.
 
 **Campaigns and play**
+
 - Multiple campaigns, active campaign, premise, dates, status, players, active factions, notes, export/import.
 - Campaign state overlay (never edits canon) with supersession, accept/reject of proposed changes, promotion to canon via Canon Review.
 - Party: 2024 character basics (ability scores/modifiers, proficiency by level, saves, skills, AC, HP, initiative, exhaustion, conditions, concentration, spell slots, long rest, equipment, setting mechanics).
@@ -1242,11 +1279,13 @@ The first step of [docs/OWN_WORLD_PLAN.md](docs/OWN_WORLD_PLAN.md). Realms are n
 - DM tools: encounter/initiative tracker (sort, roll missing, rounds/turns, damage/heal/temp HP, conditions, concentration DC per 2024 rule, defeated/hidden), quick initiative, DM screen, NPC quick reference cards (UNDEFINED where missing), faction agendas with explicit advancement logged to campaign state, world events, random tables (user-authored), dice roller (adv/dis, keep/drop), rules reference with OFFICIAL/HOMEBREW/OUTSIDE 2024 CORE/UNVERIFIED filters, notes and scratchpad.
 
 **Library management**
+
 - Import/export page (preview UI, conflicts, history), exports: full world ZIP, Markdown library, JSON, campaign-only, player-safe ZIP; JSON import into empty install; campaign import.
 - Canon Review: proposals (approve/revise/reject), changed canon with diff (approve as baseline or revert), proposed records, possible duplicates (dual roles noted), conflicts, missing sources.
 - Broken references, change history, backups (manual, daily, pre-import, pre-restore; download; restore with integrity check and safety backup), settings (app name, default world date, theme).
 
 **Player view**
+
 - Separate player app at `/player` using only `/api/player/*`; separate player-only server (`npm run start:player`) with no DM routes. Projection is allow-list based; secrets and unrevealed references are excluded.
 
 **Design**: dark fantasy theme (default) + light theme, collapsible sidebar, responsive down to phone width, keyboard shortcuts, error boundaries.
@@ -1278,6 +1317,7 @@ The first step of [docs/OWN_WORLD_PLAN.md](docs/OWN_WORLD_PLAN.md). Realms are n
 ## Tests performed
 
 **v0.2:**
+
 - **Unit and API tests:**
   - `tests/v02.test.ts`: era vocabulary parsing, derivation from linked records, DM overrides surviving re-import, backfill on reopen, graph era filter.
   - Profiles: source extraction, scope storage, validation, the canon record left untouched, the influence matrix, last encountered from the log, no exposure to players.

@@ -5,7 +5,7 @@
 import type { LandmarkKind } from './model.js';
 
 const INK = '#3a2d20';
-const PAPER = '#e9d3a7';
+const PAPER = '#f3d9b5';
 const SHADE = '#bfa377';
 const LIT = '#f1e0b8';
 const pen = `stroke="${INK}" stroke-linecap="round" stroke-linejoin="round"`;
@@ -22,18 +22,46 @@ const ground = (w: number) => line(`M${-w} 2q${w * 0.5} 5 ${w} 1t${w} -1`, 1.2, 
 const DRAWN: Record<LandmarkKind, () => string> = {
   /** A tree far greater than any wood's: a trunk with its roots spread, and a crown in three tiers. */
   tree: () => {
-    const crown = 'M-46 -50q-16 -12 -4 -28q-8 -20 14 -26q4 -18 26 -14q14 -14 32 -2q20 -6 28 12q20 4 12 26q14 14 -2 30q-6 14 -26 10q-10 12 -28 4q-14 10 -30 0q-18 2 -22 -12Z';
+    // The crown: lobes from the back of it forward, each a round of leaf with its shade on the side away from the light.
+    const lobes: [number, number, number][] = [
+      [-2, -98, 21],
+      [-30, -90, 19],
+      [26, -92, 19],
+      [-50, -70, 17],
+      [48, -72, 17],
+      [-14, -80, 19],
+      [14, -78, 19],
+      [-36, -62, 17],
+      [36, -60, 17],
+      [-58, -50, 13],
+      [58, -50, 12],
+      [-8, -60, 17],
+      [18, -56, 15],
+      [-26, -46, 13],
+    ];
+    // Drawn twice: first every lobe with a heavy line, then every lobe again with none, so that only the outline of
+    // the whole crown is left; then the shade within it.
+    const tone = (x: number, i: number) => (x > 4 || i % 3 === 0 ? '#cdb47f' : '#dcc592');
+    const crown =
+      lobes.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#dcc592" ${pen} stroke-width="3.4"/>`).join('') +
+      lobes.map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${tone(x, i)}"/>`).join('') +
+      lobes
+        .map(([x, y, r]) =>
+          line(
+            `M${x - r * 0.55} ${y - r * 0.1}q${r * 0.3} ${r * 0.36} ${r * 0.66} ${r * 0.12}M${x + r * 0.15} ${y + r * 0.34}q${r * 0.3} ${r * 0.22} ${r * 0.54} -${r * 0.08}M${x + r * 0.5} ${y - r * 0.55}q${r * 0.3} ${r * 0.4} ${r * 0.12} ${r * 0.82}`,
+            1,
+            0.62,
+          ),
+        )
+        .join('');
     return (
-      ground(46) +
-      shape('M-11 0q6 -22 2 -50h20q-4 28 4 50q10 2 20 8q-16 -2 -24 0q-6 4 -12 0q-10 -2 -24 2q8 -8 14 -10Z', '#d2b684') +
-      hatch(4, -46, -6, 3, 3.5) +
-      shape(crown, '#dcc592', 1.7) +
-      line(
-        'M-30 -72q8 8 20 2M-6 -98q10 6 22 0M22 -76q10 6 20 -2M-20 -52q10 6 22 0M10 -54q12 6 22 -4M-38 -60q4 6 10 6M34 -94q6 4 12 0M-22 -90q6 6 14 2M2 -76q8 6 16 0M-44 -74q4 4 8 2M40 -58q6 2 10 -4',
-        1.1,
-        0.75,
-      ) +
-      line('M34 -110q22 12 16 36M50 -70q10 14 -4 28M24 -44q14 6 24 -6M44 -100q8 10 4 22M38 -64q4 8 -2 16', 1, 0.6)
+      ground(50) +
+      // Roots spread on the ground, the trunk, and the boughs it parts into.
+      shape('M-13 0q-14 2 -30 10q14 -1 24 -2q-4 6 -6 10q10 -8 18 -10q4 4 6 10q2 -6 8 -10q8 2 18 10q-2 -6 -6 -10q12 1 26 4q-16 -10 -32 -12q-6 -20 -2 -40l-22 0q4 22 -2 40Z', '#cfb383', 1.6) +
+      shape('M-12 -38q-6 -10 -24 -22l6 -6q14 8 22 20ZM-4 -40q0 -14 -2 -30l10 0q0 16 2 30ZM10 -38q8 -12 24 -20l6 6q-14 8 -22 20Z', '#cfb383', 1.5) +
+      line('M-4 -34q2 16 -2 30M4 -36q0 18 6 34M-9 -22q-1 10 -4 18', 1, 0.6) +
+      hatch(3, -36, -4, 3, 3.2) +
+      crown
     );
   },
   /** An arena: an oval of two tiers of arches round a floor of sand. */
@@ -288,6 +316,17 @@ const DRAWN: Record<LandmarkKind, () => string> = {
     `<path d="M14 -58q-8 -8 0 -16q8 -8 -2 -18q-6 -8 4 -14" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" fill="none" opacity="0.6"/>` +
     line('M-46 2v-12M-38 2v-12M-30 2v-12M30 2v-12M38 2v-12M46 2v-12M-48 -7h20M28 -7h20', 1.3, 0.85) +
     hatch(15, -22, -2, 3, 3),
+  /** The country a piece at a time, drawn by lines: seen only if the engravings are not to be had. */
+  mountain: () => shape('M-44 2L-8 -62L6 -40L16 -52L46 2Z') + hatch(2, -40, -4, 6, 6, 5) + ground(48),
+  range: () => shape('M-80 2L-52 -44L-34 -18L-8 -62L14 -24L40 -50L80 2Z') + hatch(-2, -44, -4, 5, 6, 6) + hatch(46, -36, -4, 4, 6, 6) + ground(84),
+  hill: () => shape('M-36 2Q0 -34 36 2Z') + hatch(8, -12, -1, 4, 6, 2) + ground(40),
+  wood: () => [-22, 0, 22].map((x) => line(`M${x} 2v-12`, 1.4, 0.9) + shape(`M${x - 14} -14a14 13 0 1 1 28 0a14 13 0 1 1 -28 0Z`)).join('') + ground(40),
+  pinewood: () => [-20, 0, 20].map((x) => shape(`M${x} -44l12 22h-6l10 22h-32l10 -22h-6Z`)).join('') + ground(38),
+  grove: () => [-12, 12].map((x) => line(`M${x} 2v-10`, 1.3, 0.9) + shape(`M${x - 11} -11a11 10 0 1 1 22 0a11 10 0 1 1 -22 0Z`)).join('') + ground(28),
+  onetree: () => line('M0 2v-12', 1.4, 0.9) + shape('M-13 -14a13 12 0 1 1 26 0a13 12 0 1 1 -26 0Z') + ground(18),
+  ship: () => shape('M-24 -4q24 12 48 -1l-6 12h-36Z', '#cdb98f') + line('M0 -4V-46M-14 -6V-30M12 -5V-34', 1.3, 0.9) + shape('M0 -44q18 9 0 26q-13 -12 0 -26Z', LIT),
+  /** A name alone: nothing is drawn; its lettering is the whole of it. */
+  name: () => '',
 };
 
 /** A landmark drawn where it stands. */

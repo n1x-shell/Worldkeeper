@@ -9,6 +9,7 @@ import {
   LANDMARKS,
   LANDMARK_SIZES,
   MOST_LANDMARKS,
+  MOST_LOOKS,
   MOST_REALMS,
   MOST_STROKES,
   MOST_HAND_TOWNS,
@@ -53,14 +54,22 @@ export function soundChanges(v: unknown): WorldChanges | undefined {
   if (
     !Array.isArray(marks) ||
     marks.length > MOST_LANDMARKS ||
-    !marks.every((l) => at(l) && LANDMARKS.includes(l.kind) && typeof l.name === 'string' && l.name.length <= NAME_LENGTH && (l.size === undefined || l.size in LANDMARK_SIZES))
+    !marks.every(
+      (l) =>
+        at(l) &&
+        LANDMARKS.includes(l.kind) &&
+        typeof l.name === 'string' &&
+        l.name.length <= NAME_LENGTH &&
+        (l.size === undefined || l.size in LANDMARK_SIZES) &&
+        (l.turn === undefined || (typeof l.turn === 'number' && Math.abs(l.turn) <= 90)),
+    )
   )
     return undefined;
   return {
-    towns: c.towns.map((t) => ({ x: t.x, y: t.y, capital: !!t.capital })),
+    towns: c.towns.map((t) => ({ x: t.x, y: t.y, capital: !!t.capital, ...(t.quiet === true ? { quiet: true } : {}), ...(soundLook(t.look) === undefined ? {} : { look: t.look }) })),
     labels: c.labels.map((l) => ({ kind: l.kind, slot: l.slot, x: l.x, y: l.y })),
     strokes: c.strokes.map((s) => ({ x: s.x, y: s.y, r: s.r, what: s.what, ...(s.realm === undefined ? {} : { realm: s.realm }) })),
-    ...(marks.length ? { landmarks: marks.map((l) => sized({ kind: l.kind, x: l.x, y: l.y, name: l.name }, l.size)) } : {}),
+    ...(marks.length ? { landmarks: marks.map(tidy) } : {}),
     ...(c.bare === true ? { bare: true } : {}),
   };
 }
@@ -146,7 +155,7 @@ export function addTown(settings: WorldSettings, x: number, y: number, name: str
   while (towns.length < s.changes!.towns.length) towns.push('');
   const realms = [...names.realms];
   while (realms.length < chief) realms.push('');
-  return {
+  const next: WorldSettings = {
     ...s,
     realms: chief + (capital ? 1 : 0),
     towns: s.changes!.towns.length - chief + (capital ? 0 : 1),
@@ -157,6 +166,15 @@ export function addTown(settings: WorldSettings, x: number, y: number, name: str
       labels: capital ? [...s.changes!.labels, { kind: 'realm', slot: chief, x: px, y: Math.max(40, py - 110) }] : s.changes!.labels,
     },
   };
+  // A name from the lists suits the ground a thing stands on. So one made up for a town put down without a name, or
+  // for its region, is written down at once: it is then the town's own, and does not change if the town is moved.
+  if (!next.manner) return next;
+  const map = makeWorld(next);
+  const last = next.changes!.towns.length - 1;
+  const fixed = { ...next.names!, towns: [...next.names!.towns], realms: [...next.names!.realms] };
+  if (!fixed.towns[last]) fixed.towns[last] = map.towns[last]?.name ?? '';
+  if (capital && !fixed.realms[chief]) fixed.realms[chief] = title(map.labels.find((l) => l.kind === 'realm' && l.slot === chief)?.lines.join(' ') ?? '');
+  return { ...next, names: fixed };
 }
 /**
  * A town taken away. With a chief city goes its region: its name, its lettering and the ground painted for it; the
@@ -219,29 +237,60 @@ export function cleared(settings: WorldSettings): WorldSettings {
     changes: { towns: [], labels: [], strokes: s.changes!.strokes.filter((t) => t.what === 'land' || t.what === 'sea'), bare: true },
   };
 }
-/** A landmark that says its size only when it is not the middling one. */
-const sized = (l: Landmark, size: LandmarkSize | undefined): Landmark => (size && size !== 'medium' ? { ...l, size } : l);
+/** A landmark as it is kept: in the sheet, its name no longer than a name may be, and saying only what is not the usual. */
+function tidy(l: Landmark): Landmark {
+  const [x, y] = inSheet(l.x, l.y);
+  const turn = Math.max(-90, Math.min(90, Math.round(l.turn ?? 0)));
+  return {
+    kind: l.kind,
+    x,
+    y,
+    name: l.name.slice(0, NAME_LENGTH),
+    ...(l.size && l.size !== 'medium' ? { size: l.size } : {}),
+    ...(l.quiet ? { quiet: true } : {}),
+    ...(l.kind === 'name' && turn ? { turn } : {}),
+    ...(soundLook(l.look) === undefined || l.kind === 'name' ? {} : { look: l.look }),
+  };
+}
+/** Which engraving a thing is drawn with, if it is a number that could be one. */
+function soundLook(look: unknown): number | undefined {
+  return typeof look === 'number' && Number.isInteger(look) && look >= 0 && look <= MOST_LOOKS ? look : undefined;
+}
 export function addLandmark(settings: WorldSettings, kind: LandmarkKind, x: number, y: number, name = '', size?: LandmarkSize): WorldSettings | null {
   const s = byHand(settings);
   const marks = s.changes!.landmarks ?? [];
   if (marks.length >= MOST_LANDMARKS) return null;
-  const [px, py] = inSheet(x, y);
-  return { ...s, changes: { ...s.changes!, landmarks: [...marks, sized({ kind, x: px, y: py, name: name.trim().slice(0, NAME_LENGTH) }, size)] } };
+  return { ...s, changes: { ...s.changes!, landmarks: [...marks, tidy({ kind, x, y, name: name.trim(), size })] } };
 }
-/** A landmark changed: put somewhere else, called something else, made another kind of thing, or drawn larger or smaller. */
+/**
+ * A landmark changed: put somewhere else, called something else, made another kind of thing, drawn larger or smaller,
+ * lettered or not, or (a name alone) turned.
+ */
 export function changeLandmark(settings: WorldSettings, i: number, change: Partial<Landmark>): WorldSettings {
-  return changed(settings, (c) => ({
-    ...c,
-    landmarks: (c.landmarks ?? []).map((l, k) => {
-      if (k !== i) return l;
-      const [x, y] = inSheet(change.x ?? l.x, change.y ?? l.y);
-      return sized({ kind: change.kind ?? l.kind, x, y, name: (change.name ?? l.name).slice(0, NAME_LENGTH) }, change.size ?? l.size);
-    }),
-  }));
+  return changed(settings, (c) => ({ ...c, landmarks: (c.landmarks ?? []).map((l, k) => (k === i ? tidy({ ...l, ...change }) : l)) }));
 }
 /** Every landmark drawn at one size. */
 export function sizeLandmarks(settings: WorldSettings, size: LandmarkSize): WorldSettings {
-  return changed(settings, (c) => ({ ...c, landmarks: (c.landmarks ?? []).map(({ size: _was, ...l }) => sized(l, size)) }));
+  return changed(settings, (c) => ({ ...c, landmarks: (c.landmarks ?? []).map((l) => tidy({ ...l, size })) }));
+}
+/** A city drawn with its name, or without it: it is on the map either way. */
+export function letterTown(settings: WorldSettings, i: number, lettered: boolean): WorldSettings {
+  return changed(settings, (c) => ({ ...c, towns: c.towns.map(({ quiet: _was, ...t }, k) => (k === i ? (lettered ? t : { ...t, quiet: true }) : _was ? { ...t, quiet: true } : t)) }));
+}
+/** A city drawn with the engraving chosen for it; or, given none, with the one its place gives it. */
+export function lookTown(settings: WorldSettings, i: number, look: number | null): WorldSettings {
+  return changed(settings, (c) => ({
+    ...c,
+    towns: c.towns.map(({ look: was, ...t }, k) => (k === i ? (soundLook(look) === undefined ? t : { ...t, look: look! }) : was === undefined ? t : { ...t, look: was })),
+  }));
+}
+/** Every city, or every landmark, drawn with its name or without. */
+export function letterAll(settings: WorldSettings, what: 'towns' | 'landmarks', lettered: boolean): WorldSettings {
+  return changed(settings, (c) =>
+    what === 'towns'
+      ? { ...c, towns: c.towns.map(({ quiet: _was, ...t }) => (lettered ? t : { ...t, quiet: true })) }
+      : { ...c, landmarks: (c.landmarks ?? []).map((l) => tidy({ ...l, quiet: !lettered })) },
+  );
 }
 /** A landmark taken off the map. */
 export function removeLandmark(settings: WorldSettings, i: number): WorldSettings {

@@ -10,12 +10,14 @@ import { z } from 'zod';
 import type { DB } from '../db/connection.js';
 import { notFound } from '../lib/errors.js';
 import { maps, markers } from './maps.js';
+import { NAME_MANNERS } from '../../../shared/placenames/index.js';
 import {
   AMOUNTS,
   BRUSHES,
   LANDMARKS,
   LAYOUTS,
   MOST_LANDMARKS,
+  MOST_LOOKS,
   MOST_REALMS,
   MOST_STROKES,
   SHEET,
@@ -31,7 +33,7 @@ const link = z.string().max(60).nullable();
 const [across, down] = [z.number().min(0).max(SHEET.w), z.number().min(0).max(SHEET.h)];
 const changesSchema = z
   .object({
-    towns: z.array(z.object({ x: across, y: down, capital: z.boolean() })).max(MOST_REALMS + MOST_HAND_TOWNS),
+    towns: z.array(z.object({ x: across, y: down, capital: z.boolean(), quiet: z.boolean().optional(), look: z.number().int().min(0).max(MOST_LOOKS).optional() })).max(MOST_REALMS + MOST_HAND_TOWNS),
     labels: z
       .array(
         z.object({
@@ -63,7 +65,18 @@ const changesSchema = z
       )
       .max(MOST_STROKES),
     landmarks: z
-      .array(z.object({ kind: z.enum(LANDMARKS), x: across, y: down, name, size: z.enum(['small', 'medium', 'large']).optional() }))
+      .array(
+        z.object({
+          kind: z.enum(LANDMARKS),
+          x: across,
+          y: down,
+          name,
+          size: z.enum(['small', 'medium', 'large']).optional(),
+          quiet: z.boolean().optional(),
+          turn: z.number().min(-90).max(90).optional(),
+          look: z.number().int().min(0).max(MOST_LOOKS).optional(),
+        }),
+      )
       .max(MOST_LANDMARKS)
       .optional(),
     bare: z.boolean().optional(),
@@ -79,6 +92,8 @@ const keptSchema = z.object({
     sea: z.enum(AMOUNTS),
     mountains: z.enum(AMOUNTS),
     woods: z.enum(AMOUNTS),
+    fine: z.boolean().optional(),
+    manner: z.enum(NAME_MANNERS).optional(),
     realms: z.number().int().min(0).max(MOST_REALMS),
     towns: z.number().int().min(0).max(MOST_HAND_TOWNS),
     names: z.object({ lands: z.array(name).max(3), realms: z.array(name).max(MOST_REALMS), towns: z.array(name).max(MOST_REALMS + MOST_HAND_TOWNS), sea: name }).optional(),

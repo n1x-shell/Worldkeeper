@@ -19,6 +19,9 @@ describe('the world map maker, to try', () => {
     expect(studio).not.toMatch(/\/api\/|EntityPicker|useAppState|localStorage/);
     expect(local(studio).sort()).toEqual(['../lib/planPicture', './WorldHand', './ui/inputs', './ui/surfaces', '@shared/world/index'].sort());
     expect(studio).toContain("import('../lib/worldFonts')");
+    // The engravings it draws with are its own too, and are carried in the drawing.
+    expect(studio).toContain("import('../lib/worldArt')");
+    expect(fs.readFileSync(path.join(root, 'client/src/lib/worldArt.ts'), 'utf8')).toMatch(/query: '\?inline'/);
     const tools = fs.readFileSync(path.join(root, 'client/src/components/WorldHand.tsx'), 'utf8');
     expect(local(tools)).toEqual(['@shared/world/index']);
   });

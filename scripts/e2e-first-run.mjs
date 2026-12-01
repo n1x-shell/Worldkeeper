@@ -344,8 +344,18 @@ try {
     await page.goto(`${base}/generators`);
     await page.getByRole('tab', { name: /Places/ }).click();
     await page.getByTestId('plan-drawing').waitFor();
-    await page.getByLabel('What it is called').fill('The Starwind');
+    // A name is suggested to suit what the plan is of (1.1.5): a dungeon's is one word of the dark or the old; a ship is
+    // called as a sign is; and asked again it is another.
+    await page.getByTestId('plan-suggest-name').click();
+    const dungeonName = await page.getByTestId('plan-called').inputValue();
+    if (!/^[A-Z]\S+/.test(dungeonName) || dungeonName.startsWith('The ')) throw new Error(`the name suggested for a dungeon: "${dungeonName}"`);
     await page.getByLabel('A plan of a').selectOption('ship');
+    await page.getByTestId('plan-suggest-name').click();
+    const firstName = await page.getByTestId('plan-called').inputValue();
+    await page.getByTestId('plan-suggest-name').click();
+    const secondName = await page.getByTestId('plan-called').inputValue();
+    if (!/^The \S+ \S/.test(firstName) || !/^The \S+ \S/.test(secondName) || firstName === secondName) throw new Error(`names suggested for a ship: "${firstName}", then "${secondName}"`);
+    await page.getByLabel('What it is called').fill('The Starwind');
     const sheet = async () => decodeURIComponent((await page.getByTestId('plan-drawing').getAttribute('src')) ?? '');
     if ((await sheet()).includes('#0b0c11')) throw new Error('a ship at sea is drawn on a black sheet');
     if ((await page.getByTestId('plan-key').locator('ol > li').count()) !== 9) throw new Error('a ship does not have its nine usual compartments in the key');
@@ -386,6 +396,8 @@ try {
       throw new Error('the world map page did not open on the map of Oros');
     await shot(page, '08d-world-map-oros');
     await page.getByTestId('world-new').click();
+    // A new world's names are from the lists of place names, each to suit its ground (1.1.5).
+    if ((await page.getByTestId('world-manner').inputValue()) !== 'land') throw new Error('a new world does not take its names from the lists');
     const mapNumber = await page.getByLabel('Map number').inputValue();
     await page.getByTestId('world-another').click();
     if ((await page.getByLabel('Map number').inputValue()) === mapNumber) throw new Error('"Draw another" kept the same world map');
@@ -482,6 +494,53 @@ try {
     )
       throw new Error(`the world map's landmarks: ${JSON.stringify(marksKept)}`);
     step('landmarks on the world map: one put down and moved from the keyboard and named, one put down small with a click, both kept');
+    // Engravings, and names off the sheet (1.1.5): the drawing is made of pictures it carries in itself; a town's name
+    // is left off the sheet; and a name alone is put down and turned.
+    const [svgFile] = await Promise.all([page.waitForEvent('download'), page.getByTestId('world-svg').click()]);
+    const svgPath = path.join(os.tmpdir(), `wk-e2e-world-${Date.now()}.svg`);
+    await svgFile.saveAs(svgPath);
+    const svgText = fs.readFileSync(svgPath, 'utf8');
+    fs.rmSync(svgPath, { force: true });
+    if (
+      !/<use href="#w-(mountain|hill|woods|pines|tree|fir|scrub)-\d+"/.test(svgText) ||
+      !/<image id="w-castle-\d+"[^>]*href="data:image\/png;base64,/.test(svgText) ||
+      !/<use href="#w-(city|town)-\d+"/.test(svgText) ||
+      /(href|src)="https?:/.test(svgText)
+    )
+      throw new Error('the drawing of the world map is not made of engravings that it carries in itself');
+    await page.getByTestId('world-town-1').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-picked-lettered').getByRole('checkbox').uncheck();
+    await page.getByTestId('world-tool-add').click();
+    await page.getByTestId('world-landmark-kind').selectOption('name');
+    const nameBox = await page.getByTestId('world-hand').boundingBox();
+    await page.mouse.click(nameBox.x + nameBox.width * 0.5, nameBox.y + nameBox.height * 0.3);
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-picked-name').fill('The Long Fells');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-picked-turn').fill('-30');
+    // Which engraving a thing is drawn with can be chosen: for a town that is there, and for a mountain as it is put
+    // down, found under "The land" among the kinds.
+    await page.getByTestId('world-town-1').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-look-2').click();
+    await page.getByTestId('world-tool-add').click();
+    if ((await page.getByTestId('world-landmark-kind').locator('optgroup').count()) < 6) throw new Error('the kinds of landmark are not sorted into groups');
+    await page.getByTestId('world-landmark-kind').selectOption('mountain');
+    await page.getByTestId('world-add-look-4').click();
+    await page.mouse.click(nameBox.x + nameBox.width * 0.62, nameBox.y + nameBox.height * 0.42);
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-landmark-3').waitFor({ state: 'attached' });
+    await shot(page, '08h-world-map-engraved');
+    await keptAgain();
+    const letteredKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes;
+    const fells = letteredKept.landmarks?.[2];
+    const peak = letteredKept.landmarks?.[3];
+    if (letteredKept.towns[1].quiet !== true || letteredKept.towns[0].quiet || fells?.kind !== 'name' || fells.name !== 'The Long Fells' || fells.turn !== -30)
+      throw new Error(`names off the sheet and turned: ${JSON.stringify({ towns: letteredKept.towns.slice(0, 2), fells })}`);
+    if (letteredKept.towns[1].look !== 2 || peak?.kind !== 'mountain' || peak.look !== 4) throw new Error(`the engravings chosen: ${JSON.stringify({ town: letteredKept.towns[1], peak })}`);
+    step('the world map is drawn with engravings carried in its drawing; a town kept with its name off the sheet; a name alone put down and turned');
+    step('an engraving chosen for a town, and a mountain put down by hand as the one chosen for it, both kept');
     // Cleared (1.1.4): everything but the land and the water is taken off, a chief city and its region are put back,
     // and Undo brings back what was cleared.
     await page.getByTestId('world-clear').click();
@@ -512,6 +571,16 @@ try {
     await page.getByTestId('world-name-towns-0').waitFor();
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the world map that was cleared');
     step('the world map cleared to its land and water, a chief city and its region put back and named, and the clearing undone');
+    // The three ways to begin are over the sheet: a bare land to build on by hand is one click, and Undo takes it back.
+    await page.getByTestId('world-start-bare').click();
+    await page.getByText('No cities or towns.').waitFor();
+    await page.getByTestId('world-start-made').click();
+    await page.getByTestId('world-name-towns-0').waitFor();
+    if (await page.getByTestId('world-another').isDisabled()) throw new Error('"A world made for you" left the choices held');
+    await page.getByTestId('world-undo').click();
+    await page.getByTestId('world-undo').click();
+    if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the map from before a new beginning');
+    step('begun again from over the sheet: a bare land, then a world made for you, and both undone');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

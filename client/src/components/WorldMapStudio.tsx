@@ -8,24 +8,28 @@
  * Everything on the map is also listed beside it, one line each, for naming many things quickly.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Brush as BrushIcon, Download, Eraser, Link2, MapPinPlus, MousePointer2, Redo2, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
+import { Brush as BrushIcon, Download, Eraser, Link2, Map as MapIcon, MapPinPlus, MousePointer2, PenLine, Redo2, RefreshCw, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import {
   AMOUNTS,
   BRUSHES,
   BRUSH_SIZES,
   LANDMARKS,
+  LANDMARK_GROUPS,
   LANDMARK_LABELS,
   LANDMARK_SIZES,
   LAYOUTS,
   LAYOUT_LABELS,
+  MANNER_LABELS,
   MOST_HAND_TOWNS,
   MOST_LANDMARKS,
   MOST_REALMS,
   MOST_TOWNS,
   NAME_LENGTH,
+  NAME_MANNERS,
   NO_LINKS,
   NO_NAMES,
   OROS_WORLD,
+  SHEET,
   addLabel,
   addLandmark,
   addTown,
@@ -33,6 +37,10 @@ import {
   cleared,
   drawWorld,
   fromChoices,
+  letterAll,
+  letterTown,
+  lookTown,
+  looksOf,
   makeWorld,
   moveLabel,
   moveTown,
@@ -48,6 +56,8 @@ import {
   type LandmarkKind,
   type LandmarkSize,
   type Layout,
+  type NameManner,
+  type WorldArt,
   type WorldDrawOptions,
   type WorldLinks,
   type WorldSettings,
@@ -63,14 +73,30 @@ const AMOUNT_WORDS: Record<'sea' | 'mountains' | 'woods', Record<Amount, string>
   mountains: { few: 'Few', some: 'Some', many: 'Many' },
   woods: { few: 'Few', some: 'Some', many: 'Many' },
 };
-const BRUSH_WORDS: Record<Brush, string> = { land: 'Land', sea: 'Sea', high: 'Mountains', low: 'Lowland', wood: 'Woods', clear: 'Open ground', realm: 'A region’s ground' };
+const BRUSH_WORDS: Record<Brush, string> = {
+  land: 'Land',
+  sea: 'Sea',
+  high: 'Mountains',
+  low: 'Lowland',
+  wood: 'Woods',
+  pine: 'Pines',
+  marsh: 'Marsh',
+  waste: 'Barrens',
+  clear: 'Open ground',
+  chasm: 'A chasm',
+  realm: 'A region’s ground',
+};
 const BRUSH_SAYS: Record<Brush, string> = {
   land: 'Draw over the sea to raise land from it.',
   sea: 'Draw over land to sink it under the sea.',
   high: 'Draw over land to raise mountains and hills.',
-  low: 'Draw over heights to level them.',
-  wood: 'Draw over land to grow woods on it.',
-  clear: 'Draw over woods to clear them.',
+  low: 'Draw over heights to level them, and over a chasm to close it.',
+  wood: 'Draw over land to grow broad-leaved woods on it.',
+  pine: 'Draw over land to grow pines on it.',
+  marsh: 'Draw over land to make it marsh: reeds and standing water. For a lake in it, use Sea.',
+  waste: 'Draw over land to make it barren: ash, sand or stone, shown as a stipple.',
+  clear: 'Draw over woods, marsh or barrens to make it open ground again.',
+  chasm: 'Draw over land to open a chasm in it. A small brush makes a crack, a large one a canyon.',
   realm: 'Draw over land to give it to the region chosen.',
 };
 const SIZE_WORDS: Record<BrushSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
@@ -143,6 +169,9 @@ export function WorldMapStudio(props: {
   const marks = settings.changes?.landmarks ?? [];
   const [px, setPx] = useState<number>(2000);
   const [fonts, setFonts] = useState<WorldDrawOptions['fonts']>();
+  // The engravings the sheet is made of. Until they are here (or are known not to be coming) nothing is shown, so that
+  // the sheet is not seen drawn one way and then another.
+  const [art, setArt] = useState<WorldArt | null>();
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState('');
   const [tool, setTool] = useState<HandTool>('select');
@@ -152,6 +181,8 @@ export function WorldMapStudio(props: {
   const [adding, setAdding] = useState<Adding>('town');
   const [mark, setMark] = useState<LandmarkKind>('tree');
   const [markSize, setMarkSize] = useState<LandmarkSize>('medium');
+  // Which engraving of its kind the next landmark is put down as: none chosen, by its place.
+  const [markLook, setMarkLook] = useState<number | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [list, setList] = useState<List>('towns');
   const [past, setPast] = useState<KeptWorld[]>([]);
@@ -183,19 +214,21 @@ export function WorldMapStudio(props: {
   useEffect(() => {
     let live = true;
     void import('../lib/worldFonts').then((m) => live && setFonts(m.WORLD_FONTS)).catch(() => undefined);
+    void import('../lib/worldArt').then((m) => live && setArt(m.WORLD_ART)).catch(() => live && setArt(null));
     return () => {
       live = false;
     };
   }, []);
   const map = useMemo(() => makeWorld(settings), [settings]);
-  const drawing = useMemo(() => drawWorld(map, { title, borders, roads, px, fonts }), [map, title, borders, roads, px, fonts]);
+  const drawing = useMemo(() => drawWorld(map, { title, borders, roads, px, fonts, art: art ?? undefined }), [map, title, borders, roads, px, fonts, art]);
   // Shown from a file of its own in the browser's keeping: a sheet is a couple of megabytes, too long for an address.
   const [src, setSrc] = useState('');
   useEffect(() => {
+    if (art === undefined) return;
     const url = URL.createObjectURL(new Blob([drawing.svg], { type: 'image/svg+xml' }));
     setSrc(url);
     return () => URL.revokeObjectURL(url);
-  }, [drawing]);
+  }, [drawing, art]);
 
   // ---- Everything on the map, each with what it is called -----------------------------------------------------------------
   const tidy = (text: string) => text.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
@@ -291,8 +324,9 @@ export function WorldMapStudio(props: {
     hand(withSettings(p.what === 'town' ? moveTown(settings, p.i, x, y) : p.what === 'landmark' ? changeLandmark(settings, p.i, { x, y }) : moveLabel(settings, p.kind, p.slot, x, y)));
   const addAt = (x: number, y: number) => {
     if (adding === 'landmark') {
-      const next = addLandmark(settings, mark, x, y, '', markSize);
-      if (!next) return setSaid(`A sheet takes ${MOST_LANDMARKS} landmarks, and this one has them.`);
+      const put = addLandmark(settings, mark, x, y, '', markSize);
+      if (!put) return setSaid(`A sheet takes ${MOST_LANDMARKS} landmarks, and this one has them.`);
+      const next = markLook === null ? put : changeLandmark(put, marks.length, { look: markLook });
       hand(withSettings(next));
       return setPicked({ what: 'landmark', i: marks.length });
     }
@@ -319,10 +353,37 @@ export function WorldMapStudio(props: {
   /** A world made anew from the choices: nothing of this one is kept, not its names nor which records its parts were. */
   const newWorld = () => {
     setPicked(null);
-    const { names: _names, ...fresh } = fromChoices(settings);
-    hand({ ...kept, settings: { ...fresh, realms: Math.max(1, Math.min(MOST_REALMS, settings.realms)), towns: Math.max(0, Math.min(MOST_TOWNS, settings.towns)) }, links: NO_LINKS });
+    const { names: _names, fine: _fine, ...fresh } = fromChoices(settings);
+    // A new world's names are from the lists, each to suit its ground, unless another manner is chosen.
+    const manner = settings.manner ?? 'land';
+    hand({ ...kept, settings: { ...fresh, manner, realms: Math.max(1, Math.min(MOST_REALMS, settings.realms)), towns: Math.max(0, Math.min(MOST_TOWNS, settings.towns)) }, links: NO_LINKS });
   };
   const chosen = picked ? about(picked) : null;
+  /** The engravings the picked thing may be drawn with, and which of them it is (none chosen: by its place). */
+  const looks = (() => {
+    if (!art || !picked || picked.what === 'label') return null;
+    const [kind, now] =
+      picked.what === 'town'
+        ? [map.towns[picked.i] ? looksOf(map.towns[picked.i].capital ? 'city' : 'town') : null, map.towns[picked.i]?.look]
+        : [marks[picked.i] ? looksOf(marks[picked.i].kind) : null, marks[picked.i]?.look];
+    return kind && art[kind].length > 1 ? { list: art[kind], now } : null;
+  })();
+  /** The engravings the kind of landmark about to be put down may be drawn with. */
+  const addLooks = (() => {
+    const kind = art ? looksOf(mark) : null;
+    return art && kind && art[kind].length > 1 ? art[kind] : null;
+  })();
+  const setLook = (look: number | null) => {
+    if (picked?.what === 'town') hand(withSettings(lookTown(settings, picked.i, look)));
+    if (picked?.what === 'landmark') hand(withSettings(changeLandmark(settings, picked.i, { look: look ?? undefined })));
+  };
+  /** A bare land to build on by hand: a new land from the choices, with nothing on it. */
+  const bareLand = () => {
+    setPicked(null);
+    const { names: _names, fine: _fine, ...fresh } = fromChoices(settings);
+    hand({ ...kept, settings: cleared({ ...fresh, manner: settings.manner ?? 'land', seed: 1 + Math.floor(Math.random() * 2147483646), realms: 1, towns: 0 }), links: NO_LINKS });
+    setSaid('A bare land. Paint its mountains and woods, then Add its cities, its landmarks and its names.');
+  };
 
   const file = (title.trim() || 'World map').replace(/[\\/:*?"<>|]+/g, ' ').trim();
   const run: Run = async (what, fn) => {
@@ -458,7 +519,20 @@ export function WorldMapStudio(props: {
                 ))}
               </div>
             )}
-            <p className="text-xs text-dim">Type a name to change it. A name left empty is made up. Pick a thing here or on the sheet to tie it to a record, move it or take it away.</p>
+            {(list === 'towns' || list === 'landmarks') && counts[list] > 1 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" role="group" aria-label={`Which ${list} have their names on the sheet`}>
+                <span className="text-dim">Names on the sheet</span>
+                <button type="button" className="chip border-line" onClick={() => hand(withSettings(letterAll(settings, list, true)))} data-testid={`world-letter-${list}-all`}>
+                  All of them
+                </button>
+                <button type="button" className="chip border-line" onClick={() => hand(withSettings(letterAll(settings, list, false)))} data-testid={`world-letter-${list}-none`}>
+                  None
+                </button>
+              </div>
+            )}
+            <p className="text-xs text-dim">
+              Type a name to change it. A name left empty is made up. Pick a thing here or on the sheet to tie it to a record, move it, take it away, or leave its name off the sheet.
+            </p>
           </div>
         </Card>
 
@@ -473,6 +547,15 @@ export function WorldMapStudio(props: {
               </Check>
               <Check checked={roads} onChange={(v) => props.onKept({ ...kept, roads: v })}>
                 Roads and sea ways
+              </Check>
+              <Check
+                checked={!!settings.fine}
+                onChange={(v) => {
+                  const { fine: _was, ...rest } = settings;
+                  props.onKept({ ...kept, settings: v ? { ...rest, fine: true } : rest });
+                }}
+              >
+                Drawn fine: smaller mountains and lettering, for a sheet with much on it
               </Check>
             </div>
             <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
@@ -538,6 +621,31 @@ export function WorldMapStudio(props: {
               {amount('Mountains', 'mountains')}
               {amount('Woods', 'woods')}
             </div>
+            <Field
+              label="The names it makes up"
+              hint={
+                byHand
+                  ? 'For what you add from now on: on a map worked by hand, the names already there are kept.'
+                  : 'Each to suit where the thing stands: a harbour’s name on the coast, a pass’s in the mountains. A manner tilts them all one way.'
+              }
+            >
+              <select
+                className="input"
+                value={settings.manner ?? ''}
+                onChange={(e) => {
+                  const { manner: _was, ...rest } = settings;
+                  props.onKept({ ...kept, settings: e.target.value ? { ...rest, manner: e.target.value as NameManner } : rest });
+                }}
+                data-testid="world-manner"
+              >
+                {!settings.manner && <option value="">Made of sounds, as before</option>}
+                {NAME_MANNERS.map((m) => (
+                  <option key={m} value={m}>
+                    {MANNER_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <div className="flex flex-wrap gap-3">
               {count('Regions', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
               {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}
@@ -562,6 +670,31 @@ export function WorldMapStudio(props: {
       <div className="order-1 min-w-0 space-y-2 xl:sticky xl:top-4 xl:order-2 xl:self-start">
         <div className="panel elev-1 p-2">
           <div className="mb-2 space-y-2" data-testid="world-tools">
+            <div className="flex flex-wrap items-center gap-2 border-b border-line pb-2" role="group" aria-label="Begin a map">
+              <span className="label !mb-0">Begin with</span>
+              <button
+                type="button"
+                className="btn"
+                onClick={newWorld}
+                title="The app makes a world from the choices under Another world: its land, mountains, woods, regions and towns"
+                data-testid="world-start-made"
+              >
+                <Wand2 size={14} /> A world made for you
+              </button>
+              <button type="button" className="btn" onClick={bareLand} title="A new land with nothing on it, to build up by hand" data-testid="world-start-bare">
+                <PenLine size={14} /> A bare land, by hand
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => (setPicked(null), hand(OROS_WORLD))}
+                title="The world that comes with the app, to learn on or to change"
+                data-testid="world-start-oros"
+              >
+                <MapIcon size={14} /> The map of Oros
+              </button>
+              <span className="text-xs text-dim">Whichever you begin with, every part of it can be changed by hand.</span>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Segmented
                 label="What the pointer does on the sheet"
@@ -648,7 +781,9 @@ export function WorldMapStudio(props: {
                     {props.renderRecordPicker && <div className="w-64">{props.renderRecordPicker(chosen.link, (id) => setLink(picked, id))}</div>}
                     {picked.what === 'landmark' && marks[picked.i] && (
                       <>
-                        {choose('It is', marks[picked.i].kind, LANDMARKS, LANDMARK_LABELS, (kind) => props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { kind }) }))}
+                        {choose('It is', marks[picked.i].kind, LANDMARKS, LANDMARK_LABELS, (kind) =>
+                          props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { kind, look: undefined }) }),
+                        )}
                         {choose(
                           'Size',
                           marks[picked.i].size ?? 'medium',
@@ -658,7 +793,68 @@ export function WorldMapStudio(props: {
                           'w-28',
                           'world-picked-size',
                         )}
+                        {marks[picked.i].kind === 'name' && (
+                          <label className="inline-flex items-center gap-2 text-sm" title="Turn the name to run along what it names: a range, a river, a rift">
+                            <span className="text-dim">Turned</span>
+                            <input
+                              className="input w-20"
+                              type="number"
+                              min={-90}
+                              max={90}
+                              step={5}
+                              value={marks[picked.i].turn ?? 0}
+                              onChange={(e) => props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { turn: Math.max(-90, Math.min(90, Math.round(Number(e.target.value)) || 0)) }) })}
+                              aria-label="How far the name is turned, in degrees"
+                              data-testid="world-picked-turn"
+                            />
+                          </label>
+                        )}
                       </>
+                    )}
+                    {picked.what === 'town' && map.towns[picked.i] && (
+                      <span data-testid="world-picked-lettered">
+                        <Check checked={!map.towns[picked.i].quiet} onChange={(v) => hand(withSettings(letterTown(settings, picked.i, v)))}>
+                          Its name on the sheet
+                        </Check>
+                      </span>
+                    )}
+                    {picked.what === 'landmark' && marks[picked.i] && marks[picked.i].kind !== 'name' && (
+                      <span data-testid="world-picked-lettered">
+                        <Check checked={!marks[picked.i].quiet} onChange={(v) => hand(withSettings(changeLandmark(settings, picked.i, { quiet: !v })))}>
+                          Its name on the sheet
+                        </Check>
+                      </span>
+                    )}
+                    {looks && (
+                      <div className="flex min-w-0 basis-full items-center gap-2" role="group" aria-label="The engraving it is drawn with" data-testid="world-looks">
+                        <span className="label !mb-0 shrink-0">Drawn as</span>
+                        <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
+                          <button
+                            type="button"
+                            className={`chip shrink-0 ${looks.now === undefined ? 'border-gold text-gold' : 'border-line'}`}
+                            aria-pressed={looks.now === undefined}
+                            onClick={() => setLook(null)}
+                            data-testid="world-look-any"
+                          >
+                            By chance
+                          </button>
+                          {looks.list.map((stamp, n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              className={`shrink-0 rounded-sm border p-0.5 ${looks.now === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
+                              style={{ background: '#f3d9b5' }}
+                              aria-pressed={looks.now === n}
+                              aria-label={`Engraving ${n + 1} of ${looks.list.length}`}
+                              title={`Engraving ${n + 1} of ${looks.list.length}`}
+                              onClick={() => setLook(n)}
+                              data-testid={`world-look-${n}`}
+                            >
+                              <img src={stamp.src} alt="" className="h-9 w-12 object-contain" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
                     <span className="grow" />
                     {!(picked.what === 'label' && picked.kind === 'realm') && (
@@ -718,13 +914,64 @@ export function WorldMapStudio(props: {
                   {choose('Put down', adding, ADDING, ADD_WORDS, setAdding, 'w-60', 'world-adding')}
                   {adding === 'landmark' && (
                     <>
-                      {choose('Which', mark, LANDMARKS, LANDMARK_LABELS, setMark, 'w-48', 'world-landmark-kind')}
+                      <label className="inline-flex items-center gap-2 text-sm">
+                        <span className="text-dim">Which</span>
+                        <select
+                          className="input w-56"
+                          value={mark}
+                          onChange={(e) => {
+                            setMark(e.target.value as LandmarkKind);
+                            setMarkLook(null);
+                          }}
+                          data-testid="world-landmark-kind"
+                        >
+                          {LANDMARK_GROUPS.map((g) => (
+                            <optgroup key={g.label} label={g.label}>
+                              {g.kinds.map((kind) => (
+                                <option key={kind} value={kind}>
+                                  {LANDMARK_LABELS[kind]}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </label>
                       {choose('Size', markSize, SIZES, SIZE_WORDS, setMarkSize, 'w-28', 'world-landmark-size')}
                     </>
                   )}
                   <button type="button" className="btn" onClick={() => addAt(1000, 600)} title="For when there is no pointer: it can then be moved with the arrow keys" data-testid="world-add-middle">
                     Put one in the middle
                   </button>
+                  {adding === 'landmark' && addLooks && (
+                    <div className="flex min-w-0 basis-full items-center gap-2" role="group" aria-label="The engraving it is put down as" data-testid="world-add-looks">
+                      <span className="label !mb-0 shrink-0">Drawn as</span>
+                      <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
+                        <button
+                          type="button"
+                          className={`chip shrink-0 ${markLook === null ? 'border-gold text-gold' : 'border-line'}`}
+                          aria-pressed={markLook === null}
+                          onClick={() => setMarkLook(null)}
+                        >
+                          By chance
+                        </button>
+                        {addLooks.map((stamp, n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            className={`shrink-0 rounded-sm border p-0.5 ${markLook === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
+                            style={{ background: '#f3d9b5' }}
+                            aria-pressed={markLook === n}
+                            aria-label={`Engraving ${n + 1} of ${addLooks.length}`}
+                            title={`Engraving ${n + 1} of ${addLooks.length}`}
+                            onClick={() => setMarkLook(n)}
+                            data-testid={`world-add-look-${n}`}
+                          >
+                            <img src={stamp.src} alt="" className="h-9 w-12 object-contain" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <p className="w-full text-xs text-dim" data-testid="world-tool-says">
                     Click on the sheet where it should stand. It is picked as it is put down, so its name can be typed at once.
                   </p>
@@ -738,7 +985,7 @@ export function WorldMapStudio(props: {
             </div>
           </div>
 
-          <div className="relative overflow-hidden">
+          <div className="relative overflow-hidden" style={{ aspectRatio: `${SHEET.w} / ${SHEET.h}` }}>
             {src && (
               <img
                 src={src}

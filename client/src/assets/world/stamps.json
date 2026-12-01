@@ -1,0 +1,2125 @@
+{
+ "mountain": [
+  {
+   "file": "mountain-01.png",
+   "w": 172,
+   "h": 101
+  },
+  {
+   "file": "mountain-02.png",
+   "w": 176,
+   "h": 83
+  },
+  {
+   "file": "mountain-03.png",
+   "w": 123,
+   "h": 126
+  },
+  {
+   "file": "mountain-04.png",
+   "w": 176,
+   "h": 93
+  },
+  {
+   "file": "mountain-05.png",
+   "w": 176,
+   "h": 118
+  },
+  {
+   "file": "mountain-06.png",
+   "w": 176,
+   "h": 85
+  },
+  {
+   "file": "mountain-07.png",
+   "w": 159,
+   "h": 99
+  },
+  {
+   "file": "mountain-08.png",
+   "w": 176,
+   "h": 96
+  },
+  {
+   "file": "mountain-09.png",
+   "w": 174,
+   "h": 108
+  },
+  {
+   "file": "mountain-10.png",
+   "w": 176,
+   "h": 92
+  },
+  {
+   "file": "mountain-11.png",
+   "w": 176,
+   "h": 111
+  },
+  {
+   "file": "mountain-12.png",
+   "w": 114,
+   "h": 90
+  },
+  {
+   "file": "mountain-13.png",
+   "w": 124,
+   "h": 102
+  },
+  {
+   "file": "mountain-14.png",
+   "w": 130,
+   "h": 85
+  },
+  {
+   "file": "mountain-15.png",
+   "w": 176,
+   "h": 113
+  },
+  {
+   "file": "mountain-16.png",
+   "w": 176,
+   "h": 131
+  },
+  {
+   "file": "mountain-17.png",
+   "w": 176,
+   "h": 108
+  },
+  {
+   "file": "mountain-18.png",
+   "w": 176,
+   "h": 86
+  },
+  {
+   "file": "mountain-19.png",
+   "w": 176,
+   "h": 83
+  },
+  {
+   "file": "mountain-20.png",
+   "w": 176,
+   "h": 89
+  },
+  {
+   "file": "mountain-21.png",
+   "w": 176,
+   "h": 83
+  },
+  {
+   "file": "mountain-22.png",
+   "w": 176,
+   "h": 110
+  },
+  {
+   "file": "mountain-23.png",
+   "w": 176,
+   "h": 93
+  },
+  {
+   "file": "mountain-24.png",
+   "w": 176,
+   "h": 117
+  },
+  {
+   "file": "mountain-25.png",
+   "w": 176,
+   "h": 123
+  },
+  {
+   "file": "mountain-26.png",
+   "w": 159,
+   "h": 98
+  },
+  {
+   "file": "mountain-27.png",
+   "w": 176,
+   "h": 79
+  },
+  {
+   "file": "mountain-28.png",
+   "w": 176,
+   "h": 105
+  }
+ ],
+ "range": [
+  {
+   "file": "range-01.png",
+   "w": 300,
+   "h": 140
+  },
+  {
+   "file": "range-02.png",
+   "w": 300,
+   "h": 126
+  },
+  {
+   "file": "range-03.png",
+   "w": 300,
+   "h": 82
+  },
+  {
+   "file": "range-04.png",
+   "w": 300,
+   "h": 123
+  },
+  {
+   "file": "range-05.png",
+   "w": 300,
+   "h": 79
+  },
+  {
+   "file": "range-06.png",
+   "w": 300,
+   "h": 65
+  },
+  {
+   "file": "range-07.png",
+   "w": 300,
+   "h": 82
+  },
+  {
+   "file": "range-08.png",
+   "w": 300,
+   "h": 128
+  },
+  {
+   "file": "range-09.png",
+   "w": 300,
+   "h": 111
+  },
+  {
+   "file": "range-10.png",
+   "w": 300,
+   "h": 42
+  },
+  {
+   "file": "range-11.png",
+   "w": 267,
+   "h": 139
+  },
+  {
+   "file": "range-12.png",
+   "w": 300,
+   "h": 103
+  },
+  {
+   "file": "range-13.png",
+   "w": 300,
+   "h": 67
+  },
+  {
+   "file": "range-14.png",
+   "w": 300,
+   "h": 245
+  },
+  {
+   "file": "range-15.png",
+   "w": 300,
+   "h": 126
+  }
+ ],
+ "hill": [
+  {
+   "file": "hill-01.png",
+   "w": 132,
+   "h": 45
+  },
+  {
+   "file": "hill-02.png",
+   "w": 132,
+   "h": 61
+  },
+  {
+   "file": "hill-03.png",
+   "w": 132,
+   "h": 54
+  },
+  {
+   "file": "hill-04.png",
+   "w": 132,
+   "h": 59
+  },
+  {
+   "file": "hill-05.png",
+   "w": 132,
+   "h": 52
+  },
+  {
+   "file": "hill-06.png",
+   "w": 132,
+   "h": 61
+  },
+  {
+   "file": "hill-07.png",
+   "w": 132,
+   "h": 61
+  },
+  {
+   "file": "hill-08.png",
+   "w": 132,
+   "h": 38
+  },
+  {
+   "file": "hill-09.png",
+   "w": 132,
+   "h": 47
+  },
+  {
+   "file": "hill-10.png",
+   "w": 132,
+   "h": 41
+  },
+  {
+   "file": "hill-11.png",
+   "w": 132,
+   "h": 49
+  },
+  {
+   "file": "hill-12.png",
+   "w": 132,
+   "h": 38
+  },
+  {
+   "file": "hill-13.png",
+   "w": 132,
+   "h": 34
+  },
+  {
+   "file": "hill-14.png",
+   "w": 132,
+   "h": 40
+  },
+  {
+   "file": "hill-15.png",
+   "w": 132,
+   "h": 54
+  },
+  {
+   "file": "hill-16.png",
+   "w": 132,
+   "h": 54
+  },
+  {
+   "file": "hill-17.png",
+   "w": 132,
+   "h": 30
+  },
+  {
+   "file": "hill-18.png",
+   "w": 132,
+   "h": 40
+  },
+  {
+   "file": "hill-19.png",
+   "w": 110,
+   "h": 50
+  },
+  {
+   "file": "hill-20.png",
+   "w": 132,
+   "h": 52
+  },
+  {
+   "file": "hill-21.png",
+   "w": 132,
+   "h": 50
+  },
+  {
+   "file": "hill-22.png",
+   "w": 132,
+   "h": 42
+  },
+  {
+   "file": "hill-23.png",
+   "w": 111,
+   "h": 42
+  },
+  {
+   "file": "hill-24.png",
+   "w": 101,
+   "h": 46
+  },
+  {
+   "file": "hill-25.png",
+   "w": 83,
+   "h": 42
+  },
+  {
+   "file": "hill-26.png",
+   "w": 119,
+   "h": 54
+  },
+  {
+   "file": "hill-27.png",
+   "w": 132,
+   "h": 65
+  },
+  {
+   "file": "hill-28.png",
+   "w": 132,
+   "h": 45
+  },
+  {
+   "file": "hill-29.png",
+   "w": 132,
+   "h": 45
+  },
+  {
+   "file": "hill-30.png",
+   "w": 132,
+   "h": 44
+  },
+  {
+   "file": "hill-31.png",
+   "w": 132,
+   "h": 55
+  },
+  {
+   "file": "hill-32.png",
+   "w": 132,
+   "h": 38
+  },
+  {
+   "file": "hill-33.png",
+   "w": 132,
+   "h": 42
+  },
+  {
+   "file": "hill-34.png",
+   "w": 132,
+   "h": 47
+  },
+  {
+   "file": "hill-35.png",
+   "w": 132,
+   "h": 34
+  },
+  {
+   "file": "hill-36.png",
+   "w": 132,
+   "h": 36
+  },
+  {
+   "file": "hill-37.png",
+   "w": 132,
+   "h": 35
+  },
+  {
+   "file": "hill-38.png",
+   "w": 132,
+   "h": 43
+  },
+  {
+   "file": "hill-39.png",
+   "w": 132,
+   "h": 42
+  },
+  {
+   "file": "hill-40.png",
+   "w": 132,
+   "h": 50
+  },
+  {
+   "file": "hill-41.png",
+   "w": 132,
+   "h": 34
+  },
+  {
+   "file": "hill-42.png",
+   "w": 132,
+   "h": 36
+  },
+  {
+   "file": "hill-43.png",
+   "w": 132,
+   "h": 42
+  },
+  {
+   "file": "hill-44.png",
+   "w": 132,
+   "h": 40
+  },
+  {
+   "file": "hill-45.png",
+   "w": 132,
+   "h": 51
+  },
+  {
+   "file": "hill-46.png",
+   "w": 132,
+   "h": 50
+  }
+ ],
+ "pines": [
+  {
+   "file": "pines-01.png",
+   "w": 196,
+   "h": 116
+  },
+  {
+   "file": "pines-02.png",
+   "w": 153,
+   "h": 64
+  },
+  {
+   "file": "pines-03.png",
+   "w": 174,
+   "h": 59
+  },
+  {
+   "file": "pines-04.png",
+   "w": 196,
+   "h": 89
+  },
+  {
+   "file": "pines-05.png",
+   "w": 196,
+   "h": 66
+  },
+  {
+   "file": "pines-06.png",
+   "w": 196,
+   "h": 42
+  }
+ ],
+ "woods": [
+  {
+   "file": "woods-01.png",
+   "w": 180,
+   "h": 86
+  },
+  {
+   "file": "woods-02.png",
+   "w": 145,
+   "h": 71
+  },
+  {
+   "file": "woods-03.png",
+   "w": 140,
+   "h": 100
+  }
+ ],
+ "grove": [
+  {
+   "file": "grove-01.png",
+   "w": 170,
+   "h": 77
+  },
+  {
+   "file": "grove-02.png",
+   "w": 102,
+   "h": 79
+  },
+  {
+   "file": "grove-03.png",
+   "w": 125,
+   "h": 107
+  },
+  {
+   "file": "grove-04.png",
+   "w": 87,
+   "h": 59
+  },
+  {
+   "file": "grove-05.png",
+   "w": 170,
+   "h": 65
+  },
+  {
+   "file": "grove-06.png",
+   "w": 170,
+   "h": 66
+  },
+  {
+   "file": "grove-07.png",
+   "w": 130,
+   "h": 82
+  },
+  {
+   "file": "grove-08.png",
+   "w": 170,
+   "h": 52
+  },
+  {
+   "file": "grove-09.png",
+   "w": 170,
+   "h": 60
+  },
+  {
+   "file": "grove-10.png",
+   "w": 170,
+   "h": 50
+  },
+  {
+   "file": "grove-11.png",
+   "w": 135,
+   "h": 133
+  },
+  {
+   "file": "grove-12.png",
+   "w": 170,
+   "h": 96
+  },
+  {
+   "file": "grove-13.png",
+   "w": 170,
+   "h": 63
+  },
+  {
+   "file": "grove-14.png",
+   "w": 69,
+   "h": 81
+  },
+  {
+   "file": "grove-15.png",
+   "w": 86,
+   "h": 111
+  },
+  {
+   "file": "grove-16.png",
+   "w": 141,
+   "h": 62
+  }
+ ],
+ "tree": [
+  {
+   "file": "tree-01.png",
+   "w": 72,
+   "h": 58
+  },
+  {
+   "file": "tree-02.png",
+   "w": 51,
+   "h": 63
+  },
+  {
+   "file": "tree-03.png",
+   "w": 72,
+   "h": 70
+  },
+  {
+   "file": "tree-04.png",
+   "w": 72,
+   "h": 78
+  },
+  {
+   "file": "tree-05.png",
+   "w": 64,
+   "h": 83
+  },
+  {
+   "file": "tree-06.png",
+   "w": 52,
+   "h": 75
+  },
+  {
+   "file": "tree-07.png",
+   "w": 60,
+   "h": 87
+  },
+  {
+   "file": "tree-08.png",
+   "w": 65,
+   "h": 75
+  },
+  {
+   "file": "tree-09.png",
+   "w": 39,
+   "h": 59
+  },
+  {
+   "file": "tree-10.png",
+   "w": 46,
+   "h": 76
+  },
+  {
+   "file": "tree-11.png",
+   "w": 51,
+   "h": 80
+  },
+  {
+   "file": "tree-12.png",
+   "w": 42,
+   "h": 68
+  },
+  {
+   "file": "tree-13.png",
+   "w": 69,
+   "h": 73
+  },
+  {
+   "file": "tree-14.png",
+   "w": 72,
+   "h": 72
+  },
+  {
+   "file": "tree-15.png",
+   "w": 51,
+   "h": 68
+  },
+  {
+   "file": "tree-16.png",
+   "w": 43,
+   "h": 65
+  },
+  {
+   "file": "tree-17.png",
+   "w": 42,
+   "h": 38
+  },
+  {
+   "file": "tree-18.png",
+   "w": 52,
+   "h": 57
+  },
+  {
+   "file": "tree-19.png",
+   "w": 57,
+   "h": 52
+  },
+  {
+   "file": "tree-20.png",
+   "w": 72,
+   "h": 61
+  },
+  {
+   "file": "tree-21.png",
+   "w": 34,
+   "h": 62
+  },
+  {
+   "file": "tree-22.png",
+   "w": 42,
+   "h": 52
+  },
+  {
+   "file": "tree-23.png",
+   "w": 72,
+   "h": 49
+  },
+  {
+   "file": "tree-24.png",
+   "w": 45,
+   "h": 52
+  },
+  {
+   "file": "tree-25.png",
+   "w": 41,
+   "h": 61
+  },
+  {
+   "file": "tree-26.png",
+   "w": 49,
+   "h": 52
+  },
+  {
+   "file": "tree-27.png",
+   "w": 66,
+   "h": 59
+  },
+  {
+   "file": "tree-28.png",
+   "w": 65,
+   "h": 65
+  },
+  {
+   "file": "tree-29.png",
+   "w": 72,
+   "h": 71
+  },
+  {
+   "file": "tree-30.png",
+   "w": 64,
+   "h": 76
+  },
+  {
+   "file": "tree-31.png",
+   "w": 72,
+   "h": 44
+  }
+ ],
+ "fir": [
+  {
+   "file": "fir-01.png",
+   "w": 14,
+   "h": 19
+  },
+  {
+   "file": "fir-02.png",
+   "w": 9,
+   "h": 13
+  },
+  {
+   "file": "fir-03.png",
+   "w": 16,
+   "h": 17
+  },
+  {
+   "file": "fir-04.png",
+   "w": 15,
+   "h": 19
+  },
+  {
+   "file": "fir-05.png",
+   "w": 14,
+   "h": 19
+  },
+  {
+   "file": "fir-06.png",
+   "w": 16,
+   "h": 19
+  },
+  {
+   "file": "fir-07.png",
+   "w": 15,
+   "h": 19
+  },
+  {
+   "file": "fir-08.png",
+   "w": 15,
+   "h": 19
+  },
+  {
+   "file": "fir-09.png",
+   "w": 15,
+   "h": 18
+  },
+  {
+   "file": "fir-10.png",
+   "w": 15,
+   "h": 19
+  },
+  {
+   "file": "fir-11.png",
+   "w": 10,
+   "h": 11
+  },
+  {
+   "file": "fir-12.png",
+   "w": 9,
+   "h": 14
+  }
+ ],
+ "scrub": [
+  {
+   "file": "scrub-01.png",
+   "w": 120,
+   "h": 54
+  },
+  {
+   "file": "scrub-02.png",
+   "w": 120,
+   "h": 31
+  },
+  {
+   "file": "scrub-03.png",
+   "w": 120,
+   "h": 32
+  },
+  {
+   "file": "scrub-04.png",
+   "w": 120,
+   "h": 13
+  },
+  {
+   "file": "scrub-05.png",
+   "w": 120,
+   "h": 16
+  },
+  {
+   "file": "scrub-06.png",
+   "w": 120,
+   "h": 24
+  },
+  {
+   "file": "scrub-07.png",
+   "w": 120,
+   "h": 23
+  },
+  {
+   "file": "scrub-08.png",
+   "w": 120,
+   "h": 31
+  },
+  {
+   "file": "scrub-09.png",
+   "w": 120,
+   "h": 37
+  },
+  {
+   "file": "scrub-10.png",
+   "w": 120,
+   "h": 26
+  },
+  {
+   "file": "scrub-11.png",
+   "w": 81,
+   "h": 25
+  },
+  {
+   "file": "scrub-12.png",
+   "w": 93,
+   "h": 29
+  },
+  {
+   "file": "scrub-13.png",
+   "w": 120,
+   "h": 21
+  },
+  {
+   "file": "scrub-14.png",
+   "w": 120,
+   "h": 13
+  },
+  {
+   "file": "scrub-15.png",
+   "w": 120,
+   "h": 24
+  },
+  {
+   "file": "scrub-16.png",
+   "w": 120,
+   "h": 18
+  },
+  {
+   "file": "scrub-17.png",
+   "w": 120,
+   "h": 33
+  },
+  {
+   "file": "scrub-18.png",
+   "w": 120,
+   "h": 12
+  },
+  {
+   "file": "scrub-19.png",
+   "w": 114,
+   "h": 26
+  },
+  {
+   "file": "scrub-20.png",
+   "w": 106,
+   "h": 19
+  }
+ ],
+ "city": [
+  {
+   "file": "city-01.png",
+   "w": 236,
+   "h": 132
+  },
+  {
+   "file": "city-02.png",
+   "w": 236,
+   "h": 97
+  },
+  {
+   "file": "city-03.png",
+   "w": 236,
+   "h": 126
+  },
+  {
+   "file": "city-04.png",
+   "w": 236,
+   "h": 107
+  },
+  {
+   "file": "city-05.png",
+   "w": 236,
+   "h": 100
+  },
+  {
+   "file": "city-06.png",
+   "w": 236,
+   "h": 122
+  },
+  {
+   "file": "city-07.png",
+   "w": 226,
+   "h": 147
+  },
+  {
+   "file": "city-08.png",
+   "w": 236,
+   "h": 88
+  },
+  {
+   "file": "city-09.png",
+   "w": 212,
+   "h": 136
+  },
+  {
+   "file": "city-10.png",
+   "w": 236,
+   "h": 114
+  },
+  {
+   "file": "city-11.png",
+   "w": 236,
+   "h": 207
+  },
+  {
+   "file": "city-12.png",
+   "w": 236,
+   "h": 111
+  },
+  {
+   "file": "city-13.png",
+   "w": 236,
+   "h": 114
+  },
+  {
+   "file": "city-14.png",
+   "w": 236,
+   "h": 109
+  },
+  {
+   "file": "city-15.png",
+   "w": 236,
+   "h": 146
+  },
+  {
+   "file": "city-16.png",
+   "w": 236,
+   "h": 88
+  },
+  {
+   "file": "city-17.png",
+   "w": 203,
+   "h": 131
+  },
+  {
+   "file": "city-18.png",
+   "w": 191,
+   "h": 102
+  },
+  {
+   "file": "city-19.png",
+   "w": 183,
+   "h": 104
+  },
+  {
+   "file": "city-20.png",
+   "w": 184,
+   "h": 130
+  },
+  {
+   "file": "city-21.png",
+   "w": 236,
+   "h": 126
+  },
+  {
+   "file": "city-22.png",
+   "w": 236,
+   "h": 118
+  },
+  {
+   "file": "city-23.png",
+   "w": 172,
+   "h": 101
+  }
+ ],
+ "town": [
+  {
+   "file": "town-01.png",
+   "w": 172,
+   "h": 73
+  },
+  {
+   "file": "town-02.png",
+   "w": 172,
+   "h": 77
+  },
+  {
+   "file": "town-03.png",
+   "w": 172,
+   "h": 78
+  },
+  {
+   "file": "town-04.png",
+   "w": 168,
+   "h": 107
+  },
+  {
+   "file": "town-05.png",
+   "w": 170,
+   "h": 133
+  },
+  {
+   "file": "town-06.png",
+   "w": 172,
+   "h": 124
+  },
+  {
+   "file": "town-07.png",
+   "w": 172,
+   "h": 106
+  },
+  {
+   "file": "town-08.png",
+   "w": 172,
+   "h": 93
+  },
+  {
+   "file": "town-09.png",
+   "w": 172,
+   "h": 104
+  },
+  {
+   "file": "town-10.png",
+   "w": 172,
+   "h": 93
+  },
+  {
+   "file": "town-11.png",
+   "w": 172,
+   "h": 81
+  },
+  {
+   "file": "town-12.png",
+   "w": 172,
+   "h": 82
+  },
+  {
+   "file": "town-13.png",
+   "w": 172,
+   "h": 60
+  },
+  {
+   "file": "town-14.png",
+   "w": 172,
+   "h": 75
+  },
+  {
+   "file": "town-15.png",
+   "w": 172,
+   "h": 87
+  },
+  {
+   "file": "town-16.png",
+   "w": 172,
+   "h": 78
+  },
+  {
+   "file": "town-17.png",
+   "w": 172,
+   "h": 77
+  },
+  {
+   "file": "town-18.png",
+   "w": 172,
+   "h": 88
+  },
+  {
+   "file": "town-19.png",
+   "w": 172,
+   "h": 94
+  },
+  {
+   "file": "town-20.png",
+   "w": 172,
+   "h": 84
+  },
+  {
+   "file": "town-21.png",
+   "w": 172,
+   "h": 82
+  },
+  {
+   "file": "town-22.png",
+   "w": 172,
+   "h": 109
+  },
+  {
+   "file": "town-23.png",
+   "w": 172,
+   "h": 97
+  },
+  {
+   "file": "town-24.png",
+   "w": 172,
+   "h": 113
+  },
+  {
+   "file": "town-25.png",
+   "w": 172,
+   "h": 89
+  },
+  {
+   "file": "town-26.png",
+   "w": 172,
+   "h": 90
+  },
+  {
+   "file": "town-27.png",
+   "w": 172,
+   "h": 84
+  },
+  {
+   "file": "town-28.png",
+   "w": 172,
+   "h": 100
+  },
+  {
+   "file": "town-29.png",
+   "w": 166,
+   "h": 100
+  },
+  {
+   "file": "town-30.png",
+   "w": 172,
+   "h": 121
+  },
+  {
+   "file": "town-31.png",
+   "w": 172,
+   "h": 128
+  },
+  {
+   "file": "town-32.png",
+   "w": 144,
+   "h": 114
+  },
+  {
+   "file": "town-33.png",
+   "w": 172,
+   "h": 110
+  },
+  {
+   "file": "town-34.png",
+   "w": 153,
+   "h": 93
+  },
+  {
+   "file": "town-35.png",
+   "w": 172,
+   "h": 67
+  },
+  {
+   "file": "town-36.png",
+   "w": 172,
+   "h": 101
+  },
+  {
+   "file": "town-37.png",
+   "w": 172,
+   "h": 77
+  },
+  {
+   "file": "town-38.png",
+   "w": 172,
+   "h": 60
+  }
+ ],
+ "marsh": [
+  {
+   "file": "marsh-01.png",
+   "w": 111,
+   "h": 31
+  },
+  {
+   "file": "marsh-02.png",
+   "w": 60,
+   "h": 22
+  },
+  {
+   "file": "marsh-03.png",
+   "w": 132,
+   "h": 28
+  },
+  {
+   "file": "marsh-04.png",
+   "w": 132,
+   "h": 26
+  },
+  {
+   "file": "marsh-05.png",
+   "w": 132,
+   "h": 40
+  },
+  {
+   "file": "marsh-06.png",
+   "w": 132,
+   "h": 28
+  },
+  {
+   "file": "marsh-07.png",
+   "w": 132,
+   "h": 33
+  },
+  {
+   "file": "marsh-08.png",
+   "w": 132,
+   "h": 34
+  },
+  {
+   "file": "marsh-09.png",
+   "w": 132,
+   "h": 46
+  },
+  {
+   "file": "marsh-10.png",
+   "w": 132,
+   "h": 27
+  },
+  {
+   "file": "marsh-11.png",
+   "w": 132,
+   "h": 28
+  },
+  {
+   "file": "marsh-12.png",
+   "w": 130,
+   "h": 38
+  },
+  {
+   "file": "marsh-13.png",
+   "w": 101,
+   "h": 34
+  },
+  {
+   "file": "marsh-14.png",
+   "w": 96,
+   "h": 28
+  },
+  {
+   "file": "marsh-15.png",
+   "w": 114,
+   "h": 37
+  },
+  {
+   "file": "marsh-16.png",
+   "w": 132,
+   "h": 24
+  },
+  {
+   "file": "marsh-17.png",
+   "w": 132,
+   "h": 35
+  },
+  {
+   "file": "marsh-18.png",
+   "w": 132,
+   "h": 27
+  },
+  {
+   "file": "marsh-19.png",
+   "w": 129,
+   "h": 31
+  }
+ ],
+ "ship": [
+  {
+   "file": "ship-01.png",
+   "w": 230,
+   "h": 205
+  },
+  {
+   "file": "ship-02.png",
+   "w": 230,
+   "h": 166
+  },
+  {
+   "file": "ship-03.png",
+   "w": 230,
+   "h": 141
+  },
+  {
+   "file": "ship-04.png",
+   "w": 230,
+   "h": 140
+  },
+  {
+   "file": "ship-05.png",
+   "w": 230,
+   "h": 112
+  },
+  {
+   "file": "ship-06.png",
+   "w": 230,
+   "h": 136
+  },
+  {
+   "file": "ship-07.png",
+   "w": 200,
+   "h": 133
+  },
+  {
+   "file": "ship-08.png",
+   "w": 200,
+   "h": 224
+  },
+  {
+   "file": "ship-09.png",
+   "w": 200,
+   "h": 156
+  },
+  {
+   "file": "ship-10.png",
+   "w": 186,
+   "h": 111
+  },
+  {
+   "file": "ship-11.png",
+   "w": 200,
+   "h": 160
+  },
+  {
+   "file": "ship-12.png",
+   "w": 200,
+   "h": 169
+  }
+ ],
+ "compass": [
+  {
+   "file": "compass-01.png",
+   "w": 288,
+   "h": 415
+  },
+  {
+   "file": "compass-02.png",
+   "w": 284,
+   "h": 416
+  }
+ ],
+ "castle": [
+  {
+   "file": "castle-01.png",
+   "w": 184,
+   "h": 163
+  },
+  {
+   "file": "castle-02.png",
+   "w": 200,
+   "h": 156
+  },
+  {
+   "file": "castle-03.png",
+   "w": 200,
+   "h": 156
+  },
+  {
+   "file": "castle-04.png",
+   "w": 200,
+   "h": 97
+  },
+  {
+   "file": "castle-05.png",
+   "w": 176,
+   "h": 159
+  },
+  {
+   "file": "castle-06.png",
+   "w": 200,
+   "h": 137
+  },
+  {
+   "file": "castle-07.png",
+   "w": 200,
+   "h": 198
+  },
+  {
+   "file": "castle-08.png",
+   "w": 200,
+   "h": 128
+  },
+  {
+   "file": "castle-09.png",
+   "w": 200,
+   "h": 175
+  },
+  {
+   "file": "castle-10.png",
+   "w": 200,
+   "h": 198
+  },
+  {
+   "file": "castle-11.png",
+   "w": 200,
+   "h": 147
+  },
+  {
+   "file": "castle-12.png",
+   "w": 200,
+   "h": 143
+  },
+  {
+   "file": "castle-13.png",
+   "w": 175,
+   "h": 145
+  },
+  {
+   "file": "castle-14.png",
+   "w": 144,
+   "h": 114
+  },
+  {
+   "file": "castle-15.png",
+   "w": 186,
+   "h": 124
+  }
+ ],
+ "tower": [
+  {
+   "file": "tower-01.png",
+   "w": 101,
+   "h": 89
+  },
+  {
+   "file": "tower-02.png",
+   "w": 99,
+   "h": 70
+  },
+  {
+   "file": "tower-03.png",
+   "w": 59,
+   "h": 58
+  },
+  {
+   "file": "tower-04.png",
+   "w": 35,
+   "h": 61
+  },
+  {
+   "file": "tower-05.png",
+   "w": 47,
+   "h": 59
+  },
+  {
+   "file": "tower-06.png",
+   "w": 53,
+   "h": 88
+  },
+  {
+   "file": "tower-07.png",
+   "w": 47,
+   "h": 82
+  }
+ ],
+ "temple": [
+  {
+   "file": "temple-01.png",
+   "w": 190,
+   "h": 111
+  },
+  {
+   "file": "temple-02.png",
+   "w": 141,
+   "h": 117
+  },
+  {
+   "file": "temple-03.png",
+   "w": 85,
+   "h": 101
+  },
+  {
+   "file": "temple-04.png",
+   "w": 88,
+   "h": 112
+  },
+  {
+   "file": "temple-05.png",
+   "w": 111,
+   "h": 78
+  },
+  {
+   "file": "temple-06.png",
+   "w": 98,
+   "h": 64
+  },
+  {
+   "file": "temple-07.png",
+   "w": 90,
+   "h": 102
+  },
+  {
+   "file": "temple-08.png",
+   "w": 114,
+   "h": 107
+  },
+  {
+   "file": "temple-09.png",
+   "w": 79,
+   "h": 76
+  }
+ ],
+ "ruins": [
+  {
+   "file": "ruins-01.png",
+   "w": 159,
+   "h": 119
+  },
+  {
+   "file": "ruins-02.png",
+   "w": 97,
+   "h": 104
+  },
+  {
+   "file": "ruins-03.png",
+   "w": 148,
+   "h": 38
+  },
+  {
+   "file": "ruins-04.png",
+   "w": 200,
+   "h": 80
+  },
+  {
+   "file": "ruins-05.png",
+   "w": 103,
+   "h": 63
+  }
+ ],
+ "house": [
+  {
+   "file": "house-01.png",
+   "w": 110,
+   "h": 37
+  },
+  {
+   "file": "house-02.png",
+   "w": 110,
+   "h": 37
+  },
+  {
+   "file": "house-03.png",
+   "w": 88,
+   "h": 52
+  },
+  {
+   "file": "house-04.png",
+   "w": 49,
+   "h": 45
+  },
+  {
+   "file": "house-05.png",
+   "w": 89,
+   "h": 59
+  },
+  {
+   "file": "house-06.png",
+   "w": 53,
+   "h": 45
+  },
+  {
+   "file": "house-07.png",
+   "w": 78,
+   "h": 40
+  },
+  {
+   "file": "house-08.png",
+   "w": 58,
+   "h": 45
+  },
+  {
+   "file": "house-09.png",
+   "w": 53,
+   "h": 50
+  },
+  {
+   "file": "house-10.png",
+   "w": 110,
+   "h": 41
+  },
+  {
+   "file": "house-11.png",
+   "w": 69,
+   "h": 45
+  },
+  {
+   "file": "house-12.png",
+   "w": 102,
+   "h": 40
+  }
+ ],
+ "stones": [
+  {
+   "file": "stones-01.png",
+   "w": 170,
+   "h": 46
+  }
+ ],
+ "beacon": [
+  {
+   "file": "beacon-01.png",
+   "w": 70,
+   "h": 93
+  },
+  {
+   "file": "beacon-02.png",
+   "w": 64,
+   "h": 105
+  },
+  {
+   "file": "beacon-03.png",
+   "w": 64,
+   "h": 92
+  },
+  {
+   "file": "beacon-04.png",
+   "w": 53,
+   "h": 76
+  },
+  {
+   "file": "beacon-05.png",
+   "w": 64,
+   "h": 89
+  },
+  {
+   "file": "beacon-06.png",
+   "w": 56,
+   "h": 89
+  },
+  {
+   "file": "beacon-07.png",
+   "w": 67,
+   "h": 97
+  },
+  {
+   "file": "beacon-08.png",
+   "w": 63,
+   "h": 96
+  },
+  {
+   "file": "beacon-09.png",
+   "w": 70,
+   "h": 83
+  }
+ ],
+ "arena": [
+  {
+   "file": "arena-01.png",
+   "w": 112,
+   "h": 101
+  },
+  {
+   "file": "arena-02.png",
+   "w": 130,
+   "h": 172
+  }
+ ],
+ "isle": [
+  {
+   "file": "isle-01.png",
+   "w": 230,
+   "h": 199
+  },
+  {
+   "file": "isle-02.png",
+   "w": 230,
+   "h": 210
+  }
+ ],
+ "gate": [
+  {
+   "file": "gate-01.png",
+   "w": 62,
+   "h": 105
+  },
+  {
+   "file": "gate-02.png",
+   "w": 49,
+   "h": 92
+  },
+  {
+   "file": "gate-03.png",
+   "w": 51,
+   "h": 79
+  },
+  {
+   "file": "gate-04.png",
+   "w": 54,
+   "h": 90
+  },
+  {
+   "file": "gate-05.png",
+   "w": 110,
+   "h": 123
+  },
+  {
+   "file": "gate-06.png",
+   "w": 80,
+   "h": 182
+  },
+  {
+   "file": "gate-07.png",
+   "w": 89,
+   "h": 102
+  },
+  {
+   "file": "gate-08.png",
+   "w": 128,
+   "h": 94
+  },
+  {
+   "file": "gate-09.png",
+   "w": 99,
+   "h": 103
+  }
+ ],
+ "tomb": [
+  {
+   "file": "tomb-01.png",
+   "w": 160,
+   "h": 76
+  },
+  {
+   "file": "tomb-02.png",
+   "w": 75,
+   "h": 74
+  },
+  {
+   "file": "tomb-03.png",
+   "w": 95,
+   "h": 79
+  },
+  {
+   "file": "tomb-04.png",
+   "w": 117,
+   "h": 57
+  },
+  {
+   "file": "tomb-05.png",
+   "w": 58,
+   "h": 61
+  },
+  {
+   "file": "tomb-06.png",
+   "w": 103,
+   "h": 45
+  },
+  {
+   "file": "tomb-07.png",
+   "w": 93,
+   "h": 71
+  },
+  {
+   "file": "tomb-08.png",
+   "w": 154,
+   "h": 51
+  },
+  {
+   "file": "tomb-09.png",
+   "w": 87,
+   "h": 47
+  },
+  {
+   "file": "tomb-10.png",
+   "w": 157,
+   "h": 130
+  },
+  {
+   "file": "tomb-11.png",
+   "w": 76,
+   "h": 161
+  },
+  {
+   "file": "tomb-12.png",
+   "w": 160,
+   "h": 94
+  },
+  {
+   "file": "tomb-13.png",
+   "w": 124,
+   "h": 81
+  },
+  {
+   "file": "tomb-14.png",
+   "w": 127,
+   "h": 80
+  },
+  {
+   "file": "tomb-15.png",
+   "w": 120,
+   "h": 95
+  }
+ ],
+ "cave": [
+  {
+   "file": "cave-01.png",
+   "w": 230,
+   "h": 120
+  },
+  {
+   "file": "cave-02.png",
+   "w": 230,
+   "h": 110
+  },
+  {
+   "file": "cave-03.png",
+   "w": 230,
+   "h": 93
+  }
+ ],
+ "fallen": [
+  {
+   "file": "fallen-01.png",
+   "w": 140,
+   "h": 59
+  },
+  {
+   "file": "fallen-02.png",
+   "w": 111,
+   "h": 49
+  },
+  {
+   "file": "fallen-03.png",
+   "w": 81,
+   "h": 44
+  },
+  {
+   "file": "fallen-04.png",
+   "w": 91,
+   "h": 60
+  },
+  {
+   "file": "fallen-05.png",
+   "w": 134,
+   "h": 43
+  }
+ ],
+ "rock": [
+  {
+   "file": "rock-01.png",
+   "w": 190,
+   "h": 118
+  },
+  {
+   "file": "rock-02.png",
+   "w": 187,
+   "h": 123
+  },
+  {
+   "file": "rock-03.png",
+   "w": 190,
+   "h": 128
+  },
+  {
+   "file": "rock-04.png",
+   "w": 190,
+   "h": 68
+  },
+  {
+   "file": "rock-05.png",
+   "w": 98,
+   "h": 46
+  }
+ ],
+ "dead": [
+  {
+   "file": "dead-01.png",
+   "w": 35,
+   "h": 50
+  },
+  {
+   "file": "dead-02.png",
+   "w": 33,
+   "h": 42
+  },
+  {
+   "file": "dead-03.png",
+   "w": 36,
+   "h": 59
+  },
+  {
+   "file": "dead-04.png",
+   "w": 29,
+   "h": 56
+  },
+  {
+   "file": "dead-05.png",
+   "w": 41,
+   "h": 63
+  },
+  {
+   "file": "dead-06.png",
+   "w": 36,
+   "h": 56
+  },
+  {
+   "file": "dead-07.png",
+   "w": 29,
+   "h": 49
+  },
+  {
+   "file": "dead-08.png",
+   "w": 28,
+   "h": 53
+  },
+  {
+   "file": "dead-09.png",
+   "w": 35,
+   "h": 55
+  },
+  {
+   "file": "dead-10.png",
+   "w": 41,
+   "h": 64
+  },
+  {
+   "file": "dead-11.png",
+   "w": 53,
+   "h": 53
+  },
+  {
+   "file": "dead-12.png",
+   "w": 48,
+   "h": 52
+  },
+  {
+   "file": "dead-13.png",
+   "w": 26,
+   "h": 40
+  },
+  {
+   "file": "dead-14.png",
+   "w": 57,
+   "h": 55
+  },
+  {
+   "file": "dead-15.png",
+   "w": 39,
+   "h": 40
+  },
+  {
+   "file": "dead-16.png",
+   "w": 43,
+   "h": 55
+  },
+  {
+   "file": "dead-17.png",
+   "w": 49,
+   "h": 56
+  },
+  {
+   "file": "dead-18.png",
+   "w": 38,
+   "h": 70
+  },
+  {
+   "file": "dead-19.png",
+   "w": 49,
+   "h": 45
+  },
+  {
+   "file": "dead-20.png",
+   "w": 38,
+   "h": 68
+  },
+  {
+   "file": "dead-21.png",
+   "w": 72,
+   "h": 87
+  }
+ ],
+ "battle": [
+  {
+   "file": "battle-01.png",
+   "w": 136,
+   "h": 115
+  },
+  {
+   "file": "battle-02.png",
+   "w": 149,
+   "h": 88
+  },
+  {
+   "file": "battle-03.png",
+   "w": 240,
+   "h": 175
+  },
+  {
+   "file": "battle-04.png",
+   "w": 240,
+   "h": 163
+  },
+  {
+   "file": "battle-05.png",
+   "w": 240,
+   "h": 190
+  },
+  {
+   "file": "battle-06.png",
+   "w": 240,
+   "h": 208
+  },
+  {
+   "file": "battle-07.png",
+   "w": 240,
+   "h": 139
+  }
+ ],
+ "smoke": [
+  {
+   "file": "smoke-01.png",
+   "w": 150,
+   "h": 116
+  },
+  {
+   "file": "smoke-02.png",
+   "w": 150,
+   "h": 115
+  },
+  {
+   "file": "smoke-03.png",
+   "w": 104,
+   "h": 109
+  },
+  {
+   "file": "smoke-04.png",
+   "w": 150,
+   "h": 144
+  }
+ ],
+ "anchor": [
+  {
+   "file": "anchor-01.png",
+   "w": 32,
+   "h": 31
+  },
+  {
+   "file": "anchor-02.png",
+   "w": 35,
+   "h": 32
+  },
+  {
+   "file": "anchor-03.png",
+   "w": 35,
+   "h": 27
+  }
+ ],
+ "sunken": [
+  {
+   "file": "sunken-01.png",
+   "w": 236,
+   "h": 73
+  },
+  {
+   "file": "sunken-02.png",
+   "w": 236,
+   "h": 67
+  },
+  {
+   "file": "sunken-03.png",
+   "w": 236,
+   "h": 58
+  },
+  {
+   "file": "sunken-04.png",
+   "w": 236,
+   "h": 53
+  }
+ ],
+ "greattree": [
+  {
+   "file": "greattree-01.png",
+   "w": 430,
+   "h": 314
+  },
+  {
+   "file": "greattree-02.png",
+   "w": 430,
+   "h": 303
+  }
+ ]
+}

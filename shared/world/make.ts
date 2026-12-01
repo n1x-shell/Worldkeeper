@@ -4,6 +4,7 @@
  * moved until it sits on nothing else. All of it follows from the number, so the same choices give the same map.
  */
 import { noise } from '../plan/model.js';
+import { placeNamer, type NameAsk } from '../placenames/index.js';
 import {
   CELL as C,
   MARGIN as M,
@@ -11,8 +12,10 @@ import {
   MOST_TOWNS,
   NAME_LENGTH,
   SHEET,
+  LANDMARK_ROOM,
   landmarkScale,
   type Amount,
+  type Brush,
   type Label,
   type Landmark,
   type Peak,
@@ -47,7 +50,7 @@ function soft(x: number, y: number, s: number): number {
   return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf;
 }
 /** Noise in several sizes laid over one another, 0 to 1. */
-function layered(x: number, y: number, s: number, layers = 4): number {
+export function layered(x: number, y: number, s: number, layers = 4): number {
   let [v, amp, f, total] = [0, 1, 1, 0];
   for (let i = 0; i < layers; i++) {
     v += soft(x * f, y * f, s + i * 17) * amp;
@@ -146,6 +149,27 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   };
   const own = settings.names;
   const hand = settings.changes;
+  // Names from the lists (1.1.5), if the map asks for them: each to suit its ground, and none like another. The GM's
+  // own names are told to it first, so that nothing made up is like one of them.
+  const namer = settings.manner ? placeNamer(seed) : null;
+  if (namer) for (const text of [...(own?.towns ?? []), ...(own?.realms ?? []), ...(own?.lands ?? []), own?.sea]) namer.keep(text);
+  /** What is asked of a name: the ground it is for, and the world's manner if it has one. */
+  const inManner = (ground: NameAsk): NameAsk => (settings.manner && settings.manner !== 'land' ? { ...ground, [settings.manner]: 4 } : ground);
+  /** A name on up to three lines, as even as its words allow: the lists' names run to five words. */
+  const evenly = (text: string) => {
+    const words = text.toUpperCase().split(' ').filter(Boolean);
+    if (words.length < 3) return words;
+    let [best, least] = [[words.join(' ')], Infinity];
+    for (let a = 1; a < words.length; a++)
+      for (let b = a; b <= words.length; b++) {
+        const lines = [words.slice(0, a), words.slice(a, b), words.slice(b)].filter((l) => l.length).map((l) => l.join(' '));
+        // The longest line as short as may be; and of two as good, the one whose first line is the shorter.
+        const cost = Math.max(...lines.map((l) => l.length)) * 100 + lines[0].length;
+        if (cost < least) [best, least] = [lines, cost];
+      }
+    return best;
+  };
+  const lettered = (text: string) => (namer ? evenly(text) : stacked(text));
   // Changed by hand, a town put down without a name is not given one that another town on the map has.
   if (hand) for (const text of own?.towns ?? []) if (text.trim()) taken.add(text.trim());
   /**
@@ -166,18 +190,25 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) near[cy * nearX + cx].push(k);
     });
   }
-  const painted = (v: number, x: number, y: number, up: string, down: string, high: number, low: number) => {
+  /**
+   * A value as the brushes have left it: each touch that reaches here draws it towards what that brush makes of this
+   * value (`to` says what, for the brushes that change it), fully at the touch's middle and not at all at its edge;
+   * later touches are over earlier ones.
+   */
+  const painted = (v: number, x: number, y: number, to: Partial<Record<Brush, number>>) => {
     if (!near.length) return v;
     for (const k of near[nearAt(x, y)]) {
       const s = hand!.strokes[k];
-      if (s.what !== up && s.what !== down) continue;
+      const target = to[s.what];
+      if (target === undefined) continue;
       const [dx, dy] = [x - s.x, y - s.y];
       if (dx > s.r || dx < -s.r || dy > s.r || dy < -s.r) continue;
       const d = Math.hypot(dx, dy);
-      if (d < s.r) v += ((s.what === up ? high : low) - v) * (1 - step(0.5 * s.r, s.r, d));
+      if (d < s.r) v += (target - v) * (1 - step(0.5 * s.r, s.r, d));
     }
     return v;
   };
+  const has = (what: Brush) => !!hand?.strokes.some((s) => s.what === what);
 
   // ---- The land ---------------------------------------------------------------------------------------------------------
   const nx = Math.ceil(W / C) + 2 * M;
@@ -205,15 +236,10 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   const grain = settings.layout === 'isles' ? 2.3 : 1;
   const landAt = (x: number, y: number) => {
     const [u, v] = [x / W, y / H];
-    return painted(
-      layered(u * 5.2 * grain, v * 3.2 * grain, seed, 5) * 1.15 - 0.62 + shape(u, v) + (layered(u * 15, v * 9, seed + 3, 4) - 0.5) * 0.34 + SEA_LEVEL[settings.sea],
-      x,
-      y,
-      'land',
-      'sea',
-      0.6,
-      -0.6,
-    );
+    return painted(layered(u * 5.2 * grain, v * 3.2 * grain, seed, 5) * 1.15 - 0.62 + shape(u, v) + (layered(u * 15, v * 9, seed + 3, 4) - 0.5) * 0.34 + SEA_LEVEL[settings.sea], x, y, {
+      land: 0.6,
+      sea: -0.6,
+    });
   };
   // Heights at the corners of the squares. The outermost are sea, so that every shore closes on itself out of sight.
   const corner = new Float32Array((nx + 1) * (ny + 1));
@@ -266,46 +292,91 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       hand?.bare ? 0 : Math.pow(1 - Math.abs(layered(x / 520, y / 420, seed + 40, 3) * 2 - 1), 2.4) * step(2, 9, inland(x, y)) * step(0.38, 0.6, layered(x / 700, y / 560, seed + 44, 2)) * 1.25,
       x,
       y,
-      'high',
-      'low',
-      1,
-      0,
+      { high: 1, low: 0 },
     );
-  const woodAt = (x: number, y: number) => painted(hand?.bare ? 0 : layered(x / 300, y / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, 'wood', 'clear', 0.9, 0);
+  // What grows or lies on the ground. Woods, pines, marsh, barrens and open ground each take the place of the others.
+  const woodAt = (x: number, y: number) => painted(hand?.bare ? 0 : layered(x / 300, y / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, { wood: 0.9, pine: 0.9, marsh: 0, waste: 0, clear: 0 });
+  // Firs in the north and on high ground, broad trees elsewhere, unless the one or the other is painted. The brushes
+  // paint past the mark, so that a wood is all of one kind to its very edge, where the brush is faint.
+  const firAt = (x: number, y: number) => painted(layered(x / 500, y / 400, seed + 70, 2) + (1 - y / H) * 0.25, x, y, { pine: 2, wood: -1 });
+  const [marshy, barren, riven] = [has('marsh'), has('waste'), has('chasm')];
+  const marshAt = (x: number, y: number) => (marshy ? painted(0, x, y, { marsh: 1, wood: 0, pine: 0, waste: 0, clear: 0 }) : 0);
+  const wasteAt = (x: number, y: number) => (barren ? painted(0, x, y, { waste: 1, wood: 0, pine: 0, marsh: 0, clear: 0 }) : 0);
+  // A chasm is opened with its own brush and closed by levelling the ground.
+  const chasmAt = (x: number, y: number) => (riven ? painted(0, x, y, { chasm: 1, low: 0 }) : 0);
+  // Drawn fine, mountains are smaller and stand closer.
+  const fine = settings.fine ? 0.54 : 1;
   const high = HEIGHTS[settings.mountains];
   const wooded = WOODS[settings.woods];
 
   // ---- Its shores: each crossing is known by the edge it lies on, so the pieces meet exactly --------------------------------
-  const shore: Seg[] = [];
-  const cross = (i0: number, j0: number, i1: number, j1: number): Pt => {
-    const [a, b] = [at(i0, j0), at(i1, j1)];
-    const t = a / (a - b);
-    return [wx(i0) + (wx(i1) - wx(i0)) * t, wy(j0) + (wy(j1) - wy(j0)) * t];
-  };
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) {
-      const s = [at(i, j) > 0, at(i + 1, j) > 0, at(i + 1, j + 1) > 0, at(i, j + 1) > 0];
-      const e: [string, Pt][] = [];
-      if (s[0] !== s[1]) e.push([`h${i},${j}`, cross(i, j, i + 1, j)]);
-      if (s[1] !== s[2]) e.push([`v${i + 1},${j}`, cross(i + 1, j, i + 1, j + 1)]);
-      if (s[2] !== s[3]) e.push([`h${i},${j + 1}`, cross(i, j + 1, i + 1, j + 1)]);
-      if (s[3] !== s[0]) e.push([`v${i},${j}`, cross(i, j, i, j + 1)]);
-      if (e.length === 2) shore.push([e[0][0], e[0][1], e[1][0], e[1][1]]);
-      else if (e.length === 4) {
-        const [p, q] = s[0] ? [3, 1] : [1, 3];
-        shore.push([e[0][0], e[0][1], e[p][0], e[p][1]], [e[2][0], e[2][1], e[q][0], e[q][1]]);
+  const outline = (at: (i: number, j: number) => number) => {
+    const shore: Seg[] = [];
+    const cross = (i0: number, j0: number, i1: number, j1: number): Pt => {
+      const [a, b] = [at(i0, j0), at(i1, j1)];
+      const t = a / (a - b);
+      return [wx(i0) + (wx(i1) - wx(i0)) * t, wy(j0) + (wy(j1) - wy(j0)) * t];
+    };
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const s = [at(i, j) > 0, at(i + 1, j) > 0, at(i + 1, j + 1) > 0, at(i, j + 1) > 0];
+        const e: [string, Pt][] = [];
+        if (s[0] !== s[1]) e.push([`h${i},${j}`, cross(i, j, i + 1, j)]);
+        if (s[1] !== s[2]) e.push([`v${i + 1},${j}`, cross(i + 1, j, i + 1, j + 1)]);
+        if (s[2] !== s[3]) e.push([`h${i},${j + 1}`, cross(i, j + 1, i + 1, j + 1)]);
+        if (s[3] !== s[0]) e.push([`v${i},${j}`, cross(i, j, i, j + 1)]);
+        if (e.length === 2) shore.push([e[0][0], e[0][1], e[1][0], e[1][1]]);
+        else if (e.length === 4) {
+          const [p, q] = s[0] ? [3, 1] : [1, 3];
+          shore.push([e[0][0], e[0][1], e[p][0], e[p][1]], [e[2][0], e[2][1], e[q][0], e[q][1]]);
+        }
       }
-    }
-  const coast = join(shore)
+    return join(shore);
+  };
+  const coast = outline(at)
     .filter((l) => l.length > 6)
     .map((l) => rounded(l, true));
+  // Chasms: where the chasm brush has been, on land. Their edges are left sharper than a shore's.
+  let chasms: Pt[][] = [];
+  if (riven) {
+    const deep = new Float32Array((nx + 1) * (ny + 1));
+    // Its edge is broken, not the smooth edge of the brush.
+    for (let j = 0; j <= ny; j++)
+      for (let i = 0; i <= nx; i++) {
+        const c = chasmAt(wx(i), wy(j));
+        deep[j * (nx + 1) + i] = c < 0.05 ? -1 : Math.min(c - 0.5 + (layered(wx(i) / 20, wy(j) / 20, seed + 81, 2) - 0.5) * 1.15, at(i, j));
+      }
+    chasms = outline((i, j) => deep[j * (nx + 1) + i])
+      .filter((l) => l.length > 5)
+      .map((l) => rounded(l, true, 1));
+  }
+  const inChasm = (x: number, y: number) => riven && chasmAt(x, y) > 0.3;
+
+  /** The room a piece of lettering takes: less when the sheet is drawn fine. */
+  const sized = (kind: Label['kind'], lines: string[]) => {
+    const longest = Math.max(...lines.map((l) => l.length));
+    const k = settings.fine ? 0.76 : 1;
+    if (kind === 'realm') return { w: Math.round((longest * 19 + 30) * k), h: Math.round((lines.length * 31 + 16) * k) };
+    if (kind === 'land') return { w: Math.round((longest * 50 + 40) * k), h: Math.round(80 * k) };
+    return { w: Math.round(Math.max(210, longest * 30) * k), h: Math.round(lines.length * 46 * k) };
+  };
 
   // ---- Cities, and the realm round each chief city ------------------------------------------------------------------------
   const towns: Town[] = [];
   const realms = Math.max(1, Math.min(MOST_REALMS, Math.round(settings.realms)));
   const wanted = realms + Math.max(0, Math.min(MOST_TOWNS, Math.round(settings.towns)));
   // Changed by hand, each city is where it was put.
-  for (const t of hand?.towns ?? []) towns.push({ x: Math.round(t.x), y: Math.round(t.y), name: called(own?.towns[towns.length], name()), capital: t.capital, realm: -1, land: -1 });
+  for (const t of hand?.towns ?? [])
+    towns.push({
+      x: Math.round(t.x),
+      y: Math.round(t.y),
+      name: called(own?.towns[towns.length], name()),
+      capital: t.capital,
+      realm: -1,
+      land: -1,
+      ...(t.quiet ? { quiet: true as const } : {}),
+      ...(t.look === undefined ? {} : { look: t.look }),
+    });
   for (let tries = 0; tries < (hand ? 0 : 6000) && towns.length < wanted; tries++) {
     const [x, y] = [70 + rnd() * (W - 140), 150 + rnd() * (H - 240)];
     if (inland(x, y) < 2 || heightAt(x, y) > 0.3) continue;
@@ -313,6 +384,27 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     if (towns.some((t) => Math.hypot(t.x - x, t.y - y) < apart)) continue;
     towns.push({ x: Math.round(x), y: Math.round(y), name: called(own?.towns[towns.length], name()), capital: towns.length < realms, realm: -1, land: -1 });
   }
+  /** The ground a town stands on, as the lists of names know it. */
+  const groundAt = (x: number, y: number): NameAsk => {
+    const near: Pt[] = [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60], [42, 42], [-42, 42], [42, -42], [-42, -42]]; // prettier-ignore
+    const share = (is: (px: number, py: number) => boolean) => near.filter(([dx, dy]) => is(x + dx, y + dy)).length / near.length;
+    const ask: NameAsk = {};
+    if (inland(x, y) <= 4) ask.coast = 2;
+    if (share((px, py) => heightAt(px, py) > high - 0.12) >= 0.2) ask.mountain = 2;
+    if (share((px, py) => woodAt(px, py) > wooded) >= 0.4) ask.forest = 2;
+    if (share((px, py) => marshAt(px, py) > 0.5) >= 0.3) ask.marsh = 3;
+    if (share((px, py) => wasteAt(px, py) > 0.25) >= 0.3) ask.waste = 3;
+    if (y < H * 0.22) ask.north = 2;
+    // Only a town on open ground has the common run of names: a town in a wood has a wood's name.
+    if (!Object.keys(ask).length) ask.open = 2;
+    return ask;
+  };
+  // One is made for every town, used or not, so that naming one town does not rename another.
+  if (namer)
+    towns.forEach((t, i) => {
+      const made = namer.town(inManner(groundAt(t.x, t.y)), i);
+      if (!(own?.towns[i] ?? '').trim() && made) t.name = made;
+    });
   const capitals = towns.filter((t) => t.capital);
   const realm = new Int8Array(nx * ny).fill(-1);
   if (capitals.length)
@@ -349,6 +441,57 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     .map((l) => rounded(l, false, 3));
 
   // ---- Lettering ------------------------------------------------------------------------------------------------------------
+  /** The ground of each region, as the lists of names know it: what it mostly is, and whether it has a shore. */
+  const realmGround = (() => {
+    let made: NameAsk[] | null = null;
+    return (k: number): NameAsk => {
+      if (!made) {
+        const count = capitals.map(() => ({ all: 0, forest: 0, mountain: 0, marsh: 0, waste: 0, coast: 0, north: 0 }));
+        for (let j = 0; j < ny; j += 2)
+          for (let i = 0; i < nx; i += 2) {
+            const c = count[realm[j * nx + i]];
+            if (!c) continue;
+            const [x, y] = [wx(i), wy(j)];
+            c.all++;
+            if (heightAt(x, y) > high - 0.12) c.mountain++;
+            else if (woodAt(x, y) > wooded) c.forest++;
+            if (marshAt(x, y) > 0.5) c.marsh++;
+            if (wasteAt(x, y) > 0.25) c.waste++;
+            if (fromSea[j * nx + i] <= 2) c.coast++;
+            if (y < H * 0.22) c.north++;
+          }
+        made = count.map((c) => {
+          const part = (v: number) => v / Math.max(1, c.all);
+          const ask: NameAsk = {};
+          if (part(c.forest) > 0.3) ask.forest = 2;
+          if (part(c.mountain) > 0.14) ask.mountain = 2;
+          if (part(c.marsh) > 0.1) ask.marsh = 3;
+          if (part(c.waste) > 0.12) ask.waste = 3;
+          if (part(c.coast) > 0.14) ask.coast = 1;
+          if (part(c.north) > 0.5) ask.north = 2;
+          if (settings.layout === 'isles' && !hand) ask.isles = 2;
+          // A region is a realm as well as a country: the names of kingdoms suit any, a little.
+          ask.open = Object.keys(ask).length ? 0.5 : 2;
+          return ask;
+        });
+      }
+      return made[k] ?? { open: 2 };
+    };
+  })();
+  // Each of these makes the old name first, used or not: the chances that place everything else follow on from it.
+  const realmMade = (k: number) => {
+    const old = fresh(() => pick(REALMS).replace('%s', pick(WORDS)));
+    return (namer && namer.region(inManner(realmGround(k)), 100 + k)) || old;
+  };
+  const landMade = (slot: number) => {
+    const old = name();
+    return (namer && namer.land(inManner({ open: 1 }), 200 + slot)) || old;
+  };
+  // The lists have few seas: one map in three has one of them, and the others a sea named as before.
+  const seaMade = (y: number) => {
+    const old = pick(SEAS).replace('%s', pick(WORDS));
+    return (namer && seed % 3 === 0 && namer.sea(y < H * 0.3 ? { north: 1 } : {}, 300)) || old;
+  };
   const labels: Label[] = [];
   const onSheet = (i: number, j: number) => wx(i) > 40 && wx(i) < W - 40 && wy(j) > 130 && wy(j) < H - 60;
   if (!hand)
@@ -362,13 +505,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
             n++;
           }
       if (n < 120) return;
-      const lines = stacked(
-        called(
-          own?.realms[k],
-          fresh(() => pick(REALMS).replace('%s', pick(WORDS))),
-        ),
-      );
-      labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', slot: k, w: Math.max(...lines.map((l) => l.length)) * 19 + 30, h: lines.length * 31 + 16 });
+      const lines = lettered(called(own?.realms[k], realmMade(k)));
+      labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', slot: k, ...sized('realm', lines) });
     });
   // Each land of any size is named across its middle. Lands are the squares that touch.
   const part = new Int32Array(nx * ny).fill(-1);
@@ -409,8 +547,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     .sort((a, b) => b.n - a.n)
     .slice(0, 3)
     .forEach((l, slot) => {
-      const text = called(own?.lands[slot], name()).toUpperCase();
-      labels.push({ x: l.sx / l.n, y: l.sy / l.n - 40, lines: [text], kind: 'land', slot, w: text.length * 50 + 40, h: 80 });
+      const text = called(own?.lands[slot], landMade(slot)).toUpperCase();
+      labels.push({ x: l.sx / l.n, y: l.sy / l.n - 40, lines: [text], kind: 'land', slot, ...sized('land', [text]) });
       for (const t of towns) if (part[square(t.x, t.y)] === l.id) t.land = slot;
     });
   // The sea is named where it is widest.
@@ -420,30 +558,25 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       for (let i = M + 14; i < nx - M - 14; i++)
         if (fromLand[j * nx + i] > far && !(wx(i) < 330 && wy(j) > H - 330) && !(wy(j) < 200 && Math.abs(wx(i) - W / 2) < 420)) [best, far] = [j * nx + i, fromLand[j * nx + i]];
     if (best >= 0 && !hand) {
-      const lines = stacked(called(own?.sea, pick(SEAS).replace('%s', pick(WORDS))));
-      labels.push({ x: wx(best % nx), y: wy((best / nx) | 0), lines, kind: 'sea', slot: 0, w: Math.max(210, Math.max(...lines.map((l) => l.length)) * 30), h: lines.length * 46 });
+      const lines = lettered(called(own?.sea, seaMade(wy((best / nx) | 0))));
+      labels.push({ x: wx(best % nx), y: wy((best / nx) | 0), lines, kind: 'sea', slot: 0, ...sized('sea', lines) });
     }
   }
   // Changed by hand, each piece of lettering is where it was put, and says what its part is called.
   for (const l of hand?.labels ?? []) {
     const [x, y] = [Math.round(l.x), Math.round(l.y)];
     if (l.kind === 'realm') {
-      const lines = stacked(
-        called(
-          own?.realms[l.slot],
-          fresh(() => pick(REALMS).replace('%s', pick(WORDS))),
-        ),
-      );
-      labels.push({ x, y, lines, kind: 'realm', slot: l.slot, w: Math.max(...lines.map((t) => t.length)) * 19 + 30, h: lines.length * 31 + 16 });
+      const lines = lettered(called(own?.realms[l.slot], realmMade(l.slot)));
+      labels.push({ x, y, lines, kind: 'realm', slot: l.slot, ...sized('realm', lines) });
     } else if (l.kind === 'land') {
-      const text = called(own?.lands[l.slot], name()).toUpperCase();
-      labels.push({ x, y, lines: [text], kind: 'land', slot: l.slot, w: text.length * 50 + 40, h: 80 });
+      const text = called(own?.lands[l.slot], landMade(l.slot)).toUpperCase();
+      labels.push({ x, y, lines: [text], kind: 'land', slot: l.slot, ...sized('land', [text]) });
       // The land it names is the one it is written on (its name sits a little above the land's middle).
       const on = [0, 40, -40].map((dy) => part[square(x, y + dy)]).find((id) => id !== undefined && id >= 0);
       for (const t of towns) if (on !== undefined && part[square(t.x, t.y)] === on) t.land = l.slot;
     } else {
-      const lines = stacked(called(own?.sea, pick(SEAS).replace('%s', pick(WORDS))));
-      labels.push({ x, y, lines, kind: 'sea', slot: 0, w: Math.max(210, Math.max(...lines.map((t) => t.length)) * 30), h: lines.length * 46 });
+      const lines = lettered(called(own?.sea, seaMade(y)));
+      labels.push({ x, y, lines, kind: 'sea', slot: 0, ...sized('sea', lines) });
     }
   }
   // Each piece is moved until it sits on no other, nor on a city: the nearest free place, or the least bad.
@@ -482,29 +615,58 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     y: Math.round(l.y),
     name: l.name.trim().slice(0, NAME_LENGTH),
     ...(l.size && l.size !== 'medium' ? { size: l.size } : {}),
+    ...(l.quiet ? { quiet: true } : {}),
+    ...(l.turn ? { turn: l.turn } : {}),
+    ...(l.look === undefined ? {} : { look: l.look }),
   }));
-  /** Whether a place is kept clear for lettering, for a city or for a landmark. */
+  /**
+   * Whether a place is kept clear for lettering, for a city or for a landmark. The room kept is round, not square, so
+   * that a wood closes about a city as a wood does, and is as large as the thing is drawn.
+   */
+  const within = (x: number, y: number, cx: number, cy: number, a: number, b: number) => ((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 < 1;
   const kept = (x: number, y: number, pad = 0) =>
-    labels.some((l) => l.kind !== 'sea' && Math.abs(x - l.x) < l.w / 2 + pad && Math.abs(y - l.y) < l.h / 2 + pad) ||
+    labels.some((l) => l.kind !== 'sea' && within(x, y, l.x, l.y, l.w * 0.56 + pad, l.h * 0.66 + pad)) ||
     towns.some((t) => {
-      const k = t.capital ? 1 : 0.55;
-      return Math.abs(x - t.x) < 62 * k + pad && y > t.y - 80 * k - pad && y < t.y + 34 * k + pad;
+      const k = t.capital ? (settings.fine ? 0.9 : 1) : settings.fine ? 0.45 : 0.55;
+      // The city, and under it the plate or the line its name is written on, if it is lettered.
+      return (
+        within(x, y, t.x, t.y - 24 * k, 70 * k + pad, 62 * k + pad) ||
+        (!t.quiet && Math.abs(x - t.x) < (t.capital ? t.name.length * 7 + 14 : 30) + pad && y > t.y && y < t.y + (t.capital ? 64 : 30) + pad)
+      );
     }) ||
     landmarks.some((l) => {
       const k = landmarkScale(l);
-      return Math.abs(x - l.x) < 60 * k + pad && y > l.y - 104 * k - pad && y < l.y + 12 * k + 18 + pad;
+      // A name alone takes the room of its letters, about where it is put.
+      if (l.kind === 'name') {
+        // Turned, it is asked in its own frame.
+        const a = (-(l.turn ?? 0) * Math.PI) / 180;
+        const [dx, dy] = [(x - l.x) * Math.cos(a) - (y - l.y) * Math.sin(a), (x - l.x) * Math.sin(a) + (y - l.y) * Math.cos(a)];
+        return Math.abs(dx) < l.name.length * 7 * k + 10 + pad && Math.abs(dy) < 14 * k + pad;
+      }
+      const lettered = !!l.name && !l.quiet && Math.abs(x - l.x) < 40 + pad && y > l.y && y < l.y + 12 * k + 20 + pad;
+      // The country put down a piece at a time keeps only its own ground, so that a tree can be set at a wood's edge
+      // and a mountain among mountains; and a great tree only the ground about its trunk, with the wood under its boughs.
+      const room = LANDMARK_ROOM[l.kind];
+      if (room) {
+        if (l.kind === 'tree') return within(x, y, l.x, l.y - 24 * k, 52 * k + pad, 40 * k + pad) || lettered;
+        const [across, up] = [room[0] * 0.85, room[1] * 0.7];
+        return within(x, y, l.x, l.y - (up * k) / 2, (across * k) / 2 + pad, (up * k) / 2 + pad) || lettered;
+      }
+      return within(x, y, l.x, l.y - 46 * k, 64 * k + pad, 66 * k + pad) || lettered;
     });
 
   // ---- What stands on the land ----------------------------------------------------------------------------------------------
   const peaks: Peak[] = [];
-  for (let gy = 0; gy < H + 60; gy += 26)
-    for (let gx = -20; gx < W + 40; gx += 46) {
+  // Drawn fine, the rows of peaks are closer and each is smaller; otherwise they are as they always were.
+  const [peakDown, peakAcross] = settings.fine ? [17, 30] : [26, 46];
+  for (let gy = 0; gy < H + 60; gy += peakDown)
+    for (let gx = -20; gx < W + 40; gx += peakAcross) {
       const r = chances((gx * 31 + gy * 17 + seed) | 0);
-      const [x, y] = [gx + (r() - 0.5) * 30 + ((gy / 26) % 2) * 23, gy + (r() - 0.5) * 16];
+      const [x, y] = [gx + (r() - 0.5) * 30 * fine + ((gy / peakDown) % 2) * (peakAcross / 2), gy + (r() - 0.5) * 16 * fine];
       const m = heightAt(x, y);
-      if (m < high || !isLand(x, y)) continue;
+      if (m < high || !isLand(x, y) || inChasm(x, y)) continue;
       const size = step(high, high + 0.42, m);
-      const [w, h] = [50 + size * 54 + r() * 12, 38 + size * 56 + r() * 10];
+      const [w, h] = [(50 + size * 54 + r() * 12) * fine, (38 + size * 56 + r() * 10) * fine];
       if (kept(x, y - h * 0.5, 22) || kept(x - w / 2, y - 8, 10) || kept(x + w / 2, y - 8, 10)) continue;
       const own = Math.floor(r() * 1e9);
       peaks.push({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), seed: own });
@@ -517,18 +679,20 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       const r = chances((gx * 13 + gy * 7 + seed + 5) | 0);
       const [x, y] = [gx + r() * 40, gy + r() * 26];
       const m = heightAt(x, y);
-      if (m < high - 0.22 || m >= high || !isLand(x, y) || kept(x, y, 14) || woodAt(x, y) > wooded + 0.03) continue;
+      if (m < high - 0.22 || m >= high || !isLand(x, y) || kept(x, y, 14) || woodAt(x, y) > wooded + 0.03 || inChasm(x, y)) continue;
       hills.push({ x: Math.round(x), y: Math.round(y), w: Math.round(22 + r() * 16) });
     }
   const trees: Tree[] = [];
-  for (let gy = 6; gy < H; gy += 10)
-    for (let gx = 0; gx < W; gx += 11) {
-      const r = chances((gx * 5 + gy * 3 + seed + 9) | 0);
-      const [x, y] = [gx + (r() - 0.5) * 9 + ((gy / 10) % 2) * 5, gy + (r() - 0.5) * 7];
-      if (woodAt(x, y) < wooded || !isLand(x, y) || heightAt(x, y) > high || kept(x, y - 8, 8)) continue;
-      // Firs in the north and on high ground; broad trees elsewhere, a little thinner.
-      const fir = layered(x / 500, y / 400, seed + 70, 2) + (1 - y / H) * 0.25 > 0.66;
-      if (!fir && (gx / 11 + gy / 10) % 2 > 0.5 && r() < 0.5) continue;
+  // Drawn fine, trees are smaller and stand closer, so that a wood is a texture and not a row of trees.
+  const [treeDown, treeAcross] = settings.fine ? [6.5, 7.5] : [10, 11];
+  for (let gy = 6; gy < H; gy += treeDown)
+    for (let gx = 0; gx < W; gx += treeAcross) {
+      const r = chances((Math.round(gx * 5) + Math.round(gy * 3) + seed + 9) | 0);
+      const [x, y] = [gx + (r() - 0.5) * (treeAcross - 2) + (Math.round(gy / treeDown) % 2) * (treeAcross / 2), gy + (r() - 0.5) * (treeDown - 3)];
+      if (woodAt(x, y) < wooded || !isLand(x, y) || heightAt(x, y) > high || kept(x, y - 8, 8) || inChasm(x, y)) continue;
+      // Firs in the north and on high ground, or where pines are painted; broad trees elsewhere, a little thinner.
+      const fir = firAt(x, y) > 0.66;
+      if (!fir && (Math.round(gx / treeAcross) + Math.round(gy / treeDown)) % 2 > 0.5 && r() < 0.5) continue;
       trees.push({ x: Math.round(x), y: Math.round(y), size: Math.round((0.9 + r() * 0.5) * 100) / 100, fir });
     }
   const tufts: Pt[] = [];
@@ -537,15 +701,36 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       const r = chances((gx * 3 + gy * 11 + seed + 2) | 0);
       const [x, y] = [gx + r() * 30, gy + r() * 20];
       if (!isLand(x, y) || inland(x, y) < 2 || heightAt(x, y) > high - 0.22 || woodAt(x, y) > wooded - 0.01 || kept(x, y, 6) || r() < 0.45) continue;
+      if (marshAt(x, y) > 0.3 || wasteAt(x, y) > 0.3 || inChasm(x, y)) continue;
       tufts.push([Math.round(x), Math.round(y)]);
     }
+  // Marsh: clumps of reed with a little standing water. Barrens: a stipple, thick where the brush was and thin at its edge.
+  const reeds: Pt[] = [];
+  if (marshy)
+    for (let gy = 8; gy < H; gy += 17)
+      for (let gx = 6; gx < W; gx += 25) {
+        const r = chances((gx * 7 + gy * 13 + seed + 41) | 0);
+        const [x, y] = [gx + r() * 20 + ((gy / 17) % 2) * 12, gy + r() * 12];
+        if (marshAt(x, y) < 0.5 || !isLand(x, y) || heightAt(x, y) > high || kept(x, y, 6) || inChasm(x, y)) continue;
+        reeds.push([Math.round(x), Math.round(y)]);
+      }
+  const dots: Pt[] = [];
+  if (barren)
+    for (let gy = 4; gy < H; gy += 9)
+      for (let gx = 4; gx < W; gx += 11) {
+        const r = chances((gx * 11 + gy * 5 + seed + 43) | 0);
+        const [x, y] = [gx + r() * 10, gy + r() * 8];
+        const m = wasteAt(x, y);
+        if (m < 0.25 || r() > m * 0.85 || !isLand(x, y) || heightAt(x, y) > high || kept(x, y, 4) || inChasm(x, y)) continue;
+        dots.push([Math.round(x), Math.round(y)]);
+      }
 
   // ---- Rivers: from far inland, always towards the sea ------------------------------------------------------------------------
   const rivers: Pt[][] = [];
   {
     const r = chances(seed + 303);
     const seen = new Uint8Array(nx * ny);
-    for (let tries = 0; tries < 900 && rivers.length < 11; tries++) {
+    for (let tries = 0; tries < 900 && rivers.length < (hand?.bare ? 6 : 11); tries++) {
       let [i, j] = [M + Math.floor(r() * (nx - 2 * M)), M + Math.floor(r() * (ny - 2 * M))];
       if (!land[j * nx + i] || fromSea[j * nx + i] < 9 || seen[j * nx + i]) continue;
       const pts: Pt[] = [];
@@ -554,7 +739,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
         pts.push([wx(i) + C / 2, wy(j) + C / 2]);
         seen[j * nx + i] = 1;
         if (!land[j * nx + i]) {
-          reached = true;
+          // On land swept bare there is no high ground to send a river off the sheet: it is kept only if its sea is on it.
+          reached = !hand?.bare || (i >= M + 2 && j >= M + 2 && i < nx - M - 2 && j < ny - M - 2);
           break;
         }
         let [bi, bj, low] = [i, j, Infinity];
@@ -562,10 +748,11 @@ export function makeWorld(settings: WorldSettings): WorldMap {
           for (let di = -1; di <= 1; di++) {
             const [a, b] = [i + di, j + dj];
             if ((!di && !dj) || a < 0 || b < 0 || a >= nx || b >= ny) continue;
-            const e = fromSea[b * nx + a] + layered(a / 5, b / 5, seed + 90, 2) * 3.2 + (seen[b * nx + a] ? 50 : 0);
+            // On land swept bare there is no relief to turn a river, so it is given more of its own way to wander.
+            const e = fromSea[b * nx + a] + layered(a / (hand?.bare ? 3.4 : 5), b / (hand?.bare ? 3.4 : 5), seed + 90, 2) * (hand?.bare ? 20 : 3.2) + (seen[b * nx + a] ? 50 : 0);
             if (e < low) [bi, bj, low] = [a, b, e];
           }
-        if (fromSea[bj * nx + bi] > fromSea[j * nx + i] + 1) break;
+        if (fromSea[bj * nx + bi] > fromSea[j * nx + i] + (hand?.bare ? 3 : 1)) break;
         [i, j] = [bi, bj];
       }
       if (reached && pts.length > 14)
@@ -614,5 +801,5 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     }
   }
 
-  return { seed, coast, rivers, borders, towns, labels, landmarks, peaks, hills, trees, tufts, roads, ships, swell };
+  return { seed, coast, rivers, borders, towns, labels, landmarks, peaks, hills, trees, tufts, reeds, dots, chasms, roads, ships, swell, ...(settings.fine ? { fine: true as const } : {}) };
 }
