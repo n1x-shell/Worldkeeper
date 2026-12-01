@@ -63,14 +63,30 @@ const AMOUNT_WORDS: Record<'sea' | 'mountains' | 'woods', Record<Amount, string>
   mountains: { few: 'Few', some: 'Some', many: 'Many' },
   woods: { few: 'Few', some: 'Some', many: 'Many' },
 };
-const BRUSH_WORDS: Record<Brush, string> = { land: 'Land', sea: 'Sea', high: 'Mountains', low: 'Lowland', wood: 'Woods', clear: 'Open ground', realm: 'A region’s ground' };
+const BRUSH_WORDS: Record<Brush, string> = {
+  land: 'Land',
+  sea: 'Sea',
+  high: 'Mountains',
+  low: 'Lowland',
+  wood: 'Woods',
+  pine: 'Pines',
+  marsh: 'Marsh',
+  waste: 'Barrens',
+  clear: 'Open ground',
+  chasm: 'A chasm',
+  realm: 'A region’s ground',
+};
 const BRUSH_SAYS: Record<Brush, string> = {
   land: 'Draw over the sea to raise land from it.',
   sea: 'Draw over land to sink it under the sea.',
   high: 'Draw over land to raise mountains and hills.',
-  low: 'Draw over heights to level them.',
-  wood: 'Draw over land to grow woods on it.',
-  clear: 'Draw over woods to clear them.',
+  low: 'Draw over heights to level them, and over a chasm to close it.',
+  wood: 'Draw over land to grow broad-leaved woods on it.',
+  pine: 'Draw over land to grow pines on it.',
+  marsh: 'Draw over land to make it marsh: reeds and standing water. For a lake in it, use Sea.',
+  waste: 'Draw over land to make it barren: ash, sand or stone, shown as a stipple.',
+  clear: 'Draw over woods, marsh or barrens to make it open ground again.',
+  chasm: 'Draw over land to open a chasm in it. A small brush makes a crack, a large one a canyon.',
   realm: 'Draw over land to give it to the region chosen.',
 };
 const SIZE_WORDS: Record<BrushSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
@@ -319,7 +335,7 @@ export function WorldMapStudio(props: {
   /** A world made anew from the choices: nothing of this one is kept, not its names nor which records its parts were. */
   const newWorld = () => {
     setPicked(null);
-    const { names: _names, ...fresh } = fromChoices(settings);
+    const { names: _names, fine: _fine, ...fresh } = fromChoices(settings);
     hand({ ...kept, settings: { ...fresh, realms: Math.max(1, Math.min(MOST_REALMS, settings.realms)), towns: Math.max(0, Math.min(MOST_TOWNS, settings.towns)) }, links: NO_LINKS });
   };
   const chosen = picked ? about(picked) : null;
@@ -473,6 +489,15 @@ export function WorldMapStudio(props: {
               </Check>
               <Check checked={roads} onChange={(v) => props.onKept({ ...kept, roads: v })}>
                 Roads and sea ways
+              </Check>
+              <Check
+                checked={!!settings.fine}
+                onChange={(v) => {
+                  const { fine: _was, ...rest } = settings;
+                  props.onKept({ ...kept, settings: v ? { ...rest, fine: true } : rest });
+                }}
+              >
+                Drawn fine: smaller mountains and lettering, for a sheet with much on it
               </Check>
             </div>
             <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">

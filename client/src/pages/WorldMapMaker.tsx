@@ -71,6 +71,7 @@ function remembered(): KeptWorld {
         realms: changes ? chief : whole(s.realms, 1, MOST_REALMS, NEW_WORLD.realms),
         towns: changes ? changes.towns.length - chief : whole(s.towns, 0, MOST_TOWNS, NEW_WORLD.towns),
         names: { lands: texts(names.lands, 3), realms: texts(names.realms, MOST_REALMS), towns: texts(names.towns, towns), sea: typeof names.sea === 'string' ? names.sea.slice(0, NAME_LENGTH) : '' },
+        ...(s.fine === true ? { fine: true } : {}),
         ...(changes ? { changes } : {}),
       },
       title: typeof k.title === 'string' ? k.title.slice(0, 40) : 'The World',

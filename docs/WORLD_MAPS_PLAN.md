@@ -1,6 +1,6 @@
 # World maps, drawn
 
-Status: **all four steps done (1.1.3)**, 30 November 2026.
+Status: **all four steps done (1.1.3)**, 30 November 2026; the map of Oros and the page worked over since (1.1.5, 1 December 2026).
 
 The owner asked for a world map "built from the ground up, as a procedural, customizable world map generator" that comes out "with the same style as" the Oros world map, which is a hand illustration.
 
@@ -87,6 +87,44 @@ Decided without asking, each of which can be changed:
 **Clear** (`cleared`): every city, piece of lettering, landmark and region goes, and the land is swept bare of heights and woods (`changes.bare`); the land and sea touches stay. Rivers stay too, being water.
 
 **The page made over** (`client/src/components/WorldMapStudio.tsx`, which the app's page and the page for trying it both are): a thing is picked on the sheet and named in a bar above it; the list beside the sheet is one line a thing, in four tabs; four tools instead of eleven buttons; names are given when the typing stops, so the map is not made again at every letter. Decided without asking: **"Make a new world from the choices" drops the names**, where "Start again from the choices" kept them, since a new world under Oros's names made no sense.
+
+## The replica compared with the painted sheet, and worked over (1.1.5, 1 December 2026)
+
+The owner asked for the world map to be analysed and compared, and then made better. The painted sheet and the replica were set side by side at the same size, in six parts, and gone through. Both are below, the painted sheet above.
+
+![The painted map of Oros above, and the app's map of it below](images/world-map-oros-compare.jpg)
+
+**One measure:** taken every eight units of the sheet within the frame (31,200 places), the replica is land or sea as the painted sheet is at 97.3% of them. The rest is at the shores, which the replica draws rounder, and among the smallest islands.
+
+| What the painted sheet has | The replica before | What was done |
+| --- | --- | --- |
+| The Rift: a canyon across the north-west of Kaelmar, with Ashvale on its lip and a crack running on to the north-east | One symbol of a rift beside Ashvale | A **chasm brush**: the canyon and the crack are painted, with a lit and hatched far wall and a dark floor. Its name is a **name alone** |
+| Many small mountains, in ranges with gaps | A few very large peaks, crossing the frame | **Drawn fine**: peaks about half the size and closer; ranges painted as many small strokes |
+| The Ash Barrens, stippled | Open ground | A **barrens brush** |
+| The fens of the south-west: reeds, two lakes, winding rivers | Open ground; rivers ruled straight to the bottom of the sheet | A **marsh brush**; two lakes painted as sea; on land swept bare, rivers wander and run only to seas on the sheet |
+| Pines down the east of Kaelmar; the Verdant Rebirth all broad-leaved | Both a mixture, by latitude: a wedge of pines in the Verdant Rebirth | A **pines brush**; woods painted are broad-leaved |
+| Lettering small and light, clear of what is drawn | Lettering half as large again, lying on cities and landmarks, and moved from its place to make room | **Drawn fine**: lettering about three quarters the size, put back where the painted sheet has it |
+| Three towns and two landmarks lettered by name | Some forty small names, many on top of one another | **Small names find room**: beneath, or beside, or above |
+| A clean frame with a margin | The land running under the frame | The map is cut at its frame |
+| A light on the point at Kaelholm; the Bloom spreading in the middle of Kaelmar; small islands in the Black Tides | None | A lighthouse by Kaelholm; a great tree in the Bloom country; islands down to three squares kept |
+
+**What is still unlike, and was left:**
+
+- **The drawing itself.** The painted sheet is a hand illustration: Varkhaal is a ringed fortress, Noctis a city of masks, the Rootspire a tree with a city in it, Zepharyos stands in a storm. The replica has the app's cities with the nearest landmark beside them.
+- **The edges.** The painted sheet fades to mist and bare paper toward its frame, and ice in the far north. The replica's land runs to the frame.
+- **Shores.** The painted sheet has broken cliffs and a plain dark sea; the replica has rounded shores with the engraving's lines round them, which the owner chose with the first trial.
+- **Roads.** The painted sheet has one dotted way, from the Rift across Kaelmar, over the Black Tides and into the Hollow Marches. The replica's roads join each town to its nearest. Roads cannot be drawn by hand.
+- **Rivers and waterfalls** are where the app sends them, not where the sheet has them.
+- **Twenty-nine settlements and eleven landmarks are named that the painted sheet does not name.** They are from the Atlas map's pins. The Hollow Marches and the west of Kaelmar are busy for it.
+- **Kaelmar is one unlettered region**, as on the painted sheet.
+
+**Decided without asking**, each of which can be changed:
+
+- **Woods painted with the Woods brush are always broad-leaved** from 1.1.5. Before, a painted wood was pine or broad by where it lay. A map kept by 1.1.2 to 1.1.4 with woods painted in its north will show them broad-leaved when next drawn.
+- **Fine drawing is a choice of the sheet, off unless chosen.** Oros has it on. A new world from the choices has it off.
+- **The margin and the placing of small names are for every map**, so a map drawn again differs a little from its earlier picture; the map itself is the same.
+- **Open ground clears marsh and barrens too**, and **Lowland closes a chasm**. There is no separate brush for either.
+- **"The Rift" is lettered level**, where the painted sheet letters it along the canyon. Lettering cannot be turned.
 
 ## What it cannot do
 

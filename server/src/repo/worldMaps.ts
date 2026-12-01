@@ -79,6 +79,7 @@ const keptSchema = z.object({
     sea: z.enum(AMOUNTS),
     mountains: z.enum(AMOUNTS),
     woods: z.enum(AMOUNTS),
+    fine: z.boolean().optional(),
     realms: z.number().int().min(0).max(MOST_REALMS),
     towns: z.number().int().min(0).max(MOST_HAND_TOWNS),
     names: z.object({ lands: z.array(name).max(3), realms: z.array(name).max(MOST_REALMS), towns: z.array(name).max(MOST_REALMS + MOST_HAND_TOWNS), sea: name }).optional(),

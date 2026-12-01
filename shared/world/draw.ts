@@ -113,9 +113,10 @@ function house(x: number, y: number, w: number, h: number, tower: boolean): stri
   return s;
 }
 /** A city within its wall, seen from the south: the far wall, the houses and towers, then the near wall and its gate. */
-function city(t: Town): string {
+function city(t: Town, fine = false): string {
   const r = chances((t.x * 7 + t.y) | 0);
-  const k = t.capital ? 1 : 0.55;
+  // Drawn fine, a lesser town is smaller still, and a chief city a little.
+  const k = t.capital ? (fine ? 0.9 : 1) : fine ? 0.45 : 0.55;
   const [rw, rh, cy] = [58 * k, 20 * k, t.y - 6 * k];
   let s = `<ellipse cx="${t.x}" cy="${R(cy)}" rx="${R(rw)}" ry="${R(rh)}" fill="#d9c08f" ${pen} stroke-width="1.6"/>`;
   const built: { x: number; y: number; w: number; h: number; tower: boolean }[] = [];
@@ -150,6 +151,7 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
   const CAPS = caps ? 'WkCaps, Georgia, serif' : "Georgia, 'Times New Roman', serif";
   const HAND = hand ? 'WkHand, Georgia, serif' : "Georgia, 'Times New Roman', serif";
   const coast = map.coast.map((l) => path(l, true)).join('');
+  const chasm = map.chasms.map((l) => path(l, true)).join('');
   const out: string[] = [];
 
   out.push(
@@ -162,10 +164,16 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
       `<filter id="w-soft"><feGaussianBlur stdDeviation="9"/></filter>` +
       `<radialGradient id="w-burn" cx="0.5" cy="0.5" r="0.75"><stop offset="0.55" stop-color="#5a3c1a" stop-opacity="0"/><stop offset="1" stop-color="#5a3c1a" stop-opacity="0.5"/></radialGradient>` +
       `<clipPath id="w-land"><path d="${coast}" clip-rule="evenodd"/></clipPath>` +
+      `<clipPath id="w-frame"><rect x="31" y="31" width="${W - 62}" height="${H - 62}"/></clipPath>` +
+      (chasm
+        ? `<clipPath id="w-chasm"><path d="${chasm}" clip-rule="evenodd"/></clipPath><pattern id="w-cliff" width="6" height="18" patternUnits="userSpaceOnUse"><path d="M1.5 0V11M4.5 5V18" stroke="${INK}" stroke-width="1.1" opacity="0.8"/></pattern>`
+        : '') +
       `<clipPath id="w-sea"><path d="M-99 -99H${W + 99}V${H + 99}H-99Z${coast}" clip-rule="evenodd"/></clipPath>` +
       `</defs>`,
   );
   out.push(`<rect width="${W}" height="${H}" fill="${PAPER}"/>`);
+  // The map itself is within its frame; the margin outside is bare paper.
+  out.push(`<g clip-path="url(#w-frame)">`);
 
   // The sea: a dark wash, lighter lines running round every shore, short strokes of swell.
   let sea = `<rect width="${W}" height="${H}" fill="${SEA}"/><rect width="${W}" height="${H}" filter="url(#w-wash)" opacity="0.5"/>`;
@@ -187,6 +195,20 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     `<g clip-path="url(#w-land)"><path d="${coast}" fill="none" stroke="#8d6f42" stroke-width="30" opacity="0.28" filter="url(#w-soft)"/><path d="${coast}" fill="none" stroke="#7a5f38" stroke-width="9" opacity="0.3"/></g>`,
   );
   out.push(`<path d="${coast}" fill="none" ${pen} stroke-width="2.6"/>`);
+  // Chasms: the far wall lit and hatched, the floor dark below it.
+  if (chasm) {
+    const deep = map.fine ? 17 : 22;
+    out.push(
+      `<g clip-path="url(#w-chasm)"><path d="${chasm}" fill="#dcc79d"/><path d="${chasm}" fill="url(#w-cliff)"/><g transform="translate(0 ${deep})"><path d="${chasm}" fill="${SEA}"/><path d="${chasm}" fill="none" ${pen} stroke-width="2"/></g></g>` +
+        `<path d="${chasm}" fill="none" ${pen} stroke-width="2.4"/>`,
+    );
+  }
+  if (map.dots.length) out.push(`<path d="${map.dots.map(([x, y]) => `M${x} ${y}h0.1`).join('')}" fill="none" ${pen} stroke-width="2.3" opacity="0.62"/>`);
+  if (map.reeds.length)
+    out.push(
+      `<path d="${map.reeds.map(([x, y]) => `M${x - 9} ${y + 3}h11M${x + 5} ${y + 6}h9`).join('')}" fill="none" ${pen} stroke-width="1.1" opacity="0.5"/>` +
+        `<path d="${map.reeds.map(([x, y]) => `M${x} ${y}l-3 -9M${x + 3} ${y}l0 -13M${x + 6} ${y}l3 -10M${x + 3} ${y - 13}l1 -3`).join('')}" fill="none" ${pen} stroke-width="1.2" opacity="0.8"/>`,
+    );
   out.push(`<path d="${map.tufts.map(([x, y]) => `M${x} ${y}l-3 -7M${x + 3} ${y}l0 -9M${x + 6} ${y}l3 -7`).join('')}" fill="none" ${pen} stroke-width="1.1" opacity="0.7"/>`);
   for (const river of map.rivers)
     out.push(`<path d="${path(river)}" fill="none" ${pen} stroke-width="4.2" opacity="0.9"/><path d="${path(river)}" fill="none" stroke="#cdb98f" stroke-width="1.6" stroke-linecap="round"/>`);
@@ -205,8 +227,8 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
       s: `<path d="M${x - w} ${y}q${w} ${R(-w * 0.9)} ${w * 2} 0" fill="${PAPER}" ${pen} stroke-width="1.6"/><path d="M${R(x + w * 0.25)} ${R(y - w * 0.36)}l${R(w * 0.2)} ${R(w * 0.3)}M${R(x + w * 0.5)} ${R(y - w * 0.27)}l${R(w * 0.16)} ${R(w * 0.24)}M${R(x + w * 0.72)} ${R(y - w * 0.14)}l${R(w * 0.1)} ${R(w * 0.14)}" ${pen} stroke-width="1.1" fill="none" opacity="0.8"/>`,
     })),
     ...map.trees.map((t) => ({ y: t.y, s: t.fir ? fir(t) : broadleaf(t) })),
-    ...map.towns.map((t) => ({ y: t.y + (t.capital ? 26 : 14), s: city(t) })),
-    ...map.landmarks.map((l) => ({ y: l.y + 8, s: drawLandmark(l.kind, l.x, l.y, landmarkScale(l)) })),
+    ...map.towns.map((t) => ({ y: t.y + (t.capital ? 26 : 14), s: city(t, map.fine) })),
+    ...map.landmarks.filter((l) => l.kind !== 'name').map((l) => ({ y: l.y + 8, s: drawLandmark(l.kind, l.x, l.y, landmarkScale(l)) })),
   ];
   for (const t of standing.sort((a, b) => a.y - b.y)) out.push(t.s);
 
@@ -215,24 +237,65 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
       `<g transform="translate(${x} ${y})" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"><path d="M-22 4q22 12 46 -1l-5 12h-34Z" fill="#cdb98f"/><path d="M-2 4V-36M-14 2V-22M10 3V-26" fill="none"/><path d="M-2 -34q16 8 0 22q-12 -10 0 -22ZM-14 -20q10 5 0 16q-8 -8 0 -16ZM10 -24q11 5 0 18q-8 -8 0 -18Z" fill="#efe2c2"/><path d="M-2 -36l9 3l-9 3Z" fill="${INK}"/></g>`,
     );
 
-  // Lettering: realms in capitals, lands and seas in an italic hand, each city on its own plate.
+  // Lettering: realms in capitals, lands and seas in an italic hand, each chief city on its own plate. Drawn fine, the
+  // great lettering is smaller, as on a sheet with much on it.
   const halo = `stroke="${PAPER}" stroke-width="9" stroke-linejoin="round" paint-order="stroke"`;
+  const fine = map.fine ? 0.76 : 1;
   for (const l of map.labels) {
-    const size = l.kind === 'realm' ? 25 : l.kind === 'land' ? 68 : 42;
+    const size = R((l.kind === 'realm' ? 25 : l.kind === 'land' ? 68 : 42) * fine);
     const lead = size * (l.kind === 'realm' ? 1.2 : 1.05);
     l.lines.forEach((line, i) => {
       const y = R(l.y - ((l.lines.length - 1) * lead) / 2 + i * lead);
       const at = `x="${l.x}" y="${y}" text-anchor="middle" dominant-baseline="central"`;
-      if (l.kind === 'sea') out.push(`<text ${at} font-family="${HAND}" font-style="italic" font-size="${size}" letter-spacing="7" fill="#d9c9a4">${esc(line)}</text>`);
-      else if (l.kind === 'land') out.push(`<text ${at} font-family="${HAND}" font-style="italic" font-size="${size}" letter-spacing="10" fill="${INK}" ${halo}>${esc(line)}</text>`);
+      if (l.kind === 'sea') out.push(`<text ${at} font-family="${HAND}" font-style="italic" font-size="${size}" letter-spacing="${R(7 * fine)}" fill="#d9c9a4">${esc(line)}</text>`);
+      else if (l.kind === 'land') out.push(`<text ${at} font-family="${HAND}" font-style="italic" font-size="${size}" letter-spacing="${R(10 * fine)}" fill="${INK}" ${halo}>${esc(line)}</text>`);
       else out.push(`<text ${at} font-family="${CAPS}" font-size="${size}" font-weight="700" letter-spacing="2.5" fill="${INK}" ${halo}>${esc(line)}</text>`);
     });
   }
-  for (const l of map.landmarks)
-    if (l.name)
-      out.push(
-        `<text x="${l.x}" y="${R(l.y + 12 + (l.kind === 'port' ? 26 : 12) * landmarkScale(l))}" font-family="${CAPS}" font-size="${l.size === 'small' ? 11 : l.size === 'large' ? 15 : 13}" font-weight="700" letter-spacing="1.5" text-anchor="middle" dominant-baseline="central" fill="${INK}" ${halo}>${esc(l.name.toUpperCase())}</text>`,
-      );
+  // The small names, of lesser towns and of landmarks, are each written where there is room: under the thing, or
+  // beside it, or over it, wherever they lie least on other things.
+  type Box = [number, number, number, number];
+  const taken: Box[] = [];
+  const about = (cx: number, cy: number, w: number, h: number): Box => [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+  const lies = (b: Box) => {
+    let on = Math.max(0, 34 - b[0]) + Math.max(0, b[2] - (W - 34)) + Math.max(0, 34 - b[1]) + Math.max(0, b[3] - (H - 34));
+    on *= 40;
+    for (const t of taken) on += Math.max(0, Math.min(b[2], t[2]) - Math.max(b[0], t[0])) * Math.max(0, Math.min(b[3], t[3]) - Math.max(b[1], t[1]));
+    return on;
+  };
+  for (const l of map.labels) taken.push(about(l.x, l.y, l.w * 0.94, l.h * 0.82));
+  for (const t of map.towns) {
+    const k = t.capital ? 1 : map.fine ? 0.45 : 0.55;
+    taken.push([t.x - 62 * k, t.y - 74 * k, t.x + 62 * k, t.y + 24 * k]);
+    if (t.capital) taken.push(about(t.x, t.y + 48, t.name.length * 13.5 + 22, 27));
+  }
+  const NAME_SIZE = { small: 20, medium: 28, large: 40 } as const;
+  for (const l of map.landmarks) {
+    const k = landmarkScale(l);
+    if (l.kind === 'name') taken.push(about(l.x, l.y, l.name.length * NAME_SIZE[l.size ?? 'medium'] * 0.6 + 12, NAME_SIZE[l.size ?? 'medium'] * 1.1));
+    else taken.push([l.x - 52 * k, l.y - 100 * k, l.x + 52 * k, l.y + 8 * k]);
+  }
+  /** A small name by a thing whose drawing reaches `half` to either side, `up` above where it stands and `down` below. */
+  const small = (text: string, x: number, y: number, half: number, up: number, down: number, size: number) => {
+    const [w, h] = [text.length * (size * 0.74 + 1.5) + 6, size + 5];
+    const places: { box: Box; x: number; y: number; anchor: string; cost: number }[] = [
+      { box: about(x, y + down, w, h), x, y: y + down, anchor: 'middle', cost: 0 },
+      { box: [x + half + 5, y - up / 2 - h / 2, x + half + 5 + w, y - up / 2 + h / 2], x: x + half + 8, y: y - up / 2, anchor: 'start', cost: 40 },
+      { box: [x - half - 5 - w, y - up / 2 - h / 2, x - half - 5, y - up / 2 + h / 2], x: x - half - 8, y: y - up / 2, anchor: 'end', cost: 60 },
+      { box: about(x, y - up - h / 2 - 2, w, h), x, y: y - up - h / 2 - 2, anchor: 'middle', cost: 80 },
+    ];
+    let best = places[0];
+    let least = Infinity;
+    for (const p of places) {
+      const on = lies(p.box) + p.cost;
+      if (on < least) [best, least] = [p, on];
+      if (on === 0) break;
+    }
+    taken.push(best.box);
+    out.push(
+      `<text x="${R(best.x)}" y="${R(best.y)}" font-family="${CAPS}" font-size="${size}" font-weight="700" letter-spacing="1.5" text-anchor="${best.anchor}" dominant-baseline="central" fill="${INK}" ${halo}>${esc(text.toUpperCase())}</text>`,
+    );
+  };
   for (const t of map.towns) {
     const text = esc(t.name.toUpperCase());
     if (t.capital) {
@@ -241,12 +304,22 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
         `<rect x="${R(t.x - w / 2)}" y="${y - 13}" width="${R(w)}" height="27" fill="#ead7ae" ${pen} stroke-width="1.6"/><rect x="${R(t.x - w / 2 + 3)}" y="${y - 10}" width="${R(w - 6)}" height="21" fill="none" ${pen} stroke-width="0.7"/>` +
           `<text x="${t.x}" y="${y + 1}" font-family="${CAPS}" font-size="16" font-weight="700" letter-spacing="1.5" text-anchor="middle" dominant-baseline="central" fill="${INK}">${text}</text>`,
       );
-    } else
+    } else if (map.fine) small(t.name, t.x, t.y, 30, 33, 20, 11);
+    else small(t.name, t.x, t.y, 36, 40, 24, 13);
+  }
+  for (const l of map.landmarks) {
+    if (!l.name) continue;
+    const k = landmarkScale(l);
+    if (l.kind === 'name') {
+      // A name alone: in the italic hand of lands and seas, where it is put.
+      const size = NAME_SIZE[l.size ?? 'medium'];
       out.push(
-        `<text x="${t.x}" y="${t.y + 24}" font-family="${CAPS}" font-size="13" font-weight="700" letter-spacing="1.5" text-anchor="middle" dominant-baseline="central" fill="${INK}" ${halo}>${text}</text>`,
+        `<text x="${l.x}" y="${l.y}" font-family="${HAND}" font-style="italic" font-size="${size}" letter-spacing="${R(size / 9)}" text-anchor="middle" dominant-baseline="central" fill="${INK}" stroke="${PAPER}" stroke-width="${R(size / 4)}" stroke-linejoin="round" paint-order="stroke">${esc(l.name)}</text>`,
       );
+    } else small(l.name, l.x, l.y, 54 * k, 96 * k, 12 + (l.kind === 'port' ? 26 : 12) * k, l.size === 'small' ? 11 : l.size === 'large' ? 15 : 13);
   }
 
+  out.push(`</g>`);
   // The age of the sheet over all of it, then its frame, its title and its compass.
   out.push(
     `<rect width="${W}" height="${H}" filter="url(#w-stain)" opacity="0.55"/><rect width="${W}" height="${H}" filter="url(#w-grain)" opacity="0.5"/><rect width="${W}" height="${H}" fill="url(#w-burn)"/>`,

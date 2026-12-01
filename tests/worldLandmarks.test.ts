@@ -29,7 +29,9 @@ const bare = (svg: string) => svg.replace(/href="data:[^"]*"/g, '');
 describe('landmarks on a world map (1.1.3)', () => {
   it('draws each kind as itself, about the place it stands', () => {
     const seen = new Set<string>();
-    for (const kind of LANDMARKS) {
+    // Every kind but a name alone, which has nothing drawn.
+    const drawn = LANDMARKS.filter((kind) => kind !== 'name');
+    for (const kind of drawn) {
       const svg = drawLandmark(kind, 400.4, 300.6);
       expect(svg.startsWith('<g transform="translate(400 301)">')).toBe(true);
       expect(svg).not.toMatch(/NaN|Infinity|undefined/);
@@ -37,7 +39,7 @@ describe('landmarks on a world map (1.1.3)', () => {
       expect(LANDMARK_LABELS[kind]).toMatch(/\S/);
       seen.add(svg);
     }
-    expect(seen.size).toBe(LANDMARKS.length);
+    expect(seen.size).toBe(drawn.length);
   });
 
   it('puts one on the map where it is put, and moves nothing else', () => {

@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-11-30 · v1.1.4_
+_Last updated: 2026-12-01 · v1.1.5_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,25 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.5: the map of Oros compared with the painted sheet, and worked over
+
+docs/WORLD_MAPS_PLAN.md has the comparison (with both sheets, a table of what differed and what was done, what is still unlike, and what was decided without asking).
+
+- **Four brushes** (`BRUSHES` is now eleven). `painted(value, x, y, to)` takes what each brush makes of a value, so one stroke can set several: the ground brushes (`wood`, `pine`, `marsh`, `waste`, `clear`) each set their own field and unset the others. `firAt` is the old rule for pine or broad (north and height) unless painted, and the two wood brushes paint past the mark so a wood is one kind to its edge. `marshAt`, `wasteAt` and `chasmAt` are nothing unless such a stroke exists, so a map without them costs nothing more.
+- **Chasms** (`WorldMap.chasms`): `outline(at)` is the shore tracing made a function of any corner values; a chasm is where `chasmAt` is over a half on land, with a broken edge from noise. Trees, peaks, hills and grass keep out. Drawn with the far wall lit and hatched and the floor dark, by drawing the same shape shifted down inside its own clip.
+- **Marsh and barrens** (`WorldMap.reeds`, `dots`): scattered on their own jittered lattices, like the tufts.
+- **Fine drawing** (`WorldSettings.fine`, `WorldMap.fine`): peaks at 0.54 of their size on a closer lattice; lettering at 0.76 (`sized` gives each piece of lettering its room, so the ground kept clear and the handles shrink with it); lesser towns at 0.45 and chief cities at 0.9. Cities, shores and names are where they were.
+- **A name alone** (`LANDMARKS` gains `name`): no drawing; lettered in the italic hand at 20, 28 or 40.
+- **Small names** (`draw.ts`): each lesser town's and landmark's name tries beneath, right, left and above, and takes the place that lies least on lettering, cities, landmarks and names already written.
+- **The frame:** everything of the map is clipped to the inner line of the frame.
+- **Rivers on land swept bare** (`changes.bare`) are given more of their own way and are kept only if they reach a sea on the sheet; up to six.
+- **Generated maps:** `makeWorld` gives the same land, cities, names, peaks and trees for the same choices. The drawing differs by the margin and, rarely, by where a small name is written, so the fingerprint of the fifteen drawings is new.
+- **Oros** (`shared/world/oros.ts`, about 3,660 touches): made again by the script with the new brushes. Land or sea as the painted sheet is at 97.3% of 31,200 places.
+- **Tests:** `tests/worldGround.test.ts` (8): pines and woods; marsh, barrens and open ground; a chasm opened, kept clear, in land only, and closed; fine drawing with nothing moved; a name alone; small names off one another, and beneath when alone; the frame, and rivers on bare land; the Rift, fens, barrens and the two kinds of wood on Oros.
+- **A library made by 1.1.4** joins the old-library fixtures.
+- **Tried by hand in a browser:** the four new brushes shown; a chasm and a marsh painted on Oros; a name alone put down and named; fine drawing turned off and on.
+- **Not done:** roads drawn by hand; rivers drawn by hand; lettering turned along a feature; the painted sheet's misted edges. **Not verified:** the likeness other than by eye and by the one measure of the shores; use by a GM.
 
 ## v1.1.4: regions, not realms, on a world map; and the maker to try
 

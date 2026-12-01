@@ -2,6 +2,17 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.5
+
+- **The map of Oros is closer to the painted one.** It was compared with the painted sheet, place by place, and worked over: the Rift is now a canyon across the north-west of Kaelmar, with the crack that runs on from it; the Ash Barrens are stippled; the fens of the south-west have their reeds and their two lakes; Kaelmar's eastern forest is pine and the Verdant Rebirth is broad-leaved; the mountains are smaller and stand in ranges; the lettering is smaller and back where the painted sheet has it.
+- **Four more brushes.** **Pines** beside **Woods** (which are now always broad-leaved), **Marsh** (reeds and standing water), **Barrens** (a stipple, for ash, sand or stone) and **A chasm**, which opens a canyon or a crack in the land. Lowland closes a chasm; Open ground clears marsh and barrens as it clears woods.
+- **Drawn fine.** A choice under **The sheet**: mountains and lesser towns smaller and the lettering smaller, for a sheet that shows a great deal of country. It moves nothing.
+- **A name alone.** A new kind of landmark that is lettering with nothing drawn, for what you paint: a range, a wood, a waste, a chasm, a lake.
+- **Small names find room.** The names of lesser towns and landmarks are written beneath them where there is room, and otherwise beside or above, so that they lie on one another far less.
+- **A margin.** The map stops at its frame, as on a printed sheet.
+- On a map cleared and built by hand, rivers wander and run only to seas and lakes that are on the sheet.
+- Maps you drew are the same maps. A wood you painted in the north may now be broad-leaved where it was pine: paint it with Pines to have them back.
+
 ## 1.1.4
 
 - **The world map page opens on Oros.** The world that comes with the app is drawn there by the maker's own means: its two lands and the sea between them, its regions, its 32 cities and towns and its landmarks, each where the Atlas map has it. It is a map like any other, so every part of it can be moved, painted over, renamed or taken away. If you were drawing a map of your own, the page still opens on that.

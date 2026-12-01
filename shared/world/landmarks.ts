@@ -288,6 +288,8 @@ const DRAWN: Record<LandmarkKind, () => string> = {
     `<path d="M14 -58q-8 -8 0 -16q8 -8 -2 -18q-6 -8 4 -14" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" fill="none" opacity="0.6"/>` +
     line('M-46 2v-12M-38 2v-12M-30 2v-12M30 2v-12M38 2v-12M46 2v-12M-48 -7h20M28 -7h20', 1.3, 0.85) +
     hatch(15, -22, -2, 3, 3),
+  /** A name alone: nothing is drawn; its lettering is the whole of it. */
+  name: () => '',
 };
 
 /** A landmark drawn where it stands. */

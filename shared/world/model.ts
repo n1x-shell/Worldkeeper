@@ -39,13 +39,21 @@ export interface WorldSettings {
   /** What the GM calls its parts (1.1.1). Where one is left empty, the map makes a name up. */
   names?: WorldNames;
   /**
+   * Drawn fine (1.1.5): mountains smaller and closer together, and lettering smaller, as on a sheet that shows a great
+   * deal of country with much on it. It moves nothing.
+   */
+  fine?: boolean;
+  /**
    * What the GM has changed by hand (1.1.2). Once this is here, every city and every piece of lettering is where it is
    * put, and the land, the heights, the woods and the realms are as the choices make them and then as they are painted.
    */
   changes?: WorldChanges;
 }
-/** What a brush paints: land or sea, high ground or low, woods or open ground, or a realm's ground. */
-export const BRUSHES = ['land', 'sea', 'high', 'low', 'wood', 'clear', 'realm'] as const;
+/**
+ * What a brush paints: land or sea; high ground or low; what grows or lies on the ground (broad woods, pines, marsh,
+ * barrens, or open ground, each of which takes the place of the others); a chasm in the earth; or a region's ground.
+ */
+export const BRUSHES = ['land', 'sea', 'high', 'low', 'wood', 'pine', 'marsh', 'waste', 'clear', 'chasm', 'realm'] as const;
 export type Brush = (typeof BRUSHES)[number];
 /** One touch of a brush: where, how wide, and what it paints. Later touches are over earlier ones. */
 export interface Stroke {
@@ -95,6 +103,8 @@ export const LANDMARKS = [
   'deadwood',
   'forge',
   'house',
+  // A name alone is lettering with nothing drawn: for what is painted, as a range, a wood, a waste or a chasm is.
+  'name',
 ] as const;
 export type LandmarkKind = (typeof LANDMARKS)[number];
 export const LANDMARK_LABELS: Record<LandmarkKind, string> = {
@@ -120,6 +130,7 @@ export const LANDMARK_LABELS: Record<LandmarkKind, string> = {
   deadwood: 'A dead wood',
   forge: 'A forge',
   house: 'A lone house',
+  name: 'A name alone',
 };
 export interface Landmark {
   kind: LandmarkKind;
@@ -227,6 +238,14 @@ export interface WorldMap {
   trees: Tree[];
   /** Tufts of grass on open ground. */
   tufts: Pt[];
+  /** Reeds and standing water, where marsh is painted (1.1.5). */
+  reeds: Pt[];
+  /** The stipple of barren ground, where it is painted (1.1.5). */
+  dots: Pt[];
+  /** Chasms in the earth, each a closed ring, where they are painted (1.1.5). */
+  chasms: Pt[][];
+  /** Whether it is drawn fine (1.1.5). */
+  fine?: true;
   roads: Road[];
   ships: Pt[];
   /** Short strokes of swell on the open sea. */

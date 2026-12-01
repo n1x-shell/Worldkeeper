@@ -170,13 +170,15 @@ export function WorldHandOverlay(props: {
           const was: Held = { what: 'landmark', i, x: l.x, y: l.y };
           const now = where(was);
           const k = landmarkScale(l);
+          // A name alone is as wide as its letters, about where it is put; anything else stands on its place.
+          const [w, h, top] = l.kind === 'name' ? [Math.max(60, l.name.length * 17 * k + 24), 40 * k, 20 * k] : [116 * k, 122 * k, 108 * k];
           return (
             <rect
               key={`m${i}`}
-              x={now.x - 58 * k}
-              y={now.y - 108 * k}
-              width={116 * k}
-              height={122 * k}
+              x={now.x - w / 2}
+              y={now.y - top}
+              width={w}
+              height={h}
               rx={12}
               data-testid={`world-landmark-${i}`}
               {...handle(was, `${l.name || LANDMARK_LABELS[l.kind]}, a landmark`)}
