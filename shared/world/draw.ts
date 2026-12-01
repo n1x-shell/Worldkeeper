@@ -4,7 +4,22 @@
  * them, and a title, a frame and a compass. Everything on the land is drawn from the north down, so that what is
  * nearer stands in front of what is farther.
  */
-import { LANDMARK_ROOM, SHEET, greatOf, landmarkRoom, landmarkScale, townFigure, type Landmark, type LandmarkKind, type Peak, type Pt, type Town, type Tree, type WorldMap } from './model.js';
+import {
+  CLIFF_FALL as FACE,
+  LANDMARK_ROOM,
+  SHEET,
+  greatOf,
+  landmarkRoom,
+  landmarkScale,
+  townFigure,
+  type Landmark,
+  type LandmarkKind,
+  type Peak,
+  type Pt,
+  type Town,
+  type Tree,
+  type WorldMap,
+} from './model.js';
 import { chances, layered } from './make.js';
 import { drawLandmark } from './landmarks.js';
 
@@ -13,8 +28,6 @@ const INK = '#3a2d20';
 const PAPER = '#f3d9b5';
 const SEA = '#2b2520';
 const R = Math.round;
-/** How far a cliff of the shore falls to the water, in the sheet's units. */
-const FACE = 19;
 const R1 = (v: number) => Math.round(v * 10) / 10;
 const pen = `stroke="${INK}" stroke-linecap="round" stroke-linejoin="round"`;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -87,6 +100,7 @@ const STAMP_KINDS = [
   'sunken',
   'great',
   'field',
+  'drift',
 ] as const;
 type StampKind = (typeof STAMP_KINDS)[number];
 /** The engravings a sheet is made of, by what they show: several of each, so that no two neighbours need be alike. */
@@ -135,27 +149,92 @@ function engraver(art: WorldArt) {
 
 type Engraver = ReturnType<typeof engraver>;
 /**
- * A chasm, or a rift put down as a landmark: the far wall stands lit and is hatched down its fall, darker toward its
- * foot; below it the floor is dark; and its edges are broken, as rock breaks.
+ * An edge as rock breaks (1.1.12): the ring gone round in short steps, each point put a little in or out of it, by
+ * more in some reaches than others. It is drawn so, as lines, and not by passing a smooth shape through a filter:
+ * what passes through a filter some browsers draw coarsely once the sheet is drawn larger, and a chasm was a smear.
  */
-function chasmDrawn(d: string, clip: string, deep: number, line = 2.6): string {
+function crag(ring: Pt[], salt: number): Pt[] {
+  const out: Pt[] = [];
+  const n = ring.length;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [ring[i], ring[(i + 1) % n]];
+    const far = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const steps = Math.max(1, Math.round(far / 5));
+    for (let s = 0; s < steps; s++) {
+      const [x, y] = [a[0] + ((b[0] - a[0]) * s) / steps, a[1] + ((b[1] - a[1]) * s) / steps];
+      const push = (layered(x / 13, y / 13, salt, 2) - 0.5) * 8 + (chance(x, y, 21) - 0.5) * 2.4;
+      out.push([R1(x - ((b[1] - a[1]) / (far || 1)) * push), R1(y + ((b[0] - a[0]) / (far || 1)) * push)]);
+    }
+  }
+  return out;
+}
+/**
+ * How wide a chasm is at each point of its edge, from north to south: for a point of its far lip (the shape lies south
+ * of it), how far south the near lip is; for a point of the near lip, nothing.
+ */
+function across(ring: Pt[]): number[] {
+  const n = ring.length;
+  return ring.map(([x, y], i) => {
+    let [near, below] = [Infinity, 0];
+    for (let j = 0; j < n; j++) {
+      const k = (j + 1) % n;
+      if (j === i || k === i) continue;
+      const [a, b] = [ring[j], ring[k]];
+      if (a[0] > x === b[0] > x) continue;
+      const at = a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+      if (at <= y + 0.01) continue;
+      below++;
+      near = Math.min(near, at - y);
+    }
+    return below % 2 === 1 ? near : 0;
+  });
+}
+/**
+ * A chasm, or a rift put down as a landmark. Its far wall stands lit and falls to a dark floor, and the wall is as tall
+ * at each place as the chasm is wide there (1.1.12; from 1.1.10 one height served the whole of a chasm): so a canyon
+ * that narrows to a crack is drawn as one, with a tall wall where it is broad and a dark line where it ends. The wall is
+ * hatched by strokes that hang from its lip, no two alike, with a darker cleft here and there. `ring` is its edge,
+ * already broken as rock breaks; `most` the tallest a wall is drawn.
+ */
+function chasmDrawn(ring: Pt[], clip: string, most: number, line = 1.9): string {
+  const n = ring.length;
+  const wide = across(ring);
+  // The wall's height, eased along the lip so that the floor's edge is not as broken as the lip is.
+  const tall = wide.map((_, i) => {
+    let sum = 0;
+    for (let d = -3; d <= 3; d++) sum += Math.min(most, wide[(i + d + n) % n] * 0.6);
+    return wide[i] ? Math.min(sum / 7, wide[i] * 0.86) : 0;
+  });
+  const lowered = (part: number) =>
+    path(
+      ring.map(([x, y], i): Pt => [x, R1(y + tall[i] * part)]),
+      true,
+    );
+  const d = path(ring, true);
+  let [hatch, clefts] = ['', ''];
+  for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n;
+    if (tall[i] < 1.6 && tall[k] < 1.6) continue;
+    const [a, b] = [ring[i], ring[k]];
+    const steps = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3.1));
+    for (let s = 0; s < steps; s++) {
+      const f = (s + 0.5) / steps;
+      const [x, y, h] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, tall[i] + (tall[k] - tall[i]) * f];
+      const luck = chance(x, y, 41);
+      hatch += `M${R1(x)} ${R1(y + 0.8 + chance(x, y, 42) * h * 0.18)}v${R1(h * (0.4 + luck * 0.5))}`;
+      if (chance(x, y, 43) < 0.2) clefts += `M${R1(x + 0.9)} ${R1(y + h * (0.25 + luck * 0.2))}v${R1(h * 0.7)}`;
+    }
+  }
   return (
-    `<g filter="url(#w-crag)"><g clip-path="url(#${clip})"><path d="${d}" fill="#ecd3ab"/><path d="${d}" fill="url(#w-cliff)"/><path d="${d}" fill="url(#w-cliff2)"/>` +
-    `<g transform="translate(0 ${R(deep * 0.56)})" filter="url(#w-crag)"><path d="${d}" fill="${INK}" opacity="0.4"/></g>` +
-    `<g transform="translate(0 ${R(deep)})" filter="url(#w-crag)"><path d="${d}" fill="${SEA}"/></g>` +
+    `<g clip-path="url(#${clip})"><path d="${d}" fill="#ecd3ab"/>` +
+    (hatch ? `<path d="${hatch}" fill="none" stroke="${INK}" stroke-width="1.05" opacity="0.78"/>` : '') +
+    (clefts ? `<path d="${clefts}" fill="none" stroke="${INK}" stroke-width="1.6" opacity="0.5"/>` : '') +
+    `<path d="${lowered(0.62)}" fill="${INK}" opacity="0.4"/>` +
+    `<path d="${lowered(1)}" fill="${SEA}" data-floor=""/>` +
     // The near lip catches the light: a pale line along the side toward the reader (1.1.10).
     `<path d="${d}" transform="translate(0 -1.6)" fill="none" stroke="#f3d9b5" stroke-width="2.2" opacity="0.5"/></g>` +
-    `<path d="${d}" fill="none" ${pen} stroke-width="${line}"/></g>`
+    `<path d="${d}" fill="none" ${pen} stroke-width="${line}"/>`
   );
-}
-/** How wide a closed shape is, taken all along it: twice its area over the length of its edge. */
-function girth(ring: Pt[]): number {
-  let [area, edge] = [0, 0];
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
-    edge += Math.hypot(ring[i][0] - ring[j][0], ring[i][1] - ring[j][1]);
-  }
-  return edge ? Math.abs(area) / edge : 0;
 }
 /** The landmarks that are one engraving each: which, and the room (across and up) it is fitted to at its middle size. */
 const ENGRAVED: Partial<Record<LandmarkKind, [StampKind, number, number]>> = {
@@ -244,9 +323,9 @@ function engraved(l: Landmark, ink: Engraver, n: number): string {
       const [u, v] = [Math.cos(a) * 46 * k * (0.8 + r * 0.25), Math.sin(a) * 8 * k * r];
       pts.push([R1(l.x + u * 0.94 + v * 0.34), R1(l.y - 6 * k - u * 0.34 + v * 0.94)]);
     }
-    const d = path(pts, true);
-    ink.keep(`w-rift-${n}`, `<clipPath id="w-rift-${n}"><path d="${d}"/></clipPath>`);
-    return chasmDrawn(d, `w-rift-${n}`, 13 * k, 1.8);
+    const edge = crag(pts, Math.round(l.x * 3 + l.y));
+    ink.keep(`w-rift-${n}`, `<clipPath id="w-rift-${n}"><path d="${path(edge, true)}"/></clipPath>`);
+    return chasmDrawn(edge, `w-rift-${n}`, 15 * k, 1.5);
   }
   return '';
 }
@@ -565,7 +644,9 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
   const CAPS = caps ? 'WkCaps, Georgia, serif' : "Georgia, 'Times New Roman', serif";
   const HAND = hand ? 'WkHand, Georgia, serif' : "Georgia, 'Times New Roman', serif";
   const coast = map.coast.map((l) => path(rough(l, seed), true)).join('');
-  const chasm = map.chasms.map((l) => path(l, true)).join('');
+  // Each chasm's edge, broken as rock breaks.
+  const chasms = map.chasms.map((l) => crag(l, seed + 4));
+  const chasm = chasms.length > 0;
   const art = soundArt(o.art);
   const ink = art && engraver(art);
   const out: string[] = [];
@@ -583,19 +664,15 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     `<radialGradient id="w-burn" cx="0.5" cy="0.5" r="0.75"><stop offset="0.55" stop-color="#5a3c1a" stop-opacity="0"/><stop offset="1" stop-color="#5a3c1a" stop-opacity="0.5"/></radialGradient>` +
     `<clipPath id="w-land"><path d="${coast}" clip-rule="evenodd"/></clipPath>` +
     `<clipPath id="w-frame"><rect x="31" y="31" width="${W - 62}" height="${H - 62}"/></clipPath>` +
-    `<pattern id="w-ruled" width="160" height="6.5" patternUnits="userSpaceOnUse"><path d="M0 3q20 -1.3 40 0t40 0t40 0t40 0" fill="none" stroke="#8d7c62" stroke-width="0.7" opacity="0.3"/></pattern>` +
     `<pattern id="w-pool" width="60" height="3.6" patternUnits="userSpaceOnUse"><path d="M0 1.8q15 -0.9 30 0t30 0" fill="none" stroke="${INK}" stroke-width="0.8" opacity="0.6"/></pattern>` +
-    map.chasms.map((l, n) => `<clipPath id="w-chasm-${n}"><path d="${path(l, true)}"/></clipPath>`).join('') +
+    chasms.map((l, n) => `<clipPath id="w-chasm-${n}"><path d="${path(l, true)}"/></clipPath>`).join('') +
     // The cliffs of the shore (1.1.10): the stretches of it that are cliff, each with room below it for its face.
     (map.cliffs.length
       ? `<clipPath id="w-cliffs"><path d="${map.cliffs.map(([x, y, r]) => `M${R1(x - r - FACE * 0.5)} ${R1(y + FACE * 0.4)}a${R1(r + FACE * 0.5)} ${R1(r + FACE * 0.6)} 0 1 0 ${R1(2 * r + FACE)} 0a${R1(r + FACE * 0.5)} ${R1(r + FACE * 0.6)} 0 1 0 ${R1(-2 * r - FACE)} 0`).join('')}"/></clipPath>`
       : '') +
-    // The roughness of the water: what makes the ruling of the sea waver.
-    `<filter id="w-rough" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.05" numOctaves="2" seed="${seed + 6}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter>` +
     (chasm || ink || map.cliffs.length
       ? `<pattern id="w-cliff" width="6" height="18" patternUnits="userSpaceOnUse"><path d="M1.5 0V11M4.5 5V18" stroke="${INK}" stroke-width="1.1" opacity="0.8"/></pattern>` +
-        `<pattern id="w-cliff2" width="11" height="29" patternUnits="userSpaceOnUse"><path d="M3 2V19M8.5 13V29" stroke="${INK}" stroke-width="1.3" opacity="0.55"/></pattern>` +
-        `<filter id="w-crag" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="${seed + 4}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter>`
+        `<pattern id="w-cliff2" width="11" height="29" patternUnits="userSpaceOnUse"><path d="M3 2V19M8.5 13V29" stroke="${INK}" stroke-width="1.3" opacity="0.55"/></pattern>`
       : '') +
     `<clipPath id="w-sea"><path d="M-99 -99H${W + 99}V${H + 99}H-99Z${coast}" clip-rule="evenodd"/></clipPath>` +
     `${pictures}</defs>`;
@@ -619,8 +696,17 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     sea += `<path d="${coast}" fill="none" stroke="${colour}" stroke-width="${wide}" stroke-linejoin="round" opacity="${opacity}"${ink && broken ? ` stroke-dasharray="${broken}"` : ''}/>`;
   const swell = map.swell.map((s) => `M${s.x} ${s.y}q${R(s.len / 2)} -4 ${s.len} 0`).join('');
   // Engraved, the sea is ruled across with fine lines, as a graver rules water.
-  // The ruling is not dead straight: the water is rough, and the graver's lines waver with it (1.1.10).
-  if (ink) sea += `<rect width="${W}" height="${H}" fill="url(#w-ruled)" filter="url(#w-rough)"/>`;
+  // The ruling is not dead straight: the water is rough, and the graver's lines waver with it (1.1.10). Each line is
+  // drawn as it wavers (1.1.12), where it was a straight ruling bent by a filter: see `crag`.
+  if (ink) {
+    const waver = (x: number, y: number) => R1(y + (layered(x / 115, y / 40, seed + 6, 2) - 0.5) * 10);
+    let ruled = '';
+    for (let y = 3; y < H; y += 6.5) {
+      ruled += `M-8 ${waver(-8, y)}`;
+      for (let x = 24; x < W + 32; x += 32) ruled += `L${x} ${waver(x, y)}`;
+    }
+    sea += `<path d="${ruled}" fill="none" stroke="#8d7c62" stroke-width="0.7" opacity="0.3" data-ruled=""/>`;
+  }
   out.push(`<g clip-path="url(#w-sea)">${sea}<path d="${swell}" fill="none" stroke="#a89878" stroke-width="1.1" stroke-linecap="round" opacity="0.38"/></g>`);
   // Water shut within the land is not the deep: a pool is grey, and ruled close.
   const pools = ink
@@ -633,7 +719,10 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
 
   // The land: the line of its coast. Its tones are laid over it later, when everything stands on it.
   out.push(`<path d="${coast}" fill="none" ${pen} stroke-width="${map.fine ? 1.9 : 2.4}"/>`);
-  // Chasms: the far wall lit and hatched, the floor dark below it.
+  // Ice. The sheet of it is pale, all of it, with a soft edge, and that is what says it is ice. (From 1.1.9 to 1.1.11
+  // it was a net of crack lines, which read as lines and not as ice.) What lies on it, its drifts, is among the cover,
+  // drawn later with everything that stands on the land. It is laid before the chasms and the cliffs, which cut into it.
+  if (map.ice.length) out.push(`<g clip-path="url(#w-land)"><path d="${map.ice.map((l) => path(l, true)).join('')}" fill="#fffaf0" opacity="0.92" filter="url(#w-shade)" data-ice=""/></g>`);
   // The cliffs of the shore (1.1.10): below a shore that is cliff, where it looks south or west, its face: lit and
   // hatched down its fall, darker toward its foot, with a line where it meets the water.
   if (map.cliffs.length) {
@@ -644,9 +733,9 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
         `<g transform="${fall}"><path d="${coast}" fill="none" ${pen} stroke-width="1.7" opacity="0.85"/></g></g></g>`,
     );
   }
-  // Chasms: the far wall lit and hatched, the floor dark below it. Each has a wall as deep as it is wide (1.1.10), so
-  // that a canyon is a canyon and a crack is still a dark line.
-  map.chasms.forEach((ring, n) => out.push(chasmDrawn(path(ring, true), `w-chasm-${n}`, Math.max(5, Math.min(map.fine ? 48 : 58, girth(ring) * 0.8)))));
+  // Chasms: the far wall lit and hatched, the floor dark below it; the wall as tall, at each place, as the chasm is
+  // wide there.
+  chasms.forEach((ring, n) => out.push(chasmDrawn(ring, `w-chasm-${n}`, map.fine ? 48 : 58)));
   if (map.dots.length) {
     // The stipple of barren ground: scattered, as a hand scatters it, and here and there a heavier point.
     const spot = (big: boolean) =>
@@ -665,16 +754,6 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     out.push(
       `<path d="${map.reeds.map(([x, y]) => `M${x - q(9)} ${y + q(3)}h${q(11)}M${x + q(5)} ${y + q(6)}h${q(9)}`).join('')}" fill="none" ${pen} stroke-width="${R1(1.1 * k)}" opacity="0.45"/>` +
         `<path d="${map.reeds.map(([x, y]) => `M${x} ${y}l${q(-3)} ${q(-9)}M${x + q(3)} ${y}l0 ${q(-13)}M${x + q(6)} ${y}l${q(3)} ${q(-10)}M${x + q(3)} ${y - q(13)}l${q(1)} ${q(-3)}`).join('')}" fill="none" ${pen} stroke-width="${R1(1.15 * k)}" opacity="0.78"/>`,
-    );
-  }
-  // Ice (1.1.9): its cracks, each a dark line with a pale one beside it, as an edge of ice catches the light; and a
-  // cold wash over the whole of it, so that the sheet is paler there.
-  if (map.cracks.length) {
-    const d = map.cracks.map((c) => path(c)).join('');
-    out.push(
-      `<g clip-path="url(#w-land)"><path d="${map.cracks.map((c) => `M${R(c[1][0] - 34)} ${R(c[1][1])}a34 24 0 1 0 68 0a34 24 0 1 0 -68 0`).join('')}" fill="#fff8ea" opacity="0.5" filter="url(#w-soft)"/>` +
-        `<path d="${d}" transform="translate(1.2 1.6)" fill="none" stroke="#fff8ea" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>` +
-        `<path d="${d}" fill="none" ${pen} stroke-width="1.15" opacity="0.72"/></g>`,
     );
   }
   if (!ink) out.push(`<path d="${map.tufts.map(([x, y]) => `M${x} ${y}l-3 -7M${x + 3} ${y}l0 -9M${x + 6} ${y}l3 -7`).join('')}" fill="none" ${pen} stroke-width="1.1" opacity="0.7"/>`);
@@ -774,6 +853,8 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
       else if (c.what === 'ruin') one('ruins', 34);
       else if (c.what === 'dead') standing.push({ y: c.y, s: ink.put('dead', i, c.x, c.y + 1, (19 * small * vary) / ink.of('dead', i).h, flip, 0.97) });
       else if (c.what === 'rock') one('rock', 20);
+      // A drift lies on the ice, faintly: the ice is to stay pale.
+      else if (c.what === 'drift') standing.push({ y: c.y - 30, s: `<g opacity="0.6">${ink.put('drift', i, c.x, c.y + 2, (66 * small * vary) / ink.of('drift', i).w, flip, 0.8)}</g>` });
       // The pit of an old blow: a ring in the ground, dark on the side away from the light.
       else {
         const [rx, ry] = [R1(8 * small * vary), R1(3.4 * small * vary)];

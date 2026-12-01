@@ -46,15 +46,19 @@ describe('the ground between places (1.1.9)', () => {
   it('has three brushes more: ice, ruined ground and farmland, each taking the place of what lay there', () => {
     for (const b of ['ice', 'ruin', 'farm'] as const) expect(BRUSHES).toContain(b);
     // A land swept bare has none of them.
-    expect(makeWorld(land)).toMatchObject({ cracks: [], cover: [] });
-    // Ice: its cracks, where it is painted and nowhere else; and no scrub on it.
-    const iced = paint(land, brushed([[x, y]], 110, 'ice'));
+    expect(makeWorld(land)).toMatchObject({ ice: [], cover: [] });
+    // Ice (as it is drawn from 1.1.12): the sheet of it, where it is painted and nowhere else, with drifts lying on it
+    // thinly; and no scrub on it. No lines are drawn across it: until 1.1.12 it was a net of cracks.
+    const iced = paint(land, brushed([[x - 90, y], [x, y], [x + 90, y]], 110, 'ice')); // prettier-ignore
     const ice = makeWorld(iced);
-    expect(ice.cracks.length).toBeGreaterThan(6);
-    for (const c of ice.cracks) {
-      expect(c).toHaveLength(3);
-      expect(within(c[1], 130), `a crack at ${c[1].join(',')}`).toBe(true);
-    }
+    expect(ice).not.toHaveProperty('cracks');
+    expect(ice.ice.length).toBeGreaterThan(0);
+    for (const ring of ice.ice) for (const p of ring) expect(Math.abs(p[0] - x) < 230 && Math.abs(p[1] - y) < 130, `the edge of the ice at ${p.join(',')}`).toBe(true);
+    const drifts = ice.cover.filter((c) => c.what === 'drift');
+    expect(drifts.length).toBeGreaterThan(1);
+    expect(drifts.length).toBeLessThan(12);
+    for (const d of drifts) expect(Math.abs(d.x - x) < 200 && Math.abs(d.y - y) < 110, `a drift at ${d.x},${d.y}`).toBe(true);
+    expect(ice.cover.every((c) => c.what === 'drift')).toBe(true);
     expect(ice.tufts.filter((t) => within(t, 70))).toEqual([]);
     expect(makeWorld(land).tufts.filter((t) => within(t, 70)).length).toBeGreaterThan(0);
     expect(soundChanges(iced.changes)).toEqual(iced.changes);
@@ -65,7 +69,7 @@ describe('the ground between places (1.1.9)', () => {
     const ruin = makeWorld(paint(land, brushed([[x, y]], 110, 'ruin')));
     expect(ruin.cover.length).toBeGreaterThan(4);
     expect(ruin.cover.every((c) => ['ruin', 'dead', 'rock', 'crater'].includes(c.what) && within(c, 135))).toBe(true);
-    expect(ruin.cracks).toEqual([]);
+    expect(ruin.ice).toEqual([]);
     // Farmland: hedged fields and farmhouses.
     const farm = makeWorld(paint(land, brushed([[x, y]], 110, 'farm')));
     expect(farm.cover.length).toBeGreaterThan(4);
@@ -73,16 +77,18 @@ describe('the ground between places (1.1.9)', () => {
     expect(count(farm).field).toBeGreaterThan(count(farm).house ?? 0);
     // Each takes the place of the others: ice over farmland is ice; open ground over ice is open again.
     const over = makeWorld(paint(paint(land, brushed([[x, y]], 110, 'farm')), brushed([[x, y]], 110, 'ice')));
-    expect(over.cover.filter((c) => within(c, 60))).toEqual([]);
-    expect(over.cracks.length).toBeGreaterThan(6);
+    expect(over.cover.filter((c) => within(c, 60) && c.what !== 'drift')).toEqual([]);
+    expect(over.ice.length).toBeGreaterThan(0);
     const cleared2 = makeWorld(paint(iced, brushed([[x, y]], 110, 'clear')));
-    expect(cleared2.cracks.filter((c) => within(c[1], 60))).toEqual([]);
+    expect(cleared2.cover.filter((c) => within(c, 60))).toEqual([]);
+    expect(cleared2.ice.flat().length).toBeLessThan(ice.ice.flat().length + 400);
     // A wood grown over ruined ground is a wood, with no ruins in the midst of it.
     const wood = makeWorld(paint(paint(land, brushed([[x, y]], 110, 'ruin')), brushed([[x, y]], 110, 'wood')));
     expect(wood.cover.filter((c) => within(c, 60))).toEqual([]);
     expect(wood.trees.filter((t) => within(t, 60)).length).toBeGreaterThan(5);
     // It is the same every time.
-    expect(makeWorld(iced).cracks).toEqual(ice.cracks);
+    expect(makeWorld(iced).ice).toEqual(ice.ice);
+    expect(makeWorld(iced).cover).toEqual(ice.cover);
   });
 
   it('gives the open ground of a made world its fields about the towns, and a lone tree or a low rise beyond them', () => {
@@ -107,7 +113,7 @@ describe('the ground between places (1.1.9)', () => {
     expect(makeWorld(NEW_WORLD).cover).toEqual(first.cover);
   });
 
-  it('draws them: cracks in the ice, and each thing on the ground an engraving of its kind', () => {
+  it('draws them: the ice a pale sheet with drifts on it, and each thing on the ground an engraving of its kind', () => {
     const uses = (svg: string, kind: string) => [...svg.matchAll(new RegExp(`<use href="#w-${kind}-\\d+"`, 'g'))].length;
     expect(sizes.field.length).toBeGreaterThan(20);
     const plain = bare(drawWorld(first, { art: ART }).svg);
@@ -121,9 +127,14 @@ describe('the ground between places (1.1.9)', () => {
     expect(uses(with1, 'dead') - uses(without, 'dead')).toBe(n.dead ?? 0);
     expect(uses(with1, 'rock') - uses(without, 'rock')).toBe(n.rock ?? 0);
     expect([...with1.matchAll(/<ellipse [^>]*fill="#e2c79d"/g)]).toHaveLength(n.crater ?? 0);
-    // The ice: a pale wash, and each crack dark with a pale line beside it.
-    if (map.cracks.length) expect(with1).toMatch(/<path d="M[^"]+" transform="translate\(1\.2 1\.6\)" fill="none" stroke="#fff8ea"/);
-    // Without the engravings the cracks are drawn still, and nothing fails.
+    // The ice: a pale sheet within the land, soft at its edge, and a drift for every drift there is. No line is drawn on it.
+    expect(map.ice.length).toBeGreaterThan(0);
+    expect(with1).toMatch(/<g clip-path="url\(#w-land\)"><path d="M[^"]+Z" fill="#fffaf0" opacity="0\.92" filter="url\(#w-shade\)" data-ice=""\/><\/g>/);
+    expect(uses(with1, 'drift')).toBe(n.drift ?? 0);
+    expect(without).not.toContain('data-ice');
+    expect(sizes.drift.length).toBeGreaterThanOrEqual(20);
+    // Without the engravings the ice is pale still, with nothing on it, and nothing fails.
+    expect(drawWorld(map).svg).toContain('data-ice=""');
     expect(drawWorld(map).svg).not.toMatch(/NaN|Infinity|undefined/);
     expect(with1).not.toMatch(/NaN|Infinity|undefined/);
   });
@@ -148,17 +159,21 @@ describe('the ground between places (1.1.9)', () => {
       }
   });
 
-  it('has the far north of Oros as cracked ice with its peaks in the north-west, and the Hollow Marches laid waste', () => {
+  it('has the far north of Oros as ice with its peaks in the north-west, and the Hollow Marches laid waste', () => {
     const oros = makeWorld(OROS_WORLD.settings);
     const strokes = OROS_WORLD.settings.changes!.strokes;
     expect(strokes.filter((t) => t.what === 'ice').length).toBeGreaterThan(40);
     expect(strokes.filter((t) => t.what === 'ruin').length).toBeGreaterThan(10);
     // The ice is the far north of Kaelmar, west of the Black Tides.
-    expect(oros.cracks.length).toBeGreaterThan(100);
-    for (const c of oros.cracks) {
-      expect(c[1][1], `a crack at ${c[1].join(',')}`).toBeLessThan(470);
-      expect(c[1][0]).toBeLessThan(860);
-    }
+    expect(oros.ice.length).toBeGreaterThan(0);
+    for (const ring of oros.ice)
+      for (const p of ring) {
+        expect(p[1], `the edge of the ice at ${p.join(',')}`).toBeLessThan(470);
+        expect(p[0]).toBeLessThan(860);
+      }
+    const drifts = oros.cover.filter((c) => c.what === 'drift');
+    expect(drifts.length).toBeGreaterThan(8);
+    for (const d of drifts) expect(d.y < 470 && d.x < 860, `a drift at ${d.x},${d.y}`).toBe(true);
     // It was a wall of mountains from the Rift to the sea: now its peaks are in the north-west, and the east of it is ice.
     const north = oros.peaks.filter((p) => p.y < 300 && p.x < 760);
     expect(north.filter((p) => p.x > 470).length).toBeLessThan(north.filter((p) => p.x <= 470).length / 3);
@@ -166,7 +181,7 @@ describe('the ground between places (1.1.9)', () => {
     // The Marches: ruins, dead trees and pits between the Veil and the Dominion, and none in Kaelmar.
     const n = count(oros);
     expect((n.ruin ?? 0) + (n.dead ?? 0) + (n.rock ?? 0) + (n.crater ?? 0)).toBeGreaterThan(20);
-    expect(oros.cover.every((c) => c.x > 1050 && c.x < 1800 && c.y > 330 && c.y < 790)).toBe(true);
+    expect(oros.cover.filter((c) => c.what !== 'drift').every((c) => c.x > 1050 && c.x < 1800 && c.y > 330 && c.y < 790)).toBe(true);
     // Oros is a land swept bare and painted: it has no fields of the map's own making.
     expect(n.field).toBeUndefined();
     expect(SHEET.w).toBe(2000);

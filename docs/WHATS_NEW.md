@@ -2,6 +2,20 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.12
+
+What the owner saw on first looking the map of Oros over, on a phone, put right.
+
+- **Ice is drawn as ice.** It was a net of crack lines, which read as stray lines and not as ice. It is now a pale sheet, soft at its edge, with a few drifts lying on it: low mounds drawn in dots, twenty new engravings from an eighteenth-century map of Bohemia. No lines are drawn across it. Any map with ice on it is drawn so from now on.
+- **A canyon that narrows is drawn as one.** A chasm's wall is now as tall at each place as the chasm is wide there, where one height served the whole of a chasm. Paint one with a large brush and finish it with a small one: it has a tall wall where it is broad and ends in a dark crack. The wall is hatched by strokes hanging from its lip, no two alike, where it was a ruled pattern.
+- **Fixed: a striped patch in small bays.** Since 1.1.10, a cliff's hatched face filled any narrow inlet or small water among mountains from side to side. A face is now drawn only where there is open water below the shore.
+- **Fixed: chasms smeared, and the sea blurred, on a phone.** Chasms and the wavering lines of the sea were drawn by bending a clean shape through a filter, which Safari on a phone draws coarsely once the sheet is drawn larger: a chasm came out as a grey smear. Both are now drawn directly, as lines. This was reproduced only from a screenshot, and is not yet confirmed on a phone.
+- **Fixed: small red loops along the lines between regions.** A square or two of one region lying inside another was ringed by a border of its own. Such squares now go to the region about them. The map of Oros had fifty-two of these loops.
+- **On Oros: the Rift is one canyon**, broad at the edge of the sheet and narrowing by turns to a crack where it ends. The second, lesser chasm in the ice beside it, which read as another rift, is gone.
+- **On Oros: Ashvale is a chief city.** It stands on the north lip of the Rift, and the north-west of Kaelmar is its region, bounded as the painted map draws its red line from the Rift southward. Kaelholm's region is the rest. Ashvale's region is called "Ashvale and the Rift" in the list, after the part of the archive it is filed under, and is tied to no record.
+- A map you kept is the same map: its ice, chasms, sea and borders are drawn the new way the next time it is shown. A copy of the old map of Oros that you kept is not changed; **Start from the map of Oros** gives the new one.
+- Not checked by a person: whether the ice and the Rift now read right to your eye; any of it on an iPhone or iPad.
+
 ## 1.1.11
 
 - **The sheet drawn larger.** Beside Undo and Clear are three buttons: smaller, the size (click it for the whole sheet), and larger, up to four times. Drawn larger, the sheet stays sharp, and every tool works on it as before. Move over it with the wheel, with its bars, or with the arrow keys when the frame has the keyboard; **Ctrl and the wheel** draw it nearer or farther about the pointer.

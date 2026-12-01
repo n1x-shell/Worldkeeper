@@ -1,10 +1,10 @@
 # The engravings of a world map
 
-The 443 pictures in this folder are what a world map is drawn with (1.1.5). `stamps.json` lists them by what they show, with each one's size in pixels. Each is an old engraving made smaller, its ink turned from black to the sheet's brown, and the paper's own colour put under the whole of its shape so that it hides what stands behind it. The pages named here were read, and the pictures taken, on 1 December 2026.
+The 463 pictures in this folder are what a world map is drawn with (1.1.5). `stamps.json` lists them by what they show, with each one's size in pixels. Each is an old engraving made smaller, its ink turned from black to the sheet's brown, and the paper's own colour put under the whole of its shape so that it hides what stands behind it. The pages named here were read, and the pictures taken, on 1 December 2026.
 
 ## From K. M. Alexander's brush sets (CC0)
 
-433 were cut from **K. M. Alexander's** sets of historical cartography brushes, which he made from maps and views of the sixteenth to eighteenth centuries. Each set's own page says the same of it: it is distributed under a **Creative Commons No Rights Reserved licence (CC0)**, free to use in commercial work and to distribute adaptations of, with no attribution required. The sets are listed at <https://kmalexander.com/free-stuff/fantasy-map-brushes/>. The credit here is not asked for; it is given because it is due.
+453 were cut from **K. M. Alexander's** sets of historical cartography brushes, which he made from maps and views of the sixteenth to eighteenth centuries. Each set's own page says the same of it: it is distributed under a **Creative Commons No Rights Reserved licence (CC0)**, free to use in commercial work and to distribute adaptations of, with no attribution required. The sets are listed at <https://kmalexander.com/free-stuff/fantasy-map-brushes/>. The credit here is not asked for; it is given because it is due.
 
 | Set | Made after | Its page |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ The 443 pictures in this folder are what a world map is drawn with (1.1.5). `sta
 | Donia | the *Isola di Malta*, etched by Francesco Donia, 1686 | <https://kmalexander.com/2019/05/15/donia-a-free-17th-century-cartography-brush-set-for-fantasy-maps/> |
 | Hogenburg | *Ierusalem*, the view of Jerusalem engraved by Frans Hogenberg in volume IV of the *Civitates Orbis Terrarum*, 16th century | <https://kmalexander.com/2024/08/27/hogenburg-a-free-16th-century-urban-cartography-brush-set-for-fantasy-city-maps/> |
 | Braun | city views in Georg Braun’s *Civitates orbis terrarum*, 16th century | <https://kmalexander.com/2019/11/19/braun-a-free-16th-century-urban-cartography-brush-set-for-fantasy-city-maps/> |
+| Müller | Johann Christoph Müller’s map of the kingdom of Bohemia, engraved on twenty-five sheets, early 18th century | <https://kmalexander.com/2025/04/16/muller-a-free-18th-century-cartography-brush-set-for-fantasy-maps/> |
 | de Fer Battlefield | Nicolas de Fer’s *Le Combat de Leuze ou de la Catoire*, a map of the battle of 1691 | <https://kmalexander.com/2022/03/09/de-fer-battlefield-a-free-18th-century-brush-set-for-fantasy-maps/> |
 
 ## The great trees (public domain by age)
@@ -60,6 +61,8 @@ Two are not from a set of brushes. They are etchings by **Jacob George Strutt** 
 **Reeds** (19, from Vischer): `marsh-01.png` (Wetland 001), `marsh-02.png` (Wetland 002), `marsh-03.png` (Wetland 003), `marsh-04.png` (Wetland 004), `marsh-05.png` (Wetland 005), `marsh-06.png` (Wetland 006), `marsh-07.png` (Wetland 007), `marsh-08.png` (Wetland 008), `marsh-09.png` (Wetland 009), `marsh-10.png` (Wetland 010), `marsh-11.png` (Wetland 011), `marsh-12.png` (Wetland 012), `marsh-13.png` (Wetland 013), `marsh-14.png` (Wetland 014), `marsh-15.png` (Wetland 015), `marsh-16.png` (Wetland 016), `marsh-17.png` (Wetland 017), `marsh-18.png` (Wetland 018), `marsh-19.png` (Wetland 019).
 
 **Hedged fields, vineyards and tilled hills** (24, from Vischer): `field-01.png` (Grouped Hedgerows 001), `field-02.png` (Grouped Hedgerows 002), `field-03.png` (Grouped Hedgerows 003), `field-04.png` (Grouped Hedgerows 004), `field-05.png` (Grouped Hedgerows 005), `field-06.png` (Grouped Hedgerows 006), `field-07.png` (Grouped Hedgerows 007), `field-08.png` (Grouped Hedgerows 008), `field-09.png` (Grouped Hedgerows 009), `field-10.png` (Grouped Hedgerows 010), `field-11.png` (Grouped Hedgerows 011), `field-12.png` (Grouped Hedgerows 012), `field-13.png` (Vineyard 001), `field-14.png` (Vineyard 002), `field-15.png` (Vineyard 003), `field-16.png` (Vineyard 004), `field-17.png` (Vineyard 005), `field-18.png` (Vineyard 006), `field-19.png` (Cultivated Hill 001), `field-20.png` (Cultivated Hill 002), `field-21.png` (Cultivated Hill 003), `field-22.png` (Cultivated Hill 004), `field-23.png` (Cultivated Hill 005), `field-24.png` (Cultivated Hill 006).
+
+**Drifts (low mounds drawn in dots, for ice)** (20, from Müller): `drift-01.png` (Hills_1), `drift-02.png` (Hills_3), `drift-03.png` (Hills_5), `drift-04.png` (Hills_6), `drift-05.png` (Hills_14), `drift-06.png` (Hills_15), `drift-07.png` (Hills_19), `drift-08.png` (Hills_20), `drift-09.png` (Hills_21), `drift-10.png` (Hills_29), `drift-11.png` (Hills_30), `drift-12.png` (Hills_35), `drift-13.png` (Hills_39), `drift-14.png` (Hills_40), `drift-15.png` (Hills_41), `drift-16.png` (Hills_42), `drift-17.png` (Hills_43), `drift-18.png` (Hills_44), `drift-19.png` (Hills_45), `drift-20.png` (Hills_46).
 
 ### Woods and trees
 

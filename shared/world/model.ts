@@ -9,6 +9,8 @@ export type Pt = [number, number];
 
 /** The sheet, in its own units: a map is always this size, and is drawn larger or smaller. */
 export const SHEET = { w: 2000, h: 1126 } as const;
+/** How far a cliff of the shore falls to the water (1.1.10), in the sheet's units: its face is drawn so far below its edge. */
+export const CLIFF_FALL = 19;
 /** The land is worked out on squares of this many units. */
 export const CELL = 8;
 /** Squares kept beyond the sheet on every side, so that a coast runs off the edge and does not stop at it. */
@@ -87,7 +89,7 @@ export const MOST_LINE_POINTS = 120;
 export const GROUNDS = ['coast', 'river', 'mountain', 'forest', 'marsh', 'waste', 'north', 'open'] as const;
 export type Ground = (typeof GROUNDS)[number];
 /** The things that lie thinly on the ground between places (1.1.9). */
-export type Cover = 'tree' | 'knoll' | 'house' | 'field' | 'ruin' | 'dead' | 'rock' | 'crater';
+export type Cover = 'tree' | 'knoll' | 'house' | 'field' | 'ruin' | 'dead' | 'rock' | 'crater' | 'drift';
 /**
  * What a brush paints: land or sea; high ground or low; what grows or lies on the ground (broad woods, pines, marsh,
  * barrens, and from 1.1.9 ice, ruined ground and farmland, or open ground, each of which takes the place of the
@@ -416,14 +418,18 @@ export interface WorldMap {
   /** Short strokes of swell on the open sea. */
   swell: { x: number; y: number; len: number }[];
   /**
-   * Where the shore is a cliff (1.1.10): places along it, each with how far about it the cliff reaches. A shore is a cliff
-   * where high ground comes down to the sea, and where the cliff's brush has been.
+   * Where the shore is a cliff whose face is drawn (1.1.10): places along it, each with how far about it the cliff
+   * reaches. A shore is a cliff where high ground comes down to the sea, and where the cliff's brush has been; its face
+   * is drawn where there is open water to the south-west of it (1.1.12), and not in a narrow inlet.
    */
   cliffs: [number, number, number][];
   /** Rocks in the sea off a rough shore (1.1.10). */
   skerries: Pt[];
-  /** The cracks of the ice, where ice is painted (1.1.9): each a short broken line. */
-  cracks: Pt[][];
+  /**
+   * The sheet of ice (1.1.12): the edge of each stretch of it, a closed ring, so that it is drawn pale. What lies on it
+   * is among the cover: drifts, each a low mound. (From 1.1.9 to 1.1.11 ice was drawn as a net of crack lines.)
+   */
+  ice: Pt[][];
   /**
    * What lies thinly on the ground between places (1.1.9): on ruined ground, ruins, bare trees, rocks and the pits of
    * old blows; on farmland, hedged fields and farmhouses; and on the open ground of a world the map made, a lone tree

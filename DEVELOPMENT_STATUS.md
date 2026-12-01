@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-01 · v1.1.11_
+_Last updated: 2026-12-01 · v1.1.12_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,21 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.12: what the owner's first look found
+
+After the six steps the owner looked the map of Oros over on a phone and sent a screenshot of its far north, then four remarks: the lines of the ice look out of place (and could a textured engraving be used instead); there seems to be a small rift beside the Rift; the Rift does not look natural; and Ashvale is a chief city. The screenshot also showed two faults nobody had asked about.
+
+- **Ice** (`WorldMap.ice`, cover `drift`). `cracks` is gone from the map. `makeWorld` traces the edge of the ice as closed rings (as it traces chasms) and lays drifts on it as ground cover: on a grid of 108 by 64 (84 by 50 drawn fine), seven places in ten, not at the sheet's edge, not on high ground or in a chasm. `drawWorld` fills the rings pale (`#fffaf0`, blurred at the edge, clipped to the land) before chasms and cliffs are drawn, and draws each drift as an engraving at six tenths of its ink. The 20 `drift-*.png` are low hills drawn in dots from K. M. Alexander's Müller set (CC0, confirmed in the set's own readme), baked with no paper under them, as fields are. No set has ice or snow as such; these were chosen from contact sheets of every likely group in the eleven sets on hand.
+- **Chasms** (`chasmDrawn`, `across`, `crag`). For every point of a chasm's edge `across` finds how far south the opposite edge is; the wall there is six tenths of that, eased over seven points, 58 at most (48 drawn fine). The floor is the chasm's own shape with its far lip let down by the wall, so it tapers with the chasm. Hatching is one stroke about every 3 units along the lip, each 40 to 90 per cent of the wall's height by chance, with a heavier cleft one time in five. `girth` and the two hatch patterns are no longer used for chasms (the patterns still hatch the cliffs of the shore).
+- **No line work through a filter.** `w-crag` and `w-rough` are gone. A chasm's edge is broken by `crag`, which walks the ring in steps of 5 and moves each point in or out by noise; the sea's ruling is 173 lines, each a polyline through points 32 apart moved up or down by a slow noise, about 110 KB in a drawing of 2.9 MB. The filters left are blurs and the paper's grain, where coarseness does not show. A test reads every sheet for it.
+- **Cliff faces** (`WorldMap.cliffs`). A place on the shore is now listed only if the water is open below it: sea at 1.2, 2.4 and 3.8 times the cliff's fall along the fall, and to either side at 2.4. All cliffs, drawn or not, still make the water off them rough (`steep`), so no rock moved. Oros has 33 places of drawn cliff where it had 225; most of the 225 were on shores whose face never showed.
+- **Regions.** After regions are found and painted, two passes give a square to the region about it when at most two of its neighbours are its own and all but two of the rest are one other region's. Oros as it was in 1.1.11 had 71 lines between regions, 52 of them rings about such squares; it now has 17, none a ring of that size.
+- **Oros** (`shared/world/oros.ts`). The Rift is strokes along fourteen points with a brush narrowing from 52 to 10; the second chasm is removed. Ashvale is the eighth chief city (still the eighth city in the list, so no number in the list moved), an engraved city and not a great place, set back from the lip so that its name is not over the canyon. Its region is painted from a polygon: the painted map's red line from the Rift to the fens, and, where that map draws no line, along the edge of the ice to the east coast. Region ground is now painted to 300 units from a border (broadly beyond 140), because the map's own nearest-city rule wanders by up to 130. The map has 4,393 brush strokes of the 6,000 a map takes (it had 3,812).
+- **Reproducing the screenshot.** The far north of Oros was drawn at three times in Chromium and in WebKitGTK (the engine of the desktop app on Linux) on a virtual screen. Both drew the old chasm properly, so the smear on the phone was not reproduced; both drew the striped inlet, so that was the drawing's own fault. After the changes both draw the same.
+- **Tests:** 783. `tests/worldShore.test.ts` gained four (the sea's lines; a narrowing chasm; no face in a shut water; no line work through a filter) and its chasm and Oros tests were rewritten; `tests/worldCover.test.ts`, `worldEngraved`, `worldGreat` and `worldHand` changed to suit (ice, the drift kind, eight chief cities, two regions of Kaelmar, one chasm, no speck borders). Old libraries: `made-by-1.1.11` added.
+- **Decided without asking:** see docs/WORLD_MAPS_PLAN.md ("After the six").
+- **Not verified:** the phone. The cause given for the smear is an inference from the screenshot's coarseness; the cure removes every such filter from line work, and has not been seen on iOS. The look of the ice and the Rift, other than by eye in pictures sent to the owner.
 
 ## v1.1.11: zoom, and a part made again
 
