@@ -6,6 +6,7 @@
  */
 import {
   BRUSHES,
+  GREAT_PLACES,
   LANDMARKS,
   LANDMARK_SIZES,
   MOST_LANDMARKS,
@@ -28,6 +29,9 @@ import {
   type WorldSettings,
 } from './model.js';
 import { makeWorld } from './make.js';
+
+/** A city as the changes by hand hold it. */
+type HandTown = WorldChanges['towns'][number];
 
 const inSheet = (x: number, y: number): Pt => [Math.round(Math.max(20, Math.min(SHEET.w - 20, x))), Math.round(Math.max(20, Math.min(SHEET.h - 20, y)))];
 const title = (text: string) => text.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
@@ -66,7 +70,7 @@ export function soundChanges(v: unknown): WorldChanges | undefined {
   )
     return undefined;
   return {
-    towns: c.towns.map((t) => ({ x: t.x, y: t.y, capital: !!t.capital, ...(t.quiet === true ? { quiet: true } : {}), ...(soundLook(t.look) === undefined ? {} : { look: t.look }) })),
+    towns: c.towns.map(tidyTown),
     labels: c.labels.map((l) => ({ kind: l.kind, slot: l.slot, x: l.x, y: l.y })),
     strokes: c.strokes.map((s) => ({ x: s.x, y: s.y, r: s.r, what: s.what, ...(s.realm === undefined ? {} : { realm: s.realm }) })),
     ...(marks.length ? { landmarks: marks.map(tidy) } : {}),
@@ -252,6 +256,22 @@ function tidy(l: Landmark): Landmark {
     ...(soundLook(l.look) === undefined || l.kind === 'name' ? {} : { look: l.look }),
   };
 }
+/** A city as it is kept: where it stands and whether it is a chief city, and only what else is not the usual. */
+function tidyTown(t: HandTown): HandTown {
+  return {
+    x: t.x,
+    y: t.y,
+    capital: !!t.capital,
+    ...(t.quiet === true ? { quiet: true } : {}),
+    ...(soundLook(t.look) === undefined || soundGreat(t.great) !== undefined ? {} : { look: t.look }),
+    ...(t.size === 'small' || t.size === 'large' ? { size: t.size } : {}),
+    ...(soundGreat(t.great) === undefined ? {} : { great: t.great }),
+  };
+}
+/** Which great place a thing is drawn as, if it is the number of one. */
+function soundGreat(great: unknown): number | undefined {
+  return typeof great === 'number' && Number.isInteger(great) && great >= 0 && great < GREAT_PLACES.length ? great : undefined;
+}
 /** Which engraving a thing is drawn with, if it is a number that could be one. */
 function soundLook(look: unknown): number | undefined {
   return typeof look === 'number' && Number.isInteger(look) && look >= 0 && look <= MOST_LOOKS ? look : undefined;
@@ -273,23 +293,30 @@ export function changeLandmark(settings: WorldSettings, i: number, change: Parti
 export function sizeLandmarks(settings: WorldSettings, size: LandmarkSize): WorldSettings {
   return changed(settings, (c) => ({ ...c, landmarks: (c.landmarks ?? []).map((l) => tidy({ ...l, size })) }));
 }
+/** A city changed in how it is drawn: lettered or not, its engraving, its size, or the great place it is drawn as. */
+function changeTown(settings: WorldSettings, i: number, change: Partial<HandTown>): WorldSettings {
+  return changed(settings, (c) => ({ ...c, towns: c.towns.map((t, k) => (k === i ? tidyTown({ ...t, ...change }) : t)) }));
+}
 /** A city drawn with its name, or without it: it is on the map either way. */
 export function letterTown(settings: WorldSettings, i: number, lettered: boolean): WorldSettings {
-  return changed(settings, (c) => ({ ...c, towns: c.towns.map(({ quiet: _was, ...t }, k) => (k === i ? (lettered ? t : { ...t, quiet: true }) : _was ? { ...t, quiet: true } : t)) }));
+  return changeTown(settings, i, { quiet: !lettered });
 }
-/** A city drawn with the engraving chosen for it; or, given none, with the one its place gives it. */
+/** A city drawn with the engraving chosen for it; or, given none, with the one its place gives it. Either way it is no longer drawn as a great place. */
 export function lookTown(settings: WorldSettings, i: number, look: number | null): WorldSettings {
-  return changed(settings, (c) => ({
-    ...c,
-    towns: c.towns.map(({ look: was, ...t }, k) => (k === i ? (soundLook(look) === undefined ? t : { ...t, look: look! }) : was === undefined ? t : { ...t, look: was })),
-  }));
+  return changeTown(settings, i, { look: look ?? undefined, great: undefined });
+}
+/** A city drawn as one of the great places (1.1.6): a single picture, as large as it is. */
+export function greatTown(settings: WorldSettings, i: number, great: number): WorldSettings {
+  return changeTown(settings, i, { great, look: undefined });
+}
+/** A city drawn smaller or larger (1.1.6). */
+export function sizeTown(settings: WorldSettings, i: number, size: LandmarkSize): WorldSettings {
+  return changeTown(settings, i, { size });
 }
 /** Every city, or every landmark, drawn with its name or without. */
 export function letterAll(settings: WorldSettings, what: 'towns' | 'landmarks', lettered: boolean): WorldSettings {
   return changed(settings, (c) =>
-    what === 'towns'
-      ? { ...c, towns: c.towns.map(({ quiet: _was, ...t }) => (lettered ? t : { ...t, quiet: true })) }
-      : { ...c, landmarks: (c.landmarks ?? []).map((l) => tidy({ ...l, quiet: !lettered })) },
+    what === 'towns' ? { ...c, towns: c.towns.map((t) => tidyTown({ ...t, quiet: !lettered })) } : { ...c, landmarks: (c.landmarks ?? []).map((l) => tidy({ ...l, quiet: !lettered })) },
   );
 }
 /** A landmark taken off the map. */

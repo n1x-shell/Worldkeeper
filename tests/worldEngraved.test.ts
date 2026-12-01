@@ -41,7 +41,7 @@ const ART = Object.fromEntries(
 const bare = (svg: string) => svg.replace(/href="data:[^"]*"/g, 'href=""');
 const KINDS = [
   ...['mountain', 'range', 'hill', 'pines', 'woods', 'grove', 'greattree', 'tree', 'fir', 'scrub', 'city', 'town', 'marsh', 'ship', 'compass'],
-  ...['castle', 'tower', 'temple', 'ruins', 'house', 'stones', 'beacon', 'arena', 'isle', 'gate', 'tomb', 'cave', 'fallen', 'rock', 'dead', 'battle', 'smoke', 'anchor', 'sunken'],
+  ...['castle', 'tower', 'temple', 'ruins', 'house', 'stones', 'beacon', 'arena', 'isle', 'gate', 'tomb', 'cave', 'fallen', 'rock', 'dead', 'battle', 'smoke', 'anchor', 'sunken', 'great'],
 ];
 const first = makeWorld(NEW_WORLD);
 const oros = makeWorld(OROS_WORLD.settings);
@@ -62,11 +62,12 @@ describe('the engravings of a world map (1.1.5)', () => {
       // A PNG, of the size the list gives for it.
       expect(file.subarray(0, 8).toString('hex'), s.file).toBe('89504e470d0a1a0a');
       expect([file.readUInt32BE(16), file.readUInt32BE(20)], s.file).toEqual([s.w, s.h]);
-      expect(file.length, s.file).toBeLessThan(60_000);
+      // An engraving is small. A great place (1.1.6) is one large picture of a city, and may be three times the weight.
+      expect(file.length, s.file).toBeLessThan(s.file.startsWith('great-') ? 160_000 : 60_000);
       total += file.length;
       expect(said, s.file).toContain(`\`${s.file}\``);
     }
-    expect(total).toBeLessThan(1_800_000);
+    expect(total).toBeLessThan(2_200_000);
     // There are many of each, so that a sheet need not repeat itself: some four hundred in all.
     expect(listed.length).toBeGreaterThan(350);
     for (const kind of ['mountain', 'hill', 'city', 'town', 'tree', 'dead']) expect(sizes[kind].length, kind).toBeGreaterThan(20);
@@ -89,9 +90,10 @@ describe('the engravings of a world map (1.1.5)', () => {
   it('make the sheet: every mountain, wood, city and ship a picture, each written into the drawing once', () => {
     const svg = bare(drawWorld(oros, { title: OROS_WORLD.title, px: 2000, art: ART }).svg);
     expect(svg).not.toMatch(/NaN|Infinity|undefined/);
-    for (const kind of ['mountain', 'pines', 'woods', 'tree', 'fir', 'scrub', 'city', 'town', 'marsh', 'ship', 'compass']) expect(uses(svg, kind).length, kind).toBeGreaterThan(0);
+    for (const kind of ['mountain', 'pines', 'woods', 'tree', 'fir', 'scrub', 'great', 'town', 'marsh', 'ship', 'compass']) expect(uses(svg, kind).length, kind).toBeGreaterThan(0);
     expect(uses(svg, 'mountain')).toHaveLength(oros.peaks.length);
-    expect(uses(svg, 'city').length + uses(svg, 'town').length).toBe(oros.towns.length);
+    // Every city is one picture: an engraving of a city or of a town, or (1.1.6) a great place, as a landmark may be too.
+    expect(uses(svg, 'city').length + uses(svg, 'town').length + uses(svg, 'great').length).toBe(oros.towns.length + oros.landmarks.filter((l) => l.kind === 'wonder').length);
     // A picture is in the drawing once however often it is used, and none that is not used.
     const ids = [...svg.matchAll(/<image id="(w-[a-z]+-\d+)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
@@ -214,7 +216,7 @@ describe('the engravings of a world map (1.1.5)', () => {
     expect(sheet('rift').svg).toBe(rift);
     expect(looksOf('rift')).toBeNull();
     // Every kind there is has been through here, and with the engravings none of them is the old drawing by lines.
-    const all = [...single.map(([k]) => k), 'ship', 'volcano', 'port', 'forge', 'stacks', 'deadwood', 'isle', 'rift'] as LandmarkKind[];
+    const all = [...single.map(([k]) => k), 'ship', 'volcano', 'port', 'forge', 'stacks', 'deadwood', 'isle', 'rift', 'wonder'] as LandmarkKind[];
     expect([...all, 'name'].sort()).toEqual([...LANDMARKS].sort());
     for (const kind of all) {
       const { svg, lines } = sheet(kind);

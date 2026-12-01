@@ -74,7 +74,7 @@ export interface Stroke {
 }
 export interface WorldChanges {
   /** Every city, where it stands: the chief cities first, in the order of their realms. Their names are in `names`. */
-  towns: { x: number; y: number; capital: boolean; quiet?: boolean; look?: number }[];
+  towns: { x: number; y: number; capital: boolean; quiet?: boolean; look?: number; size?: LandmarkSize; great?: number }[];
   /** Every piece of lettering, where it is written. */
   labels: { kind: Label['kind']; slot: number; x: number; y: number }[];
   strokes: Stroke[];
@@ -111,6 +111,8 @@ export const LANDMARKS = [
   'deadwood',
   'forge',
   'house',
+  // A great place (1.1.6): a single picture of a city or a wonder, as large as it is.
+  'wonder',
   // The country itself, a piece at a time (1.1.5): put where it is wanted, beside what the brushes grow and raise.
   'mountain',
   'range',
@@ -147,6 +149,7 @@ export const LANDMARK_LABELS: Record<LandmarkKind, string> = {
   deadwood: 'A dead wood',
   forge: 'A forge',
   house: 'A lone house',
+  wonder: 'A great place',
   mountain: 'A mountain',
   range: 'A range of mountains',
   hill: 'A hill',
@@ -180,7 +183,7 @@ export const LANDMARK_GROUPS: { label: string; kinds: LandmarkKind[] }[] = [
   { label: 'Dwellings', kinds: ['house', 'forge', 'port'] },
   { label: 'Strongholds', kinds: ['castle', 'tower', 'gate', 'arena'] },
   { label: 'Sacred and old places', kinds: ['temple', 'tomb', 'ruins', 'vault', 'battlefield', 'skeleton'] },
-  { label: 'Wonders', kinds: ['isle'] },
+  { label: 'Wonders', kinds: ['isle', 'wonder'] },
   { label: 'The sea', kinds: ['ship', 'lighthouse', 'stacks', 'sunken'] },
   { label: 'Lettering', kinds: ['name'] },
 ];
@@ -207,12 +210,66 @@ export type LandmarkSize = keyof typeof LANDMARK_SIZES;
 /** How large a landmark is, as a number. */
 export const landmarkScale = (l: { size?: LandmarkSize }) => LANDMARK_SIZES[l.size ?? 'medium'];
 export const MOST_LANDMARKS = 200;
+/**
+ * The great places (1.1.6): single pictures, each of one city or one wonder and drawn as itself, where every other
+ * engraving is one of many of its kind. Each says how wide and how tall it is on the sheet at its middle size, how far
+ * down its picture its foot is (past the bottom, for what hangs in the air), and, if its name is written on it, where:
+ * across and down its picture. A chief city, a town or a landmark can be drawn as any of them; none is given by chance.
+ */
+export const GREAT_PLACES: { label: string; wide: number; tall: number; foot: number; plate?: [number, number] }[] = [
+  { label: 'A walled city about an arena', wide: 257, tall: 207, foot: 0.916 },
+  { label: 'A city of masks over the water', wide: 183, tall: 205, foot: 0.772 },
+  { label: 'A harbour city with its light and its pier', wide: 235, tall: 160, foot: 0.821, plate: [0.628, 0.541] },
+  { label: 'A town in ruins', wide: 172, tall: 65, foot: 0.927 },
+  { label: 'A citadel on a floating rock', wide: 155, tall: 162, foot: 1.074 },
+  { label: 'A gate of light on its hill', wide: 164, tall: 140, foot: 0.821 },
+  { label: 'Spires under a storm', wide: 191, tall: 114, foot: 0.838 },
+  { label: 'A city in the boughs of a great tree', wide: 352, tall: 329, foot: 0.796 },
+];
+/** The great place of a number: the first, if it does not say. */
+export const greatOf = (look?: number) => GREAT_PLACES[(look ?? 0) % GREAT_PLACES.length];
+/** The room a landmark takes at its middle size, if it has one of its own: across, and up from where it stands. */
+export function landmarkRoom(l: { kind: LandmarkKind; look?: number }): [number, number] | undefined {
+  if (l.kind !== 'wonder') return LANDMARK_ROOM[l.kind];
+  const g = greatOf(l.look);
+  return [g.wide, Math.round(g.tall * Math.min(1, g.foot))];
+}
+/** How large a city or a town is drawn, as a part of its middle size (1.1.6). */
+export const TOWN_SIZES = { small: 0.74, medium: 1, large: 1.4 } as const;
+/**
+ * How large a city or a town stands on the sheet, against an engraving of a city some 124 across: a chief city a third
+ * larger than that (it was once no larger, and the mountains outweighed it), a lesser town about half, a great place as
+ * wide as it is; each smaller or larger as it is asked to be, and a little smaller on a sheet drawn fine.
+ */
+export function townScale(t: { capital: boolean; size?: LandmarkSize; great?: number }, fine?: boolean): number {
+  const size = TOWN_SIZES[t.size ?? 'medium'];
+  if (t.great !== undefined) return (greatOf(t.great).wide / 124) * size * (fine ? 0.85 : 1);
+  return (t.capital ? (fine ? 1.15 : 1.3) : fine ? 0.45 : 0.55) * size;
+}
 /** The names of a map's parts, each list in the map's own order: lands largest first, realms and towns as they are numbered. */
 export interface WorldNames {
   lands: string[];
   realms: string[];
   towns: string[];
   sea: string;
+}
+/**
+ * Where a city's picture is on the sheet (1.1.6): how wide and tall it is, the height its foot stands at, its top, and
+ * where the plate with its name goes: under it, or, on a great place that carries its name, across the picture.
+ */
+export function townFigure(
+  t: { x: number; y: number; capital: boolean; size?: LandmarkSize; great?: number },
+  fine?: boolean,
+): { k: number; wide: number; tall: number; footY: number; top: number; bottom: number; plate: Pt; onIt: boolean } {
+  const k = townScale(t, fine);
+  const footY = t.y + 24 * k;
+  if (t.great === undefined) return { k, wide: 124 * k, tall: 92 * k, footY, top: footY - 86 * k, bottom: footY, plate: [t.x, footY + 24], onIt: false };
+  const g = greatOf(t.great);
+  const [wide, tall] = [124 * k, (124 * k * g.tall) / g.wide];
+  const top = footY - tall * g.foot;
+  // What reaches below its foot (a pier, a root) is part of it: a name goes under the whole of the picture.
+  const bottom = Math.max(footY, top + tall);
+  return { k, wide, tall, footY, top, bottom, plate: g.plate ? [t.x - wide / 2 + g.plate[0] * wide, top + g.plate[1] * tall] : [t.x, bottom + 22], onIt: !!g.plate };
 }
 /** The record each part is, if it is one: the same lists, of record ids. */
 export interface WorldLinks {
@@ -252,6 +309,10 @@ export interface Town {
   quiet?: true;
   /** Which of the engravings of a city, or of a town, it is drawn with (1.1.5); by its place, if it does not say. */
   look?: number;
+  /** How large it is drawn (1.1.6); middling if it does not say. */
+  size?: LandmarkSize;
+  /** The great place it is drawn as (1.1.6), by number, in place of an engraving of its kind. */
+  great?: number;
 }
 export interface Label {
   x: number;

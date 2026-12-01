@@ -33,7 +33,19 @@ const link = z.string().max(60).nullable();
 const [across, down] = [z.number().min(0).max(SHEET.w), z.number().min(0).max(SHEET.h)];
 const changesSchema = z
   .object({
-    towns: z.array(z.object({ x: across, y: down, capital: z.boolean(), quiet: z.boolean().optional(), look: z.number().int().min(0).max(MOST_LOOKS).optional() })).max(MOST_REALMS + MOST_HAND_TOWNS),
+    towns: z
+      .array(
+        z.object({
+          x: across,
+          y: down,
+          capital: z.boolean(),
+          quiet: z.boolean().optional(),
+          look: z.number().int().min(0).max(MOST_LOOKS).optional(),
+          size: z.enum(['small', 'medium', 'large']).optional(),
+          great: z.number().int().min(0).max(MOST_LOOKS).optional(),
+        }),
+      )
+      .max(MOST_REALMS + MOST_HAND_TOWNS),
     labels: z
       .array(
         z.object({

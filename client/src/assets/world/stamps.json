@@ -2121,5 +2121,47 @@
    "w": 430,
    "h": 303
   }
+ ],
+ "great": [
+  {
+   "file": "great-ringed.png",
+   "w": 429,
+   "h": 345
+  },
+  {
+   "file": "great-masked.png",
+   "w": 306,
+   "h": 342
+  },
+  {
+   "file": "great-harbour.png",
+   "w": 393,
+   "h": 268
+  },
+  {
+   "file": "great-ruined.png",
+   "w": 287,
+   "h": 109
+  },
+  {
+   "file": "great-citadel.png",
+   "w": 259,
+   "h": 271
+  },
+  {
+   "file": "great-lightgate.png",
+   "w": 275,
+   "h": 234
+  },
+  {
+   "file": "great-storm.png",
+   "w": 320,
+   "h": 191
+  },
+  {
+   "file": "great-treecity.png",
+   "w": 589,
+   "h": 550
+  }
  ]
 }

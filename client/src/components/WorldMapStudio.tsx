@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Brush as BrushIcon, Download, Eraser, Link2, Map as MapIcon, MapPinPlus, MousePointer2, PenLine, Redo2, RefreshCw, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import {
+  GREAT_PLACES,
   AMOUNTS,
   BRUSHES,
   BRUSH_SIZES,
@@ -37,6 +38,7 @@ import {
   cleared,
   drawWorld,
   fromChoices,
+  greatTown,
   letterAll,
   letterTown,
   lookTown,
@@ -50,6 +52,7 @@ import {
   removeLandmark,
   removeTown,
   sizeLandmarks,
+  sizeTown,
   type Amount,
   type Brush,
   type KeptWorld,
@@ -362,11 +365,20 @@ export function WorldMapStudio(props: {
   /** The engravings the picked thing may be drawn with, and which of them it is (none chosen: by its place). */
   const looks = (() => {
     if (!art || !picked || picked.what === 'label') return null;
-    const [kind, now] =
-      picked.what === 'town'
-        ? [map.towns[picked.i] ? looksOf(map.towns[picked.i].capital ? 'city' : 'town') : null, map.towns[picked.i]?.look]
-        : [marks[picked.i] ? looksOf(marks[picked.i].kind) : null, marks[picked.i]?.look];
-    return kind && art[kind].length > 1 ? { list: art[kind], now } : null;
+    if (picked.what === 'town') {
+      // A city has the engravings of its kind, and after them the great places, any of which it may be drawn as.
+      const t = map.towns[picked.i];
+      if (!t) return null;
+      const is = t.great === undefined;
+      return { list: art[t.capital ? 'city' : 'town'], now: is ? t.look : undefined, chance: is && t.look === undefined, great: art.great, greatNow: t.great, words: null };
+    }
+    const l = marks[picked.i];
+    const kind = l ? looksOf(l.kind) : null;
+    if (!l || !kind || art[kind].length < 2) return null;
+    // A great place is always one of them: none is given by chance.
+    return l.kind === 'wonder'
+      ? { list: art[kind], now: (l.look ?? 0) % art[kind].length, chance: null, great: null, greatNow: undefined, words: GREAT_PLACES.map((g) => g.label) }
+      : { list: art[kind], now: l.look, chance: l.look === undefined, great: null, greatNow: undefined, words: null };
   })();
   /** The engravings the kind of landmark about to be put down may be drawn with. */
   const addLooks = (() => {
@@ -779,6 +791,9 @@ export function WorldMapStudio(props: {
                       testid="world-picked-name"
                     />
                     {props.renderRecordPicker && <div className="w-64">{props.renderRecordPicker(chosen.link, (id) => setLink(picked, id))}</div>}
+                    {picked.what === 'town' &&
+                      map.towns[picked.i] &&
+                      choose('Size', map.towns[picked.i].size ?? 'medium', SIZES, SIZE_WORDS, (z) => hand(withSettings(sizeTown(settings, picked.i, z))), 'w-28', 'world-picked-size')}
                     {picked.what === 'landmark' && marks[picked.i] && (
                       <>
                         {choose('It is', marks[picked.i].kind, LANDMARKS, LANDMARK_LABELS, (kind) =>
@@ -829,15 +844,17 @@ export function WorldMapStudio(props: {
                       <div className="flex min-w-0 basis-full items-center gap-2" role="group" aria-label="The engraving it is drawn with" data-testid="world-looks">
                         <span className="label !mb-0 shrink-0">Drawn as</span>
                         <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
-                          <button
-                            type="button"
-                            className={`chip shrink-0 ${looks.now === undefined ? 'border-gold text-gold' : 'border-line'}`}
-                            aria-pressed={looks.now === undefined}
-                            onClick={() => setLook(null)}
-                            data-testid="world-look-any"
-                          >
-                            By chance
-                          </button>
+                          {looks.chance !== null && (
+                            <button
+                              type="button"
+                              className={`chip shrink-0 ${looks.chance ? 'border-gold text-gold' : 'border-line'}`}
+                              aria-pressed={looks.chance}
+                              onClick={() => setLook(null)}
+                              data-testid="world-look-any"
+                            >
+                              By chance
+                            </button>
+                          )}
                           {looks.list.map((stamp, n) => (
                             <button
                               key={n}
@@ -845,14 +862,34 @@ export function WorldMapStudio(props: {
                               className={`shrink-0 rounded-sm border p-0.5 ${looks.now === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
                               style={{ background: '#f3d9b5' }}
                               aria-pressed={looks.now === n}
-                              aria-label={`Engraving ${n + 1} of ${looks.list.length}`}
-                              title={`Engraving ${n + 1} of ${looks.list.length}`}
+                              aria-label={looks.words?.[n] ?? `Engraving ${n + 1} of ${looks.list.length}`}
+                              title={looks.words?.[n] ?? `Engraving ${n + 1} of ${looks.list.length}`}
                               onClick={() => setLook(n)}
                               data-testid={`world-look-${n}`}
                             >
                               <img src={stamp.src} alt="" className="h-9 w-12 object-contain" />
                             </button>
                           ))}
+                          {looks.great && picked.what === 'town' && (
+                            <>
+                              <span className="shrink-0 self-center px-1 text-xs text-dim">or a great place</span>
+                              {looks.great.map((stamp, n) => (
+                                <button
+                                  key={`g${n}`}
+                                  type="button"
+                                  className={`shrink-0 rounded-sm border p-0.5 ${looks.greatNow === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
+                                  style={{ background: '#f3d9b5' }}
+                                  aria-pressed={looks.greatNow === n}
+                                  aria-label={GREAT_PLACES[n]?.label ?? `Great place ${n + 1}`}
+                                  title={GREAT_PLACES[n]?.label}
+                                  onClick={() => hand(withSettings(greatTown(settings, picked.i, n)))}
+                                  data-testid={`world-great-${n}`}
+                                >
+                                  <img src={stamp.src} alt="" className="h-9 w-14 object-contain" />
+                                </button>
+                              ))}
+                            </>
+                          )}
                         </div>
                       </div>
                     )}
@@ -946,23 +983,25 @@ export function WorldMapStudio(props: {
                     <div className="flex min-w-0 basis-full items-center gap-2" role="group" aria-label="The engraving it is put down as" data-testid="world-add-looks">
                       <span className="label !mb-0 shrink-0">Drawn as</span>
                       <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
-                        <button
-                          type="button"
-                          className={`chip shrink-0 ${markLook === null ? 'border-gold text-gold' : 'border-line'}`}
-                          aria-pressed={markLook === null}
-                          onClick={() => setMarkLook(null)}
-                        >
-                          By chance
-                        </button>
+                        {mark !== 'wonder' && (
+                          <button
+                            type="button"
+                            className={`chip shrink-0 ${markLook === null ? 'border-gold text-gold' : 'border-line'}`}
+                            aria-pressed={markLook === null}
+                            onClick={() => setMarkLook(null)}
+                          >
+                            By chance
+                          </button>
+                        )}
                         {addLooks.map((stamp, n) => (
                           <button
                             key={n}
                             type="button"
-                            className={`shrink-0 rounded-sm border p-0.5 ${markLook === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
+                            className={`shrink-0 rounded-sm border p-0.5 ${(markLook ?? (mark === 'wonder' ? 0 : -1)) === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
                             style={{ background: '#f3d9b5' }}
-                            aria-pressed={markLook === n}
-                            aria-label={`Engraving ${n + 1} of ${addLooks.length}`}
-                            title={`Engraving ${n + 1} of ${addLooks.length}`}
+                            aria-pressed={(markLook ?? (mark === 'wonder' ? 0 : -1)) === n}
+                            aria-label={mark === 'wonder' ? (GREAT_PLACES[n]?.label ?? `Great place ${n + 1}`) : `Engraving ${n + 1} of ${addLooks.length}`}
+                            title={mark === 'wonder' ? GREAT_PLACES[n]?.label : `Engraving ${n + 1} of ${addLooks.length}`}
                             onClick={() => setMarkLook(n)}
                             data-testid={`world-add-look-${n}`}
                           >

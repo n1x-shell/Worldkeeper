@@ -12,7 +12,9 @@ import {
   MOST_TOWNS,
   NAME_LENGTH,
   SHEET,
-  LANDMARK_ROOM,
+  landmarkRoom,
+  townFigure,
+  townScale,
   landmarkScale,
   type Amount,
   type Brush,
@@ -376,6 +378,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       land: -1,
       ...(t.quiet ? { quiet: true as const } : {}),
       ...(t.look === undefined ? {} : { look: t.look }),
+      ...(t.size === undefined ? {} : { size: t.size }),
+      ...(t.great === undefined ? {} : { great: t.great }),
     });
   for (let tries = 0; tries < (hand ? 0 : 6000) && towns.length < wanted; tries++) {
     const [x, y] = [70 + rnd() * (W - 140), 150 + rnd() * (H - 240)];
@@ -582,7 +586,10 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   // Each piece is moved until it sits on no other, nor on a city: the nearest free place, or the least bad.
   if (!hand) {
     const over = (a: Label, b: { x: number; y: number; w: number; h: number }) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y));
-    const cities = towns.map((t) => ({ x: t.x, y: t.y - (t.capital ? 4 : 2), w: t.capital ? 140 : 77, h: t.capital ? 120 : 66 }));
+    const cities = towns.map((t) => {
+      const k = townScale(t, settings.fine);
+      return { x: t.x, y: t.y - 4 * k, w: Math.max(77, 118 * k), h: Math.max(66, 100 * k) };
+    });
     const placed: Label[] = [];
     for (const l of [...labels].sort((a, b) => b.w * b.h - a.w * a.h)) {
       const [x0, y0] = [l.x, l.y];
@@ -627,11 +634,17 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   const kept = (x: number, y: number, pad = 0) =>
     labels.some((l) => l.kind !== 'sea' && within(x, y, l.x, l.y, l.w * 0.56 + pad, l.h * 0.66 + pad)) ||
     towns.some((t) => {
-      const k = t.capital ? (settings.fine ? 0.9 : 1) : settings.fine ? 0.45 : 0.55;
+      const f = townFigure(t, settings.fine);
+      // A great place keeps a little less than its picture, so that a wood closes on it; and writes its name where it does.
+      if (t.great !== undefined)
+        return (
+          within(x, y, t.x, f.top + f.tall * 0.46, f.wide * 0.36 + pad, f.tall * 0.36 + pad) ||
+          (!t.quiet && t.capital && !f.onIt && Math.abs(x - f.plate[0]) < t.name.length * 7 + 14 + pad && Math.abs(y - f.plate[1]) < 16 + pad)
+        );
       // The city, and under it the plate or the line its name is written on, if it is lettered.
       return (
-        within(x, y, t.x, t.y - 24 * k, 70 * k + pad, 62 * k + pad) ||
-        (!t.quiet && Math.abs(x - t.x) < (t.capital ? t.name.length * 7 + 14 : 30) + pad && y > t.y && y < t.y + (t.capital ? 64 : 30) + pad)
+        within(x, y, t.x, t.y - 24 * f.k, 70 * f.k + pad, 62 * f.k + pad) ||
+        (!t.quiet && Math.abs(x - t.x) < (t.capital ? t.name.length * 7 + 14 : 30) + pad && y > t.y && y < (t.capital ? f.plate[1] + 16 : t.y + 55 * f.k) + pad)
       );
     }) ||
     landmarks.some((l) => {
@@ -646,7 +659,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       const lettered = !!l.name && !l.quiet && Math.abs(x - l.x) < 40 + pad && y > l.y && y < l.y + 12 * k + 20 + pad;
       // The country put down a piece at a time keeps only its own ground, so that a tree can be set at a wood's edge
       // and a mountain among mountains; and a great tree only the ground about its trunk, with the wood under its boughs.
-      const room = LANDMARK_ROOM[l.kind];
+      const room = landmarkRoom(l);
       if (room) {
         if (l.kind === 'tree') return within(x, y, l.x, l.y - 24 * k, 52 * k + pad, 40 * k + pad) || lettered;
         const [across, up] = [room[0] * 0.85, room[1] * 0.7];
@@ -778,7 +791,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       if (done.has(key)) continue;
       done.add(key);
       const by: Pt = [Math.round((a.x + b.x) / 2 + (r() - 0.5) * 90), Math.round((a.y + b.y) / 2 + (r() - 0.5) * 70)];
-      roads.push({ from: [a.x, a.y + (a.capital ? 20 : 11)], by, to: [b.x, b.y + (b.capital ? 20 : 11)], sea: !isLand(by[0], by[1]) });
+      roads.push({ from: [a.x, Math.round(a.y + 20 * townScale(a, settings.fine))], by, to: [b.x, Math.round(b.y + 20 * townScale(b, settings.fine))], sea: !isLand(by[0], by[1]) });
     }
   }
 

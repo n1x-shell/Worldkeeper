@@ -13,6 +13,7 @@ export {
   cleared,
   brushed,
   fromChoices,
+  greatTown,
   letterAll,
   letterTown,
   lookTown,
@@ -24,6 +25,7 @@ export {
   removeLandmark,
   removeTown,
   sizeLandmarks,
+  sizeTown,
   soundChanges,
 } from './edit.js';
 export { OROS_WORLD } from './oros.js';

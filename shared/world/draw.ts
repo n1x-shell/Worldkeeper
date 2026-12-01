@@ -4,7 +4,7 @@
  * them, and a title, a frame and a compass. Everything on the land is drawn from the north down, so that what is
  * nearer stands in front of what is farther.
  */
-import { LANDMARK_ROOM, SHEET, landmarkScale, type Landmark, type LandmarkKind, type Peak, type Pt, type Town, type Tree, type WorldMap } from './model.js';
+import { LANDMARK_ROOM, SHEET, greatOf, landmarkRoom, landmarkScale, townFigure, type Landmark, type LandmarkKind, type Peak, type Pt, type Town, type Tree, type WorldMap } from './model.js';
 import { chances, layered } from './make.js';
 import { drawLandmark } from './landmarks.js';
 
@@ -83,6 +83,7 @@ const STAMP_KINDS = [
   'smoke',
   'anchor',
   'sunken',
+  'great',
 ] as const;
 type StampKind = (typeof STAMP_KINDS)[number];
 /** The engravings a sheet is made of, by what they show: several of each, so that no two neighbours need be alike. */
@@ -113,6 +114,7 @@ function engraver(art: WorldArt) {
   const used = new Map<string, string>();
   return {
     of: (kind: StampKind, i: number): Stamp => art[kind][i % art[kind].length],
+    count: (kind: StampKind): number => art[kind].length,
     /** One engraving standing at (x, y), `k` units to each of its pixels, perhaps facing the other way. */
     put(kind: StampKind, i: number, x: number, y: number, k: number, flip = false, foot = 0.9): string {
       const n = i % art[kind].length;
@@ -175,7 +177,7 @@ const CHIEF_PART: Partial<Record<LandmarkKind, StampKind>> = { isle: 'isle', vol
  * kind of landmark. None for what is drawn and not engraved (a rift, a name alone).
  */
 export function looksOf(what: 'city' | 'town' | LandmarkKind): StampKind | null {
-  return what === 'city' || what === 'town' ? what : (ENGRAVED[what]?.[0] ?? CHIEF_PART[what] ?? null);
+  return what === 'city' || what === 'town' ? what : what === 'wonder' ? 'great' : (ENGRAVED[what]?.[0] ?? CHIEF_PART[what] ?? null);
 }
 /**
  * A landmark, engraved. Most are one engraving. A few are put together of several: a floating isle is a crag with its
@@ -187,6 +189,12 @@ function engraved(l: Landmark, ink: Engraver, n: number): string {
   // The engraving chosen for it, or the one its place gives it.
   const pick = l.look ?? Math.floor(chance(l.x, l.y, 6) * 97);
   const one = (kind: StampKind, wide: number, dx = 0, dy = 6, i = pick, flip = false, foot = 0.95) => ink.put(kind, i, l.x + dx * k, l.y + dy * k, (wide * k) / ink.of(kind, i).w, flip, foot);
+  if (l.kind === 'wonder') {
+    // A great place: one picture, as wide as it is. What hangs in the air has its shadow on the ground under it.
+    const [g, i] = [greatOf(l.look), (l.look ?? 0) % ink.count('great')];
+    const shade = g.foot > 1 ? `<ellipse cx="${R1(l.x)}" cy="${R1(l.y + 6 * k)}" rx="${R1(g.wide * k * 0.3)}" ry="${R1(g.wide * k * 0.06)}" fill="${INK}" opacity="0.3" filter="url(#w-shade)"/>` : '';
+    return shade + ink.put('great', i, l.x, l.y + 6 * k, (g.wide * k) / ink.of('great', i).w, false, g.foot);
+  }
   const cut = ENGRAVED[l.kind];
   if (cut) {
     const s = ink.of(cut[0], pick);
@@ -638,11 +646,13 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
   const fine = !!map.fine;
   /** The engraving a city is drawn with: the one chosen for it; or each chief city its own in turn, and a town by its place. */
   const townStamp = (t: Town, n: number) => {
+    const k = townFigure(t, fine).k;
+    // A great place is one picture, as wide as it is; its foot is where its ground is.
+    if (ink && t.great !== undefined) return { kind: 'great' as StampKind, i: t.great % ink.count('great'), k, wide: 124 * k, foot: greatOf(t.great).foot };
     const kind: StampKind = t.capital ? 'city' : 'town';
     const i = t.look ?? (t.capital ? n : Math.floor(chance(t.x, t.y, 6) * 97));
-    const k = t.capital ? (fine ? 0.9 : 1) : fine ? 0.45 : 0.55;
     const s = ink ? ink.of(kind, i) : { w: 124, h: 98 };
-    return { kind, i, k, wide: Math.min(124 * k, ((t.capital ? 92 : 100) * k * s.w) / s.h) };
+    return { kind, i, k, wide: Math.min(124 * k, ((t.capital ? 92 : 100) * k * s.w) / s.h), foot: 0.93 };
   };
   // No city is drawn on another, or on a landmark: where two would lie over one another they are moved apart a little
   // (a chief city least), and if there is still no room the lesser is drawn smaller. Where each is put is its own.
@@ -650,18 +660,22 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     const boxes: Room[] = map.towns.map((t, n) => {
       const st = townStamp(t, n);
       const s = ink ? ink.of(st.kind, st.i) : { w: 124, h: 98 };
-      return { x: t.x, y: t.y + 24 * st.k, w: st.wide, h: (st.wide * s.h) / s.w, firm: t.capital ? 3 : 1 };
+      // A great place gives way least of all, and keeps a little less than its picture: its edges are soft.
+      const close = t.great === undefined ? 1 : 0.8;
+      return { x: t.x, y: t.y + 24 * st.k, w: st.wide * close, h: ((st.wide * s.h) / s.w) * Math.min(1, st.foot) * close, firm: t.great !== undefined ? 30 : t.capital ? 3 : 1 };
     });
     const fixed: Room[] = map.landmarks
       .filter((l) => !['name', 'mountain', 'range', 'hill', 'wood', 'pinewood', 'grove', 'onetree', 'ship', 'rift', 'sunken', 'stacks'].includes(l.kind))
       .map((l) => {
-        const [k, room] = [landmarkScale(l), ENGRAVED[l.kind]];
+        const k = landmarkScale(l);
+        const wonder = l.kind === 'wonder' ? landmarkRoom(l) : undefined;
+        const room = wonder ? (['great', ...wonder] as const) : ENGRAVED[l.kind];
         // A great tree keeps only its trunk's room: a town may stand under its boughs.
         if (l.kind === 'tree') return { x: l.x, y: l.y + 6 * k, w: 44 * k, h: 50 * k, firm: 1e6 };
         return { x: l.x, y: l.y + 6 * k, w: (room?.[1] ?? 96) * k * 0.8, h: (room?.[2] ?? 70) * k * 0.8, firm: 1e6 };
       });
     const at = ink ? settled([...boxes, ...fixed]) : boxes.map(() => ({ dx: 0, dy: 0, k: 1 }));
-    return map.towns.map((t, n) => ({ ...t, x: R(t.x + at[n].dx), y: R(t.y + at[n].dy), k: townStamp(t, n).k, shrunk: at[n].k }));
+    return map.towns.map((t, n) => ({ ...t, x: R(t.x + at[n].dx), y: R(t.y + at[n].dy), k: townStamp(t, n).k * at[n].k, shrunk: at[n].k }));
   })();
   const standing: { y: number; s: string }[] = [];
   map.landmarks.forEach((l, n) => {
@@ -708,9 +722,19 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     }
     // Cities: each chief city its own, by its region's number, so that no two are the same town.
     stood.forEach((t, n) => {
-      const { kind, i, wide } = townStamp(map.towns[n], n);
+      const { kind, i, wide, foot } = townStamp(map.towns[n], n);
       const s = ink.of(kind, i);
-      standing.push({ y: t.y + 24 * t.k, s: ink.put(kind, i, t.x, t.y + 24 * t.k, (wide * t.shrunk) / s.w, false, 0.93) });
+      standing.push({ y: t.y + 24 * t.k, s: ink.put(kind, i, t.x, t.y + 24 * t.k, (wide * t.shrunk) / s.w, false, foot) });
+      // Drawn large, a city has its quarters about it: two lesser towns before its walls, one to either side.
+      if (kind !== 'great' && t.size === 'large')
+        for (const [dx, dy, j] of [
+          [-0.4, 0.05, 1],
+          [0.42, 0.08, 2],
+        ]) {
+          const q = Math.floor(chance(t.x, t.y, 20 + j) * 97);
+          const y = t.y + 24 * t.k + dy * wide;
+          standing.push({ y: y + 0.5, s: ink.put('town', q, t.x + dx * wide * t.shrunk, y, (wide * 0.46 * t.shrunk) / ink.of('town', q).w, j === 2, 0.93) });
+        }
     });
   } else {
     standing.push(
@@ -799,9 +823,9 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
   // The compass stands in its corner over whatever is there: no small name is written under it.
   taken.push([36, H - 250, 222, H - 36]);
   for (const t of stood) {
-    const k = t.capital ? 1 : map.fine ? 0.45 : 0.55;
-    taken.push([t.x - 62 * k, t.y - 74 * k, t.x + 62 * k, t.y + 24 * k]);
-    if (t.capital && !t.quiet) taken.push(about(t.x, t.y + 48, t.name.length * 13.5 + 22, 27));
+    const f = townFigure(t, map.fine);
+    taken.push([t.x - f.wide * 0.5 * t.shrunk, f.footY - (f.footY - f.top) * t.shrunk, t.x + f.wide * 0.5 * t.shrunk, f.bottom]);
+    if (t.capital && !t.quiet) taken.push(about(f.plate[0], f.plate[1], t.name.length * 13.5 + 22, 27));
   }
   const NAME_SIZE = { small: 14, medium: 19, large: 27 } as const;
   for (const l of map.landmarks) {
@@ -838,13 +862,17 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     if (t.quiet) continue;
     const text = esc(t.name.toUpperCase());
     if (t.capital) {
-      const [w, y] = [t.name.length * 13.5 + 22, t.y + 48];
+      // Its plate: under the city, or across a great place that carries its name where the painter wrote it.
+      const [w, [x, y]] = [t.name.length * 13.5 + 22, townFigure(t, map.fine).plate.map(R)];
       out.push(
-        `<rect x="${R(t.x - w / 2)}" y="${y - 13}" width="${R(w)}" height="27" fill="#ead7ae" ${pen} stroke-width="1.6"/><rect x="${R(t.x - w / 2 + 3)}" y="${y - 10}" width="${R(w - 6)}" height="21" fill="none" ${pen} stroke-width="0.7"/>` +
-          `<text x="${t.x}" y="${y + 1}" font-family="${CAPS}" font-size="16" font-weight="700" letter-spacing="1.5" text-anchor="middle" dominant-baseline="central" fill="${INK}">${text}</text>`,
+        `<rect x="${R(x - w / 2)}" y="${y - 13}" width="${R(w)}" height="27" fill="#ead7ae" ${pen} stroke-width="1.6"/><rect x="${R(x - w / 2 + 3)}" y="${y - 10}" width="${R(w - 6)}" height="21" fill="none" ${pen} stroke-width="0.7"/>` +
+          `<text x="${x}" y="${y + 1}" font-family="${CAPS}" font-size="16" font-weight="700" letter-spacing="1.5" text-anchor="middle" dominant-baseline="central" fill="${INK}">${text}</text>`,
       );
-    } else if (map.fine) name(t.name, t.x, t.y, 30, 33, 20, 11);
-    else name(t.name, t.x, t.y, 36, 40, 24, 13);
+    } else {
+      // A lesser town's name is by it, as far off as the town is large.
+      const f = townFigure(t, map.fine);
+      name(t.name, t.x, t.y, f.wide * 0.5 + 2, (f.footY - f.top) * 0.85, f.bottom - t.y + (map.fine ? 9 : 11), map.fine ? 11 : 13);
+    }
   }
   for (const l of map.landmarks) {
     if (!l.name || l.quiet) continue;

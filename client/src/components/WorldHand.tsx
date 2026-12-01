@@ -6,7 +6,7 @@
  * something away. What is done here is told to whatever holds the map, which makes it again.
  */
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { BRUSH_SIZES, LANDMARK_LABELS, LANDMARK_ROOM, SHEET, brushed, landmarkScale, type Brush, type Label, type Pt, type Stroke, type WorldMap } from '@shared/world/index';
+import { BRUSH_SIZES, LANDMARK_LABELS, SHEET, brushed, landmarkRoom, landmarkScale, townFigure, type Brush, type Label, type Pt, type Stroke, type WorldMap } from '@shared/world/index';
 
 export type HandTool = 'select' | 'paint' | 'add' | 'remove';
 export type BrushSize = keyof typeof BRUSH_SIZES;
@@ -171,7 +171,7 @@ export function WorldHandOverlay(props: {
           const now = where(was);
           const k = landmarkScale(l);
           // A name alone is as wide as its letters, about where it is put; anything else stands on its place.
-          const room = LANDMARK_ROOM[l.kind];
+          const room = landmarkRoom(l);
           const [w, h, top] =
             l.kind === 'name'
               ? [Math.max(60, l.name.length * 17 * k + 24), 40 * k, 20 * k]
@@ -195,14 +195,15 @@ export function WorldHandOverlay(props: {
         map.towns.map((t, i) => {
           const was: Held = { what: 'town', i, x: t.x, y: t.y };
           const now = where(was);
-          const k = t.capital ? 1 : 0.55;
+          // As large as it is drawn: a great place is the size of its picture.
+          const f = townFigure(t, map.fine);
           return (
             <rect
               key={`t${i}`}
-              x={now.x - 64 * k}
-              y={now.y - 78 * k}
-              width={128 * k}
-              height={108 * k}
+              x={now.x - f.wide / 2 - 2}
+              y={now.y - (t.y - f.top) - 2}
+              width={f.wide + 4}
+              height={f.bottom - f.top + 8}
               rx={12}
               data-testid={`world-town-${i}`}
               {...handle(was, `${t.name}, ${t.capital ? 'a chief city' : 'a town'}`)}
