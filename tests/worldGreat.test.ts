@@ -185,10 +185,13 @@ describe('the chief places of a world map (1.1.6)', () => {
   it('draws the chief cities of Oros as themselves, each where the painted map has it', () => {
     const oros = makeWorld(OROS_WORLD.settings);
     const chiefs = oros.towns.filter((t) => t.capital);
-    expect(chiefs).toHaveLength(7);
-    // Every one a great place, and no two the same.
-    expect(chiefs.every((t) => t.great !== undefined)).toBe(true);
-    expect(new Set(chiefs.map((t) => t.great)).size).toBe(7);
+    // Eight chief cities (Ashvale is one from 1.1.12, at the owner's word). Seven are great places, no two the same;
+    // Ashvale is an engraved city like any other, for the painted map's Ashvale is part of the Rift's own wall.
+    expect(chiefs).toHaveLength(8);
+    const great = chiefs.filter((t) => t.great !== undefined);
+    expect(great).toHaveLength(7);
+    expect(new Set(great.map((t) => t.great)).size).toBe(7);
+    expect(chiefs.filter((t) => t.great === undefined).map((t) => t.name)).toEqual(['Ashvale']);
     const by = (name: string) => GREAT_PLACES[oros.towns.find((t) => t.name === name)!.great!].label;
     expect(by('Kaelholm')).toMatch(/harbour/);
     expect(by('Hollow Refuge')).toMatch(/ruins/);
@@ -200,7 +203,7 @@ describe('the chief places of a world map (1.1.6)', () => {
     const svg = bare(drawWorld(oros, { title: OROS_WORLD.title, art: ART }).svg);
     expect(svg).not.toMatch(/NaN|Infinity|undefined/);
     expect(uses(svg, 'great')).toHaveLength(8);
-    expect(uses(svg, 'city')).toHaveLength(0);
+    expect(uses(svg, 'city')).toHaveLength(1);
     // The walled city is the largest thing built on the sheet, and the tree with its city the largest of all.
     const wide = uses(svg, 'great').sort((a, b) => b.wide - a.wide);
     expect(wide[0].n).toBe(GREAT_PLACES.length - 1);

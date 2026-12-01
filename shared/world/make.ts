@@ -7,6 +7,7 @@ import { noise } from '../plan/model.js';
 import { placeNamer, type NameAsk } from '../placenames/index.js';
 import {
   CELL as C,
+  CLIFF_FALL,
   MARGIN as M,
   GROUNDS,
   MOST_REALMS,
@@ -398,6 +399,20 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
       .map((l) => rounded(l, true, 1));
   }
   const inChasm = (x: number, y: number) => riven && chasmAt(x, y) > 0.3;
+  // The sheet of ice (1.1.12): the edge of it, where ice is painted on land, so that the whole of it is drawn pale and
+  // not only its cracks.
+  let ice: Pt[][] = [];
+  if (icy) {
+    const cold = new Float32Array((nx + 1) * (ny + 1));
+    for (let j = 0; j <= ny; j++)
+      for (let i = 0; i <= nx; i++) {
+        const c = iceAt(wx(i), wy(j));
+        cold[j * (nx + 1) + i] = c < 0.05 ? -1 : Math.min(c - 0.45, at(i, j));
+      }
+    ice = outline((i, j) => cold[j * (nx + 1) + i])
+      .filter((l) => l.length > 5)
+      .map((l) => rounded(l, true));
+  }
   // Shores (1.1.10). A shore is a cliff where high ground comes down to the sea (on a land swept bare, where heights are
   // painted by it), and wherever the cliff's brush has been; Lowland takes a cliff away.
   const cliffAt = (x: number, y: number) => {
@@ -406,13 +421,22 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
     return painted(step(high - 0.1, high + 0.12, most), x, y, { cliff: 1, low: 0 });
   };
   const cliffs: WorldMap['cliffs'] = [];
+  // Every stretch of cliff, whichever way it looks: the water off it is rough.
+  const steep: Pt[] = [];
+  // A cliff's face is drawn below and to the west of its edge, a cliff's fall away: so only where there is open water
+  // there (1.1.12). In a narrow inlet the face would fill the water from side to side. Looked for along the fall, out
+  // to four times as far, and to either side of it half way.
+  const [fallX, fallY] = [-0.486 * CLIFF_FALL, 0.874 * CLIFF_FALL];
+  const openBelow = (x: number, y: number) =>
+    [1.2, 2.4, 3.8].every((k) => !isLand(x + fallX * k, y + fallY * k)) && [-1.4, 1.4].every((s) => !isLand(x + fallX * 2.4 + fallY * s, y + fallY * 2.4 - fallX * s));
   for (let j = 1; j < ny - 1; j++)
     for (let i = 1; i < nx - 1; i++) {
       // The squares of land that touch the sea.
       if (!land[j * nx + i] || (land[j * nx + i - 1] && land[j * nx + i + 1] && land[(j - 1) * nx + i] && land[(j + 1) * nx + i])) continue;
       const [x, y] = [wx(i) + C / 2, wy(j) + C / 2];
       if (x < -C || y < -C || x > W + C || y > H + C || cliffAt(x, y) < 0.5) continue;
-      cliffs.push([x, y, 14]);
+      steep.push([x, y]);
+      if (openBelow(x, y)) cliffs.push([x, y, 14]);
     }
 
   /** The room a piece of lettering takes: less when the sheet is drawn fine. */
@@ -529,6 +553,27 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
       for (let j = Math.max(0, Math.floor((s.y - s.r) / C) + M); j < Math.min(ny, Math.ceil((s.y + s.r) / C) + M); j++)
         for (let i = Math.max(0, Math.floor((s.x - s.r) / C) + M); i < Math.min(nx, Math.ceil((s.x + s.r) / C) + M); i++)
           if (land[j * nx + i] && Math.hypot(wx(i) + C / 2 - s.x, wy(j) + C / 2 - s.y) < s.r * 0.8) realm[j * nx + i] = s.realm;
+    }
+    // A square or two of one region lying inside another is no part of it (1.1.12): it goes to the region about it.
+    // Left alone, each was ringed by a border of its own, a small red loop on the sheet.
+    for (let pass = 0; pass < 2; pass++) {
+      const was = realm.slice();
+      for (let j = 1; j < ny - 1; j++)
+        for (let i = 1; i < nx - 1; i++) {
+          const mine = was[j * nx + i];
+          if (mine < 0) continue;
+          const count = new Map<number, number>();
+          let around = 0;
+          for (let dj = -1; dj <= 1; dj++)
+            for (let di = -1; di <= 1; di++) {
+              const r = was[(j + dj) * nx + i + di];
+              if ((!di && !dj) || r < 0) continue;
+              around++;
+              count.set(r, (count.get(r) ?? 0) + 1);
+            }
+          if ((count.get(mine) ?? 0) > 2) continue;
+          for (const [r, n] of count) if (r !== mine && n >= around - 2 && n >= 3) realm[j * nx + i] = r;
+        }
     }
     return realm;
   };
@@ -877,27 +922,6 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
       }
 
   // ---- The ground between places (1.1.9) ---------------------------------------------------------------------------------------
-  // Ice: its cracks. The corners of a net are shaken out of their rows, and most of the lines between them drawn, each
-  // a little bent: so the ice is in plates, none square and none whole.
-  const cracks: Pt[][] = [];
-  if (icy) {
-    const [across, down] = settings.fine ? [46, 30] : [64, 42];
-    const corner = (i: number, j: number): Pt => {
-      const r = chances((i * 7349 + j * 9151 + seed + 47) | 0);
-      return [i * across + (r() - 0.5) * across * 0.7, j * down + (r() - 0.5) * down * 0.7];
-    };
-    for (let j = 0; j * down < H + down; j++)
-      for (let i = 0; i * across < W + across; i++) {
-        const r = chances((i * 3023 + j * 1811 + seed + 49) | 0);
-        const a = corner(i, j);
-        for (const b of [corner(i + 1, j), corner(i, j + 1)]) {
-          const [mx, my] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-          const [bend, skip] = [r(), r()];
-          if (skip < 0.24 || iceAt(mx, my) < 0.45 || !isLand(mx, my) || !isLand(a[0], a[1]) || !isLand(b[0], b[1]) || kept(mx, my, 4) || inChasm(mx, my)) continue;
-          cracks.push([a, [mx + (bend - 0.5) * 9, my + (0.5 - bend) * 7] as Pt, b].map(([x, y]): Pt => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]));
-        }
-      }
-  }
   const cover: WorldMap['cover'] = [];
   {
     const open = (x: number, y: number) =>
@@ -913,6 +937,16 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
           const [x, y, w] = [gx + r() * 40, gy + r() * 26, r()];
           if (ruinAt(x, y) < 0.5 || !isLand(x, y) || heightAt(x, y) > high || inChasm(x, y)) continue;
           if (w < 0.78) lay(x, y, w < 0.19 ? 'ruin' : w < 0.52 ? 'dead' : w < 0.66 ? 'rock' : 'crater', 10);
+        }
+    // Ice (1.1.12): drifts lie on it, thinly, each a low mound; nothing else is drawn on it but what stands in it.
+    if (icy)
+      for (let gy = 20; gy < H; gy += settings.fine ? 50 : 64)
+        for (let gx = 18; gx < W; gx += settings.fine ? 84 : 108) {
+          const r = chances((gx * 19 + gy * 43 + seed + 61) | 0);
+          const [x, y, w] = [gx + r() * 84 + ((gy / 64) % 2) * 40, gy + r() * 44, r()];
+          // Not at the edge of the sheet, where its frame would cut one in two.
+          if (w > 0.7 || x < 60 || x > W - 60 || y < 80 || y > H - 60 || iceAt(x, y) < 0.6 || !isLand(x, y) || inland(x, y) < 2 || heightAt(x, y) > high - 0.2 || inChasm(x, y)) continue;
+          lay(x, y, 'drift', 18);
         }
     // Farmland: where it is painted; and, on a world the map made, about its towns, as far as a town is large.
     const tilled = (x: number, y: number) =>
@@ -1006,7 +1040,7 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
         const [x, y, luck] = [wx(i) + k() * C * 2, wy(j) + k() * C * 2, k()];
         const at = square(x, y);
         if (at < 0 || land[at] || fromLand[at] < 2 * vk || fromLand[at] > 7 * vk || skerries.length >= 160) continue;
-        const rough = cliffs.some(([cx, cy]) => Math.abs(cx - x) < 70 && Math.abs(cy - y) < 70);
+        const rough = steep.some(([cx, cy]) => Math.abs(cx - x) < 70 && Math.abs(cy - y) < 70);
         if (luck > (rough ? 0.16 : 0.012) || written(x, y, 20) || skerries.some((s) => Math.hypot(s[0] - x, s[1] - y) < 24)) continue;
         skerries.push([Math.round(x), Math.round(y)]);
       }
@@ -1075,7 +1109,7 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
     ways,
     ground,
     rooms,
-    cracks,
+    ice,
     cover,
     cliffs,
     skerries,

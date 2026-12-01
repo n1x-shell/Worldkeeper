@@ -41,7 +41,30 @@ const ART = Object.fromEntries(
 const bare = (svg: string) => svg.replace(/href="data:[^"]*"/g, 'href=""');
 const KINDS = [
   ...['mountain', 'range', 'hill', 'pines', 'woods', 'grove', 'greattree', 'tree', 'fir', 'scrub', 'city', 'town', 'marsh', 'ship', 'compass'],
-  ...['castle', 'tower', 'temple', 'ruins', 'house', 'stones', 'beacon', 'arena', 'isle', 'gate', 'tomb', 'cave', 'fallen', 'rock', 'dead', 'battle', 'smoke', 'anchor', 'sunken', 'great', 'field'],
+  ...[
+    'castle',
+    'tower',
+    'temple',
+    'ruins',
+    'house',
+    'stones',
+    'beacon',
+    'arena',
+    'isle',
+    'gate',
+    'tomb',
+    'cave',
+    'fallen',
+    'rock',
+    'dead',
+    'battle',
+    'smoke',
+    'anchor',
+    'sunken',
+    'great',
+    'field',
+    'drift',
+  ],
 ];
 const first = makeWorld(NEW_WORLD);
 const oros = makeWorld(OROS_WORLD.settings);
@@ -210,11 +233,14 @@ describe('the engravings of a world map (1.1.5)', () => {
     };
     expect(wide(tree, 'greattree')).toBeGreaterThan(wide(sheet('castle').svg, 'castle') * 2);
     expect(sizes.greattree.length).toBeGreaterThan(1);
-    // A rift is drawn as a chasm is: a lit wall, a dark floor, broken edges; and it is the same rift every time.
+    // A rift is drawn as a chasm is: a lit wall, a dark floor, broken edges (broken as lines, through no filter: 1.1.12);
+    // and it is the same rift every time.
     const rift = sheet('rift').svg;
     expect(count(rift)).toEqual({});
     expect(rift).toContain('<clipPath id="w-rift-0">');
-    expect(rift).toMatch(/<g filter="url\(#w-crag\)"><g clip-path="url\(#w-rift-0\)">/);
+    expect(rift).toMatch(/<g clip-path="url\(#w-rift-0\)"><path d="M[^"]+Z" fill="#ecd3ab"\/>/);
+    expect(rift).toMatch(/<path d="M[^"]+Z" fill="#2b2520" data-floor=""\/>/);
+    expect(rift).not.toContain('w-crag');
     expect(sheet('rift').svg).toBe(rift);
     expect(looksOf('rift')).toBeNull();
     // Every kind there is has been through here, and with the engravings none of them is the old drawing by lines.
@@ -351,6 +377,6 @@ describe('names left off the sheet, and names turned (1.1.5)', () => {
     expect(soundChanges(JSON.parse(JSON.stringify(s.changes)))).toEqual(s.changes);
     // The map of Oros is made so: most of its small names are left off, and the Rift's runs along the Rift.
     expect(oros.towns.filter((t) => t.quiet).length).toBeGreaterThan(oros.towns.length / 2);
-    expect(oros.landmarks.find((l) => l.name === 'The Rift')).toMatchObject({ kind: 'name', turn: -33 });
+    expect(oros.landmarks.find((l) => l.name === 'The Rift')).toMatchObject({ kind: 'name', turn: -31 });
   });
 });

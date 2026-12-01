@@ -269,13 +269,26 @@ describe('a world map worked from nothing, and the map of Oros (1.1.4)', () => {
       ).toBe(true);
     expect(map.labels.filter((l) => l.kind === 'land').map((l) => l.lines.join(' '))).toEqual(['AETHERIS', 'KAELMAR']);
     expect(map.labels.find((l) => l.kind === 'sea')!.lines.join(' ')).toBe('THE BLACK TIDES');
-    // Six regions of Aetheris lettered, and Kaelmar one region that is not, as on the painted sheet.
+    // Six regions of Aetheris lettered, and Kaelmar's two that are not, as on the painted sheet.
     expect(map.labels.filter((l) => l.kind === 'realm')).toHaveLength(6);
     const chiefs = map.towns.filter((t) => t.capital);
-    expect(chiefs.map((t) => t.name)).toEqual(['Hollow Refuge', 'Empyrean Spire', 'Varkhaal', 'Zepharyos', 'Noctis', 'The Rootspire', 'Kaelholm']);
-    // Each chief city stands in its own region, and every town of Kaelmar in Kaelmar's.
-    expect(chiefs.map((t) => t.realm)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(map.towns.filter((t) => t.x < 900).every((t) => t.realm === 6)).toBe(true);
+    expect(chiefs.map((t) => t.name)).toEqual(['Hollow Refuge', 'Empyrean Spire', 'Varkhaal', 'Zepharyos', 'Noctis', 'The Rootspire', 'Kaelholm', 'Ashvale']);
+    // Each chief city stands in its own region. Kaelmar is two regions (1.1.12): Ashvale's, the north-west, and
+    // Kaelholm's, the rest; and every town of Kaelmar is in one of them.
+    expect(chiefs.map((t) => t.realm)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(s.names!.realms.slice(6)).toEqual(['Kaelmar', 'Ashvale and the Rift']);
+    const kaelmar = map.towns.filter((t) => t.x < 900);
+    expect(kaelmar.every((t) => t.realm === 6 || t.realm === 7)).toBe(true);
+    expect(kaelmar.filter((t) => !t.capital && t.realm === 7).length).toBeGreaterThan(3);
+    expect(kaelmar.filter((t) => !t.capital && t.realm === 6).length).toBeGreaterThan(3);
+    // The Rift is one canyon (it was two chasms until 1.1.12), and Ashvale stands on the north lip of it.
+    expect(map.chasms).toHaveLength(1);
+    const ashvale = map.towns[7];
+    expect(ashvale.x > 150 && ashvale.x < 320 && ashvale.y > 250 && ashvale.y < 360).toBe(true);
+    // No square of one region lies stray in another: every line between regions is a line, not a ring about a speck.
+    const across = (l: [number, number][]) => Math.hypot(Math.max(...l.map((p) => p[0])) - Math.min(...l.map((p) => p[0])), Math.max(...l.map((p) => p[1])) - Math.min(...l.map((p) => p[1])));
+    expect(map.borders.filter((l) => across(l) < 20)).toEqual([]);
+    expect(map.borders.length).toBeLessThan(30);
     expect(map.towns.length).toBeGreaterThan(25);
     expect(map.landmarks.map((l) => l.name)).toEqual(expect.arrayContaining(['The Rift', 'The Luminara Gate', 'Tollrock', 'The Kneelers']));
     expect(map.peaks.length).toBeGreaterThan(20);

@@ -373,11 +373,42 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 
 **The six steps are done.** What was asked for after 1.1.5 is all on the branch, as 1.1.6 to 1.1.11.
 
+## After the six: the owner's first look (1.1.12)
+
+With the six steps merged the owner opened the map of Oros on a phone, drew the far north larger, and sent a screenshot asking what the "weird lines" were. They were the cracks of the ice (step 4). Four remarks followed, and the screenshot showed two faults besides.
+
+![The north-west of Kaelmar on the painted map and as the map maker draws it: the ice a pale sheet, the Rift one canyon narrowing to a crack, Ashvale on its lip](images/world-map-oros-north.jpg)
+
+| What was seen                                                        | What it was                                                                                              | What was done                                                                                |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| "Weird lines" over the north; later, "out of place lines on the map" | The ice, drawn as a net of cracks with almost no tone under it                                           | Ice is a pale sheet with drifts on it, and no lines                                          |
+| "Is there some textured stamp in the assets we can use instead?"     | No set has ice or snow. Müller's dotted hills and Zatta's hatchures were the nearest                     | Twenty of Müller's hills are the drifts                                                      |
+| "A small rift next to the rift"                                      | A second chasm, put there in 1.1.5 for the painted map's crevasses in the ice                            | Removed                                                                                      |
+| "The main rift doesn't look natural"                                 | One width from end to end, round at its ends, its wall one height and hatched by a pattern               | A brush that narrows; a wall as tall as the chasm is wide at each place; hatching by strokes |
+| "Ashvale is a chief city"                                            | It was a lesser town of the one region Kaelmar was                                                       | It is the eighth chief city, and north-west Kaelmar its region                               |
+| A grey smear where the second chasm was (not remarked on)            | Most likely the phone's browser drawing what passes through a filter coarsely when the sheet is enlarged | Nothing with an edge passes through a filter any more                                        |
+| A striped disc at the right edge (not remarked on)                   | A cliff's face filling a small inlet: a fault of step 5, in every browser                                | A face is drawn only where there is open water below the shore                               |
+
+**Decided without asking.**
+
+- **Drifts, not hatchures or stipple.** Of the textures on hand, Müller's low hills drawn in dots were the only ones that read as snow lying on ice. Zatta's hatchures read as slopes, and a stipple is already the barrens'. They are few and faint: the paleness of the sheet is what says ice.
+- **No cracks at all**, not finer ones. The first try at this release kept fine cracks on a pale sheet; the owner's next message was that the cracks themselves were what was wrong.
+- **The painted map's crevasses in the ice are left out.** They are what the second chasm stood for. Drawn here they read as a second rift, which is what the owner saw.
+- **Ashvale's region has a name and no record.** The archive has no region record for it, and its six region records for Kaelmar do not match the two parts the painted map shows. The region is called "Ashvale and the Rift", after the part of the archive Ashvale is filed under, and is tied to nothing. Kaelholm's region is still "Kaelmar", tied to the continent's record.
+- **Where Ashvale's region ends.** South of the Rift, along the painted map's red line to the fens, and from there to the west edge. North of it the painted map draws no line: the border is put along the edge of the ice to the east coast, so that the ice and the highlands are Ashvale's and the barrens and pines Kaelholm's.
+- **Ashvale is an engraved city, not a great place.** The painted Ashvale is part of the Rift's own wall and cannot be lifted from it as the other seven were.
+- **A kept map is redrawn the new way.** As in step 5: ice, chasms, cliffs, the sea and the lines between regions are drawing, not settings.
+- **Cliff faces that never showed are no longer counted.** `cliffs` now lists only what is drawn. The water off every cliff is as rough as it was.
+
+**A mistake of mine this found.** Step 5's note said the look had been judged "by eye in pictures of Oros and of one made world". The striped inlet is in those pictures. I did not see it.
+
+**Not verified.** That the smear is gone on the owner's phone. Whether the owner finds the ice and the Rift right now.
+
 ## What it cannot do
 
 It will not make the Oros map. That sheet's great tree, its arena and its floating islands are single drawings by a hand; a generator repeats symbols. Step 4 narrowed the gap and did not close it: a GM can now put a great tree, an arena and a floating isle where Oros has them, and each will be the app's drawing of such a thing, not that sheet's.
 
-From 1.1.6 the sheet's own chief places are on the map as themselves (the great places, above), so that gap is closed for those eight. Its one dotted way (1.1.8), its ground between places (1.1.9) and its shores (1.1.10) have since been given the map maker's own means. What stays is what those means are not: the painted sheet recedes to a horizon in the north, its islets are land, and every part of it was drawn for its place by a hand.
+From 1.1.6 the sheet's own chief places are on the map as themselves (the great places, above), so that gap is closed for those eight. Its one dotted way (1.1.8), its ground between places (1.1.9) and its shores (1.1.10) have since been given the map maker's own means. What stays is what those means are not: the painted sheet recedes to a horizon in the north, its islets are land, its ice has crevasses, and every part of it was drawn for its place by a hand.
 
 ## Not verified
 
