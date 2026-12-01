@@ -507,13 +507,28 @@ try {
     await page.getByTestId('world-picked-name').fill('The Long Fells');
     await page.keyboard.press('Enter');
     await page.getByTestId('world-picked-turn').fill('-30');
+    // Which engraving a thing is drawn with can be chosen: for a town that is there, and for a mountain as it is put
+    // down, found under "The land" among the kinds.
+    await page.getByTestId('world-town-1').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-look-2').click();
+    await page.getByTestId('world-tool-add').click();
+    if ((await page.getByTestId('world-landmark-kind').locator('optgroup').count()) < 6) throw new Error('the kinds of landmark are not sorted into groups');
+    await page.getByTestId('world-landmark-kind').selectOption('mountain');
+    await page.getByTestId('world-add-look-4').click();
+    await page.mouse.click(nameBox.x + nameBox.width * 0.62, nameBox.y + nameBox.height * 0.42);
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-landmark-3').waitFor({ state: 'attached' });
     await shot(page, '08h-world-map-engraved');
     await keptAgain();
     const letteredKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes;
     const fells = letteredKept.landmarks?.[2];
+    const peak = letteredKept.landmarks?.[3];
     if (letteredKept.towns[1].quiet !== true || letteredKept.towns[0].quiet || fells?.kind !== 'name' || fells.name !== 'The Long Fells' || fells.turn !== -30)
       throw new Error(`names off the sheet and turned: ${JSON.stringify({ towns: letteredKept.towns.slice(0, 2), fells })}`);
+    if (letteredKept.towns[1].look !== 2 || peak?.kind !== 'mountain' || peak.look !== 4) throw new Error(`the engravings chosen: ${JSON.stringify({ town: letteredKept.towns[1], peak })}`);
     step('the world map is drawn with engravings carried in its drawing; a town kept with its name off the sheet; a name alone put down and turned');
+    step('an engraving chosen for a town, and a mountain put down by hand as the one chosen for it, both kept');
     // Cleared (1.1.4): everything but the land and the water is taken off, a chief city and its region are put back,
     // and Undo brings back what was cleared.
     await page.getByTestId('world-clear').click();
@@ -544,6 +559,16 @@ try {
     await page.getByTestId('world-name-towns-0').waitFor();
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the world map that was cleared');
     step('the world map cleared to its land and water, a chief city and its region put back and named, and the clearing undone');
+    // The three ways to begin are over the sheet: a bare land to build on by hand is one click, and Undo takes it back.
+    await page.getByTestId('world-start-bare').click();
+    await page.getByText('No cities or towns.').waitFor();
+    await page.getByTestId('world-start-made').click();
+    await page.getByTestId('world-name-towns-0').waitFor();
+    if (await page.getByTestId('world-another').isDisabled()) throw new Error('"A world made for you" left the choices held');
+    await page.getByTestId('world-undo').click();
+    await page.getByTestId('world-undo').click();
+    if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the map from before a new beginning');
+    step('begun again from over the sheet: a bare land, then a world made for you, and both undone');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

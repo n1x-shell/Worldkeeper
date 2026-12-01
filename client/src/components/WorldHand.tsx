@@ -6,7 +6,7 @@
  * something away. What is done here is told to whatever holds the map, which makes it again.
  */
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { BRUSH_SIZES, LANDMARK_LABELS, SHEET, brushed, landmarkScale, type Brush, type Label, type Pt, type Stroke, type WorldMap } from '@shared/world/index';
+import { BRUSH_SIZES, LANDMARK_LABELS, LANDMARK_ROOM, SHEET, brushed, landmarkScale, type Brush, type Label, type Pt, type Stroke, type WorldMap } from '@shared/world/index';
 
 export type HandTool = 'select' | 'paint' | 'add' | 'remove';
 export type BrushSize = keyof typeof BRUSH_SIZES;
@@ -171,7 +171,13 @@ export function WorldHandOverlay(props: {
           const now = where(was);
           const k = landmarkScale(l);
           // A name alone is as wide as its letters, about where it is put; anything else stands on its place.
-          const [w, h, top] = l.kind === 'name' ? [Math.max(60, l.name.length * 17 * k + 24), 40 * k, 20 * k] : [116 * k, 122 * k, 108 * k];
+          const room = LANDMARK_ROOM[l.kind];
+          const [w, h, top] =
+            l.kind === 'name'
+              ? [Math.max(60, l.name.length * 17 * k + 24), 40 * k, 20 * k]
+              : room
+                ? [Math.max(30, room[0] * k), Math.max(30, room[1] * k), Math.max(26, room[1] * k * 0.94)]
+                : [116 * k, 122 * k, 108 * k];
           return (
             <rect
               key={`m${i}`}

@@ -11,6 +11,7 @@ import {
   MOST_TOWNS,
   NAME_LENGTH,
   SHEET,
+  LANDMARK_ROOM,
   landmarkScale,
   type Amount,
   type Brush,
@@ -344,7 +345,16 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   const wanted = realms + Math.max(0, Math.min(MOST_TOWNS, Math.round(settings.towns)));
   // Changed by hand, each city is where it was put.
   for (const t of hand?.towns ?? [])
-    towns.push({ x: Math.round(t.x), y: Math.round(t.y), name: called(own?.towns[towns.length], name()), capital: t.capital, realm: -1, land: -1, ...(t.quiet ? { quiet: true as const } : {}) });
+    towns.push({
+      x: Math.round(t.x),
+      y: Math.round(t.y),
+      name: called(own?.towns[towns.length], name()),
+      capital: t.capital,
+      realm: -1,
+      land: -1,
+      ...(t.quiet ? { quiet: true as const } : {}),
+      ...(t.look === undefined ? {} : { look: t.look }),
+    });
   for (let tries = 0; tries < (hand ? 0 : 6000) && towns.length < wanted; tries++) {
     const [x, y] = [70 + rnd() * (W - 140), 150 + rnd() * (H - 240)];
     if (inland(x, y) < 2 || heightAt(x, y) > 0.3) continue;
@@ -523,6 +533,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     ...(l.size && l.size !== 'medium' ? { size: l.size } : {}),
     ...(l.quiet ? { quiet: true } : {}),
     ...(l.turn ? { turn: l.turn } : {}),
+    ...(l.look === undefined ? {} : { look: l.look }),
   }));
   /**
    * Whether a place is kept clear for lettering, for a city or for a landmark. The room kept is round, not square, so
@@ -548,7 +559,16 @@ export function makeWorld(settings: WorldSettings): WorldMap {
         const [dx, dy] = [(x - l.x) * Math.cos(a) - (y - l.y) * Math.sin(a), (x - l.x) * Math.sin(a) + (y - l.y) * Math.cos(a)];
         return Math.abs(dx) < l.name.length * 7 * k + 10 + pad && Math.abs(dy) < 14 * k + pad;
       }
-      return within(x, y, l.x, l.y - 46 * k, 64 * k + pad, 66 * k + pad) || (!!l.name && !l.quiet && Math.abs(x - l.x) < 40 + pad && y > l.y && y < l.y + 12 * k + 20 + pad);
+      const lettered = !!l.name && !l.quiet && Math.abs(x - l.x) < 40 + pad && y > l.y && y < l.y + 12 * k + 20 + pad;
+      // The country put down a piece at a time keeps only its own ground, so that a tree can be set at a wood's edge
+      // and a mountain among mountains; and a great tree only the ground about its trunk, with the wood under its boughs.
+      const room = LANDMARK_ROOM[l.kind];
+      if (room) {
+        if (l.kind === 'tree') return within(x, y, l.x, l.y - 24 * k, 52 * k + pad, 40 * k + pad) || lettered;
+        const [across, up] = [room[0] * 0.85, room[1] * 0.7];
+        return within(x, y, l.x, l.y - (up * k) / 2, (across * k) / 2 + pad, (up * k) / 2 + pad) || lettered;
+      }
+      return within(x, y, l.x, l.y - 46 * k, 64 * k + pad, 66 * k + pad) || lettered;
     });
 
   // ---- What stands on the land ----------------------------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import {
   LANDMARKS,
   LANDMARK_SIZES,
   MOST_LANDMARKS,
+  MOST_LOOKS,
   MOST_REALMS,
   MOST_STROKES,
   MOST_HAND_TOWNS,
@@ -65,7 +66,7 @@ export function soundChanges(v: unknown): WorldChanges | undefined {
   )
     return undefined;
   return {
-    towns: c.towns.map((t) => ({ x: t.x, y: t.y, capital: !!t.capital, ...(t.quiet === true ? { quiet: true } : {}) })),
+    towns: c.towns.map((t) => ({ x: t.x, y: t.y, capital: !!t.capital, ...(t.quiet === true ? { quiet: true } : {}), ...(soundLook(t.look) === undefined ? {} : { look: t.look }) })),
     labels: c.labels.map((l) => ({ kind: l.kind, slot: l.slot, x: l.x, y: l.y })),
     strokes: c.strokes.map((s) => ({ x: s.x, y: s.y, r: s.r, what: s.what, ...(s.realm === undefined ? {} : { realm: s.realm }) })),
     ...(marks.length ? { landmarks: marks.map(tidy) } : {}),
@@ -239,7 +240,12 @@ function tidy(l: Landmark): Landmark {
     ...(l.size && l.size !== 'medium' ? { size: l.size } : {}),
     ...(l.quiet ? { quiet: true } : {}),
     ...(l.kind === 'name' && turn ? { turn } : {}),
+    ...(soundLook(l.look) === undefined || l.kind === 'name' ? {} : { look: l.look }),
   };
+}
+/** Which engraving a thing is drawn with, if it is a number that could be one. */
+function soundLook(look: unknown): number | undefined {
+  return typeof look === 'number' && Number.isInteger(look) && look >= 0 && look <= MOST_LOOKS ? look : undefined;
 }
 export function addLandmark(settings: WorldSettings, kind: LandmarkKind, x: number, y: number, name = '', size?: LandmarkSize): WorldSettings | null {
   const s = byHand(settings);
@@ -261,6 +267,13 @@ export function sizeLandmarks(settings: WorldSettings, size: LandmarkSize): Worl
 /** A city drawn with its name, or without it: it is on the map either way. */
 export function letterTown(settings: WorldSettings, i: number, lettered: boolean): WorldSettings {
   return changed(settings, (c) => ({ ...c, towns: c.towns.map(({ quiet: _was, ...t }, k) => (k === i ? (lettered ? t : { ...t, quiet: true }) : _was ? { ...t, quiet: true } : t)) }));
+}
+/** A city drawn with the engraving chosen for it; or, given none, with the one its place gives it. */
+export function lookTown(settings: WorldSettings, i: number, look: number | null): WorldSettings {
+  return changed(settings, (c) => ({
+    ...c,
+    towns: c.towns.map(({ look: was, ...t }, k) => (k === i ? (soundLook(look) === undefined ? t : { ...t, look: look! }) : was === undefined ? t : { ...t, look: was })),
+  }));
 }
 /** Every city, or every landmark, drawn with its name or without. */
 export function letterAll(settings: WorldSettings, what: 'towns' | 'landmarks', lettered: boolean): WorldSettings {

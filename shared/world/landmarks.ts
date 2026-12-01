@@ -316,6 +316,15 @@ const DRAWN: Record<LandmarkKind, () => string> = {
     `<path d="M14 -58q-8 -8 0 -16q8 -8 -2 -18q-6 -8 4 -14" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" fill="none" opacity="0.6"/>` +
     line('M-46 2v-12M-38 2v-12M-30 2v-12M30 2v-12M38 2v-12M46 2v-12M-48 -7h20M28 -7h20', 1.3, 0.85) +
     hatch(15, -22, -2, 3, 3),
+  /** The country a piece at a time, drawn by lines: seen only if the engravings are not to be had. */
+  mountain: () => shape('M-44 2L-8 -62L6 -40L16 -52L46 2Z') + hatch(2, -40, -4, 6, 6, 5) + ground(48),
+  range: () => shape('M-80 2L-52 -44L-34 -18L-8 -62L14 -24L40 -50L80 2Z') + hatch(-2, -44, -4, 5, 6, 6) + hatch(46, -36, -4, 4, 6, 6) + ground(84),
+  hill: () => shape('M-36 2Q0 -34 36 2Z') + hatch(8, -12, -1, 4, 6, 2) + ground(40),
+  wood: () => [-22, 0, 22].map((x) => line(`M${x} 2v-12`, 1.4, 0.9) + shape(`M${x - 14} -14a14 13 0 1 1 28 0a14 13 0 1 1 -28 0Z`)).join('') + ground(40),
+  pinewood: () => [-20, 0, 20].map((x) => shape(`M${x} -44l12 22h-6l10 22h-32l10 -22h-6Z`)).join('') + ground(38),
+  grove: () => [-12, 12].map((x) => line(`M${x} 2v-10`, 1.3, 0.9) + shape(`M${x - 11} -11a11 10 0 1 1 22 0a11 10 0 1 1 -22 0Z`)).join('') + ground(28),
+  onetree: () => line('M0 2v-12', 1.4, 0.9) + shape('M-13 -14a13 12 0 1 1 26 0a13 12 0 1 1 -26 0Z') + ground(18),
+  ship: () => shape('M-24 -4q24 12 48 -1l-6 12h-36Z', '#cdb98f') + line('M0 -4V-46M-14 -6V-30M12 -5V-34', 1.3, 0.9) + shape('M0 -44q18 9 0 26q-13 -12 0 -26Z', LIT),
   /** A name alone: nothing is drawn; its lettering is the whole of it. */
   name: () => '',
 };

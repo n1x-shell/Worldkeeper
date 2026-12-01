@@ -51,8 +51,8 @@ describe('landmarks on a world map (1.1.3)', () => {
     expect(map.towns).toEqual(first.towns);
     expect(map.labels).toEqual(first.labels);
     expect(map.coast).toEqual(first.coast);
-    // The ground it stands on is kept clear of trees and hills.
-    const near = (things: { x: number; y: number }[]) => things.filter((t) => Math.abs(t.x - x) < 50 && t.y > y - 90 && t.y < y + 20).length;
+    // The ground about its trunk is kept clear of trees and hills; a wood may stand under its boughs.
+    const near = (things: { x: number; y: number }[]) => things.filter((t) => Math.abs(t.x - x) < 30 && t.y > y - 50 && t.y < y + 8).length;
     expect(near(map.trees) + near(map.peaks) + near(map.hills)).toBe(0);
     const svg = bare(drawWorld(map, { title: 'Marks', px: 800 }).svg);
     expect(svg).toContain(`<g transform="translate(${x} ${y})">`);

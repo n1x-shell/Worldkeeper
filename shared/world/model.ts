@@ -66,7 +66,7 @@ export interface Stroke {
 }
 export interface WorldChanges {
   /** Every city, where it stands: the chief cities first, in the order of their realms. Their names are in `names`. */
-  towns: { x: number; y: number; capital: boolean; quiet?: boolean }[];
+  towns: { x: number; y: number; capital: boolean; quiet?: boolean; look?: number }[];
   /** Every piece of lettering, where it is written. */
   labels: { kind: Label['kind']; slot: number; x: number; y: number }[];
   strokes: Stroke[];
@@ -103,6 +103,15 @@ export const LANDMARKS = [
   'deadwood',
   'forge',
   'house',
+  // The country itself, a piece at a time (1.1.5): put where it is wanted, beside what the brushes grow and raise.
+  'mountain',
+  'range',
+  'hill',
+  'wood',
+  'pinewood',
+  'grove',
+  'onetree',
+  'ship',
   // A name alone is lettering with nothing drawn: for what is painted, as a range, a wood, a waste or a chasm is.
   'name',
 ] as const;
@@ -130,8 +139,43 @@ export const LANDMARK_LABELS: Record<LandmarkKind, string> = {
   deadwood: 'A dead wood',
   forge: 'A forge',
   house: 'A lone house',
+  mountain: 'A mountain',
+  range: 'A range of mountains',
+  hill: 'A hill',
+  wood: 'A wood',
+  pinewood: 'A pine wood',
+  grove: 'A grove',
+  onetree: 'A single tree',
+  ship: 'A ship',
   name: 'A name alone',
 };
+/**
+ * The room some landmarks take on the sheet at their middle size: across, and up from where they stand. A great tree is
+ * great, and the country put down a piece at a time is as large as it is drawn; whatever is not named here takes a
+ * castle's room, some hundred across.
+ */
+export const LANDMARK_ROOM: Partial<Record<LandmarkKind, [number, number]>> = {
+  tree: [236, 176],
+  mountain: [96, 78],
+  range: [170, 80],
+  hill: [72, 34],
+  wood: [86, 60],
+  pinewood: [86, 60],
+  grove: [84, 60],
+  onetree: [34, 36],
+  ship: [84, 84],
+};
+/** The landmarks sorted by what they are, for choosing among them: every kind is in one group, and one only. */
+export const LANDMARK_GROUPS: { label: string; kinds: LandmarkKind[] }[] = [
+  { label: 'The land', kinds: ['mountain', 'range', 'hill', 'volcano', 'rift', 'stones'] },
+  { label: 'Woods and trees', kinds: ['wood', 'pinewood', 'grove', 'onetree', 'deadwood', 'tree'] },
+  { label: 'Dwellings', kinds: ['house', 'forge', 'port'] },
+  { label: 'Strongholds', kinds: ['castle', 'tower', 'gate', 'arena'] },
+  { label: 'Sacred and old places', kinds: ['temple', 'tomb', 'ruins', 'vault', 'battlefield', 'skeleton'] },
+  { label: 'Wonders', kinds: ['isle'] },
+  { label: 'The sea', kinds: ['ship', 'lighthouse', 'stacks', 'sunken'] },
+  { label: 'Lettering', kinds: ['name'] },
+];
 export interface Landmark {
   kind: LandmarkKind;
   x: number;
@@ -144,13 +188,17 @@ export interface Landmark {
   quiet?: boolean;
   /** For a name alone: how far its lettering is turned, in degrees, to run along what it names (1.1.5). */
   turn?: number;
+  /** Which of the engravings of its kind it is drawn with (1.1.5), by number; by its place, if it does not say. */
+  look?: number;
 }
+/** No kind of thing has more engravings than this to choose among. */
+export const MOST_LOOKS = 99;
 /** How large a landmark is drawn, as a part of its full drawing. */
 export const LANDMARK_SIZES = { small: 0.55, medium: 1, large: 1.45 } as const;
 export type LandmarkSize = keyof typeof LANDMARK_SIZES;
 /** How large a landmark is, as a number. */
 export const landmarkScale = (l: { size?: LandmarkSize }) => LANDMARK_SIZES[l.size ?? 'medium'];
-export const MOST_LANDMARKS = 80;
+export const MOST_LANDMARKS = 200;
 /** The names of a map's parts, each list in the map's own order: lands largest first, realms and towns as they are numbered. */
 export interface WorldNames {
   lands: string[];
@@ -194,6 +242,8 @@ export interface Town {
   land: number;
   /** Drawn without its name (1.1.5): it is on the map, and the sheet does not letter it. */
   quiet?: true;
+  /** Which of the engravings of a city, or of a town, it is drawn with (1.1.5); by its place, if it does not say. */
+  look?: number;
 }
 export interface Label {
   x: number;
