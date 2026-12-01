@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.7
+
+The world map is now the way down into the rest of a world.
+
+- **Records made from the map.** **Make records of what has none** (beside Make it a map in the Atlas) turns every region, city and named landmark that is not yet one of your records into one: called what the map calls it, for you only until you show it, a city kept under its region's record. Each has a **Terrain** from the ground it is on (coast, mountains, forest, marsh, barrens, frozen, plains), which is what encounter tables and treasure by region read. On a map kept in the Atlas their pins are put on it at once.
+- **A town's plan from the map.** Pick a city or a town and **Its plan** opens a plan of it. If it has none yet, one is laid out to suit where the town stands: a chief city (or a town drawn large) is a city in districts and a town drawn small a village; it has a harbour on a shore and a river where one runs by; it is walled if it is a chief city, large, or among mountains; and it has woods about it in a wood and fields on open ground. A town that is not yet a record is made one first.
+- **A part drawn closer.** Pick a region or a city and **Draw it closer**, two, three, four or six times: that part becomes a sheet of its own. Its shores, mountains and woods are the larger map's, seen nearer and with more in them; its cities, landmarks and great places are where they were; the larger map's rivers, roads and borders are laid on it as they ran; and the regions about it are lettered at its edges. It is then a map like any other, to paint, add to and keep. Kept in the Atlas it is filed under the map it is a part of, takes its scale from that map's, and the region's pin on the larger map opens it. The button at the top of the page goes back to the larger map, as you left it.
+- **Lines laid on a map.** A sheet drawn closer carries rivers, roads, tracks, sea ways and borders as lines through their points. (Drawing them yourself is the next step.)
+- Not checked by a person: a GM using any of it; a part drawn closer of a part drawn closer more than once (it is tested once, to the closest a sheet is drawn, eight times).
+
 ## 1.1.6
 
 - **Great places.** Eight places can now be drawn as themselves, each a single picture as large as it is on the painted map of Oros, where every other engraving is one of many of its kind: **a walled city about an arena**, **a city of masks over the water**, **a harbour city with its light and its pier**, **a town in ruins**, **a citadel on a floating rock**, **a gate of light on its hill**, **spires under a storm**, and **a city in the boughs of a great tree**. Pick a chief city or a town and they are in a row of their own, **Or as a great place**, under the engravings. Under **Add**, **A great place** (among the Wonders) puts one down as a landmark. None is ever given by chance.

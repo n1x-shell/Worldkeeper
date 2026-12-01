@@ -52,11 +52,39 @@ export interface WorldSettings {
    */
   fine?: boolean;
   /**
+   * A part of a larger world drawn closer (1.1.7): the sheet is a window on that world's sheet. Its shores, heights and
+   * woods are the larger world's, read where each place of this sheet lies on that one; what is on it is its own.
+   */
+  view?: WorldView;
+  /**
    * What the GM has changed by hand (1.1.2). Once this is here, every city and every piece of lettering is where it is
    * put, and the land, the heights, the woods and the realms are as the choices make them and then as they are painted.
    */
   changes?: WorldChanges;
 }
+/** A window on a larger world's sheet: where its top left corner is on that sheet, and how many times larger it is drawn. */
+export interface WorldView {
+  x: number;
+  y: number;
+  k: number;
+  /** The touches of the brush on the larger world that reach this part of it, where they are on that world's sheet. */
+  strokes?: Stroke[];
+}
+/** A part of a world is drawn at least this much larger, and at most this much. */
+export const CLOSER = { least: 1.5, most: 8 } as const;
+/** The lines that can be laid on a map as they are to be drawn (1.1.7). */
+export const LINES = ['river', 'road', 'track', 'seaway', 'border', 'wall'] as const;
+export type LineKind = (typeof LINES)[number];
+/** A line through its points: a river, a road, a track, a way over the sea, a border between regions, or a wall. */
+export interface WorldLine {
+  kind: LineKind;
+  pts: Pt[];
+}
+export const MOST_LINES = 160;
+export const MOST_LINE_POINTS = 120;
+/** The kinds of ground a place can stand on, or a region mostly be, as the map knows them. */
+export const GROUNDS = ['coast', 'river', 'mountain', 'forest', 'marsh', 'waste', 'north', 'open'] as const;
+export type Ground = (typeof GROUNDS)[number];
 /**
  * What a brush paints: land or sea; high ground or low; what grows or lies on the ground (broad woods, pines, marsh,
  * barrens, or open ground, each of which takes the place of the others); a chasm in the earth; or a region's ground.
@@ -85,6 +113,10 @@ export interface WorldChanges {
    * choices make them, and then as they are painted.
    */
   bare?: boolean;
+  /** Lines laid on the map as they are to be drawn (1.1.7): rivers, roads, borders. They are beside what the map finds. */
+  lines?: WorldLine[];
+  /** What the map is to find none of for itself (1.1.7), so that only the lines laid on it are drawn. */
+  only?: ('rivers' | 'roads')[];
 }
 export const MOST_STROKES = 6000;
 /** The single places a map is remembered by, each drawn as itself. */
@@ -282,6 +314,8 @@ export interface WorldLinks {
 }
 /** A map as it is kept: its choices and names, how it is shown, and the records its parts are. */
 export interface KeptWorld {
+  /** The Atlas map this one is a part of, drawn closer (1.1.7): it is filed under that map. */
+  under?: number;
   settings: WorldSettings;
   title: string;
   borders: boolean;
@@ -375,4 +409,10 @@ export interface WorldMap {
   ships: Pt[];
   /** Short strokes of swell on the open sea. */
   swell: { x: number; y: number; len: number }[];
+  /** Roads, tracks, sea ways and walls laid on the map as lines (1.1.7), each through its points. */
+  ways: { kind: Exclude<LineKind, 'river' | 'border'>; pts: Pt[] }[];
+  /** The kinds of ground each city stands on and each region mostly is (1.1.7), in the map's own order. */
+  ground: { towns: Ground[][]; realms: Ground[][] };
+  /** The room each region's ground takes on the sheet (1.1.7): left, top, right, bottom; null for a region with none. */
+  rooms: ([number, number, number, number] | null)[];
 }

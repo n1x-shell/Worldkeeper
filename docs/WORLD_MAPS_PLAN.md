@@ -235,7 +235,7 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 | Step | Version | What                                                                                                    | State     |
 | ---- | ------- | ------------------------------------------------------------------------------------------------------- | --------- |
 | 1    | 1.1.6   | The chief places drawn large, each as itself                                                            | Done      |
-| 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Not begun |
+| 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Done      |
 | 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Not begun |
 | 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Not begun |
 | 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Not begun |
@@ -264,6 +264,29 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 - **The Strutt great trees stay** as the landmark A great tree. The owner has not yet said whether that etching is what was wanted; the tree with a city in it is now there beside it.
 
 **Not verified.** That the great places read as of one hand with the engravings, other than by eye in pictures; a picture 4,000 pixels across; WebKit; a GM using it.
+
+### Step 2: the way down (1.1.7)
+
+**What was asked.** "The map as the way down into the world": from a town, its plan, set up for its ground and under the same name; from a region, a closer sheet of its own, filed under the world map; and records made in one step for whatever on the map has none, with terrain from the ground.
+
+**What was done.** All three (docs/FEATURES.md, "The way down from a map").
+
+![The map of Oros with a part marked, and that part drawn four times closer](images/world-map-closer.jpg)
+
+**One thing proposed was checked and holds.** The proposal said that regions made records with their terrain would have encounter tables at once, and that this had not been checked against the code. It has been: a place's terrain is read from its record's Terrain fact (`shared/places.ts`, `server/src/repo/places.ts`), and the words written here (coast, mountains, forest, marsh, barrens, frozen, plains) are all words it reads.
+
+**Decided without asking.**
+
+- **Closer by a number of times, not "fit the region".** The first version fitted the window to the region. On a sheet of seven regions that brought a region less than twice as close, and four of the seven not at all. So the GM chooses two, three, four or six times, and the window is about the region's middle or about a city.
+- **A part is a copy, not a view.** It is made from the larger map once and is then its own map. Keeping the two as one world seen at two scales was considered: every change by hand would have had to be turned from one sheet's places to the other's, and the larger map would change under a GM working on a part.
+- **The larger map's rivers, roads and borders go with a part as lines.** A map finds its rivers on its squares, and a part has other squares, so found again they would not be the same rivers. This needed lines laid on a map as data, which step 3 (the pen) is to draw by hand: the data is in this step, the drawing of them by hand in the next.
+- **The regions about a part are names alone**, not regions of the part: the part has one region (or none).
+- **Records are for the GM only** when made, as records made from a plan are.
+- **The north of a sheet is "frozen".** The lists of names already treat the top fifth of a sheet as the cold north, and the terrain follows them; on a map where the north is not cold the Terrain of those records wants changing.
+- **Lands are not made records.** A land is a world or a realm in the app.
+- **The pins on an Atlas map are changed from the page only while nothing else is unkept**, since they are placed by the map as it was kept.
+
+**Not verified.** A GM using it; more than the two parts of Oros and one of a made world that were looked at.
 
 ## What it cannot do
 

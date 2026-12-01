@@ -16,7 +16,7 @@ import { campaignLayers, regionPanel } from '../repo/mapLayers.js';
 import { journey } from '../repo/journey.js';
 import { sniffImage } from '../lib/images.js';
 import { forgetPlan, planInfo, planToMap, savePlan, suggestKeyItem, writeKey } from '../repo/plans.js';
-import { keptWorld, saveWorld } from '../repo/worldMaps.js';
+import { keptWorld, relinkWorld, saveWorld } from '../repo/worldMaps.js';
 import { handBack, hold } from '../lib/handBack.js';
 
 const IMAGE_TYPES: Record<string, string> = {
@@ -104,6 +104,11 @@ export function atlasRoutes(ctx: AppContext) {
       maps.get(ctx.db, id);
       return { kept: keptWorld(ctx.db, id) };
     }),
+  );
+  // Which records its parts are, changed without drawing it again (1.1.7).
+  r.put(
+    '/maps/:id/world/links',
+    h((req) => relinkWorld(ctx.db, intParam(req.params.id), (req.body as { links?: unknown }).links)),
   );
   r.post(
     '/world-maps',

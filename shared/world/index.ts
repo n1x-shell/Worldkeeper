@@ -27,5 +27,8 @@ export {
   sizeLandmarks,
   sizeTown,
   soundChanges,
+  soundView,
 } from './edit.js';
 export { OROS_WORLD } from './oros.js';
+export { CLOSER_TIMES, closerSheet, closerWindow, type CloserAbout } from './closer.js';
+export { planOfTown, terrainOf, unrecorded, type Unrecorded } from './down.js';

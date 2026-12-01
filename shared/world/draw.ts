@@ -642,6 +642,16 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
         `<path d="M${road.from[0]} ${road.from[1]}Q${road.by[0]} ${road.by[1]} ${road.to[0]} ${road.to[1]}" fill="none" stroke="${road.sea ? '#d8c8a2' : INK}" stroke-width="2.6" stroke-dasharray="0.1 8" stroke-linecap="round" opacity="0.85"/>`,
       );
 
+  // The ways laid on the map as lines (1.1.7): a road ruled firm, a track and a sea way dotted (the sea way pale, on the
+  // dark of the water), a wall heavy and broken as its towers break it. Roads and sea ways can be left off; a wall is built.
+  for (const way of map.ways) {
+    if (way.kind !== 'wall' && !o.roads) continue;
+    const d = path(way.pts);
+    if (way.kind === 'road') out.push(`<path d="${d}" fill="none" ${pen} stroke-width="2" opacity="0.82"/>`);
+    else if (way.kind === 'wall') out.push(`<path d="${d}" fill="none" ${pen} stroke-width="3.4" stroke-dasharray="9 2.5" stroke-linecap="butt" opacity="0.92"/>`);
+    else out.push(`<path d="${d}" fill="none" stroke="${way.kind === 'seaway' ? '#d8c8a2' : INK}" stroke-width="2.6" stroke-dasharray="0.1 8" stroke-linecap="round" opacity="0.85"/>`);
+  }
+
   // Everything that stands on the land, from the north down: what is nearer is drawn later, and hides what is behind.
   const fine = !!map.fine;
   /** The engraving a city is drawn with: the one chosen for it; or each chief city its own in turn, and a town by its place. */

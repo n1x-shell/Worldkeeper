@@ -602,6 +602,53 @@ try {
     await page.getByTestId('world-undo').click();
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the map from before a new beginning');
     step('begun again from over the sheet: a bare land, then a world made for you, and both undone');
+    // The way down (1.1.7). The map is kept as it stands first, so that what is made from it is pinned on it.
+    await keptAgain();
+    const beforeDown = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    await Promise.all([page.waitForResponse((r) => r.url().includes(`/api/maps/${worldMap.id}/world/links`) && r.request().method() === 'PUT' && r.ok()), page.getByTestId('world-records').click()]);
+    const afterDown = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    const newTowns = afterDown.links.towns.filter((id, i) => id && !beforeDown.links.towns[i]);
+    if (!newTowns.length || afterDown.links.towns.some((id) => !id) || afterDown.links.realms.some((id) => !id))
+      throw new Error(`records of what had none: ${JSON.stringify({ before: beforeDown.links, after: afterDown.links })}`);
+    const oneTown = (await api(`/api/entities/${encodeURIComponent(newTowns[0])}?follow=0`)).entity;
+    if (oneTown.type !== 'settlement' || !oneTown.fields.some(([k, v]) => k === 'Terrain' && v))
+      throw new Error(`a record made from the map: ${JSON.stringify({ type: oneTown.type, fields: oneTown.fields })}`);
+    const pinsDown = (await api(`/api/maps/${worldMap.id}/detail`)).markers.filter((m) => m.category === 'world').length;
+    if (pinsDown < afterDown.links.towns.length) throw new Error(`the records made from the map are not pinned on it: ${pinsDown} pins`);
+    step(`records made of every region and city that had none (${newTowns.length} towns among them), each with its terrain, and pinned on the Atlas map`);
+    // A town's plan, laid out to suit where the town stands: the first chief city is a city.
+    await page.getByTestId('world-town-0').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-plan').click();
+    await page.waitForURL(/\/e\/[^/]+\/plan/);
+    const planned = await api(`/api/entities/${page.url().match(/\/e\/([^/]+)\/plan/)[1]}/plan`);
+    if (planned.saved?.kind !== 'settlement' || planned.saved.town !== 'city' || !planned.saved.walled) throw new Error(`a town's plan from the world map: ${JSON.stringify(planned.saved)}`);
+    await page.getByTestId('plan-drawing').waitFor();
+    await shot(page, '08i-world-town-plan');
+    step('a chief city’s plan opened from the world map: a walled city, kept with its record');
+    // A region drawn closer: a sheet of its own, filed under the map it is a part of, and the way back.
+    await page.goto(`${base}/atlas/world-map?map=${worldMap.id}`);
+    await page.getByTestId('world-label-realm-0').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-closer-times').selectOption('4');
+    await page.getByTestId('world-closer').click();
+    await page.getByTestId('world-back').waitFor();
+    await shot(page, '08j-world-map-closer');
+    const [partKept] = await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/world-maps') && r.request().method() === 'POST' && r.ok()), page.getByTestId('world-atlas').click()]);
+    const part = (await partKept.json()).map;
+    const partMap = (await api('/api/maps')).find((m) => m.id === part.id);
+    const partWorld = (await api(`/api/maps/${part.id}/world`)).kept;
+    if (part.id === worldMap.id || partMap?.parent_map_id !== worldMap.id || partWorld.under !== worldMap.id || partWorld.settings.view?.k !== 4)
+      throw new Error(
+        `a region drawn closer: ${JSON.stringify({ part, parent: partMap?.parent_map_id, under: partWorld.under, view: partWorld.settings.view && { ...partWorld.settings.view, strokes: undefined } })}`,
+      );
+    const leads = (await api(`/api/maps/${worldMap.id}/detail`)).markers.filter((m) => m.child_map_id === part.id).length;
+    if (leads !== 1) throw new Error(`the region's pin on the larger map does not open its part: ${leads} pins lead to it`);
+    await page.getByTestId('world-back').click();
+    await page.waitForURL(new RegExp(`map=${worldMap.id}\\b`));
+    await page.getByTestId('world-name-towns-0').waitFor();
+    if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('the way back from a part drawn closer did not come to the larger map');
+    step('a region drawn four times closer as a sheet of its own, filed under the world map with its region’s pin leading down to it, and the way back');
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

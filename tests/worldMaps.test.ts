@@ -7,7 +7,7 @@ import request from 'supertest';
 import { tempContext } from './helpers.js';
 import { createApp } from '../server/src/app.js';
 import { exportJson } from '../server/src/backup/exporter.js';
-import { NEW_WORLD, makeWorld, type KeptWorld } from '../shared/world/index.js';
+import { NEW_WORLD, closerSheet, makeWorld, type KeptWorld } from '../shared/world/index.js';
 
 /** A PNG of a given size, all one colour. */
 function png(w: number, h: number): Buffer {
@@ -106,6 +106,71 @@ describe('a drawn world map, kept', () => {
     expect(JSON.stringify(exportJson(ctx.db))).toContain('"world_maps"');
     await request(gm).delete(`/api/maps/${id}`);
     expect(ctx.db.prepare('SELECT COUNT(*) AS n FROM world_maps').get()).toEqual({ n: 0 });
+  });
+
+  it('files a part drawn closer under the map it is a part of, with the pin of its region leading down to it (1.1.7)', async () => {
+    const { ctx, gm, kept, keep, refuge, marches } = await setup();
+    const world = (await keep(kept)).body.map.id as number;
+    ctx.db.prepare('UPDATE maps SET scale_miles = 2700 WHERE id = ?').run(world);
+    // The region's sheet, three times closer, made from the map as it was kept.
+    const part = closerSheet(kept, { region: 0 }, 3, world)!;
+    expect(part.under).toBe(world);
+    expect(part.settings.view).toMatchObject({ k: 3 });
+    const made = await keep(part);
+    expect(made.status, JSON.stringify(made.body)).toBe(200);
+    const id = made.body.map.id as number;
+    expect(id).not.toBe(world);
+    const map = ctx.db.prepare('SELECT name, parent_map_id, scale_miles FROM maps WHERE id = ?').get(id) as { name: string; parent_map_id: number; scale_miles: number };
+    expect(map).toEqual({ name: 'THE HOLLOW MARCHES', parent_map_id: world, scale_miles: 900 });
+    // What it was made from is kept whole: its window, its lines, and where it is filed.
+    const back = (await request(gm).get(`/api/maps/${id}/world`)).body.kept as KeptWorld;
+    expect(back.under).toBe(world);
+    expect(back.settings.view?.k).toBe(3);
+    expect(back.settings.changes?.only).toEqual(['rivers', 'roads']);
+    expect(back.links.realms).toEqual([marches]);
+    // On the larger map, the region's pin opens the part; a city's does not.
+    const pins = ctx.db.prepare(`SELECT entity_id, child_map_id FROM map_markers WHERE map_id = ? AND category = 'world'`).all(world) as { entity_id: string; child_map_id: number | null }[];
+    expect(pins.find((p) => p.entity_id === marches)?.child_map_id).toBe(id);
+    expect(pins.find((p) => p.entity_id === refuge)?.child_map_id).toBeNull();
+    // Drawn again, the larger map has its pins made afresh, and the way down with them; the part keeps the scale a GM gave it.
+    ctx.db.prepare('UPDATE maps SET scale_miles = 750 WHERE id = ?').run(id);
+    await keep(kept, world);
+    expect((ctx.db.prepare(`SELECT child_map_id FROM map_markers WHERE map_id = ? AND entity_id = ?`).get(world, marches) as { child_map_id: number }).child_map_id).toBe(id);
+    await keep(part, id);
+    expect((ctx.db.prepare('SELECT scale_miles FROM maps WHERE id = ?').get(id) as { scale_miles: number }).scale_miles).toBe(750);
+    // A part of a map that is gone is kept all the same, under nothing.
+    const loose = await keep({ ...part, under: 9999 });
+    expect(loose.status).toBe(200);
+    expect((ctx.db.prepare('SELECT parent_map_id FROM maps WHERE id = ?').get(loose.body.map.id) as { parent_map_id: number | null }).parent_map_id).toBeNull();
+  });
+
+  it('changes which records a kept map’s parts are without drawing it again, and pins them (1.1.7)', async () => {
+    const { ctx, gm, kept, keep, refuge, marches } = await setup();
+    const id = (await keep({ ...kept, links: { lands: [], realms: [], towns: [], sea: null } })).body.map.id as number;
+    const pinned = () => (ctx.db.prepare(`SELECT entity_id FROM map_markers WHERE map_id = ? AND category = 'world' ORDER BY entity_id`).all(id) as { entity_id: string }[]).map((p) => p.entity_id);
+    expect(pinned()).toEqual([]);
+    const r = await request(gm)
+      .put(`/api/maps/${id}/world/links`)
+      .send({ links: { lands: [], realms: [marches], towns: [refuge], sea: null } });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.pins).toBe(2);
+    expect(pinned()).toEqual([refuge, marches].sort());
+    expect(((await request(gm).get(`/api/maps/${id}/world`)).body.kept as KeptWorld).links.towns).toEqual([refuge]);
+    // What is no list of records is refused, and a map that was not drawn here has none to change.
+    expect(
+      (
+        await request(gm)
+          .put(`/api/maps/${id}/world/links`)
+          .send({ links: { towns: 'all' } })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(gm)
+          .put(`/api/maps/99999/world/links`)
+          .send({ links: { lands: [], realms: [], towns: [], sea: null } })
+      ).status,
+    ).toBe(404);
   });
 
   it('refuses what is not a map’s details or a PNG, and keeps nothing', async () => {

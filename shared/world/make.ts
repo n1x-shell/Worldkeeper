@@ -8,6 +8,7 @@ import { placeNamer, type NameAsk } from '../placenames/index.js';
 import {
   CELL as C,
   MARGIN as M,
+  GROUNDS,
   MOST_REALMS,
   MOST_TOWNS,
   NAME_LENGTH,
@@ -18,11 +19,13 @@ import {
   landmarkScale,
   type Amount,
   type Brush,
+  type Ground,
   type Label,
   type Landmark,
   type Peak,
   type Pt,
   type Road,
+  type Stroke,
   type Town,
   type Tree,
   type WorldMap,
@@ -151,6 +154,12 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   };
   const own = settings.names;
   const hand = settings.changes;
+  // A part of a larger world drawn closer (1.1.7): what the land is like here is asked of that world, where this place
+  // of the sheet lies on its sheet. Distances measured in squares are that many times longer, and are counted so.
+  const view = settings.view;
+  const vk = view ? Math.max(1, view.k) : 1;
+  const PX = (x: number) => (view ? view.x + x / vk : x);
+  const PY = (y: number) => (view ? view.y + y / vk : y);
   // Names from the lists (1.1.5), if the map asks for them: each to suit its ground, and none like another. The GM's
   // own names are told to it first, so that nothing made up is like one of them.
   const namer = settings.manner ? placeNamer(seed) : null;
@@ -182,35 +191,41 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   // then asks only of the touches near it, however many there are on the whole map.
   const NEAR = 96;
   const [nearX, nearY] = [Math.ceil(W / NEAR) + 2, Math.ceil(H / NEAR) + 2];
-  const near: number[][] = [];
   const nearAt = (x: number, y: number) => Math.max(0, Math.min(nearY - 1, Math.floor(y / NEAR) + 1)) * nearX + Math.max(0, Math.min(nearX - 1, Math.floor(x / NEAR) + 1));
-  if (hand?.strokes.length) {
-    for (let k = 0; k < nearX * nearY; k++) near.push([]);
-    hand.strokes.forEach((s, k) => {
-      const [x0, x1] = [Math.max(0, Math.floor((s.x - s.r) / NEAR) + 1), Math.min(nearX - 1, Math.floor((s.x + s.r) / NEAR) + 1)];
-      const [y0, y1] = [Math.max(0, Math.floor((s.y - s.r) / NEAR) + 1), Math.min(nearY - 1, Math.floor((s.y + s.r) / NEAR) + 1)];
-      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) near[cy * nearX + cx].push(k);
-    });
-  }
   /**
-   * A value as the brushes have left it: each touch that reaches here draws it towards what that brush makes of this
-   * value (`to` says what, for the brushes that change it), fully at the touch's middle and not at all at its edge;
-   * later touches are over earlier ones.
+   * A value as a set of brush touches has left it: each touch that reaches a place draws the value towards what that
+   * brush makes of it (`to` says what, for the brushes that change it), fully at the touch's middle and not at all at
+   * its edge; later touches are over earlier ones.
    */
-  const painted = (v: number, x: number, y: number, to: Partial<Record<Brush, number>>) => {
-    if (!near.length) return v;
-    for (const k of near[nearAt(x, y)]) {
-      const s = hand!.strokes[k];
-      const target = to[s.what];
-      if (target === undefined) continue;
-      const [dx, dy] = [x - s.x, y - s.y];
-      if (dx > s.r || dx < -s.r || dy > s.r || dy < -s.r) continue;
-      const d = Math.hypot(dx, dy);
-      if (d < s.r) v += (target - v) * (1 - step(0.5 * s.r, s.r, d));
+  const brushwork = (strokes: Stroke[]) => {
+    const near: number[][] = [];
+    if (strokes.length) {
+      for (let k = 0; k < nearX * nearY; k++) near.push([]);
+      strokes.forEach((s, k) => {
+        const [x0, x1] = [Math.max(0, Math.floor((s.x - s.r) / NEAR) + 1), Math.min(nearX - 1, Math.floor((s.x + s.r) / NEAR) + 1)];
+        const [y0, y1] = [Math.max(0, Math.floor((s.y - s.r) / NEAR) + 1), Math.min(nearY - 1, Math.floor((s.y + s.r) / NEAR) + 1)];
+        for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) near[cy * nearX + cx].push(k);
+      });
     }
-    return v;
+    return (v: number, x: number, y: number, to: Partial<Record<Brush, number>>) => {
+      if (!near.length) return v;
+      for (const k of near[nearAt(x, y)]) {
+        const s = strokes[k];
+        const target = to[s.what];
+        if (target === undefined) continue;
+        const [dx, dy] = [x - s.x, y - s.y];
+        if (dx > s.r || dx < -s.r || dy > s.r || dy < -s.r) continue;
+        const d = Math.hypot(dx, dy);
+        if (d < s.r) v += (target - v) * (1 - step(0.5 * s.r, s.r, d));
+      }
+      return v;
+    };
   };
-  const has = (what: Brush) => !!hand?.strokes.some((s) => s.what === what);
+  // On a part drawn closer, the larger world's touches come first, each where it is on that world's sheet; then its own.
+  const under = brushwork(view?.strokes ?? []);
+  const over = brushwork(hand?.strokes ?? []);
+  const painted = (v: number, x: number, y: number, to: Partial<Record<Brush, number>>) => over(view ? under(v, PX(x), PY(y), to) : v, x, y, to);
+  const has = (what: Brush) => !!hand?.strokes.some((s) => s.what === what) || !!view?.strokes?.some((s) => s.what === what);
 
   // ---- The land ---------------------------------------------------------------------------------------------------------
   const nx = Math.ceil(W / C) + 2 * M;
@@ -237,8 +252,10 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   };
   const grain = settings.layout === 'isles' ? 2.3 : 1;
   const landAt = (x: number, y: number) => {
-    const [u, v] = [x / W, y / H];
-    return painted(layered(u * 5.2 * grain, v * 3.2 * grain, seed, 5) * 1.15 - 0.62 + shape(u, v) + (layered(u * 15, v * 9, seed + 3, 4) - 0.5) * 0.34 + SEA_LEVEL[settings.sea], x, y, {
+    const [u, v] = [PX(x) / W, PY(y) / H];
+    // Seen closer a shore has more turns in it: small ones, that move it very little from where the larger sheet has it.
+    const closer = view ? ((layered(u * 15 * vk, v * 9 * vk, seed + 7, 3) - 0.5) * 0.2) / vk : 0;
+    return painted(layered(u * 5.2 * grain, v * 3.2 * grain, seed, 5) * 1.15 - 0.62 + shape(u, v) + (layered(u * 15, v * 9, seed + 3, 4) - 0.5) * 0.34 + closer + SEA_LEVEL[settings.sea], x, y, {
       land: 0.6,
       sea: -0.6,
     });
@@ -287,20 +304,23 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   const isLand = (x: number, y: number) => land[square(x, y)] === 1;
   const inland = (x: number, y: number) => {
     const k = square(x, y);
-    return k < 0 ? 0 : fromSea[k];
+    return k < 0 ? 0 : fromSea[k] / vk;
   };
   const heightAt = (x: number, y: number) =>
     painted(
-      hand?.bare ? 0 : Math.pow(1 - Math.abs(layered(x / 520, y / 420, seed + 40, 3) * 2 - 1), 2.4) * step(2, 9, inland(x, y)) * step(0.38, 0.6, layered(x / 700, y / 560, seed + 44, 2)) * 1.25,
+      hand?.bare
+        ? 0
+        : Math.pow(1 - Math.abs(layered(PX(x) / 520, PY(y) / 420, seed + 40, 3) * 2 - 1), 2.4) * step(2, 9, inland(x, y)) * step(0.38, 0.6, layered(PX(x) / 700, PY(y) / 560, seed + 44, 2)) * 1.25,
       x,
       y,
       { high: 1, low: 0 },
     );
   // What grows or lies on the ground. Woods, pines, marsh, barrens and open ground each take the place of the others.
-  const woodAt = (x: number, y: number) => painted(hand?.bare ? 0 : layered(x / 300, y / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, { wood: 0.9, pine: 0.9, marsh: 0, waste: 0, clear: 0 });
+  const woodAt = (x: number, y: number) =>
+    painted(hand?.bare ? 0 : layered(PX(x) / 300, PY(y) / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, { wood: 0.9, pine: 0.9, marsh: 0, waste: 0, clear: 0 });
   // Firs in the north and on high ground, broad trees elsewhere, unless the one or the other is painted. The brushes
   // paint past the mark, so that a wood is all of one kind to its very edge, where the brush is faint.
-  const firAt = (x: number, y: number) => painted(layered(x / 500, y / 400, seed + 70, 2) + (1 - y / H) * 0.25, x, y, { pine: 2, wood: -1 });
+  const firAt = (x: number, y: number) => painted(layered(PX(x) / 500, PY(y) / 400, seed + 70, 2) + (1 - PY(y) / H) * 0.25, x, y, { pine: 2, wood: -1 });
   const [marshy, barren, riven] = [has('marsh'), has('waste'), has('chasm')];
   const marshAt = (x: number, y: number) => (marshy ? painted(0, x, y, { marsh: 1, wood: 0, pine: 0, waste: 0, clear: 0 }) : 0);
   const wasteAt = (x: number, y: number) => (barren ? painted(0, x, y, { waste: 1, wood: 0, pine: 0, marsh: 0, clear: 0 }) : 0);
@@ -398,7 +418,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     if (share((px, py) => woodAt(px, py) > wooded) >= 0.4) ask.forest = 2;
     if (share((px, py) => marshAt(px, py) > 0.5) >= 0.3) ask.marsh = 3;
     if (share((px, py) => wasteAt(px, py) > 0.25) >= 0.3) ask.waste = 3;
-    if (y < H * 0.22) ask.north = 2;
+    if (PY(y) < H * 0.22) ask.north = 2;
     // Only a town on open ground has the common run of names: a town in a wood has a wood's name.
     if (!Object.keys(ask).length) ask.open = 2;
     return ask;
@@ -461,8 +481,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
             else if (woodAt(x, y) > wooded) c.forest++;
             if (marshAt(x, y) > 0.5) c.marsh++;
             if (wasteAt(x, y) > 0.25) c.waste++;
-            if (fromSea[j * nx + i] <= 2) c.coast++;
-            if (y < H * 0.22) c.north++;
+            if (fromSea[j * nx + i] <= 2 * vk) c.coast++;
+            if (PY(y) < H * 0.22) c.north++;
           }
         made = count.map((c) => {
           const part = (v: number) => v / Math.max(1, c.all);
@@ -494,7 +514,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   // The lists have few seas: one map in three has one of them, and the others a sea named as before.
   const seaMade = (y: number) => {
     const old = pick(SEAS).replace('%s', pick(WORDS));
-    return (namer && seed % 3 === 0 && namer.sea(y < H * 0.3 ? { north: 1 } : {}, 300)) || old;
+    return (namer && seed % 3 === 0 && namer.sea(PY(y) < H * 0.3 ? { north: 1 } : {}, 300)) || old;
   };
   const labels: Label[] = [];
   const onSheet = (i: number, j: number) => wx(i) > 40 && wx(i) < W - 40 && wy(j) > 130 && wy(j) < H - 60;
@@ -743,9 +763,9 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   {
     const r = chances(seed + 303);
     const seen = new Uint8Array(nx * ny);
-    for (let tries = 0; tries < 900 && rivers.length < (hand?.bare ? 6 : 11); tries++) {
+    for (let tries = 0; tries < (hand?.only?.includes('rivers') ? 0 : 900) && rivers.length < (hand?.bare ? 6 : 11); tries++) {
       let [i, j] = [M + Math.floor(r() * (nx - 2 * M)), M + Math.floor(r() * (ny - 2 * M))];
-      if (!land[j * nx + i] || fromSea[j * nx + i] < 9 || seen[j * nx + i]) continue;
+      if (!land[j * nx + i] || fromSea[j * nx + i] < 9 * vk || seen[j * nx + i]) continue;
       const pts: Pt[] = [];
       let reached = false;
       for (let steps = 0; steps < 400; steps++) {
@@ -784,7 +804,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   {
     const r = chances(seed + 21);
     const done = new Set<string>();
-    for (const a of towns) {
+    for (const a of hand?.only?.includes('roads') ? [] : towns) {
       const b = towns.filter((t) => t !== a).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0];
       if (!b || Math.hypot(b.x - a.x, b.y - a.y) > 520) continue;
       const key = [a.name, b.name].sort().join('|');
@@ -814,5 +834,58 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     }
   }
 
-  return { seed, coast, rivers, borders, towns, labels, landmarks, peaks, hills, trees, tufts, reeds, dots, chasms, roads, ships, swell, ...(settings.fine ? { fine: true as const } : {}) };
+  // ---- Lines laid on the map as they are to be drawn (1.1.7): rivers and borders beside those found, and the ways ------------
+  const ways: WorldMap['ways'] = [];
+  for (const l of hand?.lines ?? []) {
+    if (l.pts.length < 2) continue;
+    const pts = rounded(l.pts, false, 2).map(([x, y]): Pt => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+    if (l.kind === 'river') rivers.push(pts);
+    else if (l.kind === 'border') borders.push(pts);
+    else ways.push({ kind: l.kind, pts });
+  }
+  // ---- The ground each city stands on and each region mostly is, for whatever is made from the map --------------------------
+  const grounds = (ask: NameAsk): Ground[] => GROUNDS.filter((g) => (ask[g] ?? 0) > 0 && (g !== 'open' || Object.keys(ask).length === 1));
+  const byRiver = (x: number, y: number) => rivers.some((line) => line.some(([px, py]) => Math.hypot(px - x, py - y) < 46));
+  const ground = {
+    towns: towns.map((t) => {
+      const g = grounds(groundAt(t.x, t.y));
+      // A city is as wide as it is drawn: one whose houses reach the water is on the shore, wherever its middle is.
+      const shore = !g.includes('coast') && inland(t.x, t.y) * C <= townFigure(t, settings.fine).wide / 2 + 36;
+      return [...(shore ? (['coast'] as const) : []), ...g.filter((x) => !shore || x !== 'open'), ...(byRiver(t.x, t.y) ? (['river'] as const) : [])];
+    }),
+    realms: capitals.map((_, k) => grounds(realmGround(k))),
+  };
+  const rooms: WorldMap['rooms'] = capitals.map(() => null);
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const k = realm[j * nx + i];
+      if (k < 0) continue;
+      const [x, y] = [wx(i), wy(j)];
+      const r = rooms[k];
+      rooms[k] = r ? [Math.min(r[0], x), Math.min(r[1], y), Math.max(r[2], x + C), Math.max(r[3], y + C)] : [x, y, x + C, y + C];
+    }
+
+  return {
+    seed,
+    coast,
+    rivers,
+    borders,
+    towns,
+    labels,
+    landmarks,
+    peaks,
+    hills,
+    trees,
+    tufts,
+    reeds,
+    dots,
+    chasms,
+    roads,
+    ships,
+    swell,
+    ways,
+    ground,
+    rooms,
+    ...(settings.fine ? { fine: true as const } : {}),
+  };
 }

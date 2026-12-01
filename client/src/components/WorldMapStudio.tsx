@@ -61,6 +61,7 @@ import {
   type Layout,
   type NameManner,
   type WorldArt,
+  type WorldMap,
   type WorldDrawOptions,
   type WorldLinks,
   type WorldSettings,
@@ -164,6 +165,8 @@ export function WorldMapStudio(props: {
   note?: string;
   /** Told when a change is made by hand, so the page can drop what it said of the map before. */
   onChanged?: () => void;
+  /** In the app: what leads down from a picked city or region (1.1.7): its plan, and the country about it drawn closer. */
+  renderDown?: (of: { what: 'town'; i: number } | { what: 'region'; slot: number }, map: WorldMap) => ReactNode;
 }) {
   const { kept } = props;
   const { settings, title, borders, roads, links } = kept;
@@ -895,6 +898,12 @@ export function WorldMapStudio(props: {
                         </div>
                       </div>
                     )}
+                    {props.renderDown &&
+                      (picked.what === 'town'
+                        ? props.renderDown({ what: 'town', i: picked.i }, map)
+                        : picked.what === 'label' && picked.kind === 'realm'
+                          ? props.renderDown({ what: 'region', slot: picked.slot }, map)
+                          : null)}
                     <span className="grow" />
                     {!(picked.what === 'label' && picked.kind === 'realm') && (
                       <button type="button" className="btn" onClick={() => remove(picked)} data-testid="world-picked-remove">

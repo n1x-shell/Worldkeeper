@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-01 · v1.1.6_
+_Last updated: 2026-12-01 · v1.1.7_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,19 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.7: the map as the way down into the world
+
+Step 2 of the six in docs/WORLD_MAPS_PLAN.md ("Six steps more").
+
+- **A part drawn closer** (`shared/world/closer.ts`: `closerSheet`, `closerWindow`). A new sheet is a window on the larger one, `view: { x, y, k }` in `WorldSettings`. In `makeWorld` every question asked of the land (shore, height, wood, pine, north) is asked where the place lies on the larger sheet (`PX`, `PY`), distances counted in squares are divided by `k`, and a shore gets a little more detail, small enough to leave it where it was (the two agree on what is land at over 97% of places, tested on a made world and on Oros). The larger world's brushwork that reaches the window goes with it in `view.strokes`, in that world's own places, so that a part of a painted map costs no more to make than the map did. Cities, landmarks and lettering are carried in the new sheet's places; rivers, roads and borders as lines (below); the regions about it as names alone. A part of a part multiplies, to eight times at most.
+- **Lines** (`WorldChanges.lines`, `only`; `WorldMap.ways`). A river, road, track, sea way, border or wall through its points, laid on a map as it is to be drawn; `only` says what the map finds none of for itself. Rivers and borders join those found; the rest are `ways`, each drawn in its manner. Nothing in the page draws them yet: that is step 3.
+- **Ground and room** (`WorldMap.ground`, `rooms`). The kinds of ground each city stands on and each region mostly is, and the box each region's ground takes. A city whose houses reach the water counts as on the shore, wherever its middle is.
+- **The way down** (`shared/world/down.ts`): `terrainOf` (ground to a record's Terrain), `planOfTown` (what a town's plan is asked for), `unrecorded` (what on a map has no record).
+- **Server.** `under` on a kept map files it under another (`parent_map_id`) and gives it that map's scale divided by how much closer it is, when first kept; `wayDown` makes the pin of a part's region (or city) on the larger map open the part, again each time either is kept. `PUT /api/maps/:id/world/links` changes which records a kept map's parts are and makes its pins afresh, without a new picture.
+- **The page** (`client/src/pages/WorldMapMaker.tsx`). **Make records of what has none**; for a picked city **Its plan**; for a picked city or region **Draw it closer** with how many times. A part is a new sheet with nothing to undo; the larger map is put by on this device (up to four deep) and the button at the top comes back to it as it was. The Atlas pins are changed from here only while the map has no unkept changes.
+- **Tests:** `tests/worldDown.test.ts` (8) and two more in `tests/worldMaps.test.ts`; the browser test makes the records (21 towns), opens a chief city's plan (a walled city), draws a region four times closer, keeps it, finds it filed under its map with one pin leading to it, and comes back.
+- **Not verified:** use by a GM; that a part of Oros reads well everywhere (two were looked at: the Hollow Marches and the country about Kaelholm); a part's lettering, which is put where the larger map had it and can fall on the sea; the open ground of a part, which is as bare as the larger map's (step 4).
 
 ## v1.1.6: the chief places of a world map, drawn large and each as itself
 

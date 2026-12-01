@@ -6,8 +6,12 @@
  */
 import {
   BRUSHES,
+  CLOSER,
   GREAT_PLACES,
   LANDMARKS,
+  LINES,
+  MOST_LINES,
+  MOST_LINE_POINTS,
   LANDMARK_SIZES,
   MOST_LANDMARKS,
   MOST_LOOKS,
@@ -27,6 +31,7 @@ import {
   type WorldMap,
   type WorldNames,
   type WorldSettings,
+  type WorldView,
 } from './model.js';
 import { makeWorld } from './make.js';
 
@@ -69,13 +74,39 @@ export function soundChanges(v: unknown): WorldChanges | undefined {
     )
   )
     return undefined;
+  // Lines laid on the map (1.1.7): each of a kind there is, through two points or more, none far off the sheet.
+  const lines = c.lines ?? [];
+  const point = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 2 * SHEET.w);
+  if (
+    !Array.isArray(lines) ||
+    lines.length > MOST_LINES ||
+    !lines.every((l) => !!l && LINES.includes(l.kind) && Array.isArray(l.pts) && l.pts.length >= 2 && l.pts.length <= MOST_LINE_POINTS && l.pts.every(point))
+  )
+    return undefined;
+  const only = Array.isArray(c.only) ? (['rivers', 'roads'] as const).filter((o) => c.only!.includes(o)) : [];
   return {
     towns: c.towns.map(tidyTown),
     labels: c.labels.map((l) => ({ kind: l.kind, slot: l.slot, x: l.x, y: l.y })),
     strokes: c.strokes.map((s) => ({ x: s.x, y: s.y, r: s.r, what: s.what, ...(s.realm === undefined ? {} : { realm: s.realm }) })),
     ...(marks.length ? { landmarks: marks.map(tidy) } : {}),
     ...(c.bare === true ? { bare: true } : {}),
+    ...(lines.length ? { lines: lines.map((l) => ({ kind: l.kind, pts: l.pts.map(([x, y]): Pt => [x, y]) })) } : {}),
+    ...(only.length ? { only } : {}),
   };
+}
+/** The window of a part drawn closer, read back from where it was remembered: as it was if it makes sense, or nothing. */
+export function soundView(v: unknown): WorldView | undefined {
+  const w = v as Partial<WorldView> | null | undefined;
+  const num = (n: unknown, low: number, high: number) => typeof n === 'number' && Number.isFinite(n) && n >= low && n <= high;
+  if (!w || !num(w.x, 0, SHEET.w) || !num(w.y, 0, SHEET.h) || !num(w.k, 1, CLOSER.most + 1e-6)) return undefined;
+  const strokes = w.strokes ?? [];
+  if (
+    !Array.isArray(strokes) ||
+    strokes.length > MOST_STROKES ||
+    !strokes.every((s) => !!s && num(s.x, -200, SHEET.w + 200) && num(s.y, -200, SHEET.h + 200) && num(s.r, 1, 200) && BRUSHES.includes(s.what))
+  )
+    return undefined;
+  return { x: w.x!, y: w.y!, k: w.k!, ...(strokes.length ? { strokes: strokes.map((s) => ({ x: s.x, y: s.y, r: s.r, what: s.what })) } : {}) };
 }
 
 /** Whether a place on the sheet is land: inside an odd number of shores. */
@@ -233,12 +264,21 @@ export function removeLabel(settings: WorldSettings, kind: 'land' | 'sea', slot:
  */
 export function cleared(settings: WorldSettings): WorldSettings {
   const s = byHand(settings);
+  const rivers = (s.changes!.lines ?? []).filter((l) => l.kind === 'river');
   return {
     ...s,
     realms: 0,
     towns: 0,
     names: { lands: [], realms: [], towns: [], sea: '' },
-    changes: { towns: [], labels: [], strokes: s.changes!.strokes.filter((t) => t.what === 'land' || t.what === 'sea'), bare: true },
+    changes: {
+      towns: [],
+      labels: [],
+      strokes: s.changes!.strokes.filter((t) => t.what === 'land' || t.what === 'sea'),
+      bare: true,
+      // Rivers laid on it are its water, and stay; and a map that was to find none of its own still finds none.
+      ...(rivers.length ? { lines: rivers } : {}),
+      ...(s.changes!.only ? { only: s.changes!.only } : {}),
+    },
   };
 }
 /** A landmark as it is kept: in the sheet, its name no longer than a name may be, and saying only what is not the usual. */
