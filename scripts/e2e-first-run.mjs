@@ -344,11 +344,13 @@ try {
     await page.goto(`${base}/generators`);
     await page.getByRole('tab', { name: /Places/ }).click();
     await page.getByTestId('plan-drawing').waitFor();
-    // A name is suggested to suit what the plan is of (1.1.5): a dungeon's is one word of the dark or the old; a ship is
-    // called as a sign is; and asked again it is another.
+    // A name is suggested to suit what the plan is of (1.1.5): a dungeon's is from the lists of the dark and the old; a
+    // ship is called as a sign is; and asked again it is another. (The check on a dungeon's name was that it did not
+    // begin with "The". One name in those lists does, "The Last Ember", so one run in about 130 failed by chance.)
     await page.getByTestId('plan-suggest-name').click();
     const dungeonName = await page.getByTestId('plan-called').inputValue();
-    if (!/^[A-Z]\S+/.test(dungeonName) || dungeonName.startsWith('The ')) throw new Error(`the name suggested for a dungeon: "${dungeonName}"`);
+    const darkLists = Object.values(JSON.parse(fs.readFileSync(new URL('../shared/placenames/towns.json', import.meta.url), 'utf8'))).filter((l) => l.fits.dungeon || l.fits.ruin);
+    if (!darkLists.length || !darkLists.some((l) => l.names.includes(dungeonName))) throw new Error(`the name suggested for a dungeon: "${dungeonName}"`);
     await page.getByLabel('A plan of a').selectOption('ship');
     await page.getByTestId('plan-suggest-name').click();
     const firstName = await page.getByTestId('plan-called').inputValue();
