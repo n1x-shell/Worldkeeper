@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-01 · v1.1.5_
+_Last updated: 2026-12-01 · v1.1.6_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,18 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.6: the chief places of a world map, drawn large and each as itself
+
+The owner asked for three improvements to the map of Oros against the painted sheet and three to the map maker, and then for all six ("Do it all"). They are six steps, each its own release, set out in docs/WORLD_MAPS_PLAN.md ("Six steps more"). This is the first.
+
+- **Great places** (`GREAT_PLACES` in `shared/world/model.ts`; pictures `client/src/assets/world/great-*.png`). Eight single pictures, each lifted from the painted map of Oros (`packs/worldkeeper/maps/world-map.webp`) by a script that is not in the repository: a polygon about the place, the red line between regions taken for paper, the wash turned to the engravings' ink on the paper's colour, sharpened a little, and saved with 128 colours (384 KB for the eight). Each says how wide and tall it is on the sheet (as wide as on the painted map), where its foot is, and, for the harbour city, where its name plate goes. The harbour city's painted name plate hid its middle; that is filled from the rows of houses above and below it.
+- **Drawn as one.** `Town.great` (a chief city or a town), and a new kind of landmark, `wonder` ("A great place", among the Wonders), whose `look` says which. `greatTown`, `lookTown` (which takes a great place away again) and `sizeTown` in `shared/world/edit.ts`; the server's check takes `size` and `great` on a town. A great place is never given by chance.
+- **Sizes.** `Town.size` (small, medium, large) and `townScale`: a chief city is 1.3 of the old size at its middle (1.15 drawn fine), a lesser town as before. `townFigure` says where a city's picture, foot and name plate are, and is what the drawing, the clearing of ground about it and its handle on the sheet all use. Large, an engraved city has two lesser towns before it.
+- **Oros** (`shared/world/oros.ts`, made by a script): its seven chief cities are great places, each put where the painted map has it; the gate of light is a `wonder`; the great tree, the arena, the larger floating isle and Kaelholm's light are no longer landmarks beside their cities, being in the cities' pictures.
+- **The page.** A picked city has **Size**, and under **Drawn as** a second row, **Or as a great place**. Handles are the size of what is drawn.
+- **Tests:** `tests/worldGreat.test.ts` (6): the pictures agree with the app's measure of them and are said where they are from; sizes; a city as each great place, and back; the name plate under a city and across the harbour; a great place as a landmark, its shadow if it hangs in the air, and its clearing in a wood; Oros's seven. `tests/worldEngraved.test.ts` and `tests/oldLibraries.test.ts` (a library made by 1.1.5) updated. The browser test picks a chief city, makes it large and a great place, puts the gate of light down as a landmark, and reads all three back from what was kept.
+- **Not verified:** the likeness of the great places to the engravings other than by eye, in pictures; a picture 4,000 pixels across (the great places are 1.7 of their pixels to a unit of the sheet, so at that size they are enlarged a little); the PNG and the multiply blend in WebKit, as before; a GM using it.
 
 ## v1.1.5: the map of Oros compared with the painted sheet, and worked over; engravings
 

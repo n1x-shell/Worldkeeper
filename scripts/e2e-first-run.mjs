@@ -439,7 +439,10 @@ try {
     step('the world map opened again from the Atlas with its choices, a city named in the list, and drawn again as the same map');
     // Changed by hand (1.1.2): a city is moved with the arrow keys and land is painted with the brush; the choices
     // are held from then on, and the map is kept as it was changed.
-    const cityBefore = await page.getByTestId('world-town-0').evaluate((el) => ({ x: Number(el.getAttribute('x')) + 64, y: Number(el.getAttribute('y')) + 78 }));
+    // A chief city's handle is as large as the city is drawn (1.1.6): its middle is the city's, and its top 82.6 above it.
+    const cityBefore = await page
+      .getByTestId('world-town-0')
+      .evaluate((el) => ({ x: Math.round(Number(el.getAttribute('x')) + Number(el.getAttribute('width')) / 2), y: Math.round(Number(el.getAttribute('y')) + 82.6) }));
     await page.getByTestId('world-town-0').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Shift+ArrowDown');
@@ -524,6 +527,13 @@ try {
     await page.getByTestId('world-town-1').focus();
     await page.keyboard.press('Enter');
     await page.getByTestId('world-look-2').click();
+    // The chief places (1.1.6): a chief city drawn large, and then as a great place, a single picture of a city.
+    await page.getByTestId('world-town-0').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-picked-size').selectOption('large');
+    if ((await page.locator('[data-testid^="world-great-"]').count()) < 8) throw new Error('a chief city is not offered the great places');
+    await page.getByTestId('world-great-0').click();
+    await page.locator('[data-testid="world-great-0"][aria-pressed="true"]').waitFor();
     await page.getByTestId('world-tool-add').click();
     if ((await page.getByTestId('world-landmark-kind').locator('optgroup').count()) < 6) throw new Error('the kinds of landmark are not sorted into groups');
     await page.getByTestId('world-landmark-kind').selectOption('mountain');
@@ -531,6 +541,13 @@ try {
     await page.mouse.click(nameBox.x + nameBox.width * 0.62, nameBox.y + nameBox.height * 0.42);
     await page.getByTestId('world-tool-move').click();
     await page.getByTestId('world-landmark-3').waitFor({ state: 'attached' });
+    // And a great place put down as a landmark: the gate of light, chosen among them.
+    await page.getByTestId('world-tool-add').click();
+    await page.getByTestId('world-landmark-kind').selectOption('wonder');
+    await page.getByTestId('world-add-look-5').click();
+    await page.mouse.click(nameBox.x + nameBox.width * 0.3, nameBox.y + nameBox.height * 0.36);
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-landmark-4').waitFor({ state: 'attached' });
     await shot(page, '08h-world-map-engraved');
     await keptAgain();
     const letteredKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes;
@@ -541,6 +558,10 @@ try {
     if (letteredKept.towns[1].look !== 2 || peak?.kind !== 'mountain' || peak.look !== 4) throw new Error(`the engravings chosen: ${JSON.stringify({ town: letteredKept.towns[1], peak })}`);
     step('the world map is drawn with engravings carried in its drawing; a town kept with its name off the sheet; a name alone put down and turned');
     step('an engraving chosen for a town, and a mountain put down by hand as the one chosen for it, both kept');
+    const wonder = letteredKept.landmarks?.[4];
+    if (letteredKept.towns[0].size !== 'large' || letteredKept.towns[0].great !== 0 || wonder?.kind !== 'wonder' || wonder.look !== 5)
+      throw new Error(`the chief places: ${JSON.stringify({ city: letteredKept.towns[0], wonder })}`);
+    step('a chief city drawn large and as a great place, and a great place put down as a landmark, all kept');
     // Cleared (1.1.4): everything but the land and the water is taken off, a chief city and its region are put back,
     // and Undo brings back what was cleared.
     await page.getByTestId('world-clear').click();

@@ -870,26 +870,28 @@ export function WorldMapStudio(props: {
                               <img src={stamp.src} alt="" className="h-9 w-12 object-contain" />
                             </button>
                           ))}
-                          {looks.great && picked.what === 'town' && (
-                            <>
-                              <span className="shrink-0 self-center px-1 text-xs text-dim">or a great place</span>
-                              {looks.great.map((stamp, n) => (
-                                <button
-                                  key={`g${n}`}
-                                  type="button"
-                                  className={`shrink-0 rounded-sm border p-0.5 ${looks.greatNow === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
-                                  style={{ background: '#f3d9b5' }}
-                                  aria-pressed={looks.greatNow === n}
-                                  aria-label={GREAT_PLACES[n]?.label ?? `Great place ${n + 1}`}
-                                  title={GREAT_PLACES[n]?.label}
-                                  onClick={() => hand(withSettings(greatTown(settings, picked.i, n)))}
-                                  data-testid={`world-great-${n}`}
-                                >
-                                  <img src={stamp.src} alt="" className="h-9 w-14 object-contain" />
-                                </button>
-                              ))}
-                            </>
-                          )}
+                        </div>
+                      </div>
+                    )}
+                    {looks?.great && picked.what === 'town' && (
+                      <div className="flex min-w-0 basis-full items-center gap-2" role="group" aria-label="The great place it is drawn as" data-testid="world-greats">
+                        <span className="label !mb-0 shrink-0">Or as a great place</span>
+                        <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
+                          {looks.great.map((stamp, n) => (
+                            <button
+                              key={`g${n}`}
+                              type="button"
+                              className={`shrink-0 rounded-sm border p-0.5 ${looks.greatNow === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
+                              style={{ background: '#f3d9b5' }}
+                              aria-pressed={looks.greatNow === n}
+                              aria-label={GREAT_PLACES[n]?.label ?? `Great place ${n + 1}`}
+                              title={GREAT_PLACES[n]?.label}
+                              onClick={() => hand(withSettings(greatTown(settings, picked.i, n)))}
+                              data-testid={`world-great-${n}`}
+                            >
+                              <img src={stamp.src} alt="" className="h-9 w-14 object-contain" />
+                            </button>
+                          ))}
                         </div>
                       </div>
                     )}

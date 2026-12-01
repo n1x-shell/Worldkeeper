@@ -2,6 +2,14 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.6
+
+- **Great places.** Eight places can now be drawn as themselves, each a single picture as large as it is on the painted map of Oros, where every other engraving is one of many of its kind: **a walled city about an arena**, **a city of masks over the water**, **a harbour city with its light and its pier**, **a town in ruins**, **a citadel on a floating rock**, **a gate of light on its hill**, **spires under a storm**, and **a city in the boughs of a great tree**. Pick a chief city or a town and they are in a row of their own, **Or as a great place**, under the engravings. Under **Add**, **A great place** (among the Wonders) puts one down as a landmark. None is ever given by chance.
+- **Where they are from.** Each is lifted from the painted map of Oros and its wash turned to the engravings' brown, so that it stands among them as one of them. The harbour city carries its name on a plate across its middle, as the painter wrote it.
+- **Oros's chief cities are themselves.** On the map of Oros, Varkhaal is the walled city about its arena, Noctis the city of masks, Kaelholm the harbour, Hollow Refuge the ruined town, the Empyrean Spire the citadel in the air, Zepharyos the spires under their storm, and the Rootspire the city in its great tree, each where the painted map has it and as large. The Luminara Gate is the gate of light.
+- **A size for every city.** A picked city or town has a **Size**: Small, Medium or Large. A chief city at its middle size is a third larger than it was, so that the mountains no longer outweigh it; drawn Large, an engraved city has its quarters about it, two lesser towns before its walls. A map you kept draws its chief cities at the new size the next time it is drawn.
+- Not checked by a person: whether the great places read as part of the same sheet to your eye (they were judged beside the engravings in pictures of the whole map and of its parts); a picture 4,000 pixels across, where the great places are a little softer than the lettering.
+
 ## 1.1.5
 
 - **Names that suit the place.** A new world's towns, regions and lands are named from lists of some 900 town names and 480 region names, each to suit where the thing stands: a harbour's name on the shore, a pass's in the mountains, a wood's in a wood, and no region called a coast or a range that is not one. No two names on a sheet begin alike. **The names it makes up**, under Another world, can tilt them all one way: Grim, Gothic, Elven, Dwarven, Orcish, Of the desert, Ancient, Arcane, Holy, Of the deep places, Otherworldly, Strange. A map you kept before keeps its names.

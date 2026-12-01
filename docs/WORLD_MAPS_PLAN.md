@@ -228,9 +228,48 @@ Shown the first sheets drawn with engravings, the owner asked for more, a messag
 - The multiply blend in WebKit. Without it the tones and stains are laid on in the ordinary way, which is a little flatter and not wrong.
 - The likeness, other than by eye.
 
+## Six steps more (from 1.1.6)
+
+After 1.1.5 the owner asked for an analysis: three improvements to the map of Oros against the painted sheet, and three to the map maker. Six were proposed, and the owner's answer was "Do it all". They are done in the order proposed, each its own release and pull request.
+
+| Step | Version | What                                                                                                    | State     |
+| ---- | ------- | ------------------------------------------------------------------------------------------------------- | --------- |
+| 1    | 1.1.6   | The chief places drawn large, each as itself                                                            | Done      |
+| 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Not begun |
+| 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Not begun |
+| 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Not begun |
+| 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Not begun |
+| 6    | 1.1.11  | Zoom, and remaking only a part                                                                          | Not begun |
+
+### Step 1: the chief places (1.1.6)
+
+**What was wrong.** On the painted sheet each chief city is the largest thing in its region and is like no other: Varkhaal's ring is an eighth of the sheet across, Noctis has its masks, Kaelholm its piers, the Rootspire sits in its tree. The map maker drew all seven as the same kind of Austrian town, a third of that size, and the mountains outweighed them.
+
+**What was done.**
+
+- **Eight great places**, lifted from the painted map itself: the seven chief cities and the gate of light. The proposal had named this as the only exact route and as untested. It was tested first: three places were cut out, their wash turned to the engravings' ink on the paper's colour, and put on the map among the engravings. They sat well, so all eight were made that way. The script that makes them is not in the repository; `client/src/assets/world/SOURCES.md` says what each is.
+- **Any map can use them.** A chief city, a town or a landmark (a new kind, A great place) can be drawn as any of the eight. None is given by chance.
+- **Sizes.** Every city has a size, and a chief city is a third larger at its middle size than it was. Drawn large, an engraved city has two lesser towns before it.
+- **Oros.** Each chief city is its own great place and stands where the painted map has it. The great tree, the arena, the larger floating isle and the light at Kaelholm were landmarks standing in for parts of those cities; they are gone, being in the pictures.
+
+![Aetheris on the painted map and as the map maker draws it: the storm over Zepharyos, the citadel in the air, the gate of light, the walled city of Varkhaal and the ruins of Hollow Refuge](images/world-map-oros-cities.jpg)
+
+**Decided without asking.**
+
+- **The painted map's own pictures, not compositions of engravings.** The proposal offered both. The sets have no walled city seen from above, no masks and no gate of light; the painted map has all of them, and it is the project's own picture.
+- **Offered on every map, not kept to Oros.** They are the app's pictures; a GM making another world may want a walled city or a harbour. The cost is that another world's capital can look like Varkhaal.
+- **Composing from engravings is only the quarters of a large city.** The proposal spoke of a wall ring, piers and ships put together from engravings. The sets' walled cities are small rough marks (looked at and left), so a wall ring and piers are had by choosing the great places that have them.
+- **The harbour city's name plate.** The painter's plate lay across the middle of Kaelholm. Its letters could not be kept (the city may have any name), so the plate was taken out, what it hid filled from the city's own rows of houses, and the app writes the name on its own plate in the same place.
+- **A chief city is larger on every map**, also those kept before. Nothing moves; the drawing is larger.
+- **The Strutt great trees stay** as the landmark A great tree. The owner has not yet said whether that etching is what was wanted; the tree with a city in it is now there beside it.
+
+**Not verified.** That the great places read as of one hand with the engravings, other than by eye in pictures; a picture 4,000 pixels across; WebKit; a GM using it.
+
 ## What it cannot do
 
 It will not make the Oros map. That sheet's great tree, its arena and its floating islands are single drawings by a hand; a generator repeats symbols. Step 4 narrowed the gap and did not close it: a GM can now put a great tree, an arena and a floating isle where Oros has them, and each will be the app's drawing of such a thing, not that sheet's.
+
+From 1.1.6 the sheet's own chief places are on the map as themselves (the great places, above), so that gap is closed for those eight. What stays: the painted sheet's ground between places, its shores and its one dotted way, which are steps 3 to 5 of the six.
 
 ## Not verified
 
