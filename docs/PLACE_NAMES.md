@@ -7,6 +7,8 @@ Towns and regions for the app to draw on when it must make a name up: on a world
 - `shared/placenames/index.ts`: how a name is chosen.
 - `tests/placeNames.test.ts`: the checks, which read whatever the two files hold.
 
+![A world made by the app and named from the lists: Barnacle Bay on its island, Mossbark and Hollowoak in the woods, Hammerdeep under the southern mountains, and regions called the Skybreaker Peaks and the Crown of Leaves where the peaks and the leaves are](images/world-map-named.jpg)
+
 ## What was found in the lists
 
 The owner asked that the lists be analysed for duplicates and for names "too same-same". Of the 1,500 names, **1382 were kept and 118 left out**:
