@@ -251,6 +251,7 @@ Backups are generated on a schedule while the server is running and before sensi
 | [When something goes wrong](docs/TROUBLESHOOTING.md) | Reporting a bug, where the log is, a library that won't open, getting your world back from a backup |
 | [Quick Start](docs/QUICKSTART.md)                    | Start your own world or Oros, and prepare the first session                                         |
 | [Features](docs/FEATURES.md)                         | Full encyclopedia, atlas, campaign and table-side feature reference                                 |
+| [Place names](docs/PLACE_NAMES.md)                   | The lists a map and a plan take made-up names from: how they are chosen, and how to add to them     |
 | [Rules packs](docs/RULES_PACKS.md)                   | The SRD, importing your own books from 5etools, and writing packs by hand                           |
 | [Writing a worldbook](docs/WORLDBOOKS.md)            | Packaging a whole world: its manifest, records, templates, maps and more                            |
 | [Player View & Publishing](docs/PLAYER_VIEW.md)      | Reveals, player-only LAN server, static handbook, publishing precautions                            |

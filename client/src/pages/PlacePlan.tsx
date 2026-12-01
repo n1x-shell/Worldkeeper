@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookmarkPlus, Check as Tick, Download, FileText, ImagePlus, Map as MapIcon, Pencil, RefreshCw, Undo2 } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Check as Tick, Dices, Download, FileText, ImagePlus, Map as MapIcon, Pencil, RefreshCw, Undo2 } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { toPng } from '../lib/planPicture';
@@ -42,6 +42,7 @@ import {
   roomMarks,
   roomsFor,
   stairsDown,
+  suggestPlaceName,
   storeyNamed,
   syncRooms,
   unnumber,
@@ -191,6 +192,8 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   const [whole, setWhole] = useState(true);
   // For a plan with no record, or a record that names no places: what it is called, and how many rooms.
   const [called, setCalled] = useState('');
+  // The names already suggested for this plan: the next is none of them, nor like one.
+  const [suggested, setSuggested] = useState<string[]>([]);
   const [count, setCount] = useState(() => (info && !info.ownNames ? (info.saved ?? info.suggested).names.length || 8 : 8));
   const own = !!info?.ownNames;
   const name = info?.entity.name ?? called.trim();
@@ -625,8 +628,25 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
         <Card title="The place">
           <div className="space-y-3">
             {!info && (
-              <Field label="What it is called" hint="For the title on the plan, and to suit the rooms to the place.">
-                <input className="input" value={called} onChange={(e) => setCalled(e.target.value)} maxLength={80} placeholder="Tomb of the Last King" />
+              <Field label="What it is called" hint="For the title on the plan, and to suit the rooms to the place. Suggest offers a name to suit the kind of place: ask again for another.">
+                <div className="flex gap-2">
+                  <input className="input min-w-0 flex-1" value={called} onChange={(e) => setCalled(e.target.value)} maxLength={80} placeholder="Tomb of the Last King" data-testid="plan-called" />
+                  <button
+                    type="button"
+                    className="btn shrink-0"
+                    title="A name from the lists of place names, to suit what this is a plan of"
+                    onClick={() => {
+                      // A different one each time it is asked, and the same ones in the same order for the same plan.
+                      const { kind, use, rough, water, around, walled, land } = settings;
+                      const name = suggestPlaceName({ kind, use, rough, water, around, walled, land }, settings.seed * 131 + suggested.length, suggested);
+                      setCalled(name);
+                      setSuggested((was) => [...was, name].slice(-40));
+                    }}
+                    data-testid="plan-suggest-name"
+                  >
+                    <Dices size={14} /> Suggest
+                  </button>
+                </div>
               </Field>
             )}
             {drawn && (

@@ -796,6 +796,8 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     return on;
   };
   for (const l of map.labels) taken.push(about(l.x, l.y, l.w * 0.94, l.h * 0.82));
+  // The compass stands in its corner over whatever is there: no small name is written under it.
+  taken.push([36, H - 250, 222, H - 36]);
   for (const t of stood) {
     const k = t.capital ? 1 : map.fine ? 0.45 : 0.55;
     taken.push([t.x - 62 * k, t.y - 74 * k, t.x + 62 * k, t.y + 24 * k]);

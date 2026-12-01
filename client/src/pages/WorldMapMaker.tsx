@@ -18,6 +18,7 @@ import {
   MOST_REALMS,
   MOST_TOWNS,
   NAME_LENGTH,
+  NAME_MANNERS,
   NEW_WORLD,
   NO_NAMES,
   OROS_WORLD,
@@ -72,6 +73,7 @@ function remembered(): KeptWorld {
         towns: changes ? changes.towns.length - chief : whole(s.towns, 0, MOST_TOWNS, NEW_WORLD.towns),
         names: { lands: texts(names.lands, 3), realms: texts(names.realms, MOST_REALMS), towns: texts(names.towns, towns), sea: typeof names.sea === 'string' ? names.sea.slice(0, NAME_LENGTH) : '' },
         ...(s.fine === true ? { fine: true } : {}),
+        ...(s.manner && NAME_MANNERS.includes(s.manner) ? { manner: s.manner } : {}),
         ...(changes ? { changes } : {}),
       },
       title: typeof k.title === 'string' ? k.title.slice(0, 40) : 'The World',
@@ -202,7 +204,8 @@ export function WorldMapMaker() {
     }
     // A new world from the choices, with as many regions and towns as the records need, within what the choices make.
     const room = roomFor(records);
-    const base: WorldSettings = { ...fromChoices(settings), ...room, names: undefined };
+    // What the records do not name is named from the lists, to suit its ground.
+    const base: WorldSettings = { ...fromChoices(settings), ...room, names: undefined, manner: settings.manner ?? 'land' };
     const given = fillNames(makeWorld(base), records);
     setKept((k) => ({ ...k, settings: { ...base, names: { ...given.names, sea: (k.settings.names ?? NO_NAMES).sea } }, links: { ...given.links, sea: k.links.sea } }));
     setMade(null);

@@ -19,11 +19,13 @@ import {
   LANDMARK_SIZES,
   LAYOUTS,
   LAYOUT_LABELS,
+  MANNER_LABELS,
   MOST_HAND_TOWNS,
   MOST_LANDMARKS,
   MOST_REALMS,
   MOST_TOWNS,
   NAME_LENGTH,
+  NAME_MANNERS,
   NO_LINKS,
   NO_NAMES,
   OROS_WORLD,
@@ -54,6 +56,7 @@ import {
   type LandmarkKind,
   type LandmarkSize,
   type Layout,
+  type NameManner,
   type WorldArt,
   type WorldDrawOptions,
   type WorldLinks,
@@ -351,7 +354,9 @@ export function WorldMapStudio(props: {
   const newWorld = () => {
     setPicked(null);
     const { names: _names, fine: _fine, ...fresh } = fromChoices(settings);
-    hand({ ...kept, settings: { ...fresh, realms: Math.max(1, Math.min(MOST_REALMS, settings.realms)), towns: Math.max(0, Math.min(MOST_TOWNS, settings.towns)) }, links: NO_LINKS });
+    // A new world's names are from the lists, each to suit its ground, unless another manner is chosen.
+    const manner = settings.manner ?? 'land';
+    hand({ ...kept, settings: { ...fresh, manner, realms: Math.max(1, Math.min(MOST_REALMS, settings.realms)), towns: Math.max(0, Math.min(MOST_TOWNS, settings.towns)) }, links: NO_LINKS });
   };
   const chosen = picked ? about(picked) : null;
   /** The engravings the picked thing may be drawn with, and which of them it is (none chosen: by its place). */
@@ -376,7 +381,7 @@ export function WorldMapStudio(props: {
   const bareLand = () => {
     setPicked(null);
     const { names: _names, fine: _fine, ...fresh } = fromChoices(settings);
-    hand({ ...kept, settings: cleared({ ...fresh, seed: 1 + Math.floor(Math.random() * 2147483646), realms: 1, towns: 0 }), links: NO_LINKS });
+    hand({ ...kept, settings: cleared({ ...fresh, manner: settings.manner ?? 'land', seed: 1 + Math.floor(Math.random() * 2147483646), realms: 1, towns: 0 }), links: NO_LINKS });
     setSaid('A bare land. Paint its mountains and woods, then Add its cities, its landmarks and its names.');
   };
 
@@ -616,6 +621,31 @@ export function WorldMapStudio(props: {
               {amount('Mountains', 'mountains')}
               {amount('Woods', 'woods')}
             </div>
+            <Field
+              label="The names it makes up"
+              hint={
+                byHand
+                  ? 'For what you add from now on: on a map worked by hand, the names already there are kept.'
+                  : 'Each to suit where the thing stands: a harbour’s name on the coast, a pass’s in the mountains. A manner tilts them all one way.'
+              }
+            >
+              <select
+                className="input"
+                value={settings.manner ?? ''}
+                onChange={(e) => {
+                  const { manner: _was, ...rest } = settings;
+                  props.onKept({ ...kept, settings: e.target.value ? { ...rest, manner: e.target.value as NameManner } : rest });
+                }}
+                data-testid="world-manner"
+              >
+                {!settings.manner && <option value="">Made of sounds, as before</option>}
+                {NAME_MANNERS.map((m) => (
+                  <option key={m} value={m}>
+                    {MANNER_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </Field>
             <div className="flex flex-wrap gap-3">
               {count('Regions', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
               {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}

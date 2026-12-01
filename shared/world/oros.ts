@@ -25,6 +25,7 @@ export const OROS_WORLD: KeptWorld = {
     seed: 33,
     layout: 'two',
     fine: true,
+    manner: 'land',
     sea: 'some',
     mountains: 'some',
     woods: 'some',

@@ -1,5 +1,6 @@
 /** World maps (1.1.0): made from a number and a few choices, and drawn as an old engraving. */
 export * from './model.js';
+export { MANNER_LABELS, NAME_MANNERS, type NameManner } from '../placenames/index.js';
 export { makeWorld } from './make.js';
 export { drawWorld, looksOf, type WorldArt, type WorldDrawOptions } from './draw.js';
 export { NO_LINKS, NO_NAMES, fillNames, roomFor, worldPins, type WorldRecords } from './names.js';

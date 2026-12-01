@@ -344,8 +344,18 @@ try {
     await page.goto(`${base}/generators`);
     await page.getByRole('tab', { name: /Places/ }).click();
     await page.getByTestId('plan-drawing').waitFor();
-    await page.getByLabel('What it is called').fill('The Starwind');
+    // A name is suggested to suit what the plan is of (1.1.5): a dungeon's is one word of the dark or the old; a ship is
+    // called as a sign is; and asked again it is another.
+    await page.getByTestId('plan-suggest-name').click();
+    const dungeonName = await page.getByTestId('plan-called').inputValue();
+    if (!/^[A-Z]\S+/.test(dungeonName) || dungeonName.startsWith('The ')) throw new Error(`the name suggested for a dungeon: "${dungeonName}"`);
     await page.getByLabel('A plan of a').selectOption('ship');
+    await page.getByTestId('plan-suggest-name').click();
+    const firstName = await page.getByTestId('plan-called').inputValue();
+    await page.getByTestId('plan-suggest-name').click();
+    const secondName = await page.getByTestId('plan-called').inputValue();
+    if (!/^The \S+ \S/.test(firstName) || !/^The \S+ \S/.test(secondName) || firstName === secondName) throw new Error(`names suggested for a ship: "${firstName}", then "${secondName}"`);
+    await page.getByLabel('What it is called').fill('The Starwind');
     const sheet = async () => decodeURIComponent((await page.getByTestId('plan-drawing').getAttribute('src')) ?? '');
     if ((await sheet()).includes('#0b0c11')) throw new Error('a ship at sea is drawn on a black sheet');
     if ((await page.getByTestId('plan-key').locator('ol > li').count()) !== 9) throw new Error('a ship does not have its nine usual compartments in the key');
@@ -386,6 +396,8 @@ try {
       throw new Error('the world map page did not open on the map of Oros');
     await shot(page, '08d-world-map-oros');
     await page.getByTestId('world-new').click();
+    // A new world's names are from the lists of place names, each to suit its ground (1.1.5).
+    if ((await page.getByTestId('world-manner').inputValue()) !== 'land') throw new Error('a new world does not take its names from the lists');
     const mapNumber = await page.getByLabel('Map number').inputValue();
     await page.getByTestId('world-another').click();
     if ((await page.getByLabel('Map number').inputValue()) === mapNumber) throw new Error('"Draw another" kept the same world map');

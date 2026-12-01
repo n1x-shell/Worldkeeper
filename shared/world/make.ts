@@ -4,6 +4,7 @@
  * moved until it sits on nothing else. All of it follows from the number, so the same choices give the same map.
  */
 import { noise } from '../plan/model.js';
+import { placeNamer, type NameAsk } from '../placenames/index.js';
 import {
   CELL as C,
   MARGIN as M,
@@ -148,6 +149,27 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   };
   const own = settings.names;
   const hand = settings.changes;
+  // Names from the lists (1.1.5), if the map asks for them: each to suit its ground, and none like another. The GM's
+  // own names are told to it first, so that nothing made up is like one of them.
+  const namer = settings.manner ? placeNamer(seed) : null;
+  if (namer) for (const text of [...(own?.towns ?? []), ...(own?.realms ?? []), ...(own?.lands ?? []), own?.sea]) namer.keep(text);
+  /** What is asked of a name: the ground it is for, and the world's manner if it has one. */
+  const inManner = (ground: NameAsk): NameAsk => (settings.manner && settings.manner !== 'land' ? { ...ground, [settings.manner]: 4 } : ground);
+  /** A name on up to three lines, as even as its words allow: the lists' names run to five words. */
+  const evenly = (text: string) => {
+    const words = text.toUpperCase().split(' ').filter(Boolean);
+    if (words.length < 3) return words;
+    let [best, least] = [[words.join(' ')], Infinity];
+    for (let a = 1; a < words.length; a++)
+      for (let b = a; b <= words.length; b++) {
+        const lines = [words.slice(0, a), words.slice(a, b), words.slice(b)].filter((l) => l.length).map((l) => l.join(' '));
+        // The longest line as short as may be; and of two as good, the one whose first line is the shorter.
+        const cost = Math.max(...lines.map((l) => l.length)) * 100 + lines[0].length;
+        if (cost < least) [best, least] = [lines, cost];
+      }
+    return best;
+  };
+  const lettered = (text: string) => (namer ? evenly(text) : stacked(text));
   // Changed by hand, a town put down without a name is not given one that another town on the map has.
   if (hand) for (const text of own?.towns ?? []) if (text.trim()) taken.add(text.trim());
   /**
@@ -362,6 +384,27 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     if (towns.some((t) => Math.hypot(t.x - x, t.y - y) < apart)) continue;
     towns.push({ x: Math.round(x), y: Math.round(y), name: called(own?.towns[towns.length], name()), capital: towns.length < realms, realm: -1, land: -1 });
   }
+  /** The ground a town stands on, as the lists of names know it. */
+  const groundAt = (x: number, y: number): NameAsk => {
+    const near: Pt[] = [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60], [42, 42], [-42, 42], [42, -42], [-42, -42]]; // prettier-ignore
+    const share = (is: (px: number, py: number) => boolean) => near.filter(([dx, dy]) => is(x + dx, y + dy)).length / near.length;
+    const ask: NameAsk = {};
+    if (inland(x, y) <= 4) ask.coast = 2;
+    if (share((px, py) => heightAt(px, py) > high - 0.12) >= 0.2) ask.mountain = 2;
+    if (share((px, py) => woodAt(px, py) > wooded) >= 0.4) ask.forest = 2;
+    if (share((px, py) => marshAt(px, py) > 0.5) >= 0.3) ask.marsh = 3;
+    if (share((px, py) => wasteAt(px, py) > 0.25) >= 0.3) ask.waste = 3;
+    if (y < H * 0.22) ask.north = 2;
+    // Only a town on open ground has the common run of names: a town in a wood has a wood's name.
+    if (!Object.keys(ask).length) ask.open = 2;
+    return ask;
+  };
+  // One is made for every town, used or not, so that naming one town does not rename another.
+  if (namer)
+    towns.forEach((t, i) => {
+      const made = namer.town(inManner(groundAt(t.x, t.y)), i);
+      if (!(own?.towns[i] ?? '').trim() && made) t.name = made;
+    });
   const capitals = towns.filter((t) => t.capital);
   const realm = new Int8Array(nx * ny).fill(-1);
   if (capitals.length)
@@ -398,6 +441,57 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     .map((l) => rounded(l, false, 3));
 
   // ---- Lettering ------------------------------------------------------------------------------------------------------------
+  /** The ground of each region, as the lists of names know it: what it mostly is, and whether it has a shore. */
+  const realmGround = (() => {
+    let made: NameAsk[] | null = null;
+    return (k: number): NameAsk => {
+      if (!made) {
+        const count = capitals.map(() => ({ all: 0, forest: 0, mountain: 0, marsh: 0, waste: 0, coast: 0, north: 0 }));
+        for (let j = 0; j < ny; j += 2)
+          for (let i = 0; i < nx; i += 2) {
+            const c = count[realm[j * nx + i]];
+            if (!c) continue;
+            const [x, y] = [wx(i), wy(j)];
+            c.all++;
+            if (heightAt(x, y) > high - 0.12) c.mountain++;
+            else if (woodAt(x, y) > wooded) c.forest++;
+            if (marshAt(x, y) > 0.5) c.marsh++;
+            if (wasteAt(x, y) > 0.25) c.waste++;
+            if (fromSea[j * nx + i] <= 2) c.coast++;
+            if (y < H * 0.22) c.north++;
+          }
+        made = count.map((c) => {
+          const part = (v: number) => v / Math.max(1, c.all);
+          const ask: NameAsk = {};
+          if (part(c.forest) > 0.3) ask.forest = 2;
+          if (part(c.mountain) > 0.14) ask.mountain = 2;
+          if (part(c.marsh) > 0.1) ask.marsh = 3;
+          if (part(c.waste) > 0.12) ask.waste = 3;
+          if (part(c.coast) > 0.14) ask.coast = 1;
+          if (part(c.north) > 0.5) ask.north = 2;
+          if (settings.layout === 'isles' && !hand) ask.isles = 2;
+          // A region is a realm as well as a country: the names of kingdoms suit any, a little.
+          ask.open = Object.keys(ask).length ? 0.5 : 2;
+          return ask;
+        });
+      }
+      return made[k] ?? { open: 2 };
+    };
+  })();
+  // Each of these makes the old name first, used or not: the chances that place everything else follow on from it.
+  const realmMade = (k: number) => {
+    const old = fresh(() => pick(REALMS).replace('%s', pick(WORDS)));
+    return (namer && namer.region(inManner(realmGround(k)), 100 + k)) || old;
+  };
+  const landMade = (slot: number) => {
+    const old = name();
+    return (namer && namer.land(inManner({ open: 1 }), 200 + slot)) || old;
+  };
+  // The lists have few seas: one map in three has one of them, and the others a sea named as before.
+  const seaMade = (y: number) => {
+    const old = pick(SEAS).replace('%s', pick(WORDS));
+    return (namer && seed % 3 === 0 && namer.sea(y < H * 0.3 ? { north: 1 } : {}, 300)) || old;
+  };
   const labels: Label[] = [];
   const onSheet = (i: number, j: number) => wx(i) > 40 && wx(i) < W - 40 && wy(j) > 130 && wy(j) < H - 60;
   if (!hand)
@@ -411,12 +505,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
             n++;
           }
       if (n < 120) return;
-      const lines = stacked(
-        called(
-          own?.realms[k],
-          fresh(() => pick(REALMS).replace('%s', pick(WORDS))),
-        ),
-      );
+      const lines = lettered(called(own?.realms[k], realmMade(k)));
       labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', slot: k, ...sized('realm', lines) });
     });
   // Each land of any size is named across its middle. Lands are the squares that touch.
@@ -458,7 +547,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     .sort((a, b) => b.n - a.n)
     .slice(0, 3)
     .forEach((l, slot) => {
-      const text = called(own?.lands[slot], name()).toUpperCase();
+      const text = called(own?.lands[slot], landMade(slot)).toUpperCase();
       labels.push({ x: l.sx / l.n, y: l.sy / l.n - 40, lines: [text], kind: 'land', slot, ...sized('land', [text]) });
       for (const t of towns) if (part[square(t.x, t.y)] === l.id) t.land = slot;
     });
@@ -469,7 +558,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       for (let i = M + 14; i < nx - M - 14; i++)
         if (fromLand[j * nx + i] > far && !(wx(i) < 330 && wy(j) > H - 330) && !(wy(j) < 200 && Math.abs(wx(i) - W / 2) < 420)) [best, far] = [j * nx + i, fromLand[j * nx + i]];
     if (best >= 0 && !hand) {
-      const lines = stacked(called(own?.sea, pick(SEAS).replace('%s', pick(WORDS))));
+      const lines = lettered(called(own?.sea, seaMade(wy((best / nx) | 0))));
       labels.push({ x: wx(best % nx), y: wy((best / nx) | 0), lines, kind: 'sea', slot: 0, ...sized('sea', lines) });
     }
   }
@@ -477,21 +566,16 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   for (const l of hand?.labels ?? []) {
     const [x, y] = [Math.round(l.x), Math.round(l.y)];
     if (l.kind === 'realm') {
-      const lines = stacked(
-        called(
-          own?.realms[l.slot],
-          fresh(() => pick(REALMS).replace('%s', pick(WORDS))),
-        ),
-      );
+      const lines = lettered(called(own?.realms[l.slot], realmMade(l.slot)));
       labels.push({ x, y, lines, kind: 'realm', slot: l.slot, ...sized('realm', lines) });
     } else if (l.kind === 'land') {
-      const text = called(own?.lands[l.slot], name()).toUpperCase();
+      const text = called(own?.lands[l.slot], landMade(l.slot)).toUpperCase();
       labels.push({ x, y, lines: [text], kind: 'land', slot: l.slot, ...sized('land', [text]) });
       // The land it names is the one it is written on (its name sits a little above the land's middle).
       const on = [0, 40, -40].map((dy) => part[square(x, y + dy)]).find((id) => id !== undefined && id >= 0);
       for (const t of towns) if (on !== undefined && part[square(t.x, t.y)] === on) t.land = l.slot;
     } else {
-      const lines = stacked(called(own?.sea, pick(SEAS).replace('%s', pick(WORDS))));
+      const lines = lettered(called(own?.sea, seaMade(y)));
       labels.push({ x, y, lines, kind: 'sea', slot: 0, ...sized('sea', lines) });
     }
   }

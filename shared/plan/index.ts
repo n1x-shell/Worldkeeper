@@ -80,6 +80,7 @@ export const LAND_LABELS: Record<Land, { label: string; hint: string }> = {
 };
 const ROOMY = { small: 0.78, medium: 1, large: 1.32 };
 const LOOPS = { one: 0, some: 0.5, many: 1 };
+export { suggestPlaceName } from '../placenames/index.js';
 export const MAX_NAMES = 40;
 
 export function makePlan(s: PlanSettings): Plan {
@@ -100,7 +101,17 @@ export function redrawRest(plan: Plan, s: PlanSettings, names: string[], seed: n
   if (plan.kind !== 'dungeon') return null;
   const { kept, openings } = keptRooms(plan);
   const list = names.slice(0, MAX_NAMES);
-  return makeDungeon({ seed, names: list, roomy: ROOMY[s.size], rough: plan.rough.size > 0, loops: LOOPS[s.ways], secrets: s.secrets, traps: s.traps ? Math.max(1, Math.round(list.length / 4)) : 0, kept, keptOpenings: openings });
+  return makeDungeon({
+    seed,
+    names: list,
+    roomy: ROOMY[s.size],
+    rough: plan.rough.size > 0,
+    loops: LOOPS[s.ways],
+    secrets: s.secrets,
+    traps: s.traps ? Math.max(1, Math.round(list.length / 4)) : 0,
+    kept,
+    keptOpenings: openings,
+  });
 }
 
 /** One room's furnishings set down afresh, to suit the name it has now. Null if the place is not a room. */
@@ -146,7 +157,8 @@ export function madeNames(s: Pick<PlanSettings, 'kind' | 'seed' | 'town' | 'wate
 
 // ---- Reading a record ------------------------------------------------------------------------------------------------
 
-const KEY_HEADING = /^(the\s+)?(rooms?|areas?|inside|map key|key|places in town|places|sites|sites and services|streets,? services and locations|locations|levels?|chambers|the plan|what is here|layout)\b/i;
+const KEY_HEADING =
+  /^(the\s+)?(rooms?|areas?|inside|map key|key|places in town|places|sites|sites and services|streets,? services and locations|locations|levels?|chambers|the plan|what is here|layout)\b/i;
 const clean = (s: string) =>
   s
     .replace(/@\[([^\]]+)\]/g, '$1')
@@ -220,7 +232,29 @@ export function keyedNames(body: string): string[] {
   return out;
 }
 
-const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const NUMBER_WORDS = [
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+  'twenty',
+];
 /** A number written in a fact: "five", "about 400", "40,000", "250–400" (the first of a range), "2k". */
 export function readNumber(text: string | null | undefined): number | null {
   const t = String(text ?? '').toLowerCase();
@@ -309,15 +343,37 @@ export function suggest(p: PlaceFacts): PlanSettings {
             ? 'hamlet'
             : 'village';
   const lie = `${p.terrain.join(' ')} ${about}`;
-  const water: TownAsk['water'] = p.terrain.includes('coastal') || /\b(harbou?r|port|docks?|coast|sea|bay|island|quay|shore)\b/i.test(about) ? 'coast' : /\b(river|ford|bridge|stream|brook|canal|ferry|falls)\b/i.test(about) ? 'river' : 'none';
+  const water: TownAsk['water'] =
+    p.terrain.includes('coastal') || /\b(harbou?r|port|docks?|coast|sea|bay|island|quay|shore)\b/i.test(about)
+      ? 'coast'
+      : /\b(river|ford|bridge|stream|brook|canal|ferry|falls)\b/i.test(about)
+        ? 'river'
+        : 'none';
   const walled = /\b(walls?|walled|gates?|ramparts?|palisade|fortified|stockade|citadel)\b/i.test(about) || ((town === 'town' || town === 'city') && p.danger !== 'safe');
-  const around: TownAsk['around'] = /\b(forest|swamp|wood|woods|jungle)\b/i.test(lie) ? 'woods' : /\b(desert|arctic|mountain|underdark|planar|underwater|ash|barrens|waste)\b/i.test(lie) ? 'open' : 'fields';
+  const around: TownAsk['around'] = /\b(forest|swamp|wood|woods|jungle)\b/i.test(lie)
+    ? 'woods'
+    : /\b(desert|arctic|mountain|underdark|planar|underwater|ash|barrens|waste)\b/i.test(lie)
+      ? 'open'
+      : 'fields';
 
   const settings: PlanSettings = {
     kind,
     seed: hash(p.id) % 2147483647 || 1,
     names: [],
-    size: kind === 'building' ? (p.wealth === 'poor' ? 'small' : p.wealth === 'rich' ? 'large' : 'medium') : kind === 'ship' ? (BOAT.test(near) ? 'small' : GREAT_SHIP.test(near) ? 'large' : 'medium') : 'medium',
+    size:
+      kind === 'building'
+        ? p.wealth === 'poor'
+          ? 'small'
+          : p.wealth === 'rich'
+            ? 'large'
+            : 'medium'
+        : kind === 'ship'
+          ? BOAT.test(near)
+            ? 'small'
+            : GREAT_SHIP.test(near)
+              ? 'large'
+              : 'medium'
+          : 'medium',
     rough: ROUGH.test(about) && !CAVE.test(near),
     ways: 'some',
     secrets: p.danger !== 'safe',

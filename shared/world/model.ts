@@ -3,6 +3,8 @@
  * what a map is, as plain facts: where the land is, its heights and woods, its cities and realms, and what is written
  * on it. Making one is in make.ts, drawing one in draw.ts. Nothing here is a picture.
  */
+import type { NameManner } from '../placenames/index.js';
+
 export type Pt = [number, number];
 
 /** The sheet, in its own units: a map is always this size, and is drawn larger or smaller. */
@@ -38,6 +40,12 @@ export interface WorldSettings {
   towns: number;
   /** What the GM calls its parts (1.1.1). Where one is left empty, the map makes a name up. */
   names?: WorldNames;
+  /**
+   * What the names the map makes up are like (1.1.5): taken from the lists of place names, each to suit the ground the
+   * thing stands on, and a manner besides if one is chosen. Without it they are made of sounds, as they were before,
+   * so that a map kept by an earlier version keeps its names.
+   */
+  manner?: NameManner;
   /**
    * Drawn fine (1.1.5): mountains smaller and closer together, and lettering smaller, as on a sheet that shows a great
    * deal of country with much on it. It moves nothing.

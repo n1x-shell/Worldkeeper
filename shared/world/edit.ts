@@ -155,7 +155,7 @@ export function addTown(settings: WorldSettings, x: number, y: number, name: str
   while (towns.length < s.changes!.towns.length) towns.push('');
   const realms = [...names.realms];
   while (realms.length < chief) realms.push('');
-  return {
+  const next: WorldSettings = {
     ...s,
     realms: chief + (capital ? 1 : 0),
     towns: s.changes!.towns.length - chief + (capital ? 0 : 1),
@@ -166,6 +166,15 @@ export function addTown(settings: WorldSettings, x: number, y: number, name: str
       labels: capital ? [...s.changes!.labels, { kind: 'realm', slot: chief, x: px, y: Math.max(40, py - 110) }] : s.changes!.labels,
     },
   };
+  // A name from the lists suits the ground a thing stands on. So one made up for a town put down without a name, or
+  // for its region, is written down at once: it is then the town's own, and does not change if the town is moved.
+  if (!next.manner) return next;
+  const map = makeWorld(next);
+  const last = next.changes!.towns.length - 1;
+  const fixed = { ...next.names!, towns: [...next.names!.towns], realms: [...next.names!.realms] };
+  if (!fixed.towns[last]) fixed.towns[last] = map.towns[last]?.name ?? '';
+  if (capital && !fixed.realms[chief]) fixed.realms[chief] = title(map.labels.find((l) => l.kind === 'realm' && l.slot === chief)?.lines.join(' ') ?? '');
+  return { ...next, names: fixed };
 }
 /**
  * A town taken away. With a chief city goes its region: its name, its lettering and the ground painted for it; the
