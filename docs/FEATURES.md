@@ -63,7 +63,6 @@ To cross-link records in natural prose, use `@[Mara Venn]` or type `@` and selec
 
 IDs, source citations, filenames, tags and editorial annotations are hidden by default in normal play-focused screens. Enable **Settings → Technical details**, or launch with `WORLDKEEPER_DEBUG=1`, to show them. New records start from library templates; unsupported facts remain `UNDEFINED`, and likely duplicates trigger a warning.
 
-
 ## NPC and faction profiles
 
 ### NPCs
@@ -147,7 +146,7 @@ Maps support draggable record-linked markers, categories, layers, region boundar
 
 ### A world map, drawn
 
-**Atlas → Draw a world map** makes a sheet in the manner of an old engraving: parchment, a dark sea with lighter lines round every shore, mountains with their shaded sides hatched, woods drawn tree by tree, walled cities, regions lettered across them with a broken red line between one and the next, roads, ships, a title in its frame and a compass.
+**Atlas → Draw a world map** makes a sheet as an old engraving: parchment, a dark sea ruled with fine lines and lighter round every shore, mountains hatched on their shaded sides, forests, cities seen from the side, regions lettered across them with a broken red line between one and the next, roads, ships, a title in its frame and a compass. Its mountains, hills, woods, trees, scrub, cities, towns, reeds, ships and compass are **engravings**: small pictures cut from maps of the seventeenth and eighteenth centuries, which the app puts on the sheet (more under The engravings, below).
 
 - **The shape of the world:** two lands and a sea between, one great land, islands, an inner sea, or a coast. Then how much is **sea**, **mountains** and **woods**, and how many **regions** (each with its chief city) and **lesser towns**.
 - **Draw another** gives a new world for the same choices. The **map number** with the choices always gives the same map, so a map can be had again by its number.
@@ -164,26 +163,30 @@ Maps support draggable record-linked markers, categories, layers, region boundar
 
 **Working on a map.** Four tools sit over the sheet.
 
-- **Select** (the tool the page opens with): click a city, a landmark or a piece of lettering to pick it. The bar above the sheet then has its **name**, **its record**, for a landmark **what it is** and **its size**, and **Take it away**. Drag a thing to move it. With the keyboard: Tab to a thing, Enter to pick it, the arrow keys to move it (Shift for longer steps). Things are outlined only under the pointer, when they have the keyboard, or when picked, so the sheet is seen as it is.
+- **Select** (the tool the page opens with): click a city, a landmark or a piece of lettering to pick it. The bar above the sheet then has its **name**, **its record**, for a landmark **what it is** and **its size**, for a city or a landmark **Its name on the sheet** (untick it to keep the thing on the map and leave its name off), for a name alone how far it is **Turned**, and **Take it away**. Drag a thing to move it. With the keyboard: Tab to a thing, Enter to pick it, the arrow keys to move it (Shift for longer steps). Things are outlined only under the pointer, when they have the keyboard, or when picked, so the sheet is seen as it is.
 - **Paint**: eleven brushes in three sizes. **Land** and **Sea** raise land from the sea and sink it (a lake is sea painted inland). **Mountains** and **Lowland** raise heights and level them. Five say what grows or lies on the ground, and each takes the place of the others: **Woods** (broad-leaved), **Pines**, **Marsh** (reeds and standing water), **Barrens** (a stipple, for ash, sand or stone) and **Open ground**. **A chasm** opens a canyon in the land, or with a small brush a crack; Lowland closes it. **A region's ground** gives the land you draw over to the region chosen. After each stroke the shores, rivers, borders, roads and the symbols on the land are drawn again to suit.
 - **Add**: choose what to put down, then click where it should stand. **A town**; **a chief city and its region**, which comes with the region's name lettered above it; **a landmark**, with which and how large; **a land's name** (up to three); **the sea's name**. What is put down is picked at once, so its name can be typed straight away. **Put one in the middle** does it without a pointer.
 - **Remove**: click a town, a landmark or a land's name to take it away. With a chief city goes its region: its name, its lettering and the ground painted for it.
 
 **Undo** and **Redo** take back and bring back the last thirty changes. **Clear** takes everything off the map but its land and water: every city, piece of lettering, landmark and region, and every mountain and wood. What is wanted is then put back by hand (mountains and woods with their brushes), and Undo brings back what was cleared.
 
-**On the map** is a list beside the sheet, in four parts: **Towns**, **Regions**, **Landmarks** and **Lands** (with the sea). Each thing is one line: type in it to change the name, or click the cross to take the thing away. A line you click is picked on the sheet too. A small link shows where a part is one of your records.
+**On the map** is a list beside the sheet, in four parts: **Towns**, **Regions**, **Landmarks** and **Lands** (with the sea). Each thing is one line: type in it to change the name, or click the cross to take the thing away. A line you click is picked on the sheet too. A small link shows where a part is one of your records. Under the towns and under the landmarks, **Names on the sheet: All of them / None** letters every one or none at once; a busy sheet reads better with only its chief places named.
 
 From the first change by hand, every city, every piece of lettering and every name is fixed where it is, so that nothing moves that you did not move. The choices under **Another world** (shape, sea, mountains, woods, numbers, the map number and Draw another) are held from then on, because they would make the land anew under what you have placed. A map worked by hand takes up to 10 regions, 40 lesser towns and 80 landmarks, and is kept in the Atlas as it was worked, with its pins where its things were put.
 
 What it does not do: painting needs a mouse, a pen or a finger (everything else works from the keyboard); a city left in the sea when its land is sunk stays there until it is moved; rivers and roads find their own way and cannot be drawn; a lesser town cannot be made a chief city, only added as one.
 
-**Landmarks.** Twenty-two single places, and a name alone, can be put on a sheet, each drawn as itself in the engraving's manner: **a great tree, an arena, a floating isle, ruins, a tower, a port, a castle, standing stones, a lighthouse, a burning mountain, a battlefield, a rift, a great gate, a tomb, a vault door, a great skeleton, a cathedral, a sunken city, sea stacks, a dead wood, a forge** and **a lone house**. A rift, a sunken city and sea stacks are drawn to show on the dark of the sea as well as on land. Choose **Add**, then **A landmark**, pick which, and click where it should stand: on land, at the shore or out at sea. Trees, hills and mountains keep clear of it. Pick a landmark to give it its name (written beneath it; leave it empty for none), say which record it is, change what it is or how large, or take it away. A landmark is moved like a city, by dragging or with the arrow keys. One that is a record has a pin in the Atlas. **Size:** each landmark is drawn small, medium or large (about half, full and one and a half times the size), chosen beside its kind as it is put down and changed afterwards when it is picked; **Make them all**, under the list of landmarks, sets every landmark on the sheet to one size at once, which is the quick way to uncrowd a sheet. Its name is lettered to suit and the ground kept clear about it is as large as it is. A sheet takes up to 80. Putting down a landmark is a change by hand, so it fixes the map as any other does.
+**Landmarks.** Twenty-two single places, and a name alone, can be put on a sheet, and every one is an engraving or is put together of several. Where these old sheets have the thing itself it is that: a castle, a tower, a cathedral, ruins, a lone house, standing stones, an arena, a great gate, a tomb, a battlefield (its smoke and its ranks), a dead wood (six bare trees), sea stacks (three rocks). Where they do not, it is the nearest they have: a lighthouse is a beacon tower with its smoke, a floating isle a shrine on a crag with its shadow on the ground beneath, a vault door a cave mouth, a great skeleton a fallen figure, a sunken city the spires of one, a burning mountain a mountain under a cloud of smoke, a forge a house under one, a port a town with an anchor by it. A rift is drawn as a chasm is. The kinds: **a great tree, an arena, a floating isle, ruins, a tower, a port, a castle, standing stones, a lighthouse, a burning mountain, a battlefield, a rift, a great gate, a tomb, a vault door, a great skeleton, a cathedral, a sunken city, sea stacks, a dead wood, a forge** and **a lone house**. A rift, a sunken city and sea stacks are drawn to show on the dark of the sea as well as on land. Choose **Add**, then **A landmark**, pick which, and click where it should stand: on land, at the shore or out at sea. Trees, hills and mountains keep clear of it. Pick a landmark to give it its name (written beneath it; leave it empty for none), say which record it is, change what it is or how large, or take it away. A landmark is moved like a city, by dragging or with the arrow keys. One that is a record has a pin in the Atlas. **Size:** each landmark is drawn small, medium or large (about half, full and one and a half times the size), chosen beside its kind as it is put down and changed afterwards when it is picked; **Make them all**, under the list of landmarks, sets every landmark on the sheet to one size at once, which is the quick way to uncrowd a sheet. Its name is lettered to suit and the ground kept clear about it is as large as it is. A sheet takes up to 80. Putting down a landmark is a change by hand, so it fixes the map as any other does.
 
-**Cities.** A walled city has a gatehouse with a tower each side of the gate; a region's chief city also has a tower at each end of its wall, and a great hall with a keep over it among its houses.
+**Cities.** A city is an engraving of one, seen from the side with its towers and spires: each of a map's chief cities has its own (there are ten), and lesser towns are drawn from twelve. Many carry the small ring with which the old map marked the place itself.
 
-**A name alone** is a landmark with nothing drawn: lettering in the hand of the lands and seas, in three sizes, for what is painted and not built, as a range, a wood, a waste, a chasm or a lake is.
+**A name alone** is a landmark with nothing drawn: lettering in capitals, in three sizes, for what is painted and not built, as a range, a wood, a waste, a chasm or a lake is. It can be **turned**, up to a quarter turn either way, to run along what it names.
 
 What landmarks do not do: each kind has one drawing, in three sizes; they do not turn to face anything; a port is not fitted to the shore, so put it where the shore runs below it; rivers and roads do not go round them or to them.
+
+**The engravings.** There are 135, about 610 KB together: 16 mountains, 6 hills, 4 clumps of pines and 3 of broad woods, 6 single trees and 6 firs, 8 lines of scrub, 10 cities, 12 towns, 8 clumps of reeds, 4 ships, a compass, and 51 for landmarks. Each has the paper's own colour under the whole of its shape, so that it hides what stands behind it, and they are put on from the north down. A wood is gathered into clumps where it is thick, none on top of another and none in rows, with single trees left at its edges; clumps and trees face either way and are a tenth larger or smaller by chance. Mountains are never turned, so the light falls on all of them from one side. Over the print lie the tones of the land (the shade along its shores, the depth of its woods, the smudge of its barrens) and the age of the paper, each darkening what is under it and hiding nothing; the red lines between regions are drawn over the engravings in their own colour. They were cut from seven of [K. M. Alexander's](https://kmalexander.com/free-stuff/fantasy-map-brushes/) sets of historical cartography brushes (Vischer, Walser, Janssonius, Donia, Hogenburg, Braun and de Fer Battlefield), made from maps and views of the sixteenth to eighteenth centuries, which he distributes under Creative Commons Zero (CC0): free for personal or commercial work, free to distribute and adapt, no attribution required. `client/src/assets/world/SOURCES.md` lists each picture and the stamp it was cut from. A picture or drawing you take away carries the engravings in itself; nothing is fetched from anywhere.
+
+What the engravings do not do: each is a picture of a fixed size, from one to three of its pixels to a unit of the sheet, so in a picture taken away 4,000 pixels across the largest of them (a chief city, the crown of a great tree) are a little softer than the lettering and the coast, which are drawn; a city's engraving is one of a set and says nothing of the city it stands for; and a landmark no old map had is the nearest thing one did have, which for a great skeleton (a fallen figure) is not near.
 
 It is made by the app itself, with no service from elsewhere, and what you draw is yours to use as you like. The four steps planned for world maps are done (docs/WORLD_MAPS_PLAN.md).
 
@@ -252,14 +255,14 @@ Each joined plan is a record like any other: it has its own text, key, pictures 
 
 **The lie of the land.** Any plan can be on ground that is not ordinary. Choose it under **The lie of the land**; the app offers one when the record's name, what it is used for, how its text begins or the name of its realm says so ("the Floating City", "a voidship", a realm called "The Ethereal Realm").
 
-| The ground | A dungeon, a cave, a building or a ship | A settlement |
-| --- | --- | --- |
-| **Overgrown** | Growth on the floors, thickest along the walls; some rooms' walls broken by roots. | One house in six given up to great growths, which stand among the rest; its fields are groves of them. |
-| **Shattered** | A rift from one side of the sheet to the other. What stood in it is gone; a passage that crosses it is bridged; a room it runs through says so in the key. | A rift through the town. The houses on it are gone, and a great road that meets it is bridged. |
-| **Aloft, in the sky** | The place stands on an island two squares wide around its floors, with clouds beyond. | The ground ends a little past the last house. Nothing lies beyond it; where a great road reaches the edge there is a landing stage. No river or sea. |
-| **Adrift, between worlds** | Fragments in the mist. A dungeon's passages are gone: each door that opened on one is lettered, and doors that share a letter open on one another. The letters are on your copy and in the key. | An island in the mist, parted in two by a channel of it. |
-| **Unearthly** | No wall is straight, and there are more ways round than you asked for. | Every street is turned about the middle of the town, more the nearer it is. |
-| **The void, among the stars** | A black sheet of stars around an island of rock, or around a ship's hull. | An island on a black sheet of stars. |
+| The ground                    | A dungeon, a cave, a building or a ship                                                                                                                                                         | A settlement                                                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overgrown**                 | Growth on the floors, thickest along the walls; some rooms' walls broken by roots.                                                                                                              | One house in six given up to great growths, which stand among the rest; its fields are groves of them.                                               |
+| **Shattered**                 | A rift from one side of the sheet to the other. What stood in it is gone; a passage that crosses it is bridged; a room it runs through says so in the key.                                      | A rift through the town. The houses on it are gone, and a great road that meets it is bridged.                                                       |
+| **Aloft, in the sky**         | The place stands on an island two squares wide around its floors, with clouds beyond.                                                                                                           | The ground ends a little past the last house. Nothing lies beyond it; where a great road reaches the edge there is a landing stage. No river or sea. |
+| **Adrift, between worlds**    | Fragments in the mist. A dungeon's passages are gone: each door that opened on one is lettered, and doors that share a letter open on one another. The letters are on your copy and in the key. | An island in the mist, parted in two by a channel of it.                                                                                             |
+| **Unearthly**                 | No wall is straight, and there are more ways round than you asked for.                                                                                                                          | Every street is turned about the middle of the town, more the nearer it is.                                                                          |
+| **The void, among the stars** | A black sheet of stars around an island of rock, or around a ship's hull.                                                                                                                       | An island on a black sheet of stars.                                                                                                                 |
 
 A ship on ordinary ground is **at sea**. The ground changes the layout only where the table says; a plan with ordinary ground is exactly the plan it was before this version. Once a plan has been changed by hand its ground is fixed, as its other choices are. A district cut from a town is on the town's ground. These are the app's own plain names: use them for whatever your world calls such places.
 
@@ -317,6 +320,7 @@ Each character also has a **character page** for the world's own rules: their na
   - what else changes: Proficiency Bonus, spell slots, cantrips and prepared spells to choose, weapon masteries.
 
   **Take level N** fills the sheet in: hit points (and one more for each earlier level if Constitution's modifier rose), features, spell slots and rest uses (keeping what's spent), and the Armor Class and weapon attacks the sheet had worked out. Anything the player wrote or changed by hand is left alone, and **I'll do it by hand** changes nothing. A level set with the Level box on the sheet is set by hand and offers nothing.
+
 - **Who was there:** a session's page has a tick for each character. Award experience ticks those who were at the session, and the Progress panel shows how many sessions each character was at.
 - **Rolls the whole table sees.** On a character's sheet (the player's own on the table server, and yours), the numbers can be tapped to roll: an ability check, a saving throw, a skill, initiative, a death saving throw, and each attack's **Roll to hit** and **Roll damage**. **Advantage** or **Disadvantage** applies to the next d20 and then goes back to normal. The app rolls the dice (a result can't be typed in), and the roll goes to the table's log:
   - on every player's phone, a line at the bottom shows the newest roll ("Ash rolled 17 · Stealth"); a tap opens the last few, and the cross puts it away until the next one;
@@ -330,6 +334,7 @@ Each character also has a **character page** for the world's own rules: their na
   - a **record's picture**, from the record's page (**Edit pictures → Show on the table display**), if you ticked "Players see it" and the players know the record.
 
   Beside it, while there are any: the **turn order** of the running fight, and the table's **rolls** of the last five minutes. It follows what you do at once, and it can only show what players may see: something hidden again goes back to the title card.
+
 - **One sheet, two people.** You and a player can both have a character's sheet open. What either changes shows on the other's screen at once, without reloading: damage you deal, an award, a spell slot they spend. A save sends only the fields that changed, so if you both change different things at the same moment, both stay. If you both change the same field, the later one stands.
 - Awards and attendance travel with a campaign export.
 
@@ -337,8 +342,8 @@ The handbook's **Make a Character** builder makes a complete character at any le
 
 Quests support a **players see** flag. Adventures include premise, hook, stakes, opposition, clues, obstacles, rewards, approaches, consequences and an **if ignored** outcome. Story arcs connect related adventures. Scenes can be reordered, reused across adventures, and arranged in a branching visual flow editor.
 
-
 **Undo for plans and campaign changes:** faction plans and campaign-specific world changes show **Recent changes**, each with **Undo**. One action is one step (recording a new value also brings back the one it replaced; advancing a plan also removes the change it logged), and typing in a plan joins one step. A change that something later changed again waits until that one is undone.
+
 ## Session preparation and play
 
 ### Session preparation
@@ -380,17 +385,17 @@ Rules reference entries use labels: `OFFICIAL`, `HOMEBREW`, `OUTSIDE 2024 CORE` 
 
 The app runs as a plain D&D 2024 campaign tool with whatever books you import. Optional features are **modules**: a worldbook switches on its own, and you can switch any of them on or off for your own world in **Settings → Modules**, for the whole library or for one campaign.
 
-| Module | What it covers |
-| --- | --- |
-| Thinning, true names and memories | The Thinning tab on sheets and character pages, with true names, named memories and Shardscarred |
-| The Return (a clock) | A clock for the GM, with stages, omens and a jump from the worldbook; its signs and omens for players |
-| Fading salvage | Treasure from some regions fades unless it's anchored |
-| The setting's treasure | The Treasure tool's regional tables and the world's own items. Off: it rolls from your books |
-| Vaults | The sealed vaults page: keys, conditions and state per campaign |
-| Shards | The shards page: holders, locations and state per campaign |
-| Depths explorer | A realm of layered domains, from the border to the deep |
-| Quick reference | The setting's own one-page reference |
-| Renown | Faction standing, with ranks from the worldbook (or a plain ladder: Hostile, Unfriendly, Neutral, Friendly, Honoured, Revered) |
+| Module                            | What it covers                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Thinning, true names and memories | The Thinning tab on sheets and character pages, with true names, named memories and Shardscarred                               |
+| The Return (a clock)              | A clock for the GM, with stages, omens and a jump from the worldbook; its signs and omens for players                          |
+| Fading salvage                    | Treasure from some regions fades unless it's anchored                                                                          |
+| The setting's treasure            | The Treasure tool's regional tables and the world's own items. Off: it rolls from your books                                   |
+| Vaults                            | The sealed vaults page: keys, conditions and state per campaign                                                                |
+| Shards                            | The shards page: holders, locations and state per campaign                                                                     |
+| Depths explorer                   | A realm of layered domains, from the border to the deep                                                                        |
+| Quick reference                   | The setting's own one-page reference                                                                                           |
+| Renown                            | Faction standing, with ranks from the worldbook (or a plain ladder: Hostile, Unfriendly, Neutral, Friendly, Honoured, Revered) |
 
 A switched-off module leaves the menus, the sheets, the player view and the published handbook, and its pages and actions are refused. Nothing is deleted: its data stays, and comes back when you switch it on. A library without a setting pack starts with every module off. Your players' own notes are always on their character page, in their own tab.
 

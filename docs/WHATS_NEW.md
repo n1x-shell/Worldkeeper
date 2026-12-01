@@ -4,6 +4,11 @@ What changed in each version, newest first. Every update keeps your worlds as th
 
 ## 1.1.5
 
+- **World maps are drawn with engravings.** The mountains, hills, woods, single trees, scrub, cities, towns, reeds, ships and the compass of a world map are now small engravings cut from maps of the seventeenth and eighteenth centuries, where before they were lines drawn by the app. A wood is clumps of forest where it is thick and single trees at its edges; no two neighbours need be alike, since there are several of each and they are turned and sized a little by chance. Each hides what stands behind it, and they are put on from the north down, so ranges and forests overlap as on an old sheet. Every kind of landmark is an engraving too, or is put together of several: none of the app's earlier drawings is left on a sheet. The tones of the land and the age of the paper are laid over the print, and the red lines between regions over that. This is every world map, yours as well as Oros: the map is the same and its picture is new.
+- The engravings are from seven of K. M. Alexander's sets of historical map brushes, which are in the public domain (CC0). They are part of the app, work offline, and are carried inside any picture or drawing you take away; what you draw is still yours to use as you like.
+- **Names on the sheet, or off it.** Pick a city or a landmark and untick **Its name on the sheet** to keep it on the map without lettering it; under the lists of towns and landmarks, **All of them** and **None** do it for every one. The map of Oros now letters only what the painted sheet letters.
+- **A name alone can be turned** to run along what it names, a quarter turn at most either way, and is now in capitals. The Rift's runs along the Rift.
+- The Rift and other chasms have broken rock for walls; a pool shut within the land is grey and ruled, not the black of the sea; marsh is reeds scattered, not rows; the land fades into the paper toward the frame.
 - **The map of Oros is closer to the painted one.** It was compared with the painted sheet, place by place, and worked over: the Rift is now a canyon across the north-west of Kaelmar, with the crack that runs on from it; the Ash Barrens are stippled; the fens of the south-west have their reeds and their two lakes; Kaelmar's eastern forest is pine and the Verdant Rebirth is broad-leaved; the mountains are smaller and stand in ranges; the lettering is smaller and back where the painted sheet has it.
 - **Four more brushes.** **Pines** beside **Woods** (which are now always broad-leaved), **Marsh** (reeds and standing water), **Barrens** (a stipple, for ash, sand or stone) and **A chasm**, which opens a canyon or a crack in the land. Lowland closes a chasm; Open ground clears marsh and barrens as it clears woods.
 - **Drawn fine.** A choice under **The sheet**: mountains and lesser towns smaller and the lettering smaller, for a sheet that shows a great deal of country. It moves nothing.
@@ -11,7 +16,7 @@ What changed in each version, newest first. Every update keeps your worlds as th
 - **Small names find room.** The names of lesser towns and landmarks are written beneath them where there is room, and otherwise beside or above, so that they lie on one another far less.
 - **A margin.** The map stops at its frame, as on a printed sheet.
 - On a map cleared and built by hand, rivers wander and run only to seas and lakes that are on the sheet.
-- Maps you drew are the same maps. A wood you painted in the north may now be broad-leaved where it was pine: paint it with Pines to have them back.
+- Maps you drew are the same maps, drawn with the engravings like any other. A wood you painted in the north may now be broad-leaved where it was pine: paint it with Pines to have them back.
 
 ## 1.1.4
 

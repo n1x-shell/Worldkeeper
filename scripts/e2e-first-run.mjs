@@ -482,6 +482,38 @@ try {
     )
       throw new Error(`the world map's landmarks: ${JSON.stringify(marksKept)}`);
     step('landmarks on the world map: one put down and moved from the keyboard and named, one put down small with a click, both kept');
+    // Engravings, and names off the sheet (1.1.5): the drawing is made of pictures it carries in itself; a town's name
+    // is left off the sheet; and a name alone is put down and turned.
+    const [svgFile] = await Promise.all([page.waitForEvent('download'), page.getByTestId('world-svg').click()]);
+    const svgPath = path.join(os.tmpdir(), `wk-e2e-world-${Date.now()}.svg`);
+    await svgFile.saveAs(svgPath);
+    const svgText = fs.readFileSync(svgPath, 'utf8');
+    fs.rmSync(svgPath, { force: true });
+    if (
+      !/<use href="#w-(mountain|hill|woods|pines|tree|fir|scrub)-\d+"/.test(svgText) ||
+      !/<image id="w-castle-\d+"[^>]*href="data:image\/png;base64,/.test(svgText) ||
+      !/<use href="#w-(city|town)-\d+"/.test(svgText) ||
+      /(href|src)="https?:/.test(svgText)
+    )
+      throw new Error('the drawing of the world map is not made of engravings that it carries in itself');
+    await page.getByTestId('world-town-1').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-picked-lettered').getByRole('checkbox').uncheck();
+    await page.getByTestId('world-tool-add').click();
+    await page.getByTestId('world-landmark-kind').selectOption('name');
+    const nameBox = await page.getByTestId('world-hand').boundingBox();
+    await page.mouse.click(nameBox.x + nameBox.width * 0.5, nameBox.y + nameBox.height * 0.3);
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-picked-name').fill('The Long Fells');
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-picked-turn').fill('-30');
+    await shot(page, '08h-world-map-engraved');
+    await keptAgain();
+    const letteredKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes;
+    const fells = letteredKept.landmarks?.[2];
+    if (letteredKept.towns[1].quiet !== true || letteredKept.towns[0].quiet || fells?.kind !== 'name' || fells.name !== 'The Long Fells' || fells.turn !== -30)
+      throw new Error(`names off the sheet and turned: ${JSON.stringify({ towns: letteredKept.towns.slice(0, 2), fells })}`);
+    step('the world map is drawn with engravings carried in its drawing; a town kept with its name off the sheet; a name alone put down and turned');
     // Cleared (1.1.4): everything but the land and the water is taken off, a chief city and its region are put back,
     // and Undo brings back what was cleared.
     await page.getByTestId('world-clear').click();

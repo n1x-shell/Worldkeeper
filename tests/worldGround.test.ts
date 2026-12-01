@@ -108,8 +108,9 @@ describe('the ground of a world map (1.1.5)', () => {
       ['name', 'The Ash Barrens'],
     ]);
     const svg = plain(drawWorld(map, { px: 800 }).svg);
-    expect(svg).toMatch(new RegExp(`<text x="${x}" y="${y}" [^>]*font-style="italic" font-size="28"[^>]*>The Rift</text>`));
-    expect(svg).toMatch(/font-size="40"[^>]*>The Ash Barrens</);
+    // In capitals, as a region's name is, and of the size it is given.
+    expect(svg).toMatch(new RegExp(`<text x="${x}" y="${y}" [^>]*font-size="19"[^>]*>THE RIFT</text>`));
+    expect(svg).toMatch(/font-size="27"[^>]*>THE ASH BARRENS</);
     // Nothing is drawn for it: no landmark's drawing stands at its place.
     expect(svg).not.toContain(`<g transform="translate(${x} ${y})">`);
   });

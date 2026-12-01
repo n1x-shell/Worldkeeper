@@ -8,34 +8,34 @@ Build **a world of your own**, with its own worlds, continents and planes, calen
 
 **No account, required cloud service, paid API or AI dependency.** World data lives on your computer in SQLite and an uploads directory, with backups and portable exports.
 
-> **Status:** version 1.1.5, **still the beta**. 1.0.0 was the version the features stopped at; one more has been started since, at the owner's wish: world maps drawn by the app (its four steps were finished in 1.1.3; 1.1.4 made the page over and opened it on Oros, and 1.1.5 brings that map closer to the painted one). What a beta asks for is use. Your worlds are safe across updates (see [the upgrade promise](docs/DATA.md#the-upgrade-promise)), and every release is tested against libraries made by older versions. What has not been done yet: the installers are unsigned and have been run only by automatic checks, not by people on a Mac or a Windows PC; nobody has yet run a real session at a table with it; nobody who uses a screen reader every day has tried it. Keep your own backups, and read [Development Status](DEVELOPMENT_STATUS.md) for what is and is not verified.
+> **Status:** version 1.1.5, **still the beta**. 1.0.0 was the version the features stopped at; one more has been started since, at the owner's wish: world maps drawn by the app (its four steps were finished in 1.1.3; 1.1.4 made the page over and opened it on Oros, and 1.1.5 brings that map closer to the painted one and draws every map with engravings cut from old maps). What a beta asks for is use. Your worlds are safe across updates (see [the upgrade promise](docs/DATA.md#the-upgrade-promise)), and every release is tested against libraries made by older versions. What has not been done yet: the installers are unsigned and have been run only by automatic checks, not by people on a Mac or a Windows PC; nobody has yet run a real session at a table with it; nobody who uses a screen reader every day has tried it. Keep your own backups, and read [Development Status](DEVELOPMENT_STATUS.md) for what is and is not verified.
 
 ## Screenshots
 
-Actual screenshots from Worldkeeper: a world of one's own, *Ostmark*, and Oros with a sample campaign, *The Loose Thread*.
+Actual screenshots from Worldkeeper: a world of one's own, _Ostmark_, and Oros with a sample campaign, _The Loose Thread_.
 
 ### Start your world
 
 A fresh library opens on a short wizard: your world's name, calendar and shape (or Oros), rules and modules, a first campaign with its town and party, and a map. A few records that teach come with it, and the dashboard's **Getting started** card follows what you try.
 
-| Its shape | Getting started |
-| --- | --- |
+| Its shape                                                                                        | Getting started                                                                                        |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | ![The wizard's shape step: Ostmark with two continents and a plane](docs/images/start-world.jpg) | ![The dashboard after the wizard, with the Getting started checklist](docs/images/getting-started.jpg) |
 
 ### New ▸ anything
 
 Make any kind of record, **Guided** through its template (facts as proper inputs, one step per section, then a review of what players can see) or **Advanced**, as Markdown in the editor beside its preview.
 
-| Guided: the review | Advanced: Split view |
-| --- | --- |
+| Guided: the review                                                                                                      | Advanced: Split view                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | ![A new NPC's review step: the record as it will read, its links and what players will see](docs/images/new-guided.jpg) | ![The same NPC in Advanced mode: the template's Markdown beside its preview](docs/images/new-advanced.jpg) |
 
 ### Several groups, several worlds
 
 Run two groups in one world without either seeing what the other learned: each reveal goes to one campaign or to everyone, and each campaign has its own handbook address on the table server, with a QR code to scan at the table. Keep unrelated worlds in libraries of their own, and switch between them from the Library menu.
 
-| Who learns this | Each campaign's handbook |
-| --- | --- |
+| Who learns this                                                                                                                                                            | Each campaign's handbook                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | ![Hollow Refuge's Player view: revealing to The Loose Thread only, who knows each section, and exactly what that group's players see](docs/images/reveal-per-campaign.jpg) | ![The Loose Thread's overview with its handbook code, address and QR code](docs/images/handbook-address.jpg) |
 
 ![Library → Libraries: Oros, Ostmark and a copy, with the Library menu open to switch between them](docs/images/libraries.jpg)
@@ -44,8 +44,8 @@ Run two groups in one world without either seeing what the other learned: each r
 
 A **worldbook** is a whole world in one file: its realms, record types, templates, calendar, records, links, timeline and maps. Oros comes with the app as one. **Share as a worldbook…** makes one from your own world, never your campaigns or what your players saw; another GM **adds** it and starts a library with it. A worldbook never holds book text, only names: sharing asks whether the books it draws on are required, optional, or swapped for open stand-ins, and adding one says which books it misses.
 
-| Worldbooks in a library | Share as a worldbook |
-| --- | --- |
+| Worldbooks in a library                                                                                                                     | Share as a worldbook                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | ![Library → Worldbooks: Oros in this library, and Ostmark, shared by another GM, ready to start a library with](docs/images/worldbooks.jpg) | ![Sharing Ostmark: its name, author, description and licence, and what it says about the books](docs/images/share-worldbook.jpg) |
 
 ### World dashboard
@@ -58,28 +58,28 @@ Your active campaign, what you were reading, your favourites, the realms and the
 
 Every record opens on its lore, with an illuminated title; its connections, mentions and latest changes sit in the inspector on the right. Hover any record link for a card, peek it into the inspector, or open it beside the page.
 
-| A record and its inspector | A hover card |
-| --- | --- |
+| A record and its inspector                                                                   | A hover card                                                                            |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | ![Hollow Refuge's record page with its connections in the inspector](docs/images/record.jpg) | ![A hover card for The Hollow Marches over a record's text](docs/images/quick-peek.jpg) |
 
 ### The Atlas
 
 The maps fill the screen, drawn to scale, with the campaign's quests, adventure places and the party on them. Hover a pin for its card; click it for its panel.
 
-| The world | The Ethereal Realm |
-| --- | --- |
+| The world                                                                                                               | The Ethereal Realm                                      |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | ![The world map with Hollow Refuge's panel open, the party there, and the legend in the sidebar](docs/images/atlas.jpg) | ![The Ethereal Realm's chart](docs/images/ethereal.jpg) |
 
 The region border editor lets the GM draw and adjust regional boundaries directly on the atlas.
 
 ![GM drawing and editing region boundaries on the World Atlas](docs/images/region.jpeg)
 
-Or have the app draw the world. **Atlas → Draw a world map** opens on Oros, drawn by the app in the manner of an old engraving, as a map to learn on. Pick anything on the sheet to name it, tie it to one of your records, or take it away; drag it to move it. Paint land out of the sea, raise mountains, grow woods or pines, lay marsh or barrens, open a chasm, give ground to a region. Add towns, chief cities with their regions, lettering, and landmarks in twenty-two kinds and three sizes. Clear the map to its land and water and build your own, or have the app make a new world from a few choices. Then make it a map in the Atlas, where each part that is a record has a pin that opens it.
+Or have the app draw the world. **Atlas → Draw a world map** opens on Oros, drawn as an old engraving, as a map to learn on: its mountains, woods, cities and ships are engravings cut from maps of the seventeenth and eighteenth centuries, put on the sheet by the app. Pick anything on the sheet to name it, tie it to one of your records, or take it away; drag it to move it. Paint land out of the sea, raise mountains, grow woods or pines, lay marsh or barrens, open a chasm, give ground to a region. Add towns, chief cities with their regions, lettering, and landmarks in twenty-two kinds and three sizes. Clear the map to its land and water and build your own, or have the app make a new world from a few choices. Then make it a map in the Atlas, where each part that is a record has a pin that opens it.
 
 ![The world map page: the tools over the sheet, the map of Oros with Kaelholm picked, and the list of everything on the map beside it](docs/images/world-map-by-hand.jpg)
 
-| Oros, as the app draws it | A world made from a few choices |
-| --- | --- |
+| Oros, as the app draws it                                                                                                                                                                      | A world made from a few choices                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ![The world of Oros drawn by the app: Kaelmar in the west and Aetheris in the east with the Black Tides between, regions lettered, cities and landmarks named](docs/images/world-map-oros.jpg) | ![A generated world map of land round an inner sea, with ships on it, forests to the north and a compass in the corner](docs/images/world-map-inner.jpg) |
 
 ![A world map with landmarks put on it and named after places in Oros: a great tree, a tower, an arena, ruins, a cathedral, a floating isle, sea stacks, a sunken city and a rift in the sea, a lighthouse, a forge, a great gate, a castle, a burning mountain, standing stones, a dead wood, a great skeleton and a vault door](docs/images/world-map-landmarks.jpg)
@@ -92,8 +92,8 @@ Open a town, a building, a dungeon or a ship and the app lays it out from what i
 
 Then key it. Click a number on the plan and say what is there: words to read aloud, and encounters, traps, puzzles, hazards, loot, secrets, clues and people, added, changed and removed as you like, or suggested from your books for the party and the place.
 
-| A dungeon, from the rooms its record lists | A walled town, from its facts |
-| --- | --- |
+| A dungeon, from the rooms its record lists                                                                                            | A walled town, from its facts                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | ![The plan of The Sunken Vault: eleven numbered rooms, with letters on the GM's copy for what is keyed to each](docs/images/plan.jpg) | ![The plan of Hollow Refuge as a walled town by a river, its named places numbered](docs/images/plan-town.jpg) |
 
 ![The key to the guard room: what is read aloud, an encounter with its creatures and their stat blocks, a trap with its DC and harm, and the loot in the chest](docs/images/plan-key.jpg)
@@ -104,26 +104,26 @@ And change it by hand. Draw, move and resize rooms; cut passages a square at a t
 
 And join them up. A numbered place can be a record of its own with its own plan: the inn in the town, a click away, and tunnels under the inn's cellar a click below that. **Add a level below** makes the next level down with its stairs. A town or a city is drawn in districts, and each district can have a closer plan of its own, with the same streets.
 
-| A city in districts | The inn's cellar, joined to the town above and the tunnels below |
-| --- | --- |
+| A city in districts                                                                                                             | The inn's cellar, joined to the town above and the tunnels below                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ![The plan of Marrow Ford, a walled city in six named districts with broken lines between them](docs/images/plan-districts.jpg) | ![The key to an inn's cellar with a way on, stairs down to the Smugglers' Run, and under it the joined plans: in Marrow Ford, number 2 on its plan; stairs down to the Smugglers' Run](docs/images/plan-joined.jpg) |
 
 And put them on the ground they are really on. Any plan can be overgrown, shattered by a rift, aloft on an island in the sky, adrift in the mist between worlds (with lettered doors that open on rooms not next door), unearthly, or in the void among the stars. A **ship** is a fifth kind of plan: a hull and its decks, at sea, in the sky or in the void.
 
 Or paint them. **Painted** draws the same plan on stone, earth, timber and grass from photographs, with its furnishings in timber, stone and cloth, shadows under them, torches and the light they throw, rugs, and wear in the floors; a town gets lit roofs, shadows, stalls in its square and boats at its piers. It is a picture to play on; ink stays the one to print. **[Try the plan generator in your browser](https://n1x-shell.github.io/Worldkeeper/plans/)**: the generator alone, with nothing to install.
 
-| A dungeon, painted | A walled town, painted |
-| --- | --- |
+| A dungeon, painted                                                                                                                                                                         | A walled town, painted                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ![A dungeon of nine rooms on cobbled floors in dark rock, lit by torches, with beds under blankets, barrels, a shelf of books, pillars and two traps marked](docs/images/plan-painted.jpg) | ![A walled town by a river on grass, with earth roads, roofs lit on one side and shaded on the other, stalls in the square, fields under different crops and four named wards](docs/images/plan-painted-town.jpg) |
 
-| A ship among the stars | A city aloft, in districts | A dungeon adrift: doors of a letter open on one another |
-| --- | --- | --- |
+| A ship among the stars                                                                                         | A city aloft, in districts                                                                                                                                | A dungeon adrift: doors of a letter open on one another                                                                                              |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ![The plan of The Starwind: three decks of a ship, white on a black sheet of stars](docs/images/plan-ship.jpg) | ![The plan of Zepharyos, the Floating City: a walled city on an island among clouds, with landing stages where its roads end](docs/images/plan-aloft.jpg) | ![The plan of The Unmoored Archive: seven rooms in the mist with no passages between them, their doors lettered A to F](docs/images/plan-adrift.jpg) |
 
 ### Prepare, play and keep the party
 
-| Session prep | Live session (Dark Codex) |
-| --- | --- |
+| Session prep                                                                                      | Live session (Dark Codex)                                                                                 |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | ![Session prep: your prep notes and the board built from the world](docs/images/session-prep.jpg) | ![A live session: the encounter tracker beside the scene's read-aloud text](docs/images/live-session.jpg) |
 
 ![Party and Characters: the party summary, character cards and a full D&D 2024 sheet](docs/images/party.jpg)
@@ -132,8 +132,8 @@ Or paint them. **Painted** draws the same plan on stone, earth, timber and grass
 
 What the players see, on the table server or published to GitHub Pages: only what you have revealed, on desktop or a phone.
 
-| The handbook | On a phone |
-| --- | --- |
+| The handbook                                                                                                                  | On a phone                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | ![The player handbook's home: the world, open quests and the realms, with the live initiative card](docs/images/handbook.jpg) | ![An entry in the handbook on a phone, in Dark Codex](docs/images/handbook-phone-entry.jpg) |
 
 ## Why Worldkeeper?
@@ -147,22 +147,22 @@ What the players see, on the table server or published to GitHub Pages: only wha
 
 ## Features at a glance
 
-| Area | What it provides |
-| --- | --- |
-| **Your own world** | A first-run wizard; worlds, continents and planes; your own calendar, record types and templates; records that teach |
-| **Encyclopedia** | Searchable records, New ▸ anything (guided or advanced), a Markdown editor with record links and GM-only sections, source provenance, revisions and Canon Review |
-| **Worldbooks** | Whole worlds as one file: add one (or start a library with it), update it and remove it without touching your own work; share your own world as a `.worldbook`; Oros comes with the app as one. Books required, optional or open stand-ins; see [Writing a worldbook](docs/WORLDBOOKS.md) |
-| **Characters and factions** | Structured profiles, campaign-specific attitudes and goals, regional influence |
-| **World exploration** | Maps, hierarchical locations, timelines, relationship graphs, cosmology and realm tools |
-| **Campaign management** | Multiple campaigns, each with its own reveals (what one group learned stays with it), party sheets, quests, adventures, scene flows and campaign state overlays |
-| **Session tools** | Preparation, live session dashboard, initiative, dice, event log, recaps and player reveals |
-| **Character sheets and builder** | A full D&D 2024 sheet for players and the GM, with a change log, and a builder for any level from 1 to 20 |
-| **Your own books** | Rules packs from the books you own: spells, species, classes, feats, backgrounds, creatures and magic items, imported once for all your libraries and kept private; **Books only** sets the open rules aside |
-| **Modules** | Thinning, the Return, Renown and the rest are modules: on with their worldbook, or switched on for your own world, per library or per campaign; treasure and encounters can come from your books |
-| **Player publishing** | Player-only server with a handbook address (and QR code) per campaign, static player handbook, optional GitHub Pages publishing |
-| **Libraries** | Several worlds in one installation, each with its own records, campaigns, settings, backups and handbook: switch, duplicate, archive, or open one from a file |
-| **Library operations** | Previewed imports, protective merging, complete exports (JSON, Markdown, full-world ZIP, campaigns), backups and restoration |
-| **Design** | Warm Parchment or Dark Codex; five workspaces; hover cards, an inspector and split view; tablet and phone layouts for the table |
+| Area                             | What it provides                                                                                                                                                                                                                                                                          |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Your own world**               | A first-run wizard; worlds, continents and planes; your own calendar, record types and templates; records that teach                                                                                                                                                                      |
+| **Encyclopedia**                 | Searchable records, New ▸ anything (guided or advanced), a Markdown editor with record links and GM-only sections, source provenance, revisions and Canon Review                                                                                                                          |
+| **Worldbooks**                   | Whole worlds as one file: add one (or start a library with it), update it and remove it without touching your own work; share your own world as a `.worldbook`; Oros comes with the app as one. Books required, optional or open stand-ins; see [Writing a worldbook](docs/WORLDBOOKS.md) |
+| **Characters and factions**      | Structured profiles, campaign-specific attitudes and goals, regional influence                                                                                                                                                                                                            |
+| **World exploration**            | Maps, hierarchical locations, timelines, relationship graphs, cosmology and realm tools                                                                                                                                                                                                   |
+| **Campaign management**          | Multiple campaigns, each with its own reveals (what one group learned stays with it), party sheets, quests, adventures, scene flows and campaign state overlays                                                                                                                           |
+| **Session tools**                | Preparation, live session dashboard, initiative, dice, event log, recaps and player reveals                                                                                                                                                                                               |
+| **Character sheets and builder** | A full D&D 2024 sheet for players and the GM, with a change log, and a builder for any level from 1 to 20                                                                                                                                                                                 |
+| **Your own books**               | Rules packs from the books you own: spells, species, classes, feats, backgrounds, creatures and magic items, imported once for all your libraries and kept private; **Books only** sets the open rules aside                                                                              |
+| **Modules**                      | Thinning, the Return, Renown and the rest are modules: on with their worldbook, or switched on for your own world, per library or per campaign; treasure and encounters can come from your books                                                                                          |
+| **Player publishing**            | Player-only server with a handbook address (and QR code) per campaign, static player handbook, optional GitHub Pages publishing                                                                                                                                                           |
+| **Libraries**                    | Several worlds in one installation, each with its own records, campaigns, settings, backups and handbook: switch, duplicate, archive, or open one from a file                                                                                                                             |
+| **Library operations**           | Previewed imports, protective merging, complete exports (JSON, Markdown, full-world ZIP, campaigns), backups and restoration                                                                                                                                                              |
+| **Design**                       | Warm Parchment or Dark Codex; five workspaces; hover cards, an inspector and split view; tablet and phone layouts for the table                                                                                                                                                           |
 
 See the [complete feature reference](docs/FEATURES.md).
 
@@ -243,22 +243,22 @@ Backups are generated on a schedule while the server is running and before sensi
 
 ## Documentation
 
-| Guide | Contents |
-| --- | --- |
-| [Installing](docs/INSTALL.md) | The installers, opening an unsigned app on Windows and macOS, checking a download, updating |
-| [What's new](docs/WHATS_NEW.md) | What changed in each version |
-| [Keyboard shortcuts](docs/SHORTCUTS.md) | Getting around without the mouse |
+| Guide                                                | Contents                                                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Installing](docs/INSTALL.md)                        | The installers, opening an unsigned app on Windows and macOS, checking a download, updating         |
+| [What's new](docs/WHATS_NEW.md)                      | What changed in each version                                                                        |
+| [Keyboard shortcuts](docs/SHORTCUTS.md)              | Getting around without the mouse                                                                    |
 | [When something goes wrong](docs/TROUBLESHOOTING.md) | Reporting a bug, where the log is, a library that won't open, getting your world back from a backup |
-| [Quick Start](docs/QUICKSTART.md) | Start your own world or Oros, and prepare the first session |
-| [Features](docs/FEATURES.md) | Full encyclopedia, atlas, campaign and table-side feature reference |
-| [Rules packs](docs/RULES_PACKS.md) | The SRD, importing your own books from 5etools, and writing packs by hand |
-| [Writing a worldbook](docs/WORLDBOOKS.md) | Packaging a whole world: its manifest, records, templates, maps and more |
-| [Player View & Publishing](docs/PLAYER_VIEW.md) | Reveals, player-only LAN server, static handbook, publishing precautions |
-| [Data, Backups & Exports](docs/DATA.md) | Import safety, data paths, backup/restore, export formats |
-| [Development](docs/DEVELOPMENT.md) | Commands, configuration, keyboard shortcuts and testing |
-| [Architecture](docs/ARCHITECTURE.md) | System design, schema and security model |
-| [Desktop](docs/DESKTOP.md) | Tauri packaging, prerequisites and platform-specific notes |
-| [Development Status](DEVELOPMENT_STATUS.md) | Completed features, known issues and roadmap |
+| [Quick Start](docs/QUICKSTART.md)                    | Start your own world or Oros, and prepare the first session                                         |
+| [Features](docs/FEATURES.md)                         | Full encyclopedia, atlas, campaign and table-side feature reference                                 |
+| [Rules packs](docs/RULES_PACKS.md)                   | The SRD, importing your own books from 5etools, and writing packs by hand                           |
+| [Writing a worldbook](docs/WORLDBOOKS.md)            | Packaging a whole world: its manifest, records, templates, maps and more                            |
+| [Player View & Publishing](docs/PLAYER_VIEW.md)      | Reveals, player-only LAN server, static handbook, publishing precautions                            |
+| [Data, Backups & Exports](docs/DATA.md)              | Import safety, data paths, backup/restore, export formats                                           |
+| [Development](docs/DEVELOPMENT.md)                   | Commands, configuration, keyboard shortcuts and testing                                             |
+| [Architecture](docs/ARCHITECTURE.md)                 | System design, schema and security model                                                            |
+| [Desktop](docs/DESKTOP.md)                           | Tauri packaging, prerequisites and platform-specific notes                                          |
+| [Development Status](DEVELOPMENT_STATUS.md)          | Completed features, known issues and roadmap                                                        |
 
 ## Development, contributions and security
 
@@ -281,6 +281,8 @@ Licensed under the **BSD 2-Clause License**. See [LICENSE](LICENSE) for the full
 Worldkeeper is an independent tabletop campaign tool, compatible with fifth edition. It is **not affiliated with or endorsed by Wizards of the Coast**. Apart from the System Reference Document 5.2.1 (its character rules, spells, creatures, magic items, equipment and hazards), it does not bundle official D&D rulebook text. A creature's environments in the encounter generator are facts recorded alongside the SRD's stat blocks, not text. The 5etools importer reads a copy that you supply and stores what it converts only in your own library; users provide their own appropriately licensed or owned material. Worldkeeper is not affiliated with 5etools.
 
 The painted style of plans uses six textures from Poly Haven (polyhaven.com), which are in the public domain (CC0 1.0): cobblestone_floor_08, gravel_floor, rock_04, dark_wooden_planks, rocky_terrain_02 and dirt_floor, cut down and recoloured.
+
+World maps are drawn with 135 small pictures cut from seven of K. M. Alexander's sets of historical cartography brushes (Vischer, Walser, Janssonius, Donia, Hogenburg, Braun and de Fer Battlefield, at kmalexander.com), which he made from maps and views of the sixteenth to eighteenth centuries and has put in the public domain (CC0): the engravings, and the stamp each was cut from, are listed in [client/src/assets/world/SOURCES.md](client/src/assets/world/SOURCES.md).
 
 The Oros worldbook's rules (the world's creatures, hazards and items, in `packs/worldkeeper/rules/`, `packs/worldkeeper/statblocks/statblocks.json` and `packs/worldkeeper/treasure/catalogue.json`) is licensed under CC BY 4.0: "The Oros worldbook's rules, by the Worldkeeper contributors, CC BY 4.0."
 

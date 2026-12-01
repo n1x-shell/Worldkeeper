@@ -26,6 +26,7 @@ import {
   NO_LINKS,
   NO_NAMES,
   OROS_WORLD,
+  SHEET,
   addLabel,
   addLandmark,
   addTown,
@@ -33,6 +34,8 @@ import {
   cleared,
   drawWorld,
   fromChoices,
+  letterAll,
+  letterTown,
   makeWorld,
   moveLabel,
   moveTown,
@@ -48,6 +51,7 @@ import {
   type LandmarkKind,
   type LandmarkSize,
   type Layout,
+  type WorldArt,
   type WorldDrawOptions,
   type WorldLinks,
   type WorldSettings,
@@ -159,6 +163,9 @@ export function WorldMapStudio(props: {
   const marks = settings.changes?.landmarks ?? [];
   const [px, setPx] = useState<number>(2000);
   const [fonts, setFonts] = useState<WorldDrawOptions['fonts']>();
+  // The engravings the sheet is made of. Until they are here (or are known not to be coming) nothing is shown, so that
+  // the sheet is not seen drawn one way and then another.
+  const [art, setArt] = useState<WorldArt | null>();
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState('');
   const [tool, setTool] = useState<HandTool>('select');
@@ -199,19 +206,21 @@ export function WorldMapStudio(props: {
   useEffect(() => {
     let live = true;
     void import('../lib/worldFonts').then((m) => live && setFonts(m.WORLD_FONTS)).catch(() => undefined);
+    void import('../lib/worldArt').then((m) => live && setArt(m.WORLD_ART)).catch(() => live && setArt(null));
     return () => {
       live = false;
     };
   }, []);
   const map = useMemo(() => makeWorld(settings), [settings]);
-  const drawing = useMemo(() => drawWorld(map, { title, borders, roads, px, fonts }), [map, title, borders, roads, px, fonts]);
+  const drawing = useMemo(() => drawWorld(map, { title, borders, roads, px, fonts, art: art ?? undefined }), [map, title, borders, roads, px, fonts, art]);
   // Shown from a file of its own in the browser's keeping: a sheet is a couple of megabytes, too long for an address.
   const [src, setSrc] = useState('');
   useEffect(() => {
+    if (art === undefined) return;
     const url = URL.createObjectURL(new Blob([drawing.svg], { type: 'image/svg+xml' }));
     setSrc(url);
     return () => URL.revokeObjectURL(url);
-  }, [drawing]);
+  }, [drawing, art]);
 
   // ---- Everything on the map, each with what it is called -----------------------------------------------------------------
   const tidy = (text: string) => text.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
@@ -474,7 +483,20 @@ export function WorldMapStudio(props: {
                 ))}
               </div>
             )}
-            <p className="text-xs text-dim">Type a name to change it. A name left empty is made up. Pick a thing here or on the sheet to tie it to a record, move it or take it away.</p>
+            {(list === 'towns' || list === 'landmarks') && counts[list] > 1 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" role="group" aria-label={`Which ${list} have their names on the sheet`}>
+                <span className="text-dim">Names on the sheet</span>
+                <button type="button" className="chip border-line" onClick={() => hand(withSettings(letterAll(settings, list, true)))} data-testid={`world-letter-${list}-all`}>
+                  All of them
+                </button>
+                <button type="button" className="chip border-line" onClick={() => hand(withSettings(letterAll(settings, list, false)))} data-testid={`world-letter-${list}-none`}>
+                  None
+                </button>
+              </div>
+            )}
+            <p className="text-xs text-dim">
+              Type a name to change it. A name left empty is made up. Pick a thing here or on the sheet to tie it to a record, move it, take it away, or leave its name off the sheet.
+            </p>
           </div>
         </Card>
 
@@ -683,7 +705,37 @@ export function WorldMapStudio(props: {
                           'w-28',
                           'world-picked-size',
                         )}
+                        {marks[picked.i].kind === 'name' && (
+                          <label className="inline-flex items-center gap-2 text-sm" title="Turn the name to run along what it names: a range, a river, a rift">
+                            <span className="text-dim">Turned</span>
+                            <input
+                              className="input w-20"
+                              type="number"
+                              min={-90}
+                              max={90}
+                              step={5}
+                              value={marks[picked.i].turn ?? 0}
+                              onChange={(e) => props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { turn: Math.max(-90, Math.min(90, Math.round(Number(e.target.value)) || 0)) }) })}
+                              aria-label="How far the name is turned, in degrees"
+                              data-testid="world-picked-turn"
+                            />
+                          </label>
+                        )}
                       </>
+                    )}
+                    {picked.what === 'town' && map.towns[picked.i] && (
+                      <span data-testid="world-picked-lettered">
+                        <Check checked={!map.towns[picked.i].quiet} onChange={(v) => hand(withSettings(letterTown(settings, picked.i, v)))}>
+                          Its name on the sheet
+                        </Check>
+                      </span>
+                    )}
+                    {picked.what === 'landmark' && marks[picked.i] && marks[picked.i].kind !== 'name' && (
+                      <span data-testid="world-picked-lettered">
+                        <Check checked={!marks[picked.i].quiet} onChange={(v) => hand(withSettings(changeLandmark(settings, picked.i, { quiet: !v })))}>
+                          Its name on the sheet
+                        </Check>
+                      </span>
                     )}
                     <span className="grow" />
                     {!(picked.what === 'label' && picked.kind === 'realm') && (
@@ -763,7 +815,7 @@ export function WorldMapStudio(props: {
             </div>
           </div>
 
-          <div className="relative overflow-hidden">
+          <div className="relative overflow-hidden" style={{ aspectRatio: `${SHEET.w} / ${SHEET.h}` }}>
             {src && (
               <img
                 src={src}

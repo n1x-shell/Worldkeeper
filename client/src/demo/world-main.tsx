@@ -54,6 +54,7 @@ function Demo() {
         <a className="underline" href="../">
           The Player Handbook of its world, Oros
         </a>
+        {' · '}The engravings are cut from K. M. Alexander&rsquo;s historical map brushes (CC0).
       </p>
     </div>
   );

@@ -66,7 +66,7 @@ export interface Stroke {
 }
 export interface WorldChanges {
   /** Every city, where it stands: the chief cities first, in the order of their realms. Their names are in `names`. */
-  towns: { x: number; y: number; capital: boolean }[];
+  towns: { x: number; y: number; capital: boolean; quiet?: boolean }[];
   /** Every piece of lettering, where it is written. */
   labels: { kind: Label['kind']; slot: number; x: number; y: number }[];
   strokes: Stroke[];
@@ -140,6 +140,10 @@ export interface Landmark {
   name: string;
   /** How large it is drawn; middling if it does not say. */
   size?: LandmarkSize;
+  /** Drawn without its name (1.1.5). */
+  quiet?: boolean;
+  /** For a name alone: how far its lettering is turned, in degrees, to run along what it names (1.1.5). */
+  turn?: number;
 }
 /** How large a landmark is drawn, as a part of its full drawing. */
 export const LANDMARK_SIZES = { small: 0.55, medium: 1, large: 1.45 } as const;
@@ -188,6 +192,8 @@ export interface Town {
   realm: number;
   /** Which named land it stands on, by the land's number; -1 if its land is too small to be named. */
   land: number;
+  /** Drawn without its name (1.1.5): it is on the map, and the sheet does not letter it. */
+  quiet?: true;
 }
 export interface Label {
   x: number;

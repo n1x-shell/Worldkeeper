@@ -48,7 +48,7 @@ function soft(x: number, y: number, s: number): number {
   return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf;
 }
 /** Noise in several sizes laid over one another, 0 to 1. */
-function layered(x: number, y: number, s: number, layers = 4): number {
+export function layered(x: number, y: number, s: number, layers = 4): number {
   let [v, amp, f, total] = [0, 1, 1, 0];
   for (let i = 0; i < layers; i++) {
     v += soft(x * f, y * f, s + i * 17) * amp;
@@ -343,7 +343,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
   const realms = Math.max(1, Math.min(MOST_REALMS, Math.round(settings.realms)));
   const wanted = realms + Math.max(0, Math.min(MOST_TOWNS, Math.round(settings.towns)));
   // Changed by hand, each city is where it was put.
-  for (const t of hand?.towns ?? []) towns.push({ x: Math.round(t.x), y: Math.round(t.y), name: called(own?.towns[towns.length], name()), capital: t.capital, realm: -1, land: -1 });
+  for (const t of hand?.towns ?? [])
+    towns.push({ x: Math.round(t.x), y: Math.round(t.y), name: called(own?.towns[towns.length], name()), capital: t.capital, realm: -1, land: -1, ...(t.quiet ? { quiet: true as const } : {}) });
   for (let tries = 0; tries < (hand ? 0 : 6000) && towns.length < wanted; tries++) {
     const [x, y] = [70 + rnd() * (W - 140), 150 + rnd() * (H - 240)];
     if (inland(x, y) < 2 || heightAt(x, y) > 0.3) continue;
@@ -520,19 +521,34 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     y: Math.round(l.y),
     name: l.name.trim().slice(0, NAME_LENGTH),
     ...(l.size && l.size !== 'medium' ? { size: l.size } : {}),
+    ...(l.quiet ? { quiet: true } : {}),
+    ...(l.turn ? { turn: l.turn } : {}),
   }));
-  /** Whether a place is kept clear for lettering, for a city or for a landmark. */
+  /**
+   * Whether a place is kept clear for lettering, for a city or for a landmark. The room kept is round, not square, so
+   * that a wood closes about a city as a wood does, and is as large as the thing is drawn.
+   */
+  const within = (x: number, y: number, cx: number, cy: number, a: number, b: number) => ((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 < 1;
   const kept = (x: number, y: number, pad = 0) =>
-    labels.some((l) => l.kind !== 'sea' && Math.abs(x - l.x) < l.w / 2 + pad && Math.abs(y - l.y) < l.h / 2 + pad) ||
+    labels.some((l) => l.kind !== 'sea' && within(x, y, l.x, l.y, l.w * 0.56 + pad, l.h * 0.66 + pad)) ||
     towns.some((t) => {
-      const k = t.capital ? 1 : 0.55;
-      return Math.abs(x - t.x) < 62 * k + pad && y > t.y - 80 * k - pad && y < t.y + 34 * k + pad;
+      const k = t.capital ? (settings.fine ? 0.9 : 1) : settings.fine ? 0.45 : 0.55;
+      // The city, and under it the plate or the line its name is written on, if it is lettered.
+      return (
+        within(x, y, t.x, t.y - 24 * k, 70 * k + pad, 62 * k + pad) ||
+        (!t.quiet && Math.abs(x - t.x) < (t.capital ? t.name.length * 7 + 14 : 30) + pad && y > t.y && y < t.y + (t.capital ? 64 : 30) + pad)
+      );
     }) ||
     landmarks.some((l) => {
       const k = landmarkScale(l);
       // A name alone takes the room of its letters, about where it is put.
-      if (l.kind === 'name') return Math.abs(x - l.x) < l.name.length * 8 * k + 10 + pad && Math.abs(y - l.y) < 16 * k + pad;
-      return Math.abs(x - l.x) < 60 * k + pad && y > l.y - 104 * k - pad && y < l.y + 12 * k + 18 + pad;
+      if (l.kind === 'name') {
+        // Turned, it is asked in its own frame.
+        const a = (-(l.turn ?? 0) * Math.PI) / 180;
+        const [dx, dy] = [(x - l.x) * Math.cos(a) - (y - l.y) * Math.sin(a), (x - l.x) * Math.sin(a) + (y - l.y) * Math.cos(a)];
+        return Math.abs(dx) < l.name.length * 7 * k + 10 + pad && Math.abs(dy) < 14 * k + pad;
+      }
+      return within(x, y, l.x, l.y - 46 * k, 64 * k + pad, 66 * k + pad) || (!!l.name && !l.quiet && Math.abs(x - l.x) < 40 + pad && y > l.y && y < l.y + 12 * k + 20 + pad);
     });
 
   // ---- What stands on the land ----------------------------------------------------------------------------------------------
@@ -563,14 +579,16 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       hills.push({ x: Math.round(x), y: Math.round(y), w: Math.round(22 + r() * 16) });
     }
   const trees: Tree[] = [];
-  for (let gy = 6; gy < H; gy += 10)
-    for (let gx = 0; gx < W; gx += 11) {
-      const r = chances((gx * 5 + gy * 3 + seed + 9) | 0);
-      const [x, y] = [gx + (r() - 0.5) * 9 + ((gy / 10) % 2) * 5, gy + (r() - 0.5) * 7];
+  // Drawn fine, trees are smaller and stand closer, so that a wood is a texture and not a row of trees.
+  const [treeDown, treeAcross] = settings.fine ? [6.5, 7.5] : [10, 11];
+  for (let gy = 6; gy < H; gy += treeDown)
+    for (let gx = 0; gx < W; gx += treeAcross) {
+      const r = chances((Math.round(gx * 5) + Math.round(gy * 3) + seed + 9) | 0);
+      const [x, y] = [gx + (r() - 0.5) * (treeAcross - 2) + (Math.round(gy / treeDown) % 2) * (treeAcross / 2), gy + (r() - 0.5) * (treeDown - 3)];
       if (woodAt(x, y) < wooded || !isLand(x, y) || heightAt(x, y) > high || kept(x, y - 8, 8) || inChasm(x, y)) continue;
       // Firs in the north and on high ground, or where pines are painted; broad trees elsewhere, a little thinner.
       const fir = firAt(x, y) > 0.66;
-      if (!fir && (gx / 11 + gy / 10) % 2 > 0.5 && r() < 0.5) continue;
+      if (!fir && (Math.round(gx / treeAcross) + Math.round(gy / treeDown)) % 2 > 0.5 && r() < 0.5) continue;
       trees.push({ x: Math.round(x), y: Math.round(y), size: Math.round((0.9 + r() * 0.5) * 100) / 100, fir });
     }
   const tufts: Pt[] = [];

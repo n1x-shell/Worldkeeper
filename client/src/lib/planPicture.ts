@@ -8,6 +8,8 @@ export async function toPng(svg: string, width: number, height: number): Promise
       img.onerror = () => fail(new Error('The plan could not be made into a picture'));
       img.src = url;
     });
+    // Pictures within the drawing are read before it is drawn: some browsers say a drawing is ready before they are.
+    await img.decode?.().catch(() => undefined);
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [width, height];
     const pen = canvas.getContext('2d');
