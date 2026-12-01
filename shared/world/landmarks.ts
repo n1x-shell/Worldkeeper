@@ -326,6 +326,8 @@ const DRAWN: Record<LandmarkKind, () => string> = {
   onetree: () => line('M0 2v-12', 1.4, 0.9) + shape('M-13 -14a13 12 0 1 1 26 0a13 12 0 1 1 -26 0Z') + ground(18),
   ship: () => shape('M-24 -4q24 12 48 -1l-6 12h-36Z', '#cdb98f') + line('M0 -4V-46M-14 -6V-30M12 -5V-34', 1.3, 0.9) + shape('M0 -44q18 9 0 26q-13 -12 0 -26Z', LIT),
   /** A name alone: nothing is drawn; its lettering is the whole of it. */
+  /** A great place is a picture and has no drawing by lines: without the engravings it is a castle, drawn larger. */
+  wonder: (): string => `<g transform="scale(1.3)">${DRAWN.castle()}</g>`,
   name: () => '',
 };
 

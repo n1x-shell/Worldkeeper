@@ -1,30 +1,45 @@
 # The engravings of a world map
 
-The 411 pictures in this folder are what a world map is drawn with (1.1.5). `stamps.json` lists them by what they show, with each one's size in pixels. Each is an old engraving made smaller, its ink turned from black to the sheet's brown, and the paper's own colour put under the whole of its shape so that it hides what stands behind it. The pages named here were read, and the pictures taken, on 1 December 2026.
+The 443 pictures in this folder are what a world map is drawn with (1.1.5). `stamps.json` lists them by what they show, with each one's size in pixels. Each is an old engraving made smaller, its ink turned from black to the sheet's brown, and the paper's own colour put under the whole of its shape so that it hides what stands behind it. The pages named here were read, and the pictures taken, on 1 December 2026.
 
 ## From K. M. Alexander's brush sets (CC0)
 
-409 were cut from **K. M. Alexander's** sets of historical cartography brushes, which he made from maps and views of the sixteenth to eighteenth centuries. Each set's own page says the same of it: it is distributed under a **Creative Commons No Rights Reserved licence (CC0)**, free to use in commercial work and to distribute adaptations of, with no attribution required. The sets are listed at <https://kmalexander.com/free-stuff/fantasy-map-brushes/>. The credit here is not asked for; it is given because it is due.
+433 were cut from **K. M. Alexander's** sets of historical cartography brushes, which he made from maps and views of the sixteenth to eighteenth centuries. Each set's own page says the same of it: it is distributed under a **Creative Commons No Rights Reserved licence (CC0)**, free to use in commercial work and to distribute adaptations of, with no attribution required. The sets are listed at <https://kmalexander.com/free-stuff/fantasy-map-brushes/>. The credit here is not asked for; it is given because it is due.
 
-| Set                | Made after                                                                                                                  | Its page                                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Vischer            | the _Archiducatus Austriae inferioris_, Georg Matthäus Vischer’s map of Lower Austria, 1697                                 | <https://kmalexander.com/2019/12/16/vischer-a-free-17th-century-cartography-brush-set-for-fantasy-maps/>              |
-| Walser             | Gabriel Walser’s map of the Canton of Lucerne, 1763                                                                         | <https://kmalexander.com/2019/01/07/walser-a-free-18th-century-cartography-brush-set-for-fantasy-maps/>               |
-| Widman             | the _Alta Lombardia_ map of northern Italy, engraved by Giorgio Widman, 1680                                                | <https://kmalexander.com/2019/02/07/widman-a-free-17th-century-cartography-brush-set-for-fantasy-maps/>               |
-| Janssonius         | Johannes Janssonius’s chart of the Bay of Bengal, 1650                                                                      | <https://kmalexander.com/2020/04/27/janssonius-a-free-17th-century-cartography-brush-set-for-fantasy-maps/>           |
-| Donia              | the _Isola di Malta_, etched by Francesco Donia, 1686                                                                       | <https://kmalexander.com/2019/05/15/donia-a-free-17th-century-cartography-brush-set-for-fantasy-maps/>                |
-| Hogenburg          | _Ierusalem_, the view of Jerusalem engraved by Frans Hogenberg in volume IV of the _Civitates Orbis Terrarum_, 16th century | <https://kmalexander.com/2024/08/27/hogenburg-a-free-16th-century-urban-cartography-brush-set-for-fantasy-city-maps/> |
-| Braun              | city views in Georg Braun’s _Civitates orbis terrarum_, 16th century                                                        | <https://kmalexander.com/2019/11/19/braun-a-free-16th-century-urban-cartography-brush-set-for-fantasy-city-maps/>     |
-| de Fer Battlefield | Nicolas de Fer’s _Le Combat de Leuze ou de la Catoire_, a map of the battle of 1691                                         | <https://kmalexander.com/2022/03/09/de-fer-battlefield-a-free-18th-century-brush-set-for-fantasy-maps/>               |
+| Set | Made after | Its page |
+| --- | --- | --- |
+| Vischer | the *Archiducatus Austriae inferioris*, Georg Matthäus Vischer’s map of Lower Austria, 1697 | <https://kmalexander.com/2019/12/16/vischer-a-free-17th-century-cartography-brush-set-for-fantasy-maps/> |
+| Walser | Gabriel Walser’s map of the Canton of Lucerne, 1763 | <https://kmalexander.com/2019/01/07/walser-a-free-18th-century-cartography-brush-set-for-fantasy-maps/> |
+| Widman | the *Alta Lombardia* map of northern Italy, engraved by Giorgio Widman, 1680 | <https://kmalexander.com/2019/02/07/widman-a-free-17th-century-cartography-brush-set-for-fantasy-maps/> |
+| Janssonius | Johannes Janssonius’s chart of the Bay of Bengal, 1650 | <https://kmalexander.com/2020/04/27/janssonius-a-free-17th-century-cartography-brush-set-for-fantasy-maps/> |
+| Donia | the *Isola di Malta*, etched by Francesco Donia, 1686 | <https://kmalexander.com/2019/05/15/donia-a-free-17th-century-cartography-brush-set-for-fantasy-maps/> |
+| Hogenburg | *Ierusalem*, the view of Jerusalem engraved by Frans Hogenberg in volume IV of the *Civitates Orbis Terrarum*, 16th century | <https://kmalexander.com/2024/08/27/hogenburg-a-free-16th-century-urban-cartography-brush-set-for-fantasy-city-maps/> |
+| Braun | city views in Georg Braun’s *Civitates orbis terrarum*, 16th century | <https://kmalexander.com/2019/11/19/braun-a-free-16th-century-urban-cartography-brush-set-for-fantasy-city-maps/> |
+| de Fer Battlefield | Nicolas de Fer’s *Le Combat de Leuze ou de la Catoire*, a map of the battle of 1691 | <https://kmalexander.com/2022/03/09/de-fer-battlefield-a-free-18th-century-brush-set-for-fantasy-maps/> |
 
 ## The great trees (public domain by age)
 
-Two are not from a set of brushes. They are etchings by **Jacob George Strutt** (1784 to 1867) from his _Sylva Britannica; or, Portraits of Forest Trees_ (London, 1826), cut out of their plates: the tree kept, and its sky and the country behind it taken away. Strutt has been dead more than a hundred and fifty years and the book is two hundred years old, so the etchings are in the public domain everywhere. The pictures were taken from **Old Book Illustrations**, whose copies come from the Lloyd Library and Museum's book by way of the Internet Archive. Its terms of use say: "We don't limit the use of the illustrations available on our site", and leave it to whoever uses one to see that their use is lawful where they live. This is not a licence such as CC0; it is a work old enough to need none.
+Two are not from a set of brushes. They are etchings by **Jacob George Strutt** (1784 to 1867) from his *Sylva Britannica; or, Portraits of Forest Trees* (London, 1826), cut out of their plates: the tree kept, and its sky and the country behind it taken away. Strutt has been dead more than a hundred and fifty years and the book is two hundred years old, so the etchings are in the public domain everywhere. The pictures were taken from **Old Book Illustrations**, whose copies come from the Lloyd Library and Museum's book by way of the Internet Archive. Its terms of use say: "We don't limit the use of the illustrations available on our site", and leave it to whoever uses one to see that their use is lawful where they live. This is not a licence such as CC0; it is a work old enough to need none.
 
-| File               | The plate            | Its page                                                               |
-| ------------------ | -------------------- | ---------------------------------------------------------------------- |
-| `greattree-01.png` | The Beggar’s Oak     | <https://www.oldbookillustrations.com/illustrations/beggars-oak/>      |
+| File | The plate | Its page |
+| --- | --- | --- |
+| `greattree-01.png` | The Beggar’s Oak | <https://www.oldbookillustrations.com/illustrations/beggars-oak/> |
 | `greattree-02.png` | The Tutbury Wych Elm | <https://www.oldbookillustrations.com/illustrations/tutbury-wych-elm/> |
+
+## The great places (the app's own)
+
+8 are not old engravings (1.1.6). Each is a place lifted from the **painted map of Oros** that comes with the app (`packs/worldkeeper/maps/world-map.webp`), which is the project's own picture: the place kept and the country round it taken away, its wash turned to the engravings' brown, and the paper's colour put under the whole of its shape, so that it stands among the engravings as one of them. The harbour city had its name painted on a plate across its middle; what the plate hid is filled from the rows of houses above and below it. A script (not in the repository) made them.
+
+| File | What it is |
+| --- | --- |
+| `great-ringed.png` | A walled city about an arena |
+| `great-masked.png` | A city of masks over the water |
+| `great-harbour.png` | A harbour city with its light and its pier |
+| `great-ruined.png` | A town in ruins |
+| `great-citadel.png` | A citadel on a floating rock |
+| `great-lightgate.png` | A gate of light on its hill |
+| `great-storm.png` | Spires under a storm |
+| `great-treecity.png` | A city in the boughs of a great tree |
 
 ## By what they show
 
@@ -44,9 +59,11 @@ Two are not from a set of brushes. They are etchings by **Jacob George Strutt** 
 
 **Reeds** (19, from Vischer): `marsh-01.png` (Wetland 001), `marsh-02.png` (Wetland 002), `marsh-03.png` (Wetland 003), `marsh-04.png` (Wetland 004), `marsh-05.png` (Wetland 005), `marsh-06.png` (Wetland 006), `marsh-07.png` (Wetland 007), `marsh-08.png` (Wetland 008), `marsh-09.png` (Wetland 009), `marsh-10.png` (Wetland 010), `marsh-11.png` (Wetland 011), `marsh-12.png` (Wetland 012), `marsh-13.png` (Wetland 013), `marsh-14.png` (Wetland 014), `marsh-15.png` (Wetland 015), `marsh-16.png` (Wetland 016), `marsh-17.png` (Wetland 017), `marsh-18.png` (Wetland 018), `marsh-19.png` (Wetland 019).
 
+**Hedged fields, vineyards and tilled hills** (24, from Vischer): `field-01.png` (Grouped Hedgerows 001), `field-02.png` (Grouped Hedgerows 002), `field-03.png` (Grouped Hedgerows 003), `field-04.png` (Grouped Hedgerows 004), `field-05.png` (Grouped Hedgerows 005), `field-06.png` (Grouped Hedgerows 006), `field-07.png` (Grouped Hedgerows 007), `field-08.png` (Grouped Hedgerows 008), `field-09.png` (Grouped Hedgerows 009), `field-10.png` (Grouped Hedgerows 010), `field-11.png` (Grouped Hedgerows 011), `field-12.png` (Grouped Hedgerows 012), `field-13.png` (Vineyard 001), `field-14.png` (Vineyard 002), `field-15.png` (Vineyard 003), `field-16.png` (Vineyard 004), `field-17.png` (Vineyard 005), `field-18.png` (Vineyard 006), `field-19.png` (Cultivated Hill 001), `field-20.png` (Cultivated Hill 002), `field-21.png` (Cultivated Hill 003), `field-22.png` (Cultivated Hill 004), `field-23.png` (Cultivated Hill 005), `field-24.png` (Cultivated Hill 006).
+
 ### Woods and trees
 
-**Great trees** (2, from Strutt's _Sylva Britannica_): `greattree-01.png` (The Beggar’s Oak), `greattree-02.png` (The Tutbury Wych Elm).
+**Great trees** (2, from Strutt's *Sylva Britannica*): `greattree-01.png` (The Beggar’s Oak), `greattree-02.png` (The Tutbury Wych Elm).
 
 **Pine woods** (6, from Vischer): `pines-01.png` (Forest 001), `pines-02.png` (Forest 002), `pines-03.png` (Forest 005), `pines-04.png` (Forest 014), `pines-05.png` (Forest 012), `pines-06.png` (Forest 006).
 

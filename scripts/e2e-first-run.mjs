@@ -344,11 +344,13 @@ try {
     await page.goto(`${base}/generators`);
     await page.getByRole('tab', { name: /Places/ }).click();
     await page.getByTestId('plan-drawing').waitFor();
-    // A name is suggested to suit what the plan is of (1.1.5): a dungeon's is one word of the dark or the old; a ship is
-    // called as a sign is; and asked again it is another.
+    // A name is suggested to suit what the plan is of (1.1.5): a dungeon's is from the lists of the dark and the old; a
+    // ship is called as a sign is; and asked again it is another. (The check on a dungeon's name was that it did not
+    // begin with "The". One name in those lists does, "The Last Ember", so one run in about 130 failed by chance.)
     await page.getByTestId('plan-suggest-name').click();
     const dungeonName = await page.getByTestId('plan-called').inputValue();
-    if (!/^[A-Z]\S+/.test(dungeonName) || dungeonName.startsWith('The ')) throw new Error(`the name suggested for a dungeon: "${dungeonName}"`);
+    const darkLists = Object.values(JSON.parse(fs.readFileSync(new URL('../shared/placenames/towns.json', import.meta.url), 'utf8'))).filter((l) => l.fits.dungeon || l.fits.ruin);
+    if (!darkLists.length || !darkLists.some((l) => l.names.includes(dungeonName))) throw new Error(`the name suggested for a dungeon: "${dungeonName}"`);
     await page.getByLabel('A plan of a').selectOption('ship');
     await page.getByTestId('plan-suggest-name').click();
     const firstName = await page.getByTestId('plan-called').inputValue();
@@ -439,7 +441,10 @@ try {
     step('the world map opened again from the Atlas with its choices, a city named in the list, and drawn again as the same map');
     // Changed by hand (1.1.2): a city is moved with the arrow keys and land is painted with the brush; the choices
     // are held from then on, and the map is kept as it was changed.
-    const cityBefore = await page.getByTestId('world-town-0').evaluate((el) => ({ x: Number(el.getAttribute('x')) + 64, y: Number(el.getAttribute('y')) + 78 }));
+    // A chief city's handle is as large as the city is drawn (1.1.6): its middle is the city's, and its top 82.6 above it.
+    const cityBefore = await page
+      .getByTestId('world-town-0')
+      .evaluate((el) => ({ x: Math.round(Number(el.getAttribute('x')) + Number(el.getAttribute('width')) / 2), y: Math.round(Number(el.getAttribute('y')) + 82.6) }));
     await page.getByTestId('world-town-0').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Shift+ArrowDown');
@@ -524,6 +529,13 @@ try {
     await page.getByTestId('world-town-1').focus();
     await page.keyboard.press('Enter');
     await page.getByTestId('world-look-2').click();
+    // The chief places (1.1.6): a chief city drawn large, and then as a great place, a single picture of a city.
+    await page.getByTestId('world-town-0').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-picked-size').selectOption('large');
+    if ((await page.locator('[data-testid^="world-great-"]').count()) < 8) throw new Error('a chief city is not offered the great places');
+    await page.getByTestId('world-great-0').click();
+    await page.locator('[data-testid="world-great-0"][aria-pressed="true"]').waitFor();
     await page.getByTestId('world-tool-add').click();
     if ((await page.getByTestId('world-landmark-kind').locator('optgroup').count()) < 6) throw new Error('the kinds of landmark are not sorted into groups');
     await page.getByTestId('world-landmark-kind').selectOption('mountain');
@@ -531,6 +543,13 @@ try {
     await page.mouse.click(nameBox.x + nameBox.width * 0.62, nameBox.y + nameBox.height * 0.42);
     await page.getByTestId('world-tool-move').click();
     await page.getByTestId('world-landmark-3').waitFor({ state: 'attached' });
+    // And a great place put down as a landmark: the gate of light, chosen among them.
+    await page.getByTestId('world-tool-add').click();
+    await page.getByTestId('world-landmark-kind').selectOption('wonder');
+    await page.getByTestId('world-add-look-5').click();
+    await page.mouse.click(nameBox.x + nameBox.width * 0.3, nameBox.y + nameBox.height * 0.36);
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-landmark-4').waitFor({ state: 'attached' });
     await shot(page, '08h-world-map-engraved');
     await keptAgain();
     const letteredKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes;
@@ -541,6 +560,10 @@ try {
     if (letteredKept.towns[1].look !== 2 || peak?.kind !== 'mountain' || peak.look !== 4) throw new Error(`the engravings chosen: ${JSON.stringify({ town: letteredKept.towns[1], peak })}`);
     step('the world map is drawn with engravings carried in its drawing; a town kept with its name off the sheet; a name alone put down and turned');
     step('an engraving chosen for a town, and a mountain put down by hand as the one chosen for it, both kept');
+    const wonder = letteredKept.landmarks?.[4];
+    if (letteredKept.towns[0].size !== 'large' || letteredKept.towns[0].great !== 0 || wonder?.kind !== 'wonder' || wonder.look !== 5)
+      throw new Error(`the chief places: ${JSON.stringify({ city: letteredKept.towns[0], wonder })}`);
+    step('a chief city drawn large and as a great place, and a great place put down as a landmark, all kept');
     // Cleared (1.1.4): everything but the land and the water is taken off, a chief city and its region are put back,
     // and Undo brings back what was cleared.
     await page.getByTestId('world-clear').click();
@@ -581,6 +604,182 @@ try {
     await page.getByTestId('world-undo').click();
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the map from before a new beginning');
     step('begun again from over the sheet: a bare land, then a world made for you, and both undone');
+    // The way down (1.1.7). The map is kept as it stands first, so that what is made from it is pinned on it.
+    await keptAgain();
+    const beforeDown = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    await Promise.all([page.waitForResponse((r) => r.url().includes(`/api/maps/${worldMap.id}/world/links`) && r.request().method() === 'PUT' && r.ok()), page.getByTestId('world-records').click()]);
+    const afterDown = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    const newTowns = afterDown.links.towns.filter((id, i) => id && !beforeDown.links.towns[i]);
+    if (!newTowns.length || afterDown.links.towns.some((id) => !id) || afterDown.links.realms.some((id) => !id))
+      throw new Error(`records of what had none: ${JSON.stringify({ before: beforeDown.links, after: afterDown.links })}`);
+    const oneTown = (await api(`/api/entities/${encodeURIComponent(newTowns[0])}?follow=0`)).entity;
+    if (oneTown.type !== 'settlement' || !oneTown.fields.some(([k, v]) => k === 'Terrain' && v))
+      throw new Error(`a record made from the map: ${JSON.stringify({ type: oneTown.type, fields: oneTown.fields })}`);
+    const pinsDown = (await api(`/api/maps/${worldMap.id}/detail`)).markers.filter((m) => m.category === 'world').length;
+    if (pinsDown < afterDown.links.towns.length) throw new Error(`the records made from the map are not pinned on it: ${pinsDown} pins`);
+    step(`records made of every region and city that had none (${newTowns.length} towns among them), each with its terrain, and pinned on the Atlas map`);
+    // A town's plan, laid out to suit where the town stands: the first chief city is a city.
+    await page.getByTestId('world-town-0').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-plan').click();
+    await page.waitForURL(/\/e\/[^/]+\/plan/);
+    const planned = await api(`/api/entities/${page.url().match(/\/e\/([^/]+)\/plan/)[1]}/plan`);
+    if (planned.saved?.kind !== 'settlement' || planned.saved.town !== 'city' || !planned.saved.walled) throw new Error(`a town's plan from the world map: ${JSON.stringify(planned.saved)}`);
+    await page.getByTestId('plan-drawing').waitFor();
+    await shot(page, '08i-world-town-plan');
+    step('a chief city’s plan opened from the world map: a walled city, kept with its record');
+    // A region drawn closer: a sheet of its own, filed under the map it is a part of, and the way back.
+    await page.goto(`${base}/atlas/world-map?map=${worldMap.id}`);
+    await page.getByTestId('world-label-realm-0').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-closer-times').selectOption('4');
+    await page.getByTestId('world-closer').click();
+    await page.getByTestId('world-back').waitFor();
+    await shot(page, '08j-world-map-closer');
+    const [partKept] = await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/world-maps') && r.request().method() === 'POST' && r.ok()), page.getByTestId('world-atlas').click()]);
+    const part = (await partKept.json()).map;
+    const partMap = (await api('/api/maps')).find((m) => m.id === part.id);
+    const partWorld = (await api(`/api/maps/${part.id}/world`)).kept;
+    if (part.id === worldMap.id || partMap?.parent_map_id !== worldMap.id || partWorld.under !== worldMap.id || partWorld.settings.view?.k !== 4)
+      throw new Error(
+        `a region drawn closer: ${JSON.stringify({ part, parent: partMap?.parent_map_id, under: partWorld.under, view: partWorld.settings.view && { ...partWorld.settings.view, strokes: undefined } })}`,
+      );
+    const leads = (await api(`/api/maps/${worldMap.id}/detail`)).markers.filter((m) => m.child_map_id === part.id).length;
+    if (leads !== 1) throw new Error(`the region's pin on the larger map does not open its part: ${leads} pins lead to it`);
+    await page.getByTestId('world-back').click();
+    await page.waitForURL(new RegExp(`map=${worldMap.id}\\b`));
+    await page.getByTestId('world-name-towns-0').waitFor();
+    if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('the way back from a part drawn closer did not come to the larger map');
+    step('a region drawn four times closer as a sheet of its own, filed under the world map with its region’s pin leading down to it, and the way back');
+    // The pen (1.1.8): a road drawn point by point and bent by one of its points; the map's own rivers made the GM's;
+    // all kept, and the road a route on the Atlas map.
+    await page.getByTestId('world-tool-draw').click();
+    await page.getByTestId('world-line-kind-road').click();
+    await page.getByTestId('world-hand').scrollIntoViewIfNeeded();
+    const penBox = await page.getByTestId('world-hand').boundingBox();
+    for (const [fx, fy] of [
+      [0.3, 0.3],
+      [0.4, 0.35],
+      [0.5, 0.3],
+    ])
+      await page.mouse.click(penBox.x + penBox.width * fx, penBox.y + penBox.height * fy);
+    if (await page.getByTestId('world-pen-done').isDisabled()) throw new Error('three clicks with the pen made no line to finish');
+    await page.getByTestId('world-pen-done').click();
+    // A wall too (1.1.9): every kind of line must leave the sheet a drawing a browser will take.
+    await page.getByTestId('world-line-kind-wall').click();
+    await page.mouse.click(penBox.x + penBox.width * 0.3, penBox.y + penBox.height * 0.6);
+    await page.mouse.click(penBox.x + penBox.width * 0.45, penBox.y + penBox.height * 0.62);
+    await page.getByTestId('world-pen-done').click();
+    await page.getByTestId('world-own-rivers').click();
+    await page.getByTestId('world-own-rivers').waitFor({ state: 'detached' });
+    await page.getByTestId('world-tool-move').click();
+    await page.getByTestId('world-line-0').focus();
+    await page.keyboard.press('Enter');
+    await page.getByTestId('world-line-is').waitFor();
+    await page.getByTestId('world-line-0-point-1').focus();
+    await page.keyboard.press('Shift+ArrowDown');
+    // The ground between places (1.1.9): ice painted with its brush.
+    await page.getByTestId('world-tool-paint').click();
+    await page.getByTestId('world-brush-ice').click();
+    await page.mouse.move(penBox.x + penBox.width * 0.6, penBox.y + penBox.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(penBox.x + penBox.width * 0.66, penBox.y + penBox.height * 0.52, { steps: 4 });
+    await page.mouse.up();
+    // Shores (1.1.10): the cliff's brush, drawn across the sheet where it will cross a shore.
+    await page.getByTestId('world-brush-cliff').click();
+    await page.mouse.move(penBox.x + penBox.width * 0.2, penBox.y + penBox.height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(penBox.x + penBox.width * 0.8, penBox.y + penBox.height * 0.47, { steps: 12 });
+    await page.mouse.up();
+    await page.getByTestId('world-tool-move').click();
+    // The sheet is still a picture: a drawing a browser refuses shows as nothing at all.
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid="world-drawing"]');
+      return !!img && img.complete && img.naturalWidth > 0;
+    });
+    await shot(page, '08k-world-map-pen');
+    await keptAgain();
+    const penKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings.changes;
+    const road = penKept.lines?.[0];
+    if (!penKept.lines?.some((l) => l.kind === 'wall') || !penKept.strokes.some((s) => s.what === 'ice') || !penKept.strokes.some((s) => s.what === 'cliff'))
+      throw new Error(`a wall drawn, ice and a cliff painted: ${JSON.stringify({ lines: penKept.lines?.map((l) => l.kind), brushes: [...new Set(penKept.strokes.map((s) => s.what))] })}`);
+    if (road?.kind !== 'road' || road.pts.length !== 3 || Math.abs(road.pts[1][1] - (0.35 * 1126 + 40)) > 4 || !penKept.only?.includes('rivers') || !penKept.lines.some((l) => l.kind === 'river'))
+      throw new Error(`the pen: ${JSON.stringify({ road, only: penKept.only, lines: penKept.lines?.map((l) => l.kind) })}`);
+    const routes = (await api(`/api/maps/${worldMap.id}/detail`)).shapes.filter((s) => s.layer === 'Ways of the map');
+    if (routes.length !== 1 || routes[0].kind !== 'route' || routes[0].label !== 'Road') throw new Error(`the road drawn on the map is not a route on its Atlas map: ${JSON.stringify(routes)}`);
+    step(
+      `a road drawn with the pen and bent by one of its points, the map’s ${penKept.lines.length - 1} rivers made the GM’s own, a wall drawn, ice and a cliff painted, all kept, the sheet still a picture, and the road a route on the Atlas map`,
+    );
+
+    // The sheet drawn larger, and a part made again (1.1.11).
+    const frame = page.getByTestId('world-frame');
+    const framed = () => frame.evaluate((el) => ({ all: el.scrollWidth, seen: el.clientWidth, left: Math.round(el.scrollLeft), top: Math.round(el.scrollTop) }));
+    await page.getByTestId('world-zoom-in').click();
+    await page.getByTestId('world-zoom-in').click();
+    const twice = await framed();
+    if ((await page.getByTestId('world-zoom-fit').innerText()).trim() !== '200%' || Math.abs(twice.all - 2 * twice.seen) > 40)
+      throw new Error(`the sheet drawn twice as large: ${JSON.stringify(twice)}`);
+    // Ctrl and the wheel draw it nearer still; the wheel alone moves over it.
+    const frameBox = await frame.boundingBox();
+    await page.mouse.move(frameBox.x + frameBox.width * 0.6, frameBox.y + frameBox.height * 0.4);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.querySelector('[data-testid="world-zoom-fit"]')?.textContent?.trim() === '240%');
+    const nearer = await framed();
+    await page.mouse.wheel(0, 120);
+    await page.waitForFunction((was) => (document.querySelector('[data-testid="world-frame"]')?.scrollTop ?? 0) > was, nearer.top);
+    // The hand: a drag anywhere moves the sheet, and picks and changes nothing on it.
+    await page.getByTestId('world-zoom-hand').click();
+    const held = await framed();
+    await page.mouse.move(frameBox.x + frameBox.width * 0.5, frameBox.y + frameBox.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(frameBox.x + frameBox.width * 0.5 - 90, frameBox.y + frameBox.height * 0.5 - 40, { steps: 5 });
+    await page.mouse.up();
+    const carried = await framed();
+    if (carried.left <= held.left || carried.top <= held.top || (await page.locator('[data-testid="world-hand"] [aria-pressed="true"]').count()))
+      throw new Error(`the hand: ${JSON.stringify({ held, carried })}`);
+    await page.getByTestId('world-zoom-hand').click();
+    // Drawn larger, a town is picked where it is drawn and moved from the keyboard.
+    const zoomed = page.getByTestId('world-town-0');
+    await zoomed.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    if ((await zoomed.getAttribute('aria-pressed')) !== 'true') throw new Error('a town was not picked with the sheet drawn larger');
+    await page.getByTestId('world-zoom-fit').click();
+    const whole = await framed();
+    if (whole.all !== whole.seen || whole.left !== 0) throw new Error(`the whole sheet again: ${JSON.stringify(whole)}`);
+    await shot(page, '08l-world-map-zoom');
+    await keptAgain();
+    const zoomKept = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    if (zoomKept.settings.changes.towns[0].x !== penKept.towns[0].x + 8) throw new Error(`a town moved with the sheet drawn larger: ${penKept.towns[0].x} to ${zoomKept.settings.changes.towns[0].x}`);
+    // Other places for the towns of the whole map: every lesser town, each tied to its record still; no chief city.
+    await page.getByTestId('world-again-places').click();
+    const placedSaid = await page.getByTestId('world-said').innerText();
+    const placed = Number(placedSaid.match(/^(\d+) towns? ha(?:s|ve) another place/)?.[1] ?? 0);
+    // Other names: every town here is one of the records, and a record's name is not the map's to change.
+    await page.getByTestId('world-again-manner').selectOption('grim');
+    await page.getByTestId('world-again-names').click();
+    const namedSaid = await page.getByTestId('world-said').innerText();
+    if (!/made again|tied to a record/.test(namedSaid)) throw new Error(`other names: ${namedSaid}`);
+    await page.waitForFunction(() => {
+      const img = document.querySelector('[data-testid="world-drawing"]');
+      return !!img && img.complete && img.naturalWidth > 0;
+    });
+    await keptAgain();
+    const againKept = (await api(`/api/maps/${worldMap.id}/world`)).kept;
+    const [townsThen, townsNow] = [zoomKept.settings.changes.towns, againKept.settings.changes.towns];
+    const movedTowns = townsNow.filter((t, i) => t.x !== townsThen[i].x || t.y !== townsThen[i].y);
+    if (!placed || movedTowns.length !== placed || movedTowns.some((t) => t.capital) || townsNow.length !== townsThen.length)
+      throw new Error(`other places for the towns: said “${placedSaid}”, ${movedTowns.length} moved, ${movedTowns.filter((t) => t.capital).length} of them chief cities`);
+    if (JSON.stringify(againKept.links.towns) !== JSON.stringify(zoomKept.links.towns)) throw new Error('the towns are no longer tied to the records they were');
+    againKept.links.towns.forEach((id, i) => {
+      if (id && againKept.settings.names.towns[i] !== zoomKept.settings.names.towns[i])
+        throw new Error(`a town tied to a record was named again: ${zoomKept.settings.names.towns[i]} to ${againKept.settings.names.towns[i]}`);
+    });
+    step(
+      `the sheet drawn twice as large and nearer by the wheel, carried about by the hand, a town moved on it; then ${placed} towns found other places, each still its record, and names made again but for the records’ (${namedSaid.split('.')[0]})`,
+    );
   } else {
     await page.getByRole('button', { name: /Play in Oros/ }).click();
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();

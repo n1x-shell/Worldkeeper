@@ -6,12 +6,28 @@
  * something away. What is done here is told to whatever holds the map, which makes it again.
  */
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { BRUSH_SIZES, LANDMARK_LABELS, LANDMARK_ROOM, SHEET, brushed, landmarkScale, type Brush, type Label, type Pt, type Stroke, type WorldMap } from '@shared/world/index';
+import {
+  BRUSH_SIZES,
+  LANDMARK_LABELS,
+  LINE_LABELS,
+  SHEET,
+  brushed,
+  landmarkRoom,
+  landmarkScale,
+  townFigure,
+  type WorldLine,
+  type Brush,
+  type Label,
+  type Pt,
+  type Stroke,
+  type WorldMap,
+} from '@shared/world/index';
 
-export type HandTool = 'select' | 'paint' | 'add' | 'remove';
+/** What the pointer does on the sheet. `look` (1.1.11) only moves the sheet about in its frame: nothing is picked or changed. */
+export type HandTool = 'select' | 'paint' | 'add' | 'remove' | 'draw' | 'look';
 export type BrushSize = keyof typeof BRUSH_SIZES;
 /** A thing on the map that can be picked: a city, a landmark, or a piece of lettering. */
-export type Picked = { what: 'town'; i: number } | { what: 'landmark'; i: number } | { what: 'label'; kind: Label['kind']; slot: number };
+export type Picked = { what: 'town'; i: number } | { what: 'landmark'; i: number } | { what: 'line'; i: number } | { what: 'label'; kind: Label['kind']; slot: number };
 export const samePick = (a: Picked | null, b: Picked | null) =>
   !!a && !!b && a.what === b.what && (a.what === 'label' ? a.kind === (b as typeof a).kind && a.slot === (b as typeof a).slot : a.i === (b as typeof a).i);
 
@@ -30,6 +46,20 @@ export function WorldHandOverlay(props: {
   onPaint: (strokes: Stroke[]) => void;
   onAdd: (x: number, y: number) => void;
   onRemove: (item: Picked) => void;
+  /** The lines drawn on the map by hand (1.1.8), as they were laid: through their own points, not as they are smoothed. */
+  lines: WorldLine[];
+  /** The line being drawn: its points so far. A click on the sheet gives the next, and a double click ends it. */
+  pen: Pt[];
+  onPen: (p: Pt) => void;
+  onPenDone: () => void;
+  /** One point of a line put somewhere else; or, given nowhere, taken out of the line. */
+  onPoint: (line: number, point: number, at: Pt | null) => void;
+  /**
+   * The sheet drawn larger than its frame (1.1.11): with Select, a drag over empty paper moves the sheet under the
+   * pointer, and with the hand (`look`) a drag anywhere does. Told how far the pointer has gone, in the screen's own
+   * units. Not given when the whole sheet is in view.
+   */
+  onPan?: (dx: number, dy: number) => void;
 }) {
   const { map, tool, picked } = props;
   const sheet = useRef<SVGSVGElement>(null);
@@ -37,6 +67,10 @@ export function WorldHandOverlay(props: {
   const grip = useRef<Pt>([0, 0]);
   const [path, setPath] = useState<Pt[] | null>(null);
   const [over, setOver] = useState<Pt | null>(null);
+  // One point of the picked line, while it is dragged.
+  const [knot, setKnot] = useState<{ line: number; point: number; at: Pt } | null>(null);
+  // Where the pointer went down on empty paper with Select, and whether it has since been dragged.
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const at = (e: { clientX: number; clientY: number }): Pt => {
     const box = sheet.current!.getBoundingClientRect();
     return [((e.clientX - box.left) / box.width) * SHEET.w, ((e.clientY - box.top) / box.height) * SHEET.h];
@@ -118,16 +152,29 @@ export function WorldHandOverlay(props: {
       ref={sheet}
       viewBox={`0 0 ${SHEET.w} ${SHEET.h}`}
       className="absolute inset-0 h-full w-full touch-none select-none"
-      style={{ cursor: tool === 'paint' || tool === 'add' ? 'crosshair' : undefined }}
+      style={{ cursor: tool === 'paint' || tool === 'add' || tool === 'draw' ? 'crosshair' : (tool === 'select' || tool === 'look') && props.onPan ? 'grab' : undefined }}
       data-testid="world-hand"
       onPointerDown={(e) => {
         if (tool === 'add') props.onAdd(...at(e));
-        if (tool === 'select') props.onPick(null);
+        if (tool === 'draw') props.onPen(at(e));
+        if (tool === 'select' || tool === 'look') {
+          // A click on empty paper picks nothing; a drag moves the sheet, if there is more of it than is in view.
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY, moved: false };
+        }
         if (tool !== 'paint') return;
         e.currentTarget.setPointerCapture(e.pointerId);
         setPath([at(e)]);
       }}
       onPointerMove={(e) => {
+        const d = drag.current;
+        if (d && (tool === 'select' || tool === 'look')) {
+          const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
+          if (!props.onPan || (!d.moved && Math.hypot(dx, dy) < 5)) return;
+          drag.current = { x: e.clientX, y: e.clientY, moved: true };
+          return props.onPan(dx, dy);
+        }
+        if (tool === 'draw') setOver(at(e));
         if (tool !== 'paint') return;
         const p = at(e);
         setOver(p);
@@ -135,12 +182,106 @@ export function WorldHandOverlay(props: {
       }}
       onPointerLeave={() => setOver(null)}
       onPointerUp={() => {
+        if (drag.current) {
+          if (!drag.current.moved && tool === 'select') props.onPick(null);
+          drag.current = null;
+        }
         if (!path || tool !== 'paint') return;
         props.onPaint(brushed(path, r, props.brush, props.realm));
         setPath(null);
       }}
-      onPointerCancel={() => setPath(null)}
+      onPointerCancel={() => {
+        drag.current = null;
+        setPath(null);
+      }}
+      onDoubleClick={() => tool === 'draw' && props.onPenDone()}
     >
+      {tool === 'draw' && (
+        // The line as it stands, and on to where the pointer is.
+        <g pointerEvents="none" data-testid="world-pen">
+          {props.pen.length > 0 && (
+            <polyline
+              points={[...props.pen, ...(over ? [over] : [])].map((p) => p.join(',')).join(' ')}
+              fill="none"
+              stroke={INK}
+              strokeWidth={4}
+              strokeDasharray="14 8"
+              strokeLinejoin="round"
+              opacity={0.85}
+            />
+          )}
+          {props.pen.map((p, n) => (
+            <circle key={n} cx={p[0]} cy={p[1]} r={7} fill="#f3d9b5" stroke={INK} strokeWidth={3} />
+          ))}
+        </g>
+      )}
+      {things &&
+        props.lines.map((l, i) => {
+          const was: Held = { what: 'line', i, x: l.pts[0][0], y: l.pts[0][1] };
+          const now = where(was);
+          const on = samePick(picked, was);
+          // While a point of it is dragged, the line runs through where the point is held.
+          const pts = l.pts.map((p, n): Pt => (knot && knot.line === i && knot.point === n ? knot.at : [p[0] + now.x - was.x, p[1] + now.y - was.y]));
+          const a = handle(was, `${LINE_LABELS[l.kind]} of ${l.pts.length} points`);
+          return (
+            <g key={`w${i}`}>
+              <polyline
+                {...a}
+                points={pts.map((p) => p.join(',')).join(' ')}
+                fill="none"
+                fillOpacity={0}
+                strokeOpacity={on ? 0.45 : 0.3}
+                strokeWidth={on ? 12 : 20}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                pointerEvents="stroke"
+                data-testid={`world-line-${i}`}
+              />
+              {on &&
+                tool === 'select' &&
+                pts.map((p, n) => (
+                  <circle
+                    key={n}
+                    cx={p[0]}
+                    cy={p[1]}
+                    r={10}
+                    fill="#f3d9b5"
+                    stroke={INK}
+                    strokeWidth={3.5}
+                    tabIndex={0}
+                    role="button"
+                    className="outline-none focus-visible:stroke-[6]"
+                    style={{ cursor: 'move' }}
+                    aria-label={`Point ${n + 1} of ${pts.length}. The arrow keys move it; Delete takes it out of the line.`}
+                    data-testid={`world-line-${i}-point-${n}`}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setKnot({ line: i, point: n, at: p });
+                    }}
+                    onPointerMove={(e) => knot && knot.line === i && knot.point === n && e.currentTarget.hasPointerCapture(e.pointerId) && setKnot({ ...knot, at: at(e) })}
+                    onPointerUp={() => {
+                      if (knot && knot.line === i && knot.point === n && (knot.at[0] !== l.pts[n][0] || knot.at[1] !== l.pts[n][1])) props.onPoint(i, n, knot.at);
+                      setKnot(null);
+                    }}
+                    onPointerCancel={() => setKnot(null)}
+                    onKeyDown={(e) => {
+                      if ((e.key === 'Delete' || e.key === 'Backspace') && pts.length > 2) {
+                        e.preventDefault();
+                        return props.onPoint(i, n, null);
+                      }
+                      const way: Record<string, Pt> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+                      const d = way[e.key];
+                      if (!d) return;
+                      e.preventDefault();
+                      const far = e.shiftKey ? 40 : 8;
+                      props.onPoint(i, n, [l.pts[n][0] + d[0] * far, l.pts[n][1] + d[1] * far]);
+                    }}
+                  />
+                ))}
+            </g>
+          );
+        })}
       {tool === 'paint' && (
         <g pointerEvents="none">
           {path && brushed(path, r, props.brush).map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={r} fill={INK} opacity={0.18} />)}
@@ -171,7 +312,7 @@ export function WorldHandOverlay(props: {
           const now = where(was);
           const k = landmarkScale(l);
           // A name alone is as wide as its letters, about where it is put; anything else stands on its place.
-          const room = LANDMARK_ROOM[l.kind];
+          const room = landmarkRoom(l);
           const [w, h, top] =
             l.kind === 'name'
               ? [Math.max(60, l.name.length * 17 * k + 24), 40 * k, 20 * k]
@@ -195,14 +336,15 @@ export function WorldHandOverlay(props: {
         map.towns.map((t, i) => {
           const was: Held = { what: 'town', i, x: t.x, y: t.y };
           const now = where(was);
-          const k = t.capital ? 1 : 0.55;
+          // As large as it is drawn: a great place is the size of its picture.
+          const f = townFigure(t, map.fine);
           return (
             <rect
               key={`t${i}`}
-              x={now.x - 64 * k}
-              y={now.y - 78 * k}
-              width={128 * k}
-              height={108 * k}
+              x={now.x - f.wide / 2 - 2}
+              y={now.y - (t.y - f.top) - 2}
+              width={f.wide + 4}
+              height={f.bottom - f.top + 8}
               rx={12}
               data-testid={`world-town-${i}`}
               {...handle(was, `${t.name}, ${t.capital ? 'a chief city' : 'a town'}`)}

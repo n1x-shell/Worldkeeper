@@ -2,6 +2,66 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.11
+
+- **The sheet drawn larger.** Beside Undo and Clear are three buttons: smaller, the size (click it for the whole sheet), and larger, up to four times. Drawn larger, the sheet stays sharp, and every tool works on it as before. Move over it with the wheel, with its bars, or with the arrow keys when the frame has the keyboard; **Ctrl and the wheel** draw it nearer or farther about the pointer.
+- **A hand to move the sheet.** The fourth button is a hand: while it is on, a drag anywhere moves the sheet and nothing on it is picked or changed. Without it, Select moves the sheet when you drag bare paper. Choosing a tool puts the hand down.
+- **Found for you.** With the sheet drawn larger, a thing chosen in the list beside it, or reached with Tab, is brought into view.
+- **Draw a part again.** A new card under The sheet. Choose the whole map or one region, then:
+  - **Other places for the towns**: each lesser town is found another place by chance, in its own region, on the land as it is now. Its name, its engraving and its record go with it. On the whole map you can have **the chief cities too**, each on its own land, with their regions and the regions' names following them. You can **leave those tied to a record** where they are.
+  - **Other names**, in a manner you choose: the towns and the region, each named to suit where it stands; on the whole map the lands and the sea too. Anything tied to one of your records keeps its record's name.
+  - Nothing else on the map is touched, and Undo takes either back. Until now, once a map was changed by hand the app would try nothing on it again.
+- Painting with the sheet at four times took about a quarter longer to show than with the whole sheet in view (1.1 to 1.5 seconds against 0.9 to 1.2, in a test browser).
+- Not checked by a person: any of it with a finger or a pen (a finger was only imitated); pinching to draw the sheet larger does not work on the sheet itself.
+
+## 1.1.10
+
+- **Cliffs.** Where mountains come down to the sea the shore is now a cliff: below it, on the side that looks south or west, its face is drawn, lit and hatched down its fall, with a line where it meets the water. A fifteenth brush, **A cliff**, makes any shore one; **Lowland** takes a cliff away.
+- **Rocks off the shore.** Small rocks stand in the water, thick under a cliff and here and there off any other shore, each an engraving of a rock with the water at its foot. They are put by chance from the map's own number, so the same map always has the same rocks, and none stands under a name.
+- **The sea is drawn by a hand.** The ruled lines of the water waver a little, and the two pale lines that follow every shore are broken here and there. Only on a sheet drawn with the engravings.
+- **A canyon is as deep as it is wide.** Every chasm had a wall of one depth, so that a narrow crack was drawn as a pit and the Rift no deeper than a crack. The wall is now measured from the chasm's own width, each chasm by itself, and its near lip catches the light.
+- **On Oros:** cliffs under the mountains on both shores of the Black Tides and down the west of Aetheris, rocks off them, and the Rift a quarter deeper than it was.
+- **Your maps change with it.** A map is drawn afresh from what was kept each time it is shown, so a map kept before this version has the cliffs and rocks too, where its mountains meet its sea. Nothing on it moves: its cities, names, ships and landmarks stay where they were.
+- Not checked by a person: the look of any of it other than in pictures of Oros and of one made world; and the wavering of the sea in the desktop app on a Mac (it is drawn by the system's own browser there, which was not tried).
+
+## 1.1.9
+
+- **Three brushes more**, among those that say what lies on the ground. **Ice** freezes land into a sheet broken in plates, each crack dark with a pale line beside it; mountains painted on it stand in it. **Ruined ground** lays land waste: ruins, dead trees, stones and the pits of old blows, thinly. **Farmland** tills it: hedged fields, vineyards and farmhouses. Each takes the place of whatever lay there, and **Open ground** clears them.
+- **Open country is no longer bare paper.** On a world the app makes, the ground about each town has its fields and a farmhouse or two, as far out as the town is large, and the open ground beyond has a lone tree or a low rise here and there. A map you paint by hand on a bare land has only what you paint.
+- **Twenty-four engravings more**: hedged fields, vineyards and tilled hills, from the same map of Lower Austria as the towns.
+- **The far north of Oros is ice.** It was a wall of mountains from the Rift to the sea, which was my mistake in laying Oros out. It is now a sheet of cracked ice, as on the painted map, with its peaks in the north-west. The Hollow Marches, the Bloodmarked Fields and the Veil's marches are ruined ground.
+- **Fixed: a wall drawn with the pen (1.1.8) made the whole sheet fail to draw.** One mark in the drawing said the same thing twice, which a browser refuses. Every kind of sheet is now tested for it, and the browser test draws a wall and checks the sheet is still a picture.
+- A town standing on ice counts as in the cold north for its name and its record's terrain, wherever on the sheet the ice is.
+- Not checked by a person: whether the ice reads as ice to your eye, and the pits as pits (they were judged in pictures of Oros and of one made world).
+
+## 1.1.8
+
+- **A pen.** A fifth tool over the sheet, **Draw**, lays a line point by point: **a river**, **a road** (ruled firm), **a track** (dotted), **a sea way** (dotted pale on the water) or **a wall** (heavy, broken by its towers). Click along it; a double click, or **Finish the line**, ends it; **Take back a point** and **Leave it** undo as you go. Until now rivers and roads found their own way and could not be drawn.
+- **Bend it afterwards.** With **Select**, a line is picked like anything else: drag it to move it, drag one of its points to bend it, change what kind of line it is, or take it away. From the keyboard: Tab to a line, Enter to pick it, the arrow keys to move it; Tab to one of its points, the arrow keys to move the point, Delete to take it out. **Remove** takes a line with a click.
+- **What the map finds for itself.** Under Draw: **The map finds rivers of its own** and **The map finds roads of its own**. Untick one and the map has only those you have drawn. **Make them mine** turns the ones it found into lines of yours, to bend or take away one by one.
+- **Routes in the Atlas.** Each road, track and sea way you have drawn becomes a route on the Atlas map when the map is kept there (for you only until you show it), so it has its length, and its days of travel once the map has a scale.
+- **Oros has its one way.** The dotted way of the painted map is on the map of Oros: from the Rift across Kaelmar, over the Black Tides, and into the Hollow Marches. It is all the roads that map has, as on the painted one.
+- **A region drawn closer always has its chief city on its sheet**, also where the region is larger than the sheet (in 1.1.7 it could be left off, and the part was then tied to nothing in the Atlas). A part now says what it is a sheet of, so the pin that opens it is the right one whatever is on it.
+- Not checked by a person: drawing with a pen or a finger (it was tried with a mouse and the keyboard); a GM using it.
+
+## 1.1.7
+
+The world map is now the way down into the rest of a world.
+
+- **Records made from the map.** **Make records of what has none** (beside Make it a map in the Atlas) turns every region, city and named landmark that is not yet one of your records into one: called what the map calls it, for you only until you show it, a city kept under its region's record. Each has a **Terrain** from the ground it is on (coast, mountains, forest, marsh, barrens, frozen, plains), which is what encounter tables and treasure by region read. On a map kept in the Atlas their pins are put on it at once.
+- **A town's plan from the map.** Pick a city or a town and **Its plan** opens a plan of it. If it has none yet, one is laid out to suit where the town stands: a chief city (or a town drawn large) is a city in districts and a town drawn small a village; it has a harbour on a shore and a river where one runs by; it is walled if it is a chief city, large, or among mountains; and it has woods about it in a wood and fields on open ground. A town that is not yet a record is made one first.
+- **A part drawn closer.** Pick a region or a city and **Draw it closer**, two, three, four or six times: that part becomes a sheet of its own. Its shores, mountains and woods are the larger map's, seen nearer and with more in them; its cities, landmarks and great places are where they were; the larger map's rivers, roads and borders are laid on it as they ran; and the regions about it are lettered at its edges. It is then a map like any other, to paint, add to and keep. Kept in the Atlas it is filed under the map it is a part of, takes its scale from that map's, and the region's pin on the larger map opens it. The button at the top of the page goes back to the larger map, as you left it.
+- **Lines laid on a map.** A sheet drawn closer carries rivers, roads, tracks, sea ways and borders as lines through their points. (Drawing them yourself is the next step.)
+- Not checked by a person: a GM using any of it; a part drawn closer of a part drawn closer more than once (it is tested once, to the closest a sheet is drawn, eight times).
+
+## 1.1.6
+
+- **Great places.** Eight places can now be drawn as themselves, each a single picture as large as it is on the painted map of Oros, where every other engraving is one of many of its kind: **a walled city about an arena**, **a city of masks over the water**, **a harbour city with its light and its pier**, **a town in ruins**, **a citadel on a floating rock**, **a gate of light on its hill**, **spires under a storm**, and **a city in the boughs of a great tree**. Pick a chief city or a town and they are in a row of their own, **Or as a great place**, under the engravings. Under **Add**, **A great place** (among the Wonders) puts one down as a landmark. None is ever given by chance.
+- **Where they are from.** Each is lifted from the painted map of Oros and its wash turned to the engravings' brown, so that it stands among them as one of them. The harbour city carries its name on a plate across its middle, as the painter wrote it.
+- **Oros's chief cities are themselves.** On the map of Oros, Varkhaal is the walled city about its arena, Noctis the city of masks, Kaelholm the harbour, Hollow Refuge the ruined town, the Empyrean Spire the citadel in the air, Zepharyos the spires under their storm, and the Rootspire the city in its great tree, each where the painted map has it and as large. The Luminara Gate is the gate of light.
+- **A size for every city.** A picked city or town has a **Size**: Small, Medium or Large. A chief city at its middle size is a third larger than it was, so that the mountains no longer outweigh it; drawn Large, an engraved city has its quarters about it, two lesser towns before its walls. A map you kept draws its chief cities at the new size the next time it is drawn.
+- Not checked by a person: whether the great places read as part of the same sheet to your eye (they were judged beside the engravings in pictures of the whole map and of its parts); a picture 4,000 pixels across, where the great places are a little softer than the lettering.
+
 ## 1.1.5
 
 - **Names that suit the place.** A new world's towns, regions and lands are named from lists of some 900 town names and 480 region names, each to suit where the thing stands: a harbour's name on the shore, a pass's in the mountains, a wood's in a wood, and no region called a coast or a range that is not one. No two names on a sheet begin alike. **The names it makes up**, under Another world, can tilt them all one way: Grim, Gothic, Elven, Dwarven, Orcish, Of the desert, Ancient, Arcane, Holy, Of the deep places, Otherworldly, Strange. A map you kept before keeps its names.

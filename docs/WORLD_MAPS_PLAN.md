@@ -39,7 +39,7 @@ No question was put to the owner for these; each can be changed.
 
 - **The first change by hand fixes the map.** Every city and every piece of lettering is written down where it stands, and every name as it reads, so that painting moves and renames nothing. The cost: from then on the choices at the side, "Draw another" and "Put its records on the map" are held, since each would make the land anew under what was placed. "Start again from the choices" gives up the changes and keeps the names.
 - **A coast and a border are painted, not drawn as lines.** The owner's words for this step were "redraw a coast or a border". A brush that raises or sinks land, and one that gives ground to a realm, do both, and keep the engraving's own way of drawing a shore. Dragging the points of a line was not built.
-- **A brush changes what the map is made from, not the picture.** So rivers, roads, borders and the mountains and trees themselves are made again after each stroke, and may change near it. Rivers and roads cannot be drawn by hand.
+- **A brush changes what the map is made from, not the picture.** So rivers, roads, borders and the mountains and trees themselves are made again after each stroke, and may change near it. Rivers and roads cannot be drawn by hand (they can from 1.1.8: step 3 of the six, below).
 - **A chief city can be moved but not taken away**, and realms cannot be added or removed by hand: their number is as it was when the changes began. Lesser towns can be added (to 14) and taken away.
 - **Lettering can be moved, not added.** A land raised from the sea has no name of its own.
 - **A map keeps its newest 800 touches of the brush**; older ones are dropped. With that many, a map takes about three times as long to make (about 0.7 s where a plain one took 0.2 s).
@@ -228,9 +228,156 @@ Shown the first sheets drawn with engravings, the owner asked for more, a messag
 - The multiply blend in WebKit. Without it the tones and stains are laid on in the ordinary way, which is a little flatter and not wrong.
 - The likeness, other than by eye.
 
+## Six steps more (from 1.1.6)
+
+After 1.1.5 the owner asked for an analysis: three improvements to the map of Oros against the painted sheet, and three to the map maker. Six were proposed, and the owner's answer was "Do it all". They are done in the order proposed, each its own release and pull request.
+
+| Step | Version | What                                                                                                    | State |
+| ---- | ------- | ------------------------------------------------------------------------------------------------------- | ----- |
+| 1    | 1.1.6   | The chief places drawn large, each as itself                                                            | Done  |
+| 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Done  |
+| 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Done  |
+| 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Done  |
+| 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Done  |
+| 6    | 1.1.11  | Zoom, and remaking only a part                                                                          | Done  |
+
+### Step 1: the chief places (1.1.6)
+
+**What was wrong.** On the painted sheet each chief city is the largest thing in its region and is like no other: Varkhaal's ring is an eighth of the sheet across, Noctis has its masks, Kaelholm its piers, the Rootspire sits in its tree. The map maker drew all seven as the same kind of Austrian town, a third of that size, and the mountains outweighed them.
+
+**What was done.**
+
+- **Eight great places**, lifted from the painted map itself: the seven chief cities and the gate of light. The proposal had named this as the only exact route and as untested. It was tested first: three places were cut out, their wash turned to the engravings' ink on the paper's colour, and put on the map among the engravings. They sat well, so all eight were made that way. The script that makes them is not in the repository; `client/src/assets/world/SOURCES.md` says what each is.
+- **Any map can use them.** A chief city, a town or a landmark (a new kind, A great place) can be drawn as any of the eight. None is given by chance.
+- **Sizes.** Every city has a size, and a chief city is a third larger at its middle size than it was. Drawn large, an engraved city has two lesser towns before it.
+- **Oros.** Each chief city is its own great place and stands where the painted map has it. The great tree, the arena, the larger floating isle and the light at Kaelholm were landmarks standing in for parts of those cities; they are gone, being in the pictures.
+
+![Aetheris on the painted map and as the map maker draws it: the storm over Zepharyos, the citadel in the air, the gate of light, the walled city of Varkhaal and the ruins of Hollow Refuge](images/world-map-oros-cities.jpg)
+
+**Decided without asking.**
+
+- **The painted map's own pictures, not compositions of engravings.** The proposal offered both. The sets have no walled city seen from above, no masks and no gate of light; the painted map has all of them, and it is the project's own picture.
+- **Offered on every map, not kept to Oros.** They are the app's pictures; a GM making another world may want a walled city or a harbour. The cost is that another world's capital can look like Varkhaal.
+- **Composing from engravings is only the quarters of a large city.** The proposal spoke of a wall ring, piers and ships put together from engravings. The sets' walled cities are small rough marks (looked at and left), so a wall ring and piers are had by choosing the great places that have them.
+- **The harbour city's name plate.** The painter's plate lay across the middle of Kaelholm. Its letters could not be kept (the city may have any name), so the plate was taken out, what it hid filled from the city's own rows of houses, and the app writes the name on its own plate in the same place.
+- **A chief city is larger on every map**, also those kept before. Nothing moves; the drawing is larger.
+- **The Strutt great trees stay** as the landmark A great tree. The owner has not yet said whether that etching is what was wanted; the tree with a city in it is now there beside it.
+
+**Not verified.** That the great places read as of one hand with the engravings, other than by eye in pictures; a picture 4,000 pixels across; WebKit; a GM using it.
+
+### Step 2: the way down (1.1.7)
+
+**What was asked.** "The map as the way down into the world": from a town, its plan, set up for its ground and under the same name; from a region, a closer sheet of its own, filed under the world map; and records made in one step for whatever on the map has none, with terrain from the ground.
+
+**What was done.** All three (docs/FEATURES.md, "The way down from a map").
+
+![The map of Oros with a part marked, and that part drawn four times closer](images/world-map-closer.jpg)
+
+**One thing proposed was checked and holds.** The proposal said that regions made records with their terrain would have encounter tables at once, and that this had not been checked against the code. It has been: a place's terrain is read from its record's Terrain fact (`shared/places.ts`, `server/src/repo/places.ts`), and the words written here (coast, mountains, forest, marsh, barrens, frozen, plains) are all words it reads.
+
+**Decided without asking.**
+
+- **Closer by a number of times, not "fit the region".** The first version fitted the window to the region. On a sheet of seven regions that brought a region less than twice as close, and four of the seven not at all. So the GM chooses two, three, four or six times, and the window is about the region's middle or about a city.
+- **A part is a copy, not a view.** It is made from the larger map once and is then its own map. Keeping the two as one world seen at two scales was considered: every change by hand would have had to be turned from one sheet's places to the other's, and the larger map would change under a GM working on a part.
+- **The larger map's rivers, roads and borders go with a part as lines.** A map finds its rivers on its squares, and a part has other squares, so found again they would not be the same rivers. This needed lines laid on a map as data, which step 3 (the pen) is to draw by hand: the data is in this step, the drawing of them by hand in the next.
+- **The regions about a part are names alone**, not regions of the part: the part has one region (or none).
+- **Records are for the GM only** when made, as records made from a plan are.
+- **The north of a sheet is "frozen".** The lists of names already treat the top fifth of a sheet as the cold north, and the terrain follows them; on a map where the north is not cold the Terrain of those records wants changing.
+- **Lands are not made records.** A land is a world or a realm in the app.
+- **The pins on an Atlas map are changed from the page only while nothing else is unkept**, since they are placed by the map as it was kept.
+
+**Not verified.** A GM using it; more than the two parts of Oros and one of a made world that were looked at.
+
+### Step 3: the pen (1.1.8)
+
+**What was asked.** "A pen for rivers, roads, sea ways and walls. Today these find their own way and are redrawn after every brush stroke. Click points to lay one down, then drag the points to change it. Drawn roads would carry into the Atlas as routes with their miles and days."
+
+**What was done.** All of it (docs/FEATURES.md, "Draw" and "Lines, once drawn"), and Oros has the painted sheet's one dotted way.
+
+![The map maker with a road picked: its three points, each with a handle, and the bar that says what the line is](images/world-map-pen.jpg)
+
+**Decided without asking.**
+
+- **What the map finds stays unless it is turned off.** A river drawn is beside the map's own rivers, not instead of them. Two ticks turn the map's own off, and **Make them mine** turns them into lines to change one by one. The other way (the first line drawn replacing all the map's) would have made one stroke take ten rivers away.
+- **A line goes where it is drawn.** It is not fitted to the land: a road does not look for a pass and a river is not made to reach the sea.
+- **Borders are not drawn with the pen.** A border follows the ground of the regions, which the region's brush paints. Lines of that kind exist only on a part drawn closer, carried from the larger map.
+- **Routes in the Atlas are roads, tracks and sea ways**, on a layer of their own so that they can be made afresh without touching routes drawn there by hand.
+- **Oros has only its one way.** The painted sheet draws no roads but that one, so the map's own are turned off there.
+- **The pen needs a pointer.** Laying points from the keyboard was left out; moving and bending a line that exists is done from the keyboard.
+
+**Put right on the way.** A region drawn closer could be left without its chief city (step 2); it cannot now.
+
+**Not verified.** A pen or a finger; a GM using it.
+
+### Step 4: the ground between places (1.1.9)
+
+**What was wrong.** On the painted sheet there is no bare paper: the Hollow Marches is ruins, dead trees, tracks and pits, and the far north is cracked ice running back to a horizon. The map maker left about half of Aetheris empty, and drew the far north as a wall of equal mountains (a mistake in laying Oros out, not in the maker).
+
+**What was done.** Three brushes (ice, ruined ground, farmland); fields about the towns and a lone tree or a rise on the open ground of a made world; the far north of Oros repainted as ice, and the Marches as ruined ground.
+
+![The far north of Kaelmar on the painted map and as the map maker draws it: cracked ice with its peaks in the north-west, the Rift below](images/world-map-oros-north.jpg)
+
+**Decided without asking.**
+
+- **Cover of the map's own making is for worlds the map makes.** A land swept bare, which is how a map is worked by hand and how Oros is laid out, has only what is painted on it. Otherwise a GM building a country by hand would find fields round every town they put down.
+- **Farms about towns, by default.** A made world's towns have fields about them. It is the most that could be said of a town's country without knowing the world; a GM who wants it otherwise paints Open ground or Ruined ground there.
+- **Fields carry no paper under them.** Every other engraving hides what is behind it. A field lies on the ground and hides nothing.
+- **Cracks and pits are drawn, not engraved.** No set has ice or a crater. They are lines on the ground, as the stipple of the barrens and the ruling of the sea are, not things standing on it, which is where drawn lines beside engravings were found not to match.
+- **Ice is "the cold north"** for names and terrain, wherever it is painted.
+- **The horizon was not attempted.** The painted sheet's north recedes: things are smaller the farther north they stand. The map maker draws everything at one size.
+
+**Two faults found by this step.** A wall drawn with the pen (step 3) made a sheet a browser would not draw; and the first try at this step's cracks did the same. Both were one attribute written twice on a mark. A test now reads every mark of every kind of sheet for it.
+
+**Not verified.** The look of ice and pits other than by eye; a GM using it.
+
+### Step 5: shores, sea and the Rift (1.1.10)
+
+**What was wrong.** On the painted sheet the land stands up out of the water: the north of Aetheris ends in a pale cliff hatched down its face, small islands and rocks lie off every rough shore, the sea is worked all over by a hand, and the Rift is a canyon with a lit wall and a floor far below. The map maker drew every shore as the same line, an empty sea ruled dead straight, and every chasm with a wall of one depth.
+
+**What was done.** Cliffs, found by the map where mountains meet the sea and painted with a brush of their own; rocks off the shore; the sea's ruling made to waver and its shore lines broken; and each chasm's wall measured from its own width.
+
+![The Black Tides between Kaelmar and Aetheris on the painted map and as the map maker draws it: cliffs under the mountains, rocks off them, the sea ruled by a hand](images/world-map-oros-shore.jpg)
+
+**Decided without asking.**
+
+- **A cliff shows only where its shore looks south or west.** The sheet is lit from the north-west and seen from the south, as the engravings on it are. A shore that looks north or east has its face turned away, and is drawn as any shore.
+- **The map finds cliffs of its own**, on a made world as on a painted one: where ground of a mountain's height is within 40 units of the sea. A GM who does not want one paints Lowland there.
+- **Maps kept before this are drawn with them.** A kept map is its settings, drawn afresh each time, so an older map gains cliffs where its mountains meet its sea, and rocks. Nothing it had is moved (the rocks draw their chances from a stream of their own; tested for the ships). The other way, a switch on each map for the old drawing, would be a setting nobody would ask for.
+- **Rocks are put by chance, not by a brush.** They are one in six of the places under a cliff and one in eighty elsewhere. A GM who wants a rock in a place puts Sea stacks there, which were already a landmark.
+- **The painted sheet's islets are rocks here.** Its small pale islands are land with a shore. Here they are engravings of rocks standing in the water: smaller, and all of a kind.
+- **No beach.** The painted sheet has a pale strand along some low shores. It was not attempted: at this size it is a line a little paler than the line already there.
+- **The sea wavers by a filter, not by drawing each line.** It is one mark on the sheet. It was timed in a browser and costs nothing that could be measured.
+
+**Not verified.** The look other than by eye, in pictures of Oros and of one made world; the sea's filter in WebKit, which draws the sheet in the desktop app on a Mac, and in a PNG saved from it; a GM using it.
+
+### Step 6: zoom, and a part made again (1.1.11)
+
+**What was wrong.** The sheet was always shown whole, some thousand pixels across on most screens, and it holds hundreds of things, each to be picked with a pointer. And the first change by hand fixed every town and every name for good: after it, the only way to have the app try again was to give the whole map up for a new one.
+
+**What was done.** The sheet can be drawn up to four times as large and moved about in its frame. One part of a map can be made again and the rest left: other places for the towns of a region or of the whole map (with the chief cities and their regions, if asked), and other names in a manner.
+
+![The world map page with the sheet drawn three times as large, about Kaelholm](images/world-map-zoom.jpg)
+
+**Decided without asking.**
+
+- **Not layers with locks.** The proposal said "layers that can be locked", so that Draw another would remake what was not locked. What was built asks the other way about: say what is to be made again, and everything else is left. It is one choice and a button where locks would be a list of ticks to set right before each try, and it does the two things the proposal named: keep the coast and find the towns other places, and name one region again in another manner.
+- **The land is not made again.** Other shores under towns that stay would drown some and strand others. A new land is Make a new world.
+- **A town stays in its region.** A town is its region's in the records (it is kept under it), so another place for it is another place in that region. With the chief cities moved, the regions are wherever those now are, and each town goes with its own.
+- **A chief city stays on its land.** A region does not cross the sea because it was drawn again.
+- **Names tied to records are never changed; places are, unless told not to.** A record's name is the record's, and the map only shows it. Where a town stands on the sheet is the map's to say, so by default every town is found another place, records or no; a tick leaves those.
+- **A scrolling frame, not a camera.** The sheet is drawn larger inside a frame that scrolls, so the wheel, the bars, the arrow keys and the bringing into view of what has the keyboard are the browser's own and behave as they do everywhere. The cost is that the sheet cannot be dragged past its edge or turned.
+- **A hand as a switch, not a sixth tool.** It is beside the size, and can be had only while the sheet is larger than its frame.
+- **How large it is drawn is not kept.** A map opens whole.
+
+**Not verified.** A finger or a pen (a finger was imitated in a test browser, at a person's speed); pinching, which does not work on the sheet; WebKit; a GM using it.
+
+**The six steps are done.** What was asked for after 1.1.5 is all on the branch, as 1.1.6 to 1.1.11.
+
 ## What it cannot do
 
 It will not make the Oros map. That sheet's great tree, its arena and its floating islands are single drawings by a hand; a generator repeats symbols. Step 4 narrowed the gap and did not close it: a GM can now put a great tree, an arena and a floating isle where Oros has them, and each will be the app's drawing of such a thing, not that sheet's.
+
+From 1.1.6 the sheet's own chief places are on the map as themselves (the great places, above), so that gap is closed for those eight. Its one dotted way (1.1.8), its ground between places (1.1.9) and its shores (1.1.10) have since been given the map maker's own means. What stays is what those means are not: the painted sheet recedes to a horizon in the north, its islets are land, and every part of it was drawn for its place by a hand.
 
 ## Not verified
 
