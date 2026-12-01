@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-01 · v1.1.8_
+_Last updated: 2026-12-01 · v1.1.9_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,19 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.9: the ground between places
+
+Step 4 of the six in docs/WORLD_MAPS_PLAN.md ("Six steps more").
+
+- **Brushes** (`BRUSHES`): `ice`, `ruin`, `farm`, with the five that already said what lies on the ground; `lies(what)` in `makeWorld` makes each the only one where it is painted.
+- **What the map makes of them** (`WorldMap.cracks`, `cover`). Ice: the corners of a net shaken out of their rows, three lines in four between them drawn, each bent a little. Ruined ground: on a grid, a ruin, a bare tree, a stone or a pit, by chance, and one place in five empty. Farmland: fields and farmhouses, where it is painted; and on a world not swept bare, within reach of each town (60 + 80 × its scale, less far north and south than east and west). The open ground of such a world also has a lone tree or a low rise, one place in three of a wide grid. Nothing is put where lettering, a city or a landmark is.
+- **Drawing.** Cracks are lines (a pale wash under the ice, a pale line beside each dark one). Cover is engravings: `field` (new: 24, from the Vischer set's Grouped Hedgerows, Vineyards and Cultivated Hills; fields carry no paper under them, since they lie on the ground), `house`, `tree`, `hill`, `ruins`, `dead`, `rock`; a pit is drawn. Without the engravings, cover is not drawn.
+- **Ground.** `groundAt` counts painted ice as the cold north.
+- **Oros.** The far north repainted: ice from the Rift to the sea, fewer mountains (the whole map has 316 peaks, from 486), ruined ground over the Marches. The Oros file's short codes for brushes gained `i`, `u`, `f` (the first try wrote brushes the file could not read back, and the map had none of them: seen in the picture, not by a test; a test now counts Oros's ice and ruin).
+- **A fault of 1.1.8 put right.** `stroke-linecap` was written twice on a wall's line, so that a sheet with a wall on it was not a drawing a browser would take. `tests/worldCover.test.ts` now reads every mark of four kinds of sheet, with the engravings and without, for an attribute written twice, and counts marks opened against marks closed. That test caught the wall's, after 1.1.8 had gone to the branch; the first such fault (the cracks' own) was caught by looking at the picture.
+- **Tests:** `tests/worldCover.test.ts` (5). The browser test draws a wall, paints ice, and checks the sheet is still a picture and both are kept.
+- **Not verified:** the look of ice and pits other than by eye in two pictures; cover on a part drawn closer (it is made on the part's own grid, so it is not the larger map's cover seen closer); a GM using it.
 
 ## v1.1.8: a pen for rivers, roads, sea ways and walls
 

@@ -86,11 +86,14 @@ export const MOST_LINE_POINTS = 120;
 /** The kinds of ground a place can stand on, or a region mostly be, as the map knows them. */
 export const GROUNDS = ['coast', 'river', 'mountain', 'forest', 'marsh', 'waste', 'north', 'open'] as const;
 export type Ground = (typeof GROUNDS)[number];
+/** The things that lie thinly on the ground between places (1.1.9). */
+export type Cover = 'tree' | 'knoll' | 'house' | 'field' | 'ruin' | 'dead' | 'rock' | 'crater';
 /**
  * What a brush paints: land or sea; high ground or low; what grows or lies on the ground (broad woods, pines, marsh,
- * barrens, or open ground, each of which takes the place of the others); a chasm in the earth; or a region's ground.
+ * barrens, and from 1.1.9 ice, ruined ground and farmland, or open ground, each of which takes the place of the
+ * others); a chasm in the earth; or a region's ground.
  */
-export const BRUSHES = ['land', 'sea', 'high', 'low', 'wood', 'pine', 'marsh', 'waste', 'clear', 'chasm', 'realm'] as const;
+export const BRUSHES = ['land', 'sea', 'high', 'low', 'wood', 'pine', 'marsh', 'waste', 'ice', 'ruin', 'farm', 'clear', 'chasm', 'realm'] as const;
 export type Brush = (typeof BRUSHES)[number];
 /** One touch of a brush: where, how wide, and what it paints. Later touches are over earlier ones. */
 export interface Stroke {
@@ -412,6 +415,14 @@ export interface WorldMap {
   ships: Pt[];
   /** Short strokes of swell on the open sea. */
   swell: { x: number; y: number; len: number }[];
+  /** The cracks of the ice, where ice is painted (1.1.9): each a short broken line. */
+  cracks: Pt[][];
+  /**
+   * What lies thinly on the ground between places (1.1.9): on ruined ground, ruins, bare trees, rocks and the pits of
+   * old blows; on farmland, hedged fields and farmhouses; and on the open ground of a world the map made, a lone tree
+   * or a low rise here and there, and fields about its towns.
+   */
+  cover: { x: number; y: number; what: Cover }[];
   /** Roads, tracks, sea ways and walls laid on the map as lines (1.1.7), each through its points. */
   ways: { kind: Exclude<LineKind, 'river' | 'border'>; pts: Pt[] }[];
   /** The kinds of ground each city stands on and each region mostly is (1.1.7), in the map's own order. */

@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.9
+
+- **Three brushes more**, among those that say what lies on the ground. **Ice** freezes land into a sheet broken in plates, each crack dark with a pale line beside it; mountains painted on it stand in it. **Ruined ground** lays land waste: ruins, dead trees, stones and the pits of old blows, thinly. **Farmland** tills it: hedged fields, vineyards and farmhouses. Each takes the place of whatever lay there, and **Open ground** clears them.
+- **Open country is no longer bare paper.** On a world the app makes, the ground about each town has its fields and a farmhouse or two, as far out as the town is large, and the open ground beyond has a lone tree or a low rise here and there. A map you paint by hand on a bare land has only what you paint.
+- **Twenty-four engravings more**: hedged fields, vineyards and tilled hills, from the same map of Lower Austria as the towns.
+- **The far north of Oros is ice.** It was a wall of mountains from the Rift to the sea, which was my mistake in laying Oros out. It is now a sheet of cracked ice, as on the painted map, with its peaks in the north-west. The Hollow Marches, the Bloodmarked Fields and the Veil's marches are ruined ground.
+- **Fixed: a wall drawn with the pen (1.1.8) made the whole sheet fail to draw.** One mark in the drawing said the same thing twice, which a browser refuses. Every kind of sheet is now tested for it, and the browser test draws a wall and checks the sheet is still a picture.
+- A town standing on ice counts as in the cold north for its name and its record's terrain, wherever on the sheet the ice is.
+- Not checked by a person: whether the ice reads as ice to your eye, and the pits as pits (they were judged in pictures of Oros and of one made world).
+
 ## 1.1.8
 
 - **A pen.** A fifth tool over the sheet, **Draw**, lays a line point by point: **a river**, **a road** (ruled firm), **a track** (dotted), **a sea way** (dotted pale on the water) or **a wall** (heavy, broken by its towers). Click along it; a double click, or **Finish the line**, ends it; **Take back a point** and **Leave it** undo as you go. Until now rivers and roads found their own way and could not be drawn.

@@ -84,6 +84,7 @@ const STAMP_KINDS = [
   'anchor',
   'sunken',
   'great',
+  'field',
 ] as const;
 type StampKind = (typeof STAMP_KINDS)[number];
 /** The engravings a sheet is made of, by what they show: several of each, so that no two neighbours need be alike. */
@@ -633,6 +634,16 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
         `<path d="${map.reeds.map(([x, y]) => `M${x} ${y}l${q(-3)} ${q(-9)}M${x + q(3)} ${y}l0 ${q(-13)}M${x + q(6)} ${y}l${q(3)} ${q(-10)}M${x + q(3)} ${y - q(13)}l${q(1)} ${q(-3)}`).join('')}" fill="none" ${pen} stroke-width="${R1(1.15 * k)}" opacity="0.78"/>`,
     );
   }
+  // Ice (1.1.9): its cracks, each a dark line with a pale one beside it, as an edge of ice catches the light; and a
+  // cold wash over the whole of it, so that the sheet is paler there.
+  if (map.cracks.length) {
+    const d = map.cracks.map((c) => path(c)).join('');
+    out.push(
+      `<g clip-path="url(#w-land)"><path d="${map.cracks.map((c) => `M${R(c[1][0] - 34)} ${R(c[1][1])}a34 24 0 1 0 68 0a34 24 0 1 0 -68 0`).join('')}" fill="#fff8ea" opacity="0.5" filter="url(#w-soft)"/>` +
+        `<path d="${d}" transform="translate(1.2 1.6)" fill="none" stroke="#fff8ea" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>` +
+        `<path d="${d}" fill="none" ${pen} stroke-width="1.15" opacity="0.72"/></g>`,
+    );
+  }
   if (!ink) out.push(`<path d="${map.tufts.map(([x, y]) => `M${x} ${y}l-3 -7M${x + 3} ${y}l0 -9M${x + 6} ${y}l3 -7`).join('')}" fill="none" ${pen} stroke-width="1.1" opacity="0.7"/>`);
   for (const river of map.rivers)
     out.push(`<path d="${path(river)}" fill="none" ${pen} stroke-width="4.2" opacity="0.9"/><path d="${path(river)}" fill="none" stroke="#cdb98f" stroke-width="1.6" stroke-linecap="round"/>`);
@@ -648,7 +659,7 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
     if (way.kind !== 'wall' && !o.roads) continue;
     const d = path(way.pts);
     if (way.kind === 'road') out.push(`<path d="${d}" fill="none" ${pen} stroke-width="2" opacity="0.82"/>`);
-    else if (way.kind === 'wall') out.push(`<path d="${d}" fill="none" ${pen} stroke-width="3.4" stroke-dasharray="9 2.5" stroke-linecap="butt" opacity="0.92"/>`);
+    else if (way.kind === 'wall') out.push(`<path d="${d}" fill="none" stroke="${INK}" stroke-linejoin="round" stroke-linecap="butt" stroke-width="3.4" stroke-dasharray="9 2.5" opacity="0.92"/>`);
     else out.push(`<path d="${d}" fill="none" stroke="${way.kind === 'seaway' ? '#d8c8a2' : INK}" stroke-width="2.6" stroke-dasharray="0.1 8" stroke-linecap="round" opacity="0.85"/>`);
   }
 
@@ -716,6 +727,28 @@ export function drawWorld(map: WorldMap, options: Partial<WorldDrawOptions> = {}
       const i = Math.floor(chance(t.x, t.y, 6) * 97);
       const tall = (t.fir ? 15 : 21) * t.size * (fine ? 0.72 : 1) * (0.9 + chance(t.x, t.y, 4) * 0.2);
       standing.push({ y: t.y, s: ink.put(kind, i, t.x, t.y + 1, tall / ink.of(kind, i).h, t.fir && chance(t.x, t.y, 7) < 0.5, 0.96) });
+    }
+    // What lies thinly on the ground between places (1.1.9): each an engraving of its kind, small, and by its place.
+    const small = fine ? 0.74 : 1;
+    for (const c of map.cover) {
+      const i = Math.floor(chance(c.x, c.y, 6) * 97);
+      const [vary, flip] = [0.85 + chance(c.x, c.y, 4) * 0.3, chance(c.x, c.y, 7) < 0.5];
+      const one = (kind: StampKind, wide: number, foot = 0.95) => standing.push({ y: c.y, s: ink.put(kind, i, c.x, c.y + 2, (wide * small * vary) / ink.of(kind, i).w, flip, foot) });
+      if (c.what === 'field') one('field', 58, 0.9);
+      else if (c.what === 'house') one('house', 24);
+      else if (c.what === 'tree') standing.push({ y: c.y, s: ink.put('tree', i, c.x, c.y + 1, (20 * small * vary) / ink.of('tree', i).h, false, 0.96) });
+      else if (c.what === 'knoll') one('hill', 46);
+      else if (c.what === 'ruin') one('ruins', 34);
+      else if (c.what === 'dead') standing.push({ y: c.y, s: ink.put('dead', i, c.x, c.y + 1, (19 * small * vary) / ink.of('dead', i).h, flip, 0.97) });
+      else if (c.what === 'rock') one('rock', 20);
+      // The pit of an old blow: a ring in the ground, dark on the side away from the light.
+      else {
+        const [rx, ry] = [R1(8 * small * vary), R1(3.4 * small * vary)];
+        standing.push({
+          y: c.y - 4,
+          s: `<ellipse cx="${c.x}" cy="${c.y}" rx="${rx}" ry="${ry}" fill="#e2c79d" ${pen} stroke-width="0.9" opacity="0.85"/><path d="M${R1(c.x - rx)} ${c.y}a${rx} ${ry} 0 0 1 ${R1(rx * 2)} 0" fill="none" ${pen} stroke-width="1.7" opacity="0.6"/>`,
+        });
+      }
     }
     // Open ground has its scrub: a line of low brush here and there.
     for (const [x, y] of map.tufts) {

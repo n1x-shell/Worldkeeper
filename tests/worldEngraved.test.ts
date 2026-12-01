@@ -41,7 +41,7 @@ const ART = Object.fromEntries(
 const bare = (svg: string) => svg.replace(/href="data:[^"]*"/g, 'href=""');
 const KINDS = [
   ...['mountain', 'range', 'hill', 'pines', 'woods', 'grove', 'greattree', 'tree', 'fir', 'scrub', 'city', 'town', 'marsh', 'ship', 'compass'],
-  ...['castle', 'tower', 'temple', 'ruins', 'house', 'stones', 'beacon', 'arena', 'isle', 'gate', 'tomb', 'cave', 'fallen', 'rock', 'dead', 'battle', 'smoke', 'anchor', 'sunken', 'great'],
+  ...['castle', 'tower', 'temple', 'ruins', 'house', 'stones', 'beacon', 'arena', 'isle', 'gate', 'tomb', 'cave', 'fallen', 'rock', 'dead', 'battle', 'smoke', 'anchor', 'sunken', 'great', 'field'],
 ];
 const first = makeWorld(NEW_WORLD);
 const oros = makeWorld(OROS_WORLD.settings);

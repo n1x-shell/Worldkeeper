@@ -237,7 +237,7 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 | 1    | 1.1.6   | The chief places drawn large, each as itself                                                            | Done      |
 | 2    | 1.1.7   | The map as the way down into the world: a town's plan, a region drawn closer, records made from the map | Done      |
 | 3    | 1.1.8   | A pen for rivers, roads, sea ways and walls                                                             | Done      |
-| 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Not begun |
+| 4    | 1.1.9   | The ground between places, and the far north of Oros put right                                          | Done      |
 | 5    | 1.1.10  | Shores, sea and the Rift given relief                                                                   | Not begun |
 | 6    | 1.1.11  | Zoom, and remaking only a part                                                                          | Not begun |
 
@@ -308,6 +308,27 @@ After 1.1.5 the owner asked for an analysis: three improvements to the map of Or
 **Put right on the way.** A region drawn closer could be left without its chief city (step 2); it cannot now.
 
 **Not verified.** A pen or a finger; a GM using it.
+
+### Step 4: the ground between places (1.1.9)
+
+**What was wrong.** On the painted sheet there is no bare paper: the Hollow Marches is ruins, dead trees, tracks and pits, and the far north is cracked ice running back to a horizon. The map maker left about half of Aetheris empty, and drew the far north as a wall of equal mountains (a mistake in laying Oros out, not in the maker).
+
+**What was done.** Three brushes (ice, ruined ground, farmland); fields about the towns and a lone tree or a rise on the open ground of a made world; the far north of Oros repainted as ice, and the Marches as ruined ground.
+
+![The far north of Kaelmar on the painted map and as the map maker draws it: cracked ice with its peaks in the north-west, the Rift below](images/world-map-oros-north.jpg)
+
+**Decided without asking.**
+
+- **Cover of the map's own making is for worlds the map makes.** A land swept bare, which is how a map is worked by hand and how Oros is laid out, has only what is painted on it. Otherwise a GM building a country by hand would find fields round every town they put down.
+- **Farms about towns, by default.** A made world's towns have fields about them. It is the most that could be said of a town's country without knowing the world; a GM who wants it otherwise paints Open ground or Ruined ground there.
+- **Fields carry no paper under them.** Every other engraving hides what is behind it. A field lies on the ground and hides nothing.
+- **Cracks and pits are drawn, not engraved.** No set has ice or a crater. They are lines on the ground, as the stipple of the barrens and the ruling of the sea are, not things standing on it, which is where drawn lines beside engravings were found not to match.
+- **Ice is "the cold north"** for names and terrain, wherever it is painted.
+- **The horizon was not attempted.** The painted sheet's north recedes: things are smaller the farther north they stand. The map maker draws everything at one size.
+
+**Two faults found by this step.** A wall drawn with the pen (step 3) made a sheet a browser would not draw; and the first try at this step's cracks did the same. Both were one attribute written twice on a mark. A test now reads every mark of every kind of sheet for it.
+
+**Not verified.** The look of ice and pits other than by eye; a GM using it.
 
 ## What it cannot do
 

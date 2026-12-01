@@ -19,6 +19,7 @@ import {
   landmarkScale,
   type Amount,
   type Brush,
+  type Cover,
   type Ground,
   type Label,
   type Landmark,
@@ -317,13 +318,20 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     );
   // What grows or lies on the ground. Woods, pines, marsh, barrens and open ground each take the place of the others.
   const woodAt = (x: number, y: number) =>
-    painted(hand?.bare ? 0 : layered(PX(x) / 300, PY(y) / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, { wood: 0.9, pine: 0.9, marsh: 0, waste: 0, clear: 0 });
+    painted(hand?.bare ? 0 : layered(PX(x) / 300, PY(y) / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, { wood: 0.9, pine: 0.9, marsh: 0, waste: 0, ice: 0, ruin: 0, farm: 0, clear: 0 });
   // Firs in the north and on high ground, broad trees elsewhere, unless the one or the other is painted. The brushes
   // paint past the mark, so that a wood is all of one kind to its very edge, where the brush is faint.
   const firAt = (x: number, y: number) => painted(layered(PX(x) / 500, PY(y) / 400, seed + 70, 2) + (1 - PY(y) / H) * 0.25, x, y, { pine: 2, wood: -1 });
   const [marshy, barren, riven] = [has('marsh'), has('waste'), has('chasm')];
-  const marshAt = (x: number, y: number) => (marshy ? painted(0, x, y, { marsh: 1, wood: 0, pine: 0, waste: 0, clear: 0 }) : 0);
-  const wasteAt = (x: number, y: number) => (barren ? painted(0, x, y, { waste: 1, wood: 0, pine: 0, marsh: 0, clear: 0 }) : 0);
+  // What lies on the ground, each alone where it is painted: the brush of one takes the others away.
+  const lies = (what: Brush): Partial<Record<Brush, number>> => ({ wood: 0, pine: 0, marsh: 0, waste: 0, ice: 0, ruin: 0, farm: 0, clear: 0, [what]: 1 });
+  const marshAt = (x: number, y: number) => (marshy ? painted(0, x, y, lies('marsh')) : 0);
+  const wasteAt = (x: number, y: number) => (barren ? painted(0, x, y, lies('waste')) : 0);
+  // Ice, ruined ground and farmland (1.1.9).
+  const [icy, ruined, farmed] = [has('ice'), has('ruin'), has('farm')];
+  const iceAt = (x: number, y: number) => (icy ? painted(0, x, y, lies('ice')) : 0);
+  const ruinAt = (x: number, y: number) => (ruined ? painted(0, x, y, lies('ruin')) : 0);
+  const farmAt = (x: number, y: number) => (farmed ? painted(0, x, y, lies('farm')) : 0);
   // A chasm is opened with its own brush and closed by levelling the ground.
   const chasmAt = (x: number, y: number) => (riven ? painted(0, x, y, { chasm: 1, low: 0 }) : 0);
   // Drawn fine, mountains are smaller and stand closer.
@@ -418,7 +426,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     if (share((px, py) => woodAt(px, py) > wooded) >= 0.4) ask.forest = 2;
     if (share((px, py) => marshAt(px, py) > 0.5) >= 0.3) ask.marsh = 3;
     if (share((px, py) => wasteAt(px, py) > 0.25) >= 0.3) ask.waste = 3;
-    if (PY(y) < H * 0.22) ask.north = 2;
+    // The cold north is the top of the sheet, or wherever ice is painted.
+    if (PY(y) < H * 0.22 || share((px, py) => iceAt(px, py) > 0.5) >= 0.3) ask.north = 2;
     // Only a town on open ground has the common run of names: a town in a wood has a wood's name.
     if (!Object.keys(ask).length) ask.open = 2;
     return ask;
@@ -734,7 +743,7 @@ export function makeWorld(settings: WorldSettings): WorldMap {
       const r = chances((gx * 3 + gy * 11 + seed + 2) | 0);
       const [x, y] = [gx + r() * 30, gy + r() * 20];
       if (!isLand(x, y) || inland(x, y) < 2 || heightAt(x, y) > high - 0.22 || woodAt(x, y) > wooded - 0.01 || kept(x, y, 6) || r() < 0.45) continue;
-      if (marshAt(x, y) > 0.3 || wasteAt(x, y) > 0.3 || inChasm(x, y)) continue;
+      if (marshAt(x, y) > 0.3 || wasteAt(x, y) > 0.3 || iceAt(x, y) > 0.3 || farmAt(x, y) > 0.3 || inChasm(x, y)) continue;
       tufts.push([Math.round(x), Math.round(y)]);
     }
   // Marsh: clumps of reed with a little standing water. Barrens: a stipple, thick where the brush was and thin at its edge.
@@ -757,6 +766,65 @@ export function makeWorld(settings: WorldSettings): WorldMap {
         if (m < 0.25 || r() > m * 0.85 || !isLand(x, y) || heightAt(x, y) > high || kept(x, y, 4) || inChasm(x, y)) continue;
         dots.push([Math.round(x), Math.round(y)]);
       }
+
+  // ---- The ground between places (1.1.9) ---------------------------------------------------------------------------------------
+  // Ice: its cracks. The corners of a net are shaken out of their rows, and most of the lines between them drawn, each
+  // a little bent: so the ice is in plates, none square and none whole.
+  const cracks: Pt[][] = [];
+  if (icy) {
+    const [across, down] = settings.fine ? [46, 30] : [64, 42];
+    const corner = (i: number, j: number): Pt => {
+      const r = chances((i * 7349 + j * 9151 + seed + 47) | 0);
+      return [i * across + (r() - 0.5) * across * 0.7, j * down + (r() - 0.5) * down * 0.7];
+    };
+    for (let j = 0; j * down < H + down; j++)
+      for (let i = 0; i * across < W + across; i++) {
+        const r = chances((i * 3023 + j * 1811 + seed + 49) | 0);
+        const a = corner(i, j);
+        for (const b of [corner(i + 1, j), corner(i, j + 1)]) {
+          const [mx, my] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          const [bend, skip] = [r(), r()];
+          if (skip < 0.24 || iceAt(mx, my) < 0.45 || !isLand(mx, my) || !isLand(a[0], a[1]) || !isLand(b[0], b[1]) || kept(mx, my, 4) || inChasm(mx, my)) continue;
+          cracks.push([a, [mx + (bend - 0.5) * 9, my + (0.5 - bend) * 7] as Pt, b].map(([x, y]): Pt => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]));
+        }
+      }
+  }
+  const cover: WorldMap['cover'] = [];
+  {
+    const open = (x: number, y: number) =>
+      isLand(x, y) && inland(x, y) >= 2 && heightAt(x, y) < high - 0.22 && woodAt(x, y) < wooded - 0.02 && marshAt(x, y) < 0.3 && wasteAt(x, y) < 0.25 && iceAt(x, y) < 0.3 && !inChasm(x, y);
+    const lay = (x: number, y: number, what: Cover, room: number) => {
+      if (!kept(x, y - 6, room)) cover.push({ x: Math.round(x), y: Math.round(y), what });
+    };
+    // Ruined ground: what is left standing, the trees that died there, stones, and the pits of old blows.
+    if (ruined)
+      for (let gy = 14; gy < H; gy += settings.fine ? 30 : 40)
+        for (let gx = 12; gx < W; gx += settings.fine ? 44 : 58) {
+          const r = chances((gx * 17 + gy * 29 + seed + 53) | 0);
+          const [x, y, w] = [gx + r() * 40, gy + r() * 26, r()];
+          if (ruinAt(x, y) < 0.5 || !isLand(x, y) || heightAt(x, y) > high || inChasm(x, y)) continue;
+          if (w < 0.78) lay(x, y, w < 0.19 ? 'ruin' : w < 0.52 ? 'dead' : w < 0.66 ? 'rock' : 'crater', 10);
+        }
+    // Farmland: where it is painted; and, on a world the map made, about its towns, as far as a town is large.
+    const tilled = (x: number, y: number) =>
+      farmAt(x, y) > 0.5 || (!hand?.bare && ruinAt(x, y) < 0.3 && towns.some((t) => Math.hypot(t.x - x, (t.y - y) * 1.5) < 60 + 80 * townScale(t, settings.fine)));
+    for (let gy = 16; gy < H; gy += settings.fine ? 30 : 38)
+      for (let gx = 14; gx < W; gx += settings.fine ? 46 : 60) {
+        const r = chances((gx * 23 + gy * 31 + seed + 57) | 0);
+        const [x, y, w] = [gx + r() * 36 + ((gy / 38) % 2) * 20, gy + r() * 22, r()];
+        if (!tilled(x, y) || !open(x, y)) continue;
+        if (w < 0.74) lay(x, y, w < 0.6 ? 'field' : 'house', 14);
+      }
+    // The open ground of a world the map made is not bare paper: a lone tree here, a low rise there.
+    if (!hand?.bare)
+      for (let gy = 30; gy < H; gy += 96)
+        for (let gx = 30; gx < W; gx += 132) {
+          const r = chances((gx * 37 + gy * 41 + seed + 59) | 0);
+          const [x, y, w] = [gx + r() * 110, gy + r() * 80, r()];
+          if (w > 0.62 || !open(x, y) || inland(x, y) < 3 || tilled(x, y) || ruinAt(x, y) > 0.3) continue;
+          lay(x, y, w < 0.34 ? 'tree' : 'knoll', 16);
+        }
+  }
 
   // ---- Rivers: from far inland, always towards the sea ------------------------------------------------------------------------
   const rivers: Pt[][] = [];
@@ -886,6 +954,8 @@ export function makeWorld(settings: WorldSettings): WorldMap {
     ways,
     ground,
     rooms,
+    cracks,
+    cover,
     ...(settings.fine ? { fine: true as const } : {}),
   };
 }
