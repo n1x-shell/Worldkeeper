@@ -170,7 +170,7 @@ So the app knows its own files:
 
 Run from source there is no list and none of this happens. The app's folder is the app's alone: anything else put in the five folders is removed at the next start, as an update on macOS or of an AppImage has always done.
 
-How it was checked (1.1.13, on Linux): the files of the released 1.0.0 and 0.6.0 Linux installers, with this version's written over them as the NSIS installer does, and the bundled server started on the result as the shell starts it. Not checked on Windows.
+How it was checked (1.1.13): on Linux, the files of the released 1.0.0 and 0.6.0 Linux installers, with this version's written over them as the NSIS installer does, and the bundled server started on the result as the shell starts it. On Windows and macOS, by the smoke test in the workflow's build of this version: on Windows the app the `-setup.exe` installed (for the user, in `%LOCALAPPDATA%`), on macOS the `.app`; each found its 1,336 files and removed the one file left in its folder. Not checked: an installed older version updating itself on Windows.
 
 ### Signing
 

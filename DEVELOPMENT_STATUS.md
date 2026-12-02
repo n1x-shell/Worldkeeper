@@ -95,7 +95,8 @@ Found while checking that the desktop app still builds after a dependency update
   - Nothing is moved aside or asked about first. The guard is that nothing is removed unless every one of this version's files is present.
   - The published v1.1.12 release needed no change: its Updating and Installing sections already hold the corrected text.
   - The README said landmarks come in thirty kinds; there are thirty-one, and it now says so.
-- **Not verified:** any of it on Windows. A real installed 1.0.0 updating itself. Whether the `.msi` removes an old version's files (expected; not checked). The remaining case nothing here cures: an install from before 0.6.5, never removed, in a folder the app cannot write to, still loads the old driver.
+- **On Windows and macOS** (the Desktop installers workflow run on the branch, without a tag, so nothing was released; run 46991868837, all three systems passed): on Windows the app as the `-setup.exe` installs it, in `%LOCALAPPDATA%`, found its 1,336 files and removed the one file the smoke test had left in its folder; on macOS the `.app` did the same; on Linux the installed `.deb` and the AppImage found their folders as shipped (no file can be left in those). So the list is read, names are matched and a file is removed on each system.
+- **Not verified:** a real installed 1.0.0 updating itself on Windows (the workflow tries one stray file in a fresh install, not an old version's hundred). Whether the `.msi` removes an old version's files (expected; not checked). The remaining case nothing here cures: an install from before 0.6.5, never removed, in a folder the app cannot write to, still loads the old driver.
 
 ## v1.1.12: what the owner's first look found
 
