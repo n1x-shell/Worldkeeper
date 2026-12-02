@@ -223,7 +223,6 @@ export function exportCampaign(db: DB, campaignId: number, uploadsDir?: string) 
   if (!row) throw badRequest('Unknown campaign');
   // The handbook code is this table's private address: it never leaves in an export.
   const { handbook_code: _code, ...c } = row;
-  void _code;
   const advIds = (db.prepare('SELECT id FROM adventures WHERE campaign_id = ?').all(campaignId) as { id: number }[]).map((a) => a.id);
   const sesIds = (db.prepare('SELECT id FROM sessions WHERE campaign_id = ?').all(campaignId) as { id: number }[]).map((a) => a.id);
   const inList = (ids: number[]) => (ids.length ? ids.join(',') : '-1');

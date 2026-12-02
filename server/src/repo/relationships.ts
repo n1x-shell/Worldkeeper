@@ -215,7 +215,7 @@ export function createRelationship(db: DB, input: z.input<typeof relationshipInp
     if (!db.prepare('SELECT 1 FROM entities WHERE id = ?').get(id)) throw badRequest(`Unknown record ${id}`);
   }
   const directed = d.directed ?? !SYMMETRIC_RELATIONSHIPS.includes(d.type);
-  const res = db
+  db
     .prepare(
       `INSERT INTO relationships (source_id, target_id, type, directed, label, description, canon_status, origin)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'user')
@@ -224,7 +224,6 @@ export function createRelationship(db: DB, input: z.input<typeof relationshipInp
     )
     .run(d.source_id, d.target_id, d.type, directed ? 1 : 0, d.label, d.description, d.canon_status);
   const row = db.prepare('SELECT * FROM relationships WHERE source_id = ? AND target_id = ? AND type = ? AND origin = ?').get(d.source_id, d.target_id, d.type, 'user') as RelRow;
-  void res;
   return toRel(row);
 }
 
