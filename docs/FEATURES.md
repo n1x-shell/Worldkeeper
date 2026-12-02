@@ -471,7 +471,7 @@ One installation holds several **libraries**. Each is a world (or set of worlds)
 
 Once a day the app asks GitHub for this project's list of releases, and shows a note in the top bar and in **Settings → Updates** when a newer version exists, with a link to its page. It sends nothing about you, your computer or your worlds. Turn it off in Settings; **Check now** still works when it is off.
 
-In the desktop app, **Update and restart** does the rest: the app downloads the new version from this project's releases, checks its signature, installs it over itself and opens again. Nothing is downloaded until you choose it, your worlds are untouched, and each library is backed up before the new version changes anything in it. Run from source, or installed from a Linux `.deb` or `.rpm`, the note links to the release instead. See [Installing The Worldkeeper](INSTALL.md).
+In the desktop app, **Update and restart** does the rest: the app downloads the new version from this project's releases, checks its signature, installs it over itself and opens again. Nothing is downloaded until you choose it, your worlds are untouched, and each library is backed up before the new version changes anything in it. On Windows an update writes over the app's folder without clearing it; from 1.1.13 the app removes what the last version left there when it starts, and publishes only its own files. Run from source, or installed from a Linux `.deb` or `.rpm`, the note links to the release instead. See [Installing The Worldkeeper](INSTALL.md).
 
 ## When something goes wrong
 

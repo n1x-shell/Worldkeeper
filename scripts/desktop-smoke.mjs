@@ -7,7 +7,9 @@
  *   2. its window loads the app (the page's own script asks the server for what it needs: the server logs that);
  *   3. the page, its scripts and the API answer, and a record can be written and read back;
  *   4. what ships inside it is there: the books' open rules and the Oros worldbook;
- *   5. nothing was logged as an error, and when the app is closed its server goes with it.
+ *   5. its folders hold what this version ships and nothing else (the list in it names every file: 1.1.13), and a
+ *      file left in them, as an update on Windows leaves the last version's, is removed when the app starts;
+ *   6. nothing was logged as an error, and when the app is closed its server goes with it.
  *
  *   node scripts/desktop-smoke.mjs <the app's program> [arguments for it...]
  *   node scripts/desktop-smoke.mjs --find        (the program a build on this system made or installed)
@@ -61,6 +63,32 @@ export function portFromLog(text) {
   return m ? Number(m[1]) : null;
 }
 
+/**
+ * The folder that holds what the app ships (server/, client/ and the rest), where it can be told from the program's
+ * place: beside it (Windows, a build folder), in the bundle's Resources (macOS), or in lib/ (a Linux package). Null
+ * for an AppImage, which unpacks itself somewhere of its own.
+ */
+export function shippedFolder(program) {
+  const dir = path.dirname(path.resolve(program));
+  return [dir, path.join(dir, '..', 'Resources'), path.join(dir, '..', 'lib', 'The Worldkeeper')].map((d) => path.resolve(d)).find((d) => fs.existsSync(path.join(d, 'server', 'shipped.json'))) ?? null;
+}
+
+/**
+ * Leave a file in the app's folder as an update on Windows leaves one of the last version's: written there, named in
+ * no list. Returns its path, or null where the folder can't be found or written to (an installed Linux package).
+ */
+export function leaveAFile(program) {
+  const folder = shippedFolder(program);
+  if (!folder) return null;
+  const file = path.join(folder, 'client', 'assets', 'left-by-an-older-version.js');
+  try {
+    fs.writeFileSync(file, '// What an older version shipped and this one does not (scripts/desktop-smoke.mjs).\n');
+    return file;
+  } catch {
+    return null;
+  }
+}
+
 const portOpen = (port) =>
   new Promise((resolve) => {
     const s = net.connect({ port, host: '127.0.0.1' });
@@ -78,6 +106,9 @@ async function main() {
   }
   if (!fs.existsSync(program)) throw new Error(`No such program: ${program}`);
   console.log(`The app: ${program}${args.length ? ` ${args.join(' ')}` : ''}`);
+
+  // Before it starts: a file an older version might have left in its folder (see step 5).
+  const left = leaveAFile(program);
 
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wk-desktop-smoke-'));
   const log = path.join(dataDir, 'logs', 'worldkeeper.log');
@@ -181,13 +212,43 @@ async function main() {
     if (!(after.entities > 100)) throw new Error(`Adding the Oros worldbook brought only ${after.entities} records`);
     step(`what ships with it is there: ${rulePacks.length} rules pack${rulePacks.length === 1 ? '' : 's'}, and the Oros worldbook, which adds ${after.entities - 1} records`);
 
-    // 5. Nothing went wrong on the way.
+    // 5. Its own folders. The app checks them against the list of what ships when it starts (server/src/shipped.ts)
+    // and removes anything else. Just built or installed there is nothing else but the file left above, so exactly
+    // that one must have gone: a file the list missed would show here as one more "a past version left".
+    const ownLine = readLog()
+      .split(/\r?\n/)
+      .find((l) => /the app.{1,3}s own files:/.test(l));
+    const said = ownLine?.replace(/^.*\[worldkeeper\] /, '');
+    const own = /own files: (\d+), as shipped/.exec(ownLine ?? '');
+    const tidied = /own files: (\d+), and (\d+) files? a past version left (?:was|were) removed \([^)]*\)$/.exec(ownLine ?? '');
+    // A build folder (target/debug, target/release) is written over by every build and never cleared, so there the
+    // app finds older builds' files too and removes them: that is the app doing its job, not a fault of this build.
+    const buildFolder = /[\\/]target[\\/](debug|release)$/.test(path.dirname(path.resolve(program)));
+    if (!ownLine) throw new Error('The app did not check its own files: the list of what ships is not in it');
+    if (left) {
+      if (fs.existsSync(left)) throw new Error(`A file left in the app’s folder was not removed (${left}): ${said}`);
+      if (!tidied || (Number(tidied[2]) !== 1 && !buildFolder)) throw new Error(`One file was left in the app’s folder, and the app says: ${said}`);
+      step(
+        Number(tidied[2]) === 1
+          ? `its folders hold what this version ships (${tidied[1]} files), and the one file left in them was removed`
+          : `its folders hold what this version ships (${tidied[1]} files); the file left in them was removed, with ${Number(tidied[2]) - 1} that older builds had left in the build folder`,
+      );
+    } else if (own) step(`its folders hold what this version ships, and nothing else (${own[1]} files)`);
+    else throw new Error(`The app’s folders are not as shipped: ${said}`);
+
+    // 6. Nothing went wrong on the way.
     const errors = readLog()
       .split('\n')
       .filter((l) => / ERROR /.test(l));
     if (errors.length) throw new Error(`The app logged ${errors.length} error(s):\n${errors.join('\n')}`);
     step('nothing was logged as an error');
   } catch (e) {
+    // Whatever went wrong, the file left in the app's folder does not stay there.
+    try {
+      if (left) fs.rmSync(left, { force: true });
+    } catch {
+      /* it is named in what is printed below */
+    }
     console.error(`\n✗ ${e.message}`);
     console.error('\n--- what the app printed ---\n' + (output.trim() || '(nothing)'));
     console.error('\n--- logs/worldkeeper.log ---\n' + (readLog().trim() || '(empty)'));

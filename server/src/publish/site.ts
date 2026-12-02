@@ -7,6 +7,7 @@ import type { Paths } from '../config.js';
 import { playerSnapshot } from '../player/projection.js';
 import { HttpError } from '../lib/errors.js';
 import { sha256 } from '../lib/hash.js';
+import { handbookShips } from '../shipped.js';
 
 export interface SiteFile {
   path: string;
@@ -34,13 +35,14 @@ export function siteBuildAvailable(): boolean {
   return fs.existsSync(path.join(playerSiteDir(), 'index.html'));
 }
 
-function walk(dir: string, prefix = ''): SiteFile[] {
+/** The files of a folder, with what they hold: all of them, or only those `keep` passes (nothing else is read). */
+function walk(dir: string, keep: (rel: string) => boolean = () => true, prefix = ''): SiteFile[] {
   const out: SiteFile[] = [];
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${ent.name}` : ent.name;
     const full = path.join(dir, ent.name);
-    if (ent.isDirectory()) out.push(...walk(full, rel));
-    else if (ent.isFile()) out.push({ path: rel, data: fs.readFileSync(full) });
+    if (ent.isDirectory()) out.push(...walk(full, keep, rel));
+    else if (ent.isFile() && keep(rel)) out.push({ path: rel, data: fs.readFileSync(full) });
   }
   return out;
 }
@@ -75,7 +77,10 @@ export function buildPlayerSite(db: DB, paths: Paths, previous?: { contentHash: 
   // Unchanged content keeps its "updated" date, so republishing identical data changes nothing.
   const generated_at = previous && previous.contentHash === contentHash ? previous.generated_at : fresh.generated_at;
   const snap = { ...fresh, appName, generated_at };
-  const files: SiteFile[] = walk(playerSiteDir()).filter((f) => !f.path.startsWith('data/') && !f.path.startsWith('uploads/'));
+  // The static app: this version's files only. Where an update writes over the app's folder without clearing it
+  // (Windows), a past version's scripts are still in it (server/src/shipped.ts); no page uses them.
+  const ships = handbookShips(playerSiteDir());
+  const files: SiteFile[] = walk(playerSiteDir(), (rel) => !rel.startsWith('data/') && !rel.startsWith('uploads/') && (!ships || ships(rel)));
   files.push({ path: 'data/player.json', data: Buffer.from(JSON.stringify(snap)) });
   files.push(...siteUploads(snap, paths.uploadsDir));
   // GitHub Pages: serve files as-is (no Jekyll); keep the handbook out of search engines.

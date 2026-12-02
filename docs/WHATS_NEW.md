@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.13
+
+Housekeeping for the app that updates itself. Nothing in your worlds changes, and nothing looks different.
+
+- **Fixed: on Windows, an update left the last version's files in the app's folder.** "Update and restart" on Windows writes the new version's files over the old and removes nothing, so files a newer version no longer has stayed where they were: 72 of them, 3.6 MB, after the update from 1.0.0 to 1.1.12. The app now carries a list of its own files, and when it starts it removes any others from its own folders. Your data folder is elsewhere and is never touched by this. On macOS and Linux an update already replaced the app whole, so nothing was left and nothing changes.
+- **Fixed: a handbook published from such an app carried the old files too.** **Publish for Players** and the handbook as a zip took every file in the handbook's folder, and named each for players' devices to keep for reading offline: about a megabyte more for every update the app had made of itself on Windows, of scripts no page used. Only this version's files are published now, even where the app cannot remove the old ones (an app installed for all users of a PC, whose folder it may not change). **If you publish from Windows: publish once more after this update.** The old files then leave the published handbook.
+- **Fixed: the library would not open if a version from before 0.6.5 had been installed on Windows and never removed.** Those versions kept the database's driver in another place, and a newer version found the old one first and could not use it: the app started without a library. The old driver now goes with the other old files, before the library is opened.
+- **The app says what it found.** **Settings → Help and bug reports → Copy details for a bug report** has a line for the app's own files: how many there are, and whether any were removed, could not be removed, or are missing.
+- Not checked on Windows itself: all of this was tried on Linux, by writing this version's files over those of the released 1.0.0 and 0.6.0 as the Windows installer does, and starting the app on the result.
+
 ## 1.1.12
 
 What the owner saw on first looking the map of Oros over, on a phone, put right.

@@ -15,6 +15,7 @@ import { scheduleUpdateChecks } from './updateCheck.js';
 import { logError, startLog } from './log.js';
 import { updatedNote } from './whatsNew.js';
 import { diagnosticsText, systemLines } from './diagnostics.js';
+import { leftOversLine, removeLeftOvers } from './shipped.js';
 
 const mode = process.env.WORLDKEEPER_MODE === 'player' ? 'player' : 'dm';
 const port = Number(process.env.PORT ?? (mode === 'player' ? 4320 : 4310));
@@ -26,6 +27,13 @@ startLog(defaultRoot(), mode === 'player' ? 'table-server.log' : 'worldkeeper.lo
 console.log(`[worldkeeper] starting (${mode === 'player' ? 'table server' : 'GM app'}): ${systemLines().join(' · ')}`);
 // Something nothing caught: logged before the server stops, so the reason isn't lost with the window.
 process.on('uncaughtExceptionMonitor', (err, origin) => logError(`the server stopped on an error nothing caught (${origin})`, err));
+// The built app's folders hold this version's files and nothing a past one left (server/src/shipped.ts). Before the
+// library is opened: an old copy of the database's driver among them would be loaded in place of the one that ships.
+if (mode === 'dm') {
+  const found = removeLeftOvers();
+  const line = leftOversLine(found);
+  if (line) (found?.missing.length ? console.warn : console.log)(`[worldkeeper] ${line}`);
+}
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // The desktop app passes the bundled client location; otherwise use the repository's build output.

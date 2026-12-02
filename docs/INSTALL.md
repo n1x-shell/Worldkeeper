@@ -75,6 +75,7 @@ Either way, your worlds are not in the app: they are in your data folder, and an
 - An update is only installed if it carries this project's signature. A file that was changed on the way, or that came from anywhere else, is refused and nothing is installed.
 - If the table is open, your players are cut off while the app restarts. Update between sessions.
 - When a new version needs to change how a library is stored, it makes a backup of that library first. See [Updating the app](DATA.md#updating-the-app).
+- On Windows an update writes the new version over the old without clearing the app's folder. From 1.1.13 the app removes what the last version left there each time it starts. The app's folder is the app's alone: keep nothing of your own in it (your worlds, and worldbooks you add, are in your data folder).
 - To go back to an older version, install it over the new one. A library the newer version has already updated won't open in the older one; restore the backup made before the update (**Library → Backups**, the one marked "before an update") from the older version.
 
 ## Removing it

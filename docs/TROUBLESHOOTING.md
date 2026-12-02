@@ -54,6 +54,7 @@ The page says what to do for each case, and has the details for a bug report at 
 - **It needs a newer version:** the library was last opened by a newer version of the app. [Install the newest version](INSTALL.md).
 - **It could not be updated:** install the version you had before to keep working (it opens the library as it is), and please report it.
 - **It could not be opened:** check that the disk isn't full and that no other copy of the app is open; otherwise restore a backup, below.
+- **No library opens, on Windows, and the details name the database's driver (`better-sqlite3` or `better_sqlite3`):** a version from before 0.6.5 was installed and never removed, and left its copy of the database's driver in the app's folder, which newer versions can't use. From 1.1.13 the app removes it when it starts. If it can't (the details then say files of a past version "could not be removed": the app was installed for all users, in a folder it may not change), uninstall the app and install it again. Your worlds are in your data folder and stay.
 
 ## Getting your world back
 

@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-01 · v1.1.12_
+_Last updated: 2026-12-02 · v1.1.13_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,30 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.13: only this version's files
+
+Found while checking that the desktop app still builds after a dependency update (`@tauri-apps/cli` 2.13.0): the build's own start-up test failed here on a leftover file. An old copy of the database's driver, compiled on 23 November, lay in this machine's build folder, and the driver loads a copy built on the spot before the one that ships. The installer was clean. But the same thing happens on a GM's Windows PC: "Update and restart" there writes the new files over the old and removes nothing. The owner asked for it all to be fixed.
+
+- **The list** (`scripts/shipped-list.mjs`, written by `scripts/desktop-prepare.mjs` into `server/shipped.json`): the version and every file of the five folders the app ships, 1,336 files in the build made here. The prepare step checks, after the bundled server's trial run, that the server found its folders as listed and that they still match the list.
+- **At start** (`server/src/shipped.ts`, `removeLeftOvers`, called in `server/src/index.ts` before the library is opened, GM's server only): plain files in the five folders that the list does not name are removed, and folders left empty. Only if the list is this version's and every file it names is present. Names compared without capitals (Windows keeps the capitals a file was first written with). Links neither followed nor removed. What can't be removed is counted. One line goes to the log and to the details for a bug report (`leftOversLine`).
+- **Publishing** (`handbookShips` in `server/src/publish/site.ts`): the handbook's static files are taken only if the list names them. The folder is no longer read whole, so old files that could not be removed are not published either.
+- **The smoke test** (`scripts/desktop-smoke.mjs`) has a step for it. Before it starts the app it leaves one file in `client/assets/`, as an update on Windows leaves the last version's (where it can find and write to the app's folder: Windows, macOS, a build folder; not an installed Linux package or an AppImage). The app must report exactly that one file removed, or "as shipped" where none was left. In a build folder, leftovers of older builds are noted and not failed. This is how a release's Windows and macOS builds try the removal for real, which could not be done here.
+- **Tried here, on Linux**, with the released installers' own files and this version's written over them, the bundled server started as the shell starts it:
+  - 1.0.0 → 1.1.12 as released: 72 files stay; the handbook as a zip holds 8 files that are not 1.1.12's (1.01 MB), and all 8 are in its list for reading offline. That is the fault.
+  - 1.0.0 → 1.1.13: 127 files removed (4.2 MB; more than 72 because this machine's build names its scripts otherwise than the release build did); the handbook holds this version's 70 files and no other.
+  - The same with the app's folder not writable (the server run as a user without the right): 127 files could not be removed, the app runs, the handbook is the same 70 files.
+  - 0.6.0 → 1.1.12 as released, the old version not removed: the app starts **without a library** (the old driver is loaded and fails).
+  - 0.6.0 → 1.1.13: 140 files removed (15.7 MB), the old driver among them, and the library opens.
+  - This machine's own build folder held 1,042 files of older builds (36.3 MB). The app removed them at start and every check of the smoke test passed after; a second run found the folder as shipped.
+- **The installer made here** (a debug `.deb`): its five folders hold exactly the 1,336 files its list names, and the smoke test passes on them.
+- **Tests:** 799 (15 new in `tests/shipped.test.ts`, and one for the 1.1.12 library; one of the 15, for a folder that can't be written to, is skipped when the tests run as an administrator, as they do here, and was tried by hand as another user). Old libraries: `made-by-1.1.12` added.
+- **Decided without asking:**
+  - Everything in the five folders that the list does not name is removed, not only files known to be a past version's (which no list records). So a file a GM put in the app's own folders is removed too. On macOS and for an AppImage an update has always done that; the install guide now says the app's folder is the app's alone.
+  - Nothing is moved aside or asked about first. The guard is that nothing is removed unless every one of this version's files is present.
+  - The published v1.1.12 release needed no change: its Updating and Installing sections already hold the corrected text.
+  - The README said landmarks come in thirty kinds; there are thirty-one, and it now says so.
+- **Not verified:** any of it on Windows. A real installed 1.0.0 updating itself. Whether the `.msi` removes an old version's files (expected; not checked). The remaining case nothing here cures: an install from before 0.6.5, never removed, in a folder the app cannot write to, still loads the old driver.
 
 ## v1.1.12: what the owner's first look found
 
