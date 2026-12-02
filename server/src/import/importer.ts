@@ -356,7 +356,6 @@ export function commitPlan(db: DB, files: SourceFile[], plan: ImportPlan, opts: 
         import_content_hash=@hash, redirect_to=@redirect_to, version = version + 1, updated_at=@ts
        WHERE id=@id`,
     );
-    const touched: string[] = [];
     // A realm and every realm that holds it (a domain, its parent domain, its realm).
     const parentOf = db.prepare('SELECT parent_id FROM realms WHERE id = ?');
     const realmChain = (id: string) => {
@@ -401,7 +400,6 @@ export function commitPlan(db: DB, files: SourceFile[], plan: ImportPlan, opts: 
         insert.run(params);
         saveRevision(db, getEntity(db, d.id), 'import', `Imported from ${d.source_file} (${plan.sourceName})`);
         result.created++;
-        touched.push(d.id);
         continue;
       }
       const resolution: ConflictResolution = p.action === 'update' ? 'take-source' : (opts.resolutions?.[d.id] ?? 'keep-local');
@@ -415,7 +413,6 @@ export function commitPlan(db: DB, files: SourceFile[], plan: ImportPlan, opts: 
       saveRevision(db, getEntity(db, d.id), 'import', `Updated from ${d.source_file} (${plan.sourceName})`);
       if (p.action === 'update') result.updated++;
       else result.conflictsReplaced++;
-      touched.push(d.id);
     }
 
     // 3. Derived relationships for every imported record (refs may now resolve to newly created records).
@@ -471,7 +468,6 @@ export function commitPlan(db: DB, files: SourceFile[], plan: ImportPlan, opts: 
     }
 
     reindexAll(db);
-    void touched;
   });
   try {
     tx();

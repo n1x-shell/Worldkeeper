@@ -181,11 +181,10 @@ try {
   await page.locator('section[aria-label="Open beside"]').getByRole('button', { name: 'Close' }).click();
   await page.waitForURL((u) => !u.search.includes('beside'));
   step('Quick-Peek: hover card, inspector and split view');
-  const rel = await (await fetch(`${base}/api/entities/NPC-010`)).json();
+  await (await fetch(`${base}/api/entities/NPC-010`)).json();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await editor('DM notes').fill('');
   await expectText('All changes saved', 10000);
-  void rel;
   step('@ suggestions insert @[Name]; @[Name] renders as a link to the record');
 
   // ---- v0.2: NPC profile ----

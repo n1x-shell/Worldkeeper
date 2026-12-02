@@ -1001,7 +1001,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
           <div className="space-y-3">
             {info && (
               <div className="flex flex-wrap items-center gap-2" data-testid="plan-keep">
-                <button type="button" className="btn-primary" disabled={!changed || !!busy} onClick={() => void run('keep', async () => void (await keep()))}>
+                <button type="button" className="btn-primary" disabled={!changed || !!busy} onClick={() => void run('keep', () => keep().then(() => undefined))}>
                   <Tick size={14} /> {saved ? (changed ? 'Keep this one instead' : 'Kept') : 'Keep this plan'}
                 </button>
                 {saved && changed && !sameLayout && !savesItself && (

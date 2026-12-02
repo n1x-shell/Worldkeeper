@@ -75,7 +75,7 @@ export function StyleGuidePage() {
   // A creature of the library's, for the stat block.
   const statExample = [...index.values()].find((e) => !e.archived && e.type === 'creature');
   // Re-measure after the theme changes (the variables come from the stylesheet).
-  const [tick, setTick] = useState(0);
+  const [, setTick] = useState(0);
   useEffect(() => {
     const t = setTimeout(() => setTick((n) => n + 1), 30);
     return () => clearTimeout(t);
@@ -96,7 +96,6 @@ export function StyleGuidePage() {
     }
     document.documentElement.classList.toggle('no-texture', !on);
   };
-  void tick;
   const [demo, setDemo] = useState({
     toggle: true,
     check: false,

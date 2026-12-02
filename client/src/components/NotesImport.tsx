@@ -29,6 +29,8 @@ export interface NotesReport {
 
 const SKIP = 'skip';
 const WANTED = /\.(md|png|jpe?g|webp|gif)$/i;
+// Chromium, WebKit and Firefox all read a whole folder with this attribute; it isn't in React's types.
+const WHOLE_FOLDER = { webkitdirectory: '' };
 
 /** `onPreview` gets what `/api/import/preview` returns for any addition (the page's own preview), and the notes' report. */
 export function NotesImport({ onPreview, onReset }: { onPreview: (preview: unknown, report: NotesReport) => void; onReset: () => void }) {
@@ -94,8 +96,7 @@ export function NotesImport({ onPreview, onReset }: { onPreview: (preview: unkno
             multiple
             className="sr-only"
             aria-label="The folder your notes are in"
-            // Chromium, WebKit and Firefox all read a whole folder with this attribute; it isn't in React's types.
-            {...({ webkitdirectory: '' } as object)}
+            {...WHOLE_FOLDER}
             onChange={(e) => (setChosen(''), void readFolder(e.target.files).then(() => e.target && (e.target.value = '')))}
           />
           <input ref={zipInput} type="file" accept=".zip,application/zip" className="sr-only" aria-label="A ZIP of your notes" onChange={(e) => (setChosen(e.target.files?.[0]?.name ?? ''), void read(e.target.files?.[0] ?? null))} />
