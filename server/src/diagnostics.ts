@@ -21,6 +21,7 @@ import { tableStatus } from './table.js';
 import { remoteStatus } from './remote.js';
 import { updateStatus } from './updateCheck.js';
 import { logTail, logsDir, scrub } from './log.js';
+import { leftOversLine } from './shipped.js';
 
 export const ISSUES_NEW = 'https://github.com/n1x-shell/Worldkeeper/issues/new/choose';
 
@@ -41,6 +42,12 @@ export function systemLines(): string[] {
     `System: ${safe(() => `${os.type()} ${os.release()} ${os.arch()}`)} · ${safe(() => os.version())}`,
     `Node ${process.version} · memory ${size(os.totalmem())}`,
   ];
+}
+
+/** Whether the app's folder holds what this version ships (the built app only: server/src/shipped.ts). */
+function shippedLines(): string[] {
+  const line = leftOversLine();
+  return line ? [line[0].toUpperCase() + line.slice(1)] : [];
 }
 
 function libraryLines(ctx: AppContext): string[] {
@@ -84,6 +91,7 @@ export function diagnosticsText(o: { ctx?: AppContext | null; rootDir: string; n
   return scrub(
     [
       ...systemLines(),
+      ...shippedLines(),
       ...(o.ctx ? libraryLines(o.ctx) : [`Data folder: ${o.rootDir}`]),
       ...(o.note ? ['', o.note] : []),
       '',

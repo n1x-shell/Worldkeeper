@@ -88,7 +88,7 @@ npm run desktop:smoke                                        # the app a release
 node scripts/desktop-smoke.mjs path/to/the/app [arguments]   # or any build's program (a debug build, an AppImage)
 ```
 
-`scripts/desktop-smoke.mjs` starts the real app on an empty data folder and checks it from outside: its server starts (the bundled Node.js, the database's native code); its window loads the app (the page's own script asks the server for `/api/meta`, and the server logs "the app's page has loaded" the first time); pages, scripts and the API answer; a record is written and read back and a backup made; the rules and the Oros worldbook that ship inside it are there; nothing was logged as an error; and closing the app stops its server. On Linux it needs a display (`xvfb-run -a`).
+`scripts/desktop-smoke.mjs` starts the real app on an empty data folder and checks it from outside: its server starts (the bundled Node.js, the database's native code); its window loads the app (the page's own script asks the server for `/api/meta`, and the server logs "the app's page has loaded" the first time); pages, scripts and the API answer; a record is written and read back and a backup made; the rules and the Oros worldbook that ship inside it are there; its folders hold what the list inside it names and nothing else, and a file the test leaves in them beforehand is removed when the app starts (see [What an update leaves behind](#what-an-update-leaves-behind)); nothing was logged as an error; and closing the app stops its server. On Linux it needs a display (`xvfb-run -a`).
 
 The release workflow runs it on every system before uploading anything: on Linux against the installed `.deb` and against the AppImage, on macOS against the program inside the `.app`, on Windows against the app as the installer installs it. A build that fails it is not published.
 
@@ -144,6 +144,33 @@ How it works:
 4. The AppImage file becomes the second one, byte for byte, and the app opens again. Change one byte of the served file and the update is refused ("The signature verification failed"), with the app file untouched and the app still running.
 
 Both variables are read by development builds only (`cfg!(debug_assertions)`); a release build ignores them.
+
+### What an update leaves behind
+
+From 1.1.13. How an update replaces the app differs by system (the two NSIS rows were read in the installer script the build tool carries, `@tauri-apps/cli` 2.13.0: "In update mode, always proceeds without uninstalling"):
+
+| System | What the update does | Old files left |
+| --- | --- | --- |
+| macOS | swaps the whole `.app` | none |
+| Linux AppImage | replaces the one file | none |
+| Linux `.deb`, `.rpm` | the package manager removes what the new package lacks | none |
+| Windows, the `.msi` run by hand | Windows Installer upgrades it; expected to remove the old version first, but **not checked** (its template is not in the Linux build tool) | not known |
+| Windows, **Update and restart** (the NSIS `-setup.exe`, run with `/UPDATE`) | writes each new file over the old; the old version's uninstaller is **not** run | every file the new version no longer ships |
+| Windows, the `-setup.exe` run by hand over an older version | asks; "Uninstall before installing" is the choice already made | only if the GM chooses "Do not uninstall" |
+
+On Windows the files left are mostly the page's scripts, whose names change with every build (72 files, 3.6 MB, from 1.0.0 to 1.1.12). Three things read a folder and so could be misled by them: publishing the handbook (every file of `player-site/` was published, and listed for reading offline), the database's driver (`better-sqlite3` loads `build/Release/better_sqlite3.node` before the build that ships in `prebuilds/`; versions before 0.6.5 shipped the former), and worldbooks (found by folder in `packs/`).
+
+So the app knows its own files:
+
+- `scripts/desktop-prepare.mjs` writes `server/shipped.json` (`scripts/shipped-list.mjs`): the version, and every file of the five folders the app ships (`server/`, `client/`, `player-site/`, `additions/`, `packs/`), itself included. The build stops on a link, which the list can't describe, and checks after the bundled server's trial run that the folders still hold exactly what the list says.
+- When the GM's server starts (`server/src/shipped.ts`, called from `server/src/index.ts` before the library is opened) it removes every plain file in those five folders that the list does not name, and folders left empty. It does this only if the list is this version's and every file it names is there; otherwise it removes nothing and says why. Names are compared without regard to capitals. Links are neither followed nor removed. A file it can't remove (the folder belongs to an administrator) is counted and left. It never stops the app from starting.
+- Publishing the handbook takes only files the list names (`handbookShips`), so the old files are not published even where they could not be removed.
+- One line in the log, and in the details for a bug report, says what was found: `the app’s own files: 1336, as shipped`, or how many were removed, could not be removed, or are missing.
+- The smoke test above does to the app what an update on Windows does: before starting it, it writes one file into `client/assets/` that no list names (where it can find the app's folder and write to it: beside the program on Windows, in the bundle's `Resources` on macOS; not in an installed Linux package, nor an AppImage). The app must then say it removed exactly one file, and the file must be gone. Where it left none, the app must say "as shipped". Either way a list that missed a file would show, before a release is published: the missed file would be reported as removed too. (In a build folder, `target/debug` or `target/release`, older builds' files are expected and their removal is only noted.) So each release's Windows and macOS builds try the removal for real.
+
+Run from source there is no list and none of this happens. The app's folder is the app's alone: anything else put in the five folders is removed at the next start, as an update on macOS or of an AppImage has always done.
+
+How it was checked (1.1.13): on Linux, the files of the released 1.0.0 and 0.6.0 Linux installers, with this version's written over them as the NSIS installer does, and the bundled server started on the result as the shell starts it. On Windows and macOS, by the smoke test in the workflow's build of this version: on Windows the app the `-setup.exe` installed (for the user, in `%LOCALAPPDATA%`), on macOS the `.app`; each found its 1,336 files and removed the one file left in its folder. Not checked: an installed older version updating itself on Windows.
 
 ### Signing
 

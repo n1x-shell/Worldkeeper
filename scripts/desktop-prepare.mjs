@@ -17,6 +17,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { shippedDrift, writeShipped } from './shipped-list.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'desktop', 'build');
@@ -87,6 +88,10 @@ fs.cpSync(sqliteSrc, sqliteOut, {
 const nativeOk = fs.existsSync(path.join(sqliteOut, 'prebuilds', target)) || fs.existsSync(path.join(sqliteOut, 'build', 'Release', 'better_sqlite3.node'));
 if (!nativeOk) throw new Error(`No better-sqlite3 build for ${target}; run npm install first`);
 
+// 3b. The list of what ships, for the installed app to tell its own files from a past version's (server/src/shipped.ts).
+const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+log(`listed what ships: ${writeShipped(out, version)} files (version ${version})`);
+
 // 4. Node runtime as the Tauri sidecar (named with the Rust target triple, as Tauri requires)
 const triple =
   process.env.TAURI_TARGET_TRIPLE ||
@@ -128,6 +133,10 @@ const child = spawn(sidecar, [path.join(out, 'server/index.mjs')], {
 });
 let stderr = '';
 child.stderr.on('data', (d) => (stderr += d));
+let stdout = '';
+// As text, so that a letter of several bytes is never cut in two between two pieces of output.
+child.stdout.setEncoding('utf8');
+child.stdout.on('data', (d) => (stdout += d));
 let ok = false;
 for (let i = 0; i < 60 && !ok; i++) {
   await new Promise((r) => setTimeout(r, 250));
@@ -155,6 +164,11 @@ try {
   log(`could not remove the check's temporary folder (${e.code}): ${tmpData}`);
 }
 if (!ok) throw new Error(`bundled server did not start:\n${stderr}`);
+// The server looked at its folders when it started: it must have found them as listed, and left them so. (A list that
+// missed a file would have that file removed from every installed app.)
+if (!/own files: \d+, as shipped/.test(stdout)) throw new Error(`the bundled server did not find its folders as listed:\n${stdout}`);
+const drift = shippedDrift(out);
+if (drift.length) throw new Error(`what ships no longer matches its list:\n${drift.slice(0, 20).join('\n')}`);
 const size = (p) => {
   let n = 0;
   for (const f of fs.readdirSync(p, { recursive: true })) {
