@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-02 · v1.1.13_
+_Last updated: 2026-12-08 · v1.1.14_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,24 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.14: the plain faults of the review
+
+Step 1 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4: the 41 faults of its section 3, each a finding in `docs/ux-review/`. Done in six groups in parallel (players' side; sessions and live; the Atlas; plans; the shell and search; the Library, characters and records), each checked in a running copy of its own, then merged and checked together. What changed is listed in [WHATS_NEW](docs/WHATS_NEW.md); the parts a maintainer needs:
+
+- **Search** indexes adventures and session prep as plain text (`plainText()`); an existing library is indexed again once on opening, marked by the setting `search_plain_text` (no schema step).
+- **Recap draft:** `recapDraft()` in `server/src/repo/campaigns.ts` returns `{ draft, entries, forGm }`; `generateRecapDraft()` wraps it. A fight's rounds come from the tracker's "ended after N round(s)" line.
+- **Change review:** `listCampaignState` gives the record's name and `awaiting_canon`; `proposePromotion` refuses a second pending proposal. The per-row Undo finds its step by the step's label text: change that wording and it stops finding it.
+- **Prepare next session:** `createNextSession` returns the newest session instead of making another when it is planned, of the same title, with no log, and changed in the last 15 seconds (sessions keep no creation time).
+- **Replace image** (`setMapImage`): same shape within 2 per cent, every pin, shape point and trail stop is scaled in one transaction; the client asks first for another shape.
+- **Players' map:** a pin with no record counts as known in play (`MapView.tsx`), as the table display already had it.
+- **Table server:** any address not `/player…`, `/api/…` or a file goes to `/player`.
+- **Plans:** `keyedNames` keeps repeated names within a section of the key; barrel counts are stored on the feature (`Feature.n`, `barrelCount`) once a plan is changed by hand, so a plan never changed draws as before; the plan page saves with `useAutosave` (flushed on Done and on leaving); a print-only block (`.wk-print`) prints the drawing and, if asked, the key.
+- **Shell:** unknown addresses get a page of their own; `ErrorBoundary` forgets its error when the address changes (`loadError.ts` tells a failed screen file apart); following a link scrolls the page to the top (Back and Forward are left alone).
+- **Backups:** `-pre-update-step-` (app update) and `-pre-update-` (worldbook update) are labelled and pruned apart.
+- **Tests:** 820, one skipped (18 new; new files `afterSession`, `mapImageReplace`, `backupPrune`, `screenErrors`; additions in thirteen test files in all). Lint, dead code, both builds and the demo build pass.
+- **Decided without asking:** the 15-second rule above; templates from an archive import say "From imported files" (they may be the GM's own); on a phone the top bar's theme button is hidden (the theme is in Settings).
+- **Not verified:** on a Mac, in Safari, on a real phone; the Campaign side menu of the players' handbook (the seeded campaign publishes one page, the menu needs two); keeping a map from the map maker refreshing the Atlas's side list (follows from the address changing; not tried). The players' one-line turn order still covers a place's "Open its page" on a phone.
 
 ## v1.1.13: only this version's files
 

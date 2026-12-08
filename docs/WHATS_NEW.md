@@ -2,6 +2,68 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.14
+
+The first release from the review of the app's screens and workflows ([UX_REVIEW.md](UX_REVIEW.md)): its plain faults, things that were simply wrong. Nothing in your worlds changes. Nothing has moved either; that comes in the next releases.
+
+**Before a session**
+
+- **Fixed: "Plan your first session" went nowhere.** The step in Getting started now opens Campaign → Sessions. An address the app has no page for now says "This page isn't in the app" and offers the way back, where it silently went to the front page.
+- **Fixed: "Prepare next session" pressed twice in a slow moment made two sessions.** It now locks while it works, and pressing it again gives the session it just made. One side to this: pressed again within fifteen seconds of last changing the newest planned session, it opens that session rather than making another.
+- **Search shows an adventure's and a session's text as sentences**, no longer as stored data with braces and quotes. Each library is searched afresh once, the first time this version opens it.
+- **Search no longer gets in the way.** Opened with the mouse, Enter opens the record and search stays closed; it used to open again, empty, over the record. Ctrl+K while writing only starts a link; it no longer opens search on top of the editor as well.
+- **Fixed: the top bar's Search box and "+ New" printed over each other** on laptop screens 1280 pixels wide and narrower, worse with the table open. The box now shows as much as it has room for. On a phone the settings gear stays on the screen; change the theme in Settings there.
+- **Changing the campaign in the top bar says so** ("Now in …"). From a session, adventure, fight or the live page of the old campaign, you are taken to the new campaign's overview, where the old page stayed on the screen.
+- **A link opens its page at the top**, where it opened scrolled as far down as the page you left.
+- **Fixed: one screen that failed to load made every other screen show the same error.** A screen that could not be loaded now says so in plain words ("The app may have been closed or restarted") and offers **Reload the window**.
+- **A roll on a random table reads as text**: bold where it should be, and each person and place by name, as a link.
+- **Fixed: a new Bastion showed "undefined with undefined" in red.**
+
+**At the table**
+
+- **Fixed: "Roll missing", or a creature added mid-fight, handed the turn to someone else.** A creature added during a fight without initiative now rolls it at once and takes its place in the order.
+- **Fixed: a note saved with Ctrl+Enter carried its linked record over to the next note.** The live page's note panel is now called "Note what happened".
+- **Fixed: pins you showed to players vanished from their map when a session went live**, unless each pin's record had been revealed too; pins with no record never showed during play. They stay now. In the map's own explorer you are told when players see only a pin's name, and can reveal its record from there.
+- **Fixed: the second screen's title card showed today's real date**, not the campaign's.
+- **The players' handbook on a campaign's own address works as it should:** the top bar marks the right part, the side menus for Records, Campaign and My Character are there, and the map has its legend and buttons again.
+- **Fixed: "My Character" took the campaign's code for a character's**, and "Try another code" came back to the same. It now asks for the character's code, or opens the character the device remembers.
+- **A player who types only the table's address lands in the handbook**, where they saw a GM screen stuck on "Loading". After opening the table you are pointed to the address and QR code in The players' handbook card.
+- **In a fight, the players' turn order stays as the player left it.** It opens again only when a fight starts or their turn comes, and on a phone it starts as one line.
+- **A place opened on the players' map no longer says "You know of this, but little more."** above what the party does know.
+
+**After a session**
+
+- **The recap draft holds only what players may read.** World changes still to review, the encounter rolls of a journey, the tracker's round-by-round lines and notes meant for you stay out of it; they are beside it in a card "For you, not published". Each fight is one line with its rounds, without anyone hidden from players. A session with nothing logged gives an empty draft.
+- **Review changes names the town**, not its filing number, and lists each change once. A change sent to Canon Review shows a link there, where its button could be pressed again and again.
+- **Small words:** "Saved" where it said "No changes"; no "Who was there" on a session not yet played; "1 session" and "1 thing".
+
+**Maps and battle maps**
+
+- **Fixed: drawing a region or a route in Manage maps over an existing region opened that region's record and lost the drawing.** Placing a label there did the same.
+- **A map just kept, added or deleted shows in the Atlas's side list at once**, not only after leaving the Atlas.
+- **Fixed: in Manage maps the Label box kept the last pin's name**, and gave it to the pin chosen next.
+- **"Replace image" with a larger or smaller picture of the same map moves every pin, outline, road and the party's trail to fit**, and says so. A picture of another shape asks first, because the pins will stay where they were.
+- **"Show on the map" on a session and "Map" on a realm open the right map**, at the party's place, where they opened Manage maps on another map.
+- **"Remove the outline of …?"**, where the question said "outline-solid".
+- **Fixed: printing a plan gave a blank sheet.** **Take it away** has **Print**: "The plan", or "The plan and its key". Ctrl+P prints your copy with its key, and the players' copy without one.
+- **Fixed: an inn kept from Generators warned at once that its key and its text differ**, and the button offered took out three guest rooms. "Take the places from the text" now says what it will change before it does it, and offers the way back after.
+- **Fixed: a change made by hand just before leaving a plan was lost.** It is saved as you leave.
+- **Joined plans open at their top**, with **Up to …** and **Down to …** in the plan's header.
+- **Ctrl+Z and Ctrl+Shift+Z work in the hand editor whatever was clicked last**, and say what they did.
+- **Fixed: barrels on a plan changed between two and three** whenever anything else on it was changed.
+
+**Characters, your books and the Library**
+
+- **Fixed: the character builder said "6 of 6 placed" with every score at 8.** A new character starts with no scores placed, and the step is done when each score of the standard array is used once.
+- **"Suggest" always gives a name.** For a species with no list of names it uses a general one, and says so.
+- **On the Combat tab a weapon takes one line on a wide screen**, with its remove cross beside it.
+- **Saving your own item or spell with no name says "Give it a name."** under the name, and the message goes when you type one.
+- **An item's Treasure panel names people and places**, as links, where it showed record numbers.
+- **Backups made before a worldbook was updated say so**, where they claimed to come from an update of the app, without the pictures. Backups from app updates no longer push them out.
+- **Templates no longer marks the Oros worldbook's record types as yours**; they say "Oros".
+
+How it was checked: each fix in a running copy of the app by the one who made it, with tests added where the server or shared code changed (18 new); then all of them together in one copy. Not checked by a person: any of it on a Mac, in Safari or on a real phone.
+
 ## 1.1.13
 
 Housekeeping for the app that updates itself. Nothing in your worlds changes, and nothing looks different.
