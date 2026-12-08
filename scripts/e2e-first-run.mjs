@@ -177,8 +177,12 @@ try {
     const drawn = await page.getByTestId('plan-drawing').getAttribute('src');
     await page.getByTestId('plan-another').click();
     if ((await page.getByTestId('plan-drawing').getAttribute('src')) === drawn) throw new Error('"Draw another" drew the same plan');
+    // Not kept, so the browser asks before the page is reloaded (1.1.16): leave it.
+    page.once('dialog', (d) => void d.accept());
     await page.reload();
     await page.getByTestId('plan-drawing').waitFor();
+    // The one drawn and not kept is offered back (1.1.16): thrown away here, for the one kept.
+    await page.getByTestId('plan-offered').getByRole('button', { name: 'Discard it' }).click();
     if ((await page.getByTestId('plan-drawing').getAttribute('src')) !== drawn) throw new Error('the plan kept is not the plan shown on coming back');
     const plan = (await api(`/api/entities/${vault.id}/plan`)).saved;
     if (!plan || plan.names.length !== 5) throw new Error('the plan was not kept with the record');
@@ -254,7 +258,7 @@ try {
     }
     if (!second || second.aloud !== 'Two benches and an overturned table.' || second.items.map((i) => i.kind).join() !== 'encounter,trap')
       throw new Error(`the key was not kept as it was written: ${JSON.stringify(second)}`);
-    await page.getByText('This is the battle map kept with the record').waitFor();
+    await page.getByTestId('plan-kept-state').getByText('Kept', { exact: true }).waitFor();
     if (second.items[0].creatures[0].id !== 'srd:skeleton' || second.items[0].creatures[0].count !== 3) throw new Error('the creature typed was not matched to its stat block');
     if (!second.items[1].dc || !second.items[1].title) throw new Error('the suggested trap has no difficulty or no name');
     // Keying a room does not move a wall.
