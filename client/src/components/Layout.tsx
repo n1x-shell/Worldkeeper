@@ -24,7 +24,7 @@ import { SearchPalette } from './SearchPalette';
 import { SidebarSlotContext } from './sidebarSlot';
 import { DEBUG_ONLY, FULL_BLEED, LIBRARY, NEEDS_PACK, WORKSPACES, matches, withRealms, workspaceFor, type Group, type Item } from './navigation';
 import { useRealms } from './realms';
-import { ConfirmHost, Empty, PageAnnouncer, SkipLink, ToastHost } from './ui';
+import { ConfirmHost, Empty, PageAnnouncer, SkipLink, ToastHost, toast } from './ui';
 import { PeekProvider } from './peek/PeekProvider';
 import { Inspector } from './peek/Inspector';
 import { SplitView } from './peek/Beside';
@@ -228,6 +228,8 @@ export function Layout() {
     const onKey = (e: KeyboardEvent) => {
       const typing = /input|textarea|select/i.test((e.target as HTMLElement)?.tagName ?? '') || (e.target as HTMLElement)?.isContentEditable;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        // While writing, Ctrl K starts a link in the editor (which has already taken the key): not search as well.
+        if (e.defaultPrevented || (e.target instanceof Element && e.target.closest('.cm-editor'))) return;
         e.preventDefault();
         setSearchOpen(true);
       } else if (!typing && e.key === '/') {
@@ -333,7 +335,7 @@ export function Layout() {
               <path d="M16 3v26M3 16h26" stroke="currentColor" strokeWidth="1.2" />
               <circle cx="16" cy="16" r="4" fill="currentColor" opacity=".5" />
             </svg>
-            <span className="hidden xl:inline font-display text-gold text-[15px] whitespace-nowrap">{appName}</span>
+            <span className="hidden 2xl:inline font-display text-gold text-[15px] whitespace-nowrap">{appName}</span>
           </NavLink>
           <nav aria-label="Workspaces" className="hidden md:flex items-stretch h-full">
             {WORKSPACES.map((w) => {
@@ -356,13 +358,14 @@ export function Layout() {
           </nav>
           <button
             onClick={() => setSearchOpen(true)}
-            className="ml-auto md:ml-3 flex items-center gap-2 rounded-md border border-line bg-raised px-2.5 h-8 text-sm text-dim hover:border-gold/60 min-w-8 shrink lg:w-48 xl:w-72"
+            className="@container ml-auto md:ml-3 flex items-center gap-2 rounded-md border border-line bg-raised px-2.5 h-8 text-sm text-dim hover:border-gold/60 min-w-8 shrink overflow-hidden lg:w-48 xl:w-72"
             aria-keyshortcuts="Control+K"
             title="Search (Ctrl K)"
           >
-            {/* The word is always its name, shown or not; the key beside it is said by aria-keyshortcuts. */}
-            <Search size={14} className="shrink-0" aria-hidden /> <span className="sr-only lg:not-sr-only truncate">Search…</span>
-            <kbd className="ml-auto hidden xl:inline whitespace-nowrap text-[10px] border border-line rounded-sm px-1" aria-hidden>
+            {/* The word is always its name, shown or not; the key beside it is said by aria-keyshortcuts. The word and the key
+                show only when the box, squeezed by the rest of the bar, has room for them, so they never print over "+ New". */}
+            <Search size={14} className="shrink-0" aria-hidden /> <span className="sr-only @[5.5rem]:not-sr-only truncate">Search…</span>
+            <kbd className="ml-auto hidden @[11rem]:inline whitespace-nowrap text-[10px] border border-line rounded-sm px-1" aria-hidden>
               Ctrl K
             </kbd>
           </button>
@@ -390,7 +393,11 @@ export function Layout() {
                       className={menuItem}
                       onClick={async () => {
                         close();
+                        if (c.id === activeCampaignId) return;
                         await setActiveCampaignId(c.id);
+                        toast(`Now in ${c.title}`, 'ok');
+                        // A page that belongs to the campaign just left (its session, adventure, fight or live screen) gives way to the new one's overview.
+                        if (/^\/(session|adventure)\/|^\/tracker\/\d+|^\/campaign\/live/.test(loc.pathname)) void nav('/campaign');
                       }}
                     >
                       <span className="w-4 shrink-0">{c.id === activeCampaignId && <Check size={14} className="text-gold" />}</span>
@@ -419,15 +426,18 @@ export function Layout() {
             <a href="/player" target="_blank" rel="noreferrer" className="btn-ghost" title="Open the player view in a new tab" aria-label="Player View">
               <Eye size={16} /> <span className="hidden 2xl:inline whitespace-nowrap">Player View</span>
             </a>
-            <InspectorButton />
-            <button
-              className="btn-ghost"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-label={theme === 'dark' ? 'Use Warm Parchment' : 'Use Dark Codex'}
-              title={theme === 'dark' ? 'Warm Parchment' : 'Dark Codex'}
-            >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
+            {/* On a phone these two make way, so the gear stays on screen. */}
+            <div className="hidden md:contents">
+              <InspectorButton />
+              <button
+                className="btn-ghost"
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                aria-label={theme === 'dark' ? 'Use Warm Parchment' : 'Use Dark Codex'}
+                title={theme === 'dark' ? 'Warm Parchment' : 'Dark Codex'}
+              >
+                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              </button>
+            </div>
             <Dropdown label="Library" align="right" active={ws === 'library'} button={<Settings size={16} />}>
               {(close) => (
                 <>

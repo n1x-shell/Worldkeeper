@@ -99,6 +99,8 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
               if (e.key === 'ArrowDown') setHi((h) => Math.min(h + 1, hits.length - 1));
               else if (e.key === 'ArrowUp') setHi((h) => Math.max(h - 1, 0));
               else if (e.key === 'Enter') {
+                // The panel closes and the focus goes back to the Search button: unhandled, this same key press would press it and open an empty search again.
+                e.preventDefault();
                 if (hits[hi]) go(hits[hi]);
                 else if (q.trim()) {
                   void nav(`/search?q=${encodeURIComponent(q)}`);
