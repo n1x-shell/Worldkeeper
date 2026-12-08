@@ -871,6 +871,21 @@
       padding: 3mm;
       border: 1px solid #999;
     }
+    /* A plan: the drawing fitted to one sheet, and its key from the next sheet on. */
+    .wk-plan-print-drawing {
+      display: block;
+      max-width: 100%;
+      max-height: 240mm;
+      margin: 0 auto;
+      object-fit: contain;
+    }
+    .wk-plan-print-key {
+      break-before: page;
+      font-size: 11pt;
+    }
+    .wk-plan-print-key section {
+      break-inside: avoid;
+    }
     /* The handbook's Print view: one entry to a sheet, and none of the page around it. */
     .wk-print-controls {
       display: none;

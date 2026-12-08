@@ -12,6 +12,7 @@ import {
   addNumber,
   addRoom,
   areaIn,
+  barrelCount,
   buildingAt,
   closeUp,
   drawPlan,
@@ -31,6 +32,7 @@ import {
   pack,
   paint,
   pieceSize,
+  pinThings,
   putThing,
   regionAt,
   redrawRest,
@@ -46,6 +48,7 @@ import {
   scaleBuilding,
   setDown,
   setOpening,
+  sheetSeed,
   standsInWall,
   takeThing,
   turnBuilding,
@@ -560,6 +563,41 @@ describe('the sheet', () => {
     expect(still).toBeDefined();
     expect(standsInWall(q, still!)).toBe(true);
     expect(still!.side).toBe(open.side);
+  });
+});
+
+describe('barrels the GM has not touched', () => {
+  // How many barrels each stack is drawn with: the drawing's own noise is taken from the sheet's size and its number of places.
+  const counts = (p: GridPlan) => p.features.filter((f) => f.kind === 'barrel').map((f) => barrelCount(f, sheetSeed(p)));
+  it('stay as many as they were when a room is added that grows the sheet', () => {
+    let flipped = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const inn = makePlan({ ...base, kind: 'building', use: 'tavern', size: 'large', seed }) as GridPlan;
+      if (!counts(inn).length) continue;
+      // A room drawn off the sheet at the top left: everything on it moves, and there is one more place.
+      const grow = (p: GridPlan) => addRoom(p, -4, -4, -2, -2, p.areas.length + 1, 'Shed')!;
+      const before = counts(inn);
+      if (counts(grow(inn)).join() !== before.join()) flipped++;
+      const pinned = pinThings(inn);
+      expect(counts(pinned), `seed ${seed}`).toEqual(before);
+      const after = grow(pinned);
+      expect(counts(after), `seed ${seed}`).toEqual(before);
+      // And they are kept so: put away and brought back.
+      expect(counts(unpack(pack(after)) as GridPlan)).toEqual(before);
+    }
+    // Without being counted first, some of them did change: that is what this guards against.
+    expect(flipped).toBeGreaterThan(0);
+  });
+  it('are kept as many with the record', async () => {
+    const gm = createApp(tempContext());
+    const inn = (await request(gm).post('/api/entities').send({ realm: 'world', name: 'The Leaning Post', type: 'building' })).body as { id: string };
+    const url = `/api/entities/${inn.id}/plan`;
+    const s: PlanSettings = { ...base, kind: 'building', use: 'tavern' };
+    const p = pinThings(makePlan(s) as GridPlan);
+    expect((await request(gm).put(url).send({ ...s, drawn: pack(p) })).status).toBe(200);
+    const back = makePlan((await request(gm).get(url)).body.saved as PlanSettings) as GridPlan;
+    expect(back.features.filter((f) => f.kind === 'barrel').map((f) => f.n)).toEqual(p.features.filter((f) => f.kind === 'barrel').map((f) => f.n));
+    expect(back.features.some((f) => f.kind === 'barrel' && f.n)).toBe(true);
   });
 });
 

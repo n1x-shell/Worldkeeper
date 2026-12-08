@@ -7,7 +7,7 @@
  * anyone's way, and none of it is in the key.
  */
 import { edgeKey, noise, type Feature, type GridPlan } from './model.js';
-import { U, feature as inkFeature } from './draw.js';
+import { U, barrelCount, feature as inkFeature } from './draw.js';
 
 const R = Math.round;
 const EDGE = '#20170f';
@@ -287,7 +287,7 @@ export function paintThing(f: Feature, b: Brush): Painted {
         [0.7, 0.42],
         [0.38, 0.72],
       ];
-      const n = 2 + (noise(R(x), R(y), seed) > 0.5 ? 1 : 0);
+      const n = Math.min(spots.length, barrelCount(f, seed));
       let shade = '';
       let body = '';
       for (let i = 0; i < n; i++) {

@@ -30,6 +30,7 @@ import {
   numberBuilding,
   openingAt,
   pack,
+  pinThings,
   paint,
   pieceSize,
   pieceSquares,
@@ -116,7 +117,7 @@ const unchanged = (a: Plan, b: Plan) => JSON.stringify(pack(a)) === JSON.stringi
 const THING_LABEL = new Map(THINGS);
 
 export function PlanEditor({
-  plan,
+  plan: given,
   names,
   settings,
   selected,
@@ -148,6 +149,8 @@ export function PlanEditor({
   /** The picture the surface lies over. */
   children: ReactNode;
 }) {
+  // Each change is made to the plan with its barrels counted as they are drawn now: they stay as they are.
+  const plan = useMemo(() => pinThings(given), [given]);
   const grid: GridPlan | null = plan.kind === 'settlement' ? null : plan;
   const town: TownPlan | null = plan.kind === 'settlement' ? plan : null;
   const tools = TOOLS[plan.kind];
@@ -435,15 +438,30 @@ export function PlanEditor({
     }
     applyAt(grid, x, y, x + 0.5, y + 0.5);
   };
+  const undo = () => {
+    if (!canUndo) return;
+    onUndo();
+    setSaid('Undone.');
+  };
+  const redo = () => {
+    if (!canRedo) return;
+    onRedo();
+    setSaid('Done again.');
+  };
+  /** Undo and redo from the keyboard, anywhere in the editor but a box being written in. */
+  const undoKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const k = e.key;
+    if (!(e.ctrlKey || e.metaKey) || !['z', 'Z', 'y', 'Y'].includes(k)) return;
+    const el = e.target as HTMLElement;
+    if (/^(input|textarea|select)$/i.test(el.tagName) || el.isContentEditable) return;
+    e.preventDefault();
+    if (k === 'y' || k === 'Y' || e.shiftKey) redo();
+    else undo();
+  };
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     const k = e.key;
     if (k !== 'Tab' && k !== 'Shift') setKeys(true);
-    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z' || k === 'y' || k === 'Y')) {
-      e.preventDefault();
-      if (k === 'y' || k === 'Y' || e.shiftKey) onRedo();
-      else onUndo();
-      return;
-    }
+    // Ctrl+Z and Ctrl+Y are heard on the whole editor (below), whatever was clicked last.
     if (e.ctrlKey || e.metaKey) return;
     const arrow = k === 'ArrowUp' ? 0 : k === 'ArrowRight' ? 1 : k === 'ArrowDown' ? 2 : k === 'ArrowLeft' ? 3 : -1;
     if (arrow >= 0) {
@@ -524,7 +542,7 @@ export function PlanEditor({
   const chosenBuilding = town && house >= 0 ? town.buildings[house] : null;
 
   return (
-    <div className="space-y-2" data-testid="plan-editor">
+    <div className="space-y-2" data-testid="plan-editor" onKeyDown={undoKey}>
       <div className="panel flex flex-wrap items-center gap-1.5 p-2" role="toolbar" aria-label="Tools for changing the plan by hand">
         {tools.map((t) => {
           const Icon = TOOL_INFO[t].icon;
@@ -579,10 +597,10 @@ export function PlanEditor({
           </button>
         )}
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <button type="button" className="btn-ghost" disabled={!canUndo} onClick={onUndo} title="Undo (Ctrl+Z)" data-testid="plan-undo">
+          <button type="button" className="btn-ghost" disabled={!canUndo} onClick={undo} title="Undo (Ctrl+Z)" data-testid="plan-undo">
             <Undo2 size={14} /> Undo
           </button>
-          <button type="button" className="btn-ghost" disabled={!canRedo} onClick={onRedo} title="Redo (Ctrl+Shift+Z)">
+          <button type="button" className="btn-ghost" disabled={!canRedo} onClick={redo} title="Redo (Ctrl+Shift+Z)">
             <Redo2 size={14} /> Redo
           </button>
           {plan.kind === 'dungeon' && (
