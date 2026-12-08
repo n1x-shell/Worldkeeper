@@ -8,7 +8,7 @@ import { reloadModules, useModules } from '../lib/modules';
 import { moduleForPage } from '../../../shared/modules';
 import { usePacks } from '../lib/packs';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, NavigationType, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { LibraryMenuSection } from './Libraries';
 import { TableIndicator } from './HandbookAddress';
 import { UpdateIndicator } from './Updates';
@@ -144,6 +144,7 @@ export function Layout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const loc = useLocation();
+  const navType = useNavigationType();
   const offModule = mods.loaded ? moduleForPage(loc.pathname) : undefined;
   const pageOff = offModule && !mods.has(offModule.key) ? offModule : null;
   const nav = useNavigate();
@@ -224,6 +225,12 @@ export function Layout() {
   }, [activeCampaignId, loc.pathname, nav]);
 
   useEffect(() => setMobileNav(false), [loc.pathname]);
+  // A link followed opens its page at the top; Back and Forward leave the page where it is.
+  useEffect(() => {
+    if (navType !== NavigationType.Pop) document.getElementById('main-scroll')?.scrollTo({ top: 0 });
+    // Only a new page sets this off.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.pathname]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = /input|textarea|select/i.test((e.target as HTMLElement)?.tagName ?? '') || (e.target as HTMLElement)?.isContentEditable;

@@ -6,9 +6,10 @@
  * The same maker serves a record (`/e/:id/plan`) and Generators, where a plan is drawn for no record yet.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookmarkPlus, Check as Tick, Dices, Download, FileText, ImagePlus, Map as MapIcon, Pencil, RefreshCw, Undo2 } from 'lucide-react';
-import { api, useApi } from '../lib/api';
+import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, BookmarkPlus, Check as Tick, Dices, Download, FileText, ImagePlus, Map as MapIcon, Pencil, Printer, RefreshCw, Undo2 } from 'lucide-react';
+import { api, useApi, useAutosave } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { toPng } from '../lib/planPicture';
 import { saveFile } from '../lib/saveFile';
@@ -30,11 +31,13 @@ import {
   drawnNames,
   fullKeyMarkdown,
   isKeyed,
+  itemLine,
   madeNames,
   makePlan,
   newItem,
   newRoom,
   pack,
+  pinThings,
   planKey,
   removeRoom,
   renamed,
@@ -61,7 +64,7 @@ import {
 } from '@shared/plan/index';
 import { PlanKey } from '../components/PlanKey';
 import { PlanEditor } from '../components/PlanEditor';
-import { PlanDistricts, PlanJoins, type Joined } from '../components/PlanJoins';
+import { PlanDistricts, PlanJoins, planOf, type Joined } from '../components/PlanJoins';
 import type { Entity } from '../lib/types';
 
 export interface PlanInfo {
@@ -252,10 +255,13 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   // On the page the place being worked on is ringed; a picture taken away never is.
   // While it is being changed by hand it is shown whole: numbers, secret doors, traps and furnishings, whatever is
   // chosen for the copy that is taken away.
+  const drawingUrl = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawing.svg)}`, [drawing]);
   const shown = useMemo(
     () =>
-      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(selected == null && !editing ? drawing.svg : drawPlan(plan, { ...options, ...(editing ? { gm: true, furnishings: true, dressing: false } : {}), numbers: true, ring: selected == null ? null : selected + 1 }).svg)}`,
-    [drawing, plan, options, selected, editing],
+      selected == null && !editing
+        ? drawingUrl
+        : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawPlan(plan, { ...options, ...(editing ? { gm: true, furnishings: true, dressing: false } : {}), numbers: true, ring: selected == null ? null : selected + 1 }).svg)}`,
+    [drawingUrl, plan, options, selected, editing],
   );
 
   // A choice that lays the plan out afresh lays its districts out afresh too: what they were called goes with them.
@@ -315,23 +321,23 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
 
   // A kept plan's key is kept as it is written, and a plan changed by hand as it is changed: a moment after the last
   // change, without being asked. (A plan made afresh is not: that one is kept when the GM says so.)
-  const [keySaved, setKeySaved] = useState<'saved' | 'saving' | 'failed'>('saved');
+  // The app's own autosave sends a save still waiting when the page is left, and warns if the window is closed with one.
+  // Where it goes is kept with it: a plan left for another plan is saved to its own record.
+  // (Once the page is left, what the server sends back is not this page's to show.)
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  const auto = useAutosave((v: { url: string; what: PlanSettings }) => api.put<PlanInfo>(v.url, v.what).then((next) => here.current && onInfo?.(next)));
+  const keySaved = auto.state === 'error' ? 'failed' : auto.state === 'dirty' || auto.state === 'saving' ? 'saving' : 'saved';
   const latest = useRef(full);
   latest.current = full;
   const savesItself = !!info && !!saved && changed && (drawn ? true : sameLayout);
   useEffect(() => {
-    if (!savesItself) return;
-    setKeySaved('saving');
-    const t = window.setTimeout(() => {
-      api
-        .put<PlanInfo>(url, latest.current)
-        .then((next) => {
-          onInfo?.(next);
-          setKeySaved('saved');
-        })
-        .catch(() => setKeySaved('failed'));
-    }, 900);
-    return () => window.clearTimeout(t);
+    if (savesItself) auto.schedule({ url, what: latest.current });
     // Only what is kept sets this off; the rest is read as it is when the moment comes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyText, drawnText, choicesText, savesItself]);
@@ -391,7 +397,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       // A plan changed by hand is not drawn again: the place removed comes off it, and its numbers follow the key's order.
       const was = new Map(rooms.map((r, i) => [r.id, i + 1]));
       const stay = new Set(next.map((r) => r.id));
-      let p: Plan = plan;
+      let p: Plan = pinThings(plan);
       for (const [id, n] of was) if (!stay.has(id)) p = p.kind === 'settlement' ? unnumber(p, n) : removeRoom(p, n);
       const there = new Set(p.areas.map((a) => a.n));
       const onPlan = next.filter((r) => there.has(was.get(r.id) ?? 0));
@@ -431,22 +437,47 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     setSelected(null);
   };
   const redrawForNames = () => keyed && setKeyed(keyed.map((r) => ({ ...r, drawnAs: r.name.trim() || r.drawnAs })));
+  // Set when the places have been taken from the text, so that the way back to the plan kept is offered there.
+  const [tookText, setTookText] = useState(false);
   const fromRecord = async () => {
-    if (!keyed) return set({ names: recordNames });
-    const { rooms: next, left } = syncRooms(keyed, recordNames);
-    if (
-      left.length &&
-      !(await ask({
-        title: 'Take the places from the record’s text?',
-        body: `The text no longer names ${left.map((r) => r.name).join(', ')}. What is keyed to ${left.length === 1 ? 'it' : 'them'} here would be lost.`,
-        confirmLabel: 'Take them from the text',
-        danger: true,
-      }))
-    )
+    if (!keyed) {
+      set({ names: recordNames });
+      setTookText(true);
       return;
+    }
+    const { rooms: next, left } = syncRooms(keyed, recordNames);
+    // What will change is said before it is done.
+    const kept = new Set(next.map((r) => r.id));
+    const had = new Set(keyed.map((r) => r.id));
+    const gone = keyed.filter((r) => !kept.has(r.id)).map((r) => r.name);
+    const come = next.filter((r) => !had.has(r.id)).map((r) => r.name);
+    const places = (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`;
+    const body = [
+      keyed.length === next.length ? `The key keeps ${places(next.length)}, as the text has them.` : `${places(keyed.length)} in the key become ${next.length}, as the text has them.`,
+      gone.length ? `Taken out: ${gone.join(', ')}.` : '',
+      come.length ? `Put in: ${come.join(', ')}.` : '',
+      left.length ? `What is keyed to ${left.map((r) => r.name).join(', ')} here would be lost.` : '',
+      'The plan is drawn again for them.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (!(await ask({ title: 'Take the places from the record’s text?', body, confirmLabel: 'Take them from the text', danger: gone.length > 0 }))) return;
     setKeyed(next);
     setUsual(false);
     setSelected(null);
+    setTookText(true);
+  };
+  /** The plan kept with the record, as it was kept. */
+  const backToKept = () => {
+    if (!saved) return;
+    setSettings(choices(saved));
+    setDrawn(saved.drawn ?? null);
+    setPast([]);
+    setFuture([]);
+    setKeyed(saved.key ?? null);
+    setUsual(!!saved.key && (saved.kind === 'building' || saved.kind === 'ship') && saved.names.length === 0);
+    setSelected(null);
+    setTookText(false);
   };
   const changeUse = (use: string) => {
     set({ use });
@@ -456,6 +487,22 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       else setKeyed(null);
     }
   };
+
+  // Printing: the plan as it is chosen above, alone or with its key after it. Without a choice (the browser's own
+  // Print) your copy comes with its key and the players' copy alone.
+  const [printWith, setPrintWith] = useState<'plan' | 'key' | null>(null);
+  const printKey = printWith ? printWith === 'key' : view.gm;
+  useEffect(() => {
+    const after = () => setPrintWith(null);
+    window.addEventListener('afterprint', after);
+    return () => window.removeEventListener('afterprint', after);
+  }, []);
+  const printIt = (what: 'plan' | 'key') => {
+    flushSync(() => setPrintWith(what));
+    window.print();
+  };
+  /** An entry's words as they are printed: a link to a record is its name. */
+  const printed = (t: string) => t.replace(/@\[([^\]|]+)\|[^\]]+\]/g, '$1');
 
   /** The picture as it is on the page, or the players' copy of it. */
   const picture = (players: boolean) => {
@@ -895,6 +942,14 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             )}
           </div>
         )}
+        {tookText && !textMoved && saved && changed && !sameLayout && !savesItself && (
+          <div className="panel flex flex-wrap items-center gap-3 p-3 text-sm" role="status">
+            <span className="min-w-0 flex-1">The places are taken from the text. This plan is not kept until you keep it.</span>
+            <button type="button" className="btn" onClick={backToKept}>
+              <Undo2 size={14} /> Back to the one kept
+            </button>
+          </div>
+        )}
         {keyed && !drawn && renamed(keyed) && (
           <div className="panel flex flex-wrap items-center gap-3 p-3 text-sm" role="status">
             <span className="min-w-0 flex-1">Some rooms have new names. The plan is still drawn for the old ones.</span>
@@ -917,7 +972,10 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             canRedo={future.length > 0}
             onUndo={undo}
             onRedo={redo}
-            onDone={() => setEditing(false)}
+            onDone={() => {
+              setEditing(false);
+              void auto.flush();
+            }}
           >
             {sheet}
           </PlanEditor>
@@ -1005,20 +1063,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                   <Tick size={14} /> {saved ? (changed ? 'Keep this one instead' : 'Kept') : 'Keep this plan'}
                 </button>
                 {saved && changed && !sameLayout && !savesItself && (
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={!!busy}
-                    onClick={() => {
-                      setSettings(choices(saved));
-                      setDrawn(saved.drawn ?? null);
-                      setPast([]);
-                      setFuture([]);
-                      setKeyed(saved.key ?? null);
-                      setUsual(!!saved.key && (saved.kind === 'building' || saved.kind === 'ship') && saved.names.length === 0);
-                      setSelected(null);
-                    }}
-                  >
+                  <button type="button" className="btn" disabled={!!busy} onClick={backToKept}>
                     <Undo2 size={14} /> Back to the one kept
                   </button>
                 )}
@@ -1066,6 +1111,15 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                 data-testid="plan-svg"
               >
                 <Download size={14} /> Drawing (SVG)
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2" data-testid="plan-print-buttons">
+              <span className="label">Print</span>
+              <button type="button" className="btn" disabled={!!busy} onClick={() => printIt('plan')} data-testid="plan-print-plan">
+                <Printer size={14} /> The plan
+              </button>
+              <button type="button" className="btn" disabled={!!busy} onClick={() => printIt('key')} data-testid="plan-print-key">
+                <Printer size={14} /> The plan and its key
               </button>
             </div>
             <p className="text-xs text-dim">
@@ -1147,6 +1201,37 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
           </div>
         </Card>
       </div>
+
+      {/* ---- On paper: the drawing on one page, and the key after it. Shown only when printed. ---- */}
+      <div className="wk-print wk-plan-print hidden print:block" data-testid="plan-print">
+        <img src={drawingUrl} alt={`Plan of ${name || PLAN_LABELS[settings.kind]}`} className="wk-plan-print-drawing" />
+        {printKey && (
+          <div className="wk-plan-print-key">
+            <h1 className="mb-3 text-lg font-semibold">Key to {name || PLAN_LABELS[settings.kind]}</h1>
+            {rooms.map((r, i) => (
+              <section key={r.id} className="mb-3">
+                <h2 className="font-semibold">
+                  {i + 1}. {r.name}
+                </h2>
+                {key[i]?.detail && <p className="italic">{key[i].detail}</p>}
+                {r.aloud.trim() && <blockquote className="my-1 border-l-2 border-neutral-400 pl-2 whitespace-pre-line">{r.aloud.trim()}</blockquote>}
+                {r.items.length > 0 && (
+                  <ul className="list-disc pl-5">
+                    {r.items.map((it, j) => {
+                      const { label, text } = itemLine(it, (id) => index.get(id)?.name);
+                      return (
+                        <li key={j}>
+                          <strong>{label}:</strong> {printed(text)}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1155,8 +1240,17 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
 export function PlacePlanPage() {
   const { id = '' } = useParams();
   const { data, error, reload, setData } = useApi<PlanInfo>(`/api/entities/${encodeURIComponent(id)}/plan`);
+  const { index } = useAppState();
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   if (!data) return <Loading />;
+  // The plans joined to this one, at the head of the page: the one it is in or reached from, and each way on from it.
+  const ups = new Map<string, { to: string; name: string }>();
+  if (data.joined.within) ups.set(data.joined.within.id, { to: planOf(data.joined.within.id, data.joined.within.n), name: data.joined.within.name });
+  for (const f of data.joined.from) if (!ups.has(f.id)) ups.set(f.id, { to: planOf(f.id, f.n), name: f.name });
+  const downs = new Map<string, { to: string; name: string }>();
+  for (const r of data.saved?.key ?? [])
+    for (const it of r.items)
+      if (it.kind === 'way' && it.entity && !downs.has(it.entity) && !ups.has(it.entity)) downs.set(it.entity, { to: planOf(it.entity), name: index.get(it.entity)?.name ?? 'the way on' });
   return (
     <div>
       <PageHeader
@@ -1167,9 +1261,21 @@ export function PlacePlanPage() {
             : 'This record is not a single place (a town, a building, a dungeon), so there is little to go on: the plan is whatever you choose here.'
         }
         actions={
-          <Link className="btn" to={`/e/${data.entity.id}`}>
-            <ArrowLeft size={14} /> The record
-          </Link>
+          <>
+            {[...ups.values()].map((u) => (
+              <Link key={`up${u.to}`} className="btn" to={u.to} data-testid="plan-head-up">
+                <ArrowUpFromLine size={14} /> Up to {u.name}
+              </Link>
+            ))}
+            {[...downs.values()].map((d) => (
+              <Link key={`down${d.to}`} className="btn" to={d.to} data-testid="plan-head-down">
+                <ArrowDownToLine size={14} /> Down to {d.name}
+              </Link>
+            ))}
+            <Link className="btn" to={`/e/${data.entity.id}`}>
+              <ArrowLeft size={14} /> The record
+            </Link>
+          </>
         }
       />
       {/* A new record starts a new maker: its choices are that record's. */}
