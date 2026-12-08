@@ -95,7 +95,7 @@ export function PlayerApp({ source = apiSource, base = '/player' }: { source?: P
                 }
               />
               <Route
-                path="me/:code"
+                path="me/:character"
                 element={
                   <Later>
                     <PlayerMe />
