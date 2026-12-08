@@ -213,7 +213,7 @@ export function PlanEditor({
   };
   const full = () => {
     if (count < MAX_NAMES) return false;
-    setSaid(`A plan has at most ${MAX_NAMES} numbered places.`);
+    setSaid(`A battle map has at most ${MAX_NAMES} numbered places.`);
     return true;
   };
 
@@ -543,7 +543,7 @@ export function PlanEditor({
 
   return (
     <div className="space-y-2" data-testid="plan-editor" onKeyDown={undoKey}>
-      <div className="panel flex flex-wrap items-center gap-1.5 p-2" role="toolbar" aria-label="Tools for changing the plan by hand">
+      <div className="panel flex flex-wrap items-center gap-1.5 p-2" role="toolbar" aria-label="Tools for changing the battle map by hand">
         {tools.map((t) => {
           const Icon = TOOL_INFO[t].icon;
           return (
@@ -632,7 +632,7 @@ export function PlanEditor({
             ref={surface}
             tabIndex={0}
             role="application"
-            aria-label="The plan, to change by hand. The arrow keys move over it a square at a time; Enter uses the tool where you are; Escape lets go."
+            aria-label="The battle map, to change by hand. The arrow keys move over it a square at a time; Enter uses the tool where you are; Escape lets go."
             aria-describedby="plan-editor-help"
             className={`absolute inset-0 touch-none rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-gold ${tool === 'select' ? 'cursor-default' : 'cursor-crosshair'}`}
             onPointerDown={down}
@@ -710,7 +710,7 @@ export function PlanEditor({
               <button
                 type="button"
                 className="btn"
-                title="It comes out of the key, and stays on the plan as a house like any other."
+                title="It comes out of the key, and stays on the battle map as a house like any other."
                 onClick={async () => {
                   const n = chosenBuilding.key!;
                   if (await mayRemove(n)) done(() => unnumber(town, n), 'Its number is taken away.');

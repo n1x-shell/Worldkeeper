@@ -64,7 +64,7 @@ export function PlanJoins({
   };
 
   return (
-    <Card title="Joined plans" aside={empty ? 'This plan stands alone so far.' : undefined}>
+    <Card title="Joined battle maps" aside={empty ? 'This battle map stands alone so far.' : undefined}>
       <div className="space-y-2 text-sm" data-testid="plan-joins">
         {joined.within && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -74,7 +74,7 @@ export function PlanJoins({
               <Link className="font-medium underline" to={planOf(joined.within.id, joined.within.n)} data-testid="plan-join-within">
                 {joined.within.name}
               </Link>
-              {joined.within.n ? `: number ${joined.within.n} on its plan.` : joined.within.ward ? `: its ${joined.within.ward}.` : joined.within.plan ? ', which has a plan.' : '.'}
+              {joined.within.n ? `: number ${joined.within.n} on its battle map.` : joined.within.ward ? `: its ${joined.within.ward}.` : joined.within.plan ? ', which has a battle map.' : '.'}
             </span>
           </p>
         )}
@@ -110,7 +110,7 @@ export function PlanJoins({
               <Link className="font-medium underline" to={planOf(o.id)} data-testid="plan-join-own">
                 {called(o.id)}
               </Link>
-              , with a plan of its own.
+              , with a battle map of its own.
             </span>
           </p>
         ))}
@@ -159,12 +159,12 @@ export function PlanJoins({
               </Field>
             </div>
             {kind !== 'settlement' && (
-              <Check checked={stairs} onChange={setStairs} hint="Drawing them makes this plan a drawing of your own, as changing it by hand does.">
+              <Check checked={stairs} onChange={setStairs} hint="Drawing them makes this battle map a drawing of your own, as changing it by hand does.">
                 Draw the stairs down in that place
               </Check>
             )}
             <p className="text-xs text-dim">
-              The level below becomes a record kept under this one, for you only, with a plan of its own whose way in is the stairs up to here. Here, “Way on: stairs down” is keyed to the place you chose. Each plan then has a link to the other.
+              The level below becomes a record kept under this one, for you only, with a battle map of its own whose way in is the stairs up to here. Here, “Way on: stairs down” is keyed to the place you chose. Each battle map then has a link to the other.
             </p>
             <div className="flex gap-2">
               <button type="submit" className="btn-primary" disabled={busy || !title.trim()} data-testid="plan-below-add">
@@ -198,14 +198,14 @@ export function PlanDistricts({ districts, wards, busy, onName, onMake }: { dist
               <input className="input w-56" value={wards[i]?.name ?? d.name} maxLength={60} aria-label={`What district ${i + 1} is called`} onChange={(e) => onName(i, e.target.value)} onBlur={(e) => !e.target.value.trim() && onName(i, d.name)} />
               {record ? (
                 <Link className="btn-ghost text-xs" to={planOf(record)} data-testid="plan-district-plan">
-                  <MapIcon size={12} /> {index.get(record)?.name ?? 'Its record'}: its own plan
+                  <MapIcon size={12} /> {index.get(record)?.name ?? 'Its record'}: its own battle map
                 </Link>
               ) : onMake ? (
                 <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => onMake(i)} title="The same streets and houses, drawn closer, as a record kept under this one: to change by hand and to key." data-testid="plan-district-make">
-                  <Plus size={12} /> A plan of its own
+                  <Plus size={12} /> A battle map of its own
                 </button>
               ) : (
-                <span className="text-xs text-dim">Keep the plan as a record to give a district a plan of its own.</span>
+                <span className="text-xs text-dim">Keep the battle map as a record to give a district a battle map of its own.</span>
               )}
             </li>
           );

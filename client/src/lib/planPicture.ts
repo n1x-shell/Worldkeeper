@@ -5,7 +5,7 @@ export async function toPng(svg: string, width: number, height: number): Promise
     const img = new Image();
     await new Promise<void>((done, fail) => {
       img.onload = () => done();
-      img.onerror = () => fail(new Error('The plan could not be made into a picture'));
+      img.onerror = () => fail(new Error('The battle map could not be made into a picture'));
       img.src = url;
     });
     // Pictures within the drawing are read before it is drawn: some browsers say a drawing is ready before they are.

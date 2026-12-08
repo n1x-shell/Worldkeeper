@@ -451,12 +451,15 @@ describe('a record’s plan, kept', () => {
         .field('plan', JSON.stringify({ squares: plan.w, feet: plan.feet, areas: areas.map((a) => ({ n: a.n, name: a.name, x: a.x, y: a.y })) }))
         .attach('image', png(w, h), { filename: 'plan.png', contentType: 'image/png' });
     // The plan has to be kept first: a map is made from the plan the record has.
-    expect((await send(plan.w * 70, plan.h * 70)).status).toBe(400);
+    const unkept = await send(plan.w * 70, plan.h * 70);
+    expect(unkept.status).toBe(400);
+    // Said in the GM's word for it (1.1.15).
+    expect(unkept.body.error).toBe('Keep the battle map first');
     await request(gm).put(`/api/entities/${vault.id}/plan`).send(info.suggested);
     // One of its rooms is a record of its own, kept under it: that room's pin leads to the record.
     const room = await make({ name: plan.areas[1].name.toUpperCase(), type: 'landmark', parent_id: vault.id });
     const first = (await send(plan.w * 70, plan.h * 70)).body as { map: { id: number; name: string }; updated: boolean };
-    expect(first).toMatchObject({ map: { name: 'The Sunken Vault: plan' }, updated: false });
+    expect(first).toMatchObject({ map: { name: 'The Sunken Vault: battle map' }, updated: false });
     const detail = (await request(gm).get(`/api/maps/${first.map.id}/detail`)).body as { map: Record<string, unknown>; markers: { label: string; x: number; y: number; hidden: boolean; category: string; entity_id: string | null }[] };
     expect(detail.map).toMatchObject({ entity_id: vault.id, width: plan.w * 70, height: plan.h * 70, player_visible: false });
     expect(detail.map.scale_miles).toBeCloseTo((plan.w * 5) / 5280, 6);

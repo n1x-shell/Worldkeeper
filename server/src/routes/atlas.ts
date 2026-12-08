@@ -180,15 +180,15 @@ export function atlasRoutes(ctx: AppContext) {
     '/entities/:id/plan/map',
     upload.single('image'),
     h((req) => {
-      if (!req.file) throw badRequest('The plan’s picture is missing');
+      if (!req.file) throw badRequest('The battle map’s picture is missing');
       const ext = sniffImage(req.file.buffer);
       const size = ext ? imageSize(req.file.buffer) : null;
-      if (ext !== '.png' || !size) throw badRequest('The plan’s picture must be a PNG image');
+      if (ext !== '.png' || !size) throw badRequest('The battle map’s picture must be a PNG image');
       let about: unknown;
       try {
         about = JSON.parse(String((req.body as { plan?: unknown })?.plan ?? ''));
       } catch {
-        throw badRequest('The plan’s details are missing');
+        throw badRequest('The battle map’s details are missing');
       }
       return planToMap(ctx.db, String(req.params.id), ctx.paths.uploadsDir, { buffer: req.file.buffer, ext, ...size }, about);
     }),
@@ -205,7 +205,7 @@ export function atlasRoutes(ctx: AppContext) {
     h((req) => {
       if (!req.file) throw badRequest('Nothing to save');
       const svg = req.file.mimetype === 'image/svg+xml' && req.file.buffer.subarray(0, 5).toString('utf8') === '<svg ';
-      if (!svg && sniffImage(req.file.buffer) !== '.png') throw badRequest('Only a plan’s picture can be saved this way');
+      if (!svg && sniffImage(req.file.buffer) !== '.png') throw badRequest('Only a battle map’s picture can be saved this way');
       return { token: hold(String((req.body as { name?: unknown })?.name ?? 'plan'), svg ? 'image/svg+xml' : 'image/png', req.file.buffer) };
     }),
   );
