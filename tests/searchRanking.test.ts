@@ -47,4 +47,11 @@ describe('search order', () => {
     db.prepare(`INSERT INTO search_index (ref, kind, title, aliases, tags, body) VALUES ('1', 'note', 'Miller notes', '', '', 'miller miller miller')`).run();
     expect(search(db, 'miller')[0].ref).toBe(npc.id);
   });
+
+  it('among things called exactly that, puts the record before a note or a source document of the same name', () => {
+    const { db } = tempContext();
+    db.prepare(`INSERT INTO search_index (ref, kind, title, aliases, tags, body) VALUES ('Lib/Brightwater.md', 'doc', 'Brightwater', '', '', 'Brightwater Brightwater Brightwater')`).run();
+    const town = createEntity(db, { type: 'settlement', realm: 'world', name: 'Brightwater', body: 'A river town with mills and boats and a long market street. '.repeat(10) } as never);
+    expect(search(db, 'Brightwater').map((h) => h.ref)).toEqual([town.id, 'Lib/Brightwater.md']);
+  });
 });

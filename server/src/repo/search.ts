@@ -246,7 +246,7 @@ export function search(db: DB, q: string, opts: SearchOptions = {}): SearchHit[]
   // records (they are the primary targets), then sessions and notes, then documents.
   const same = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
   const asked = same(q);
-  const rank = (h: SearchHit) => (h.score === -1000 ? -2 : same(h.title) === asked ? -1 : h.kind === 'entity' ? 0 : h.kind === 'doc' ? 2 : 1);
+  const rank = (h: SearchHit) => (h.score === -1000 ? -2 : same(h.title) === asked ? (h.kind === 'entity' ? -1.5 : -1) : h.kind === 'entity' ? 0 : h.kind === 'doc' ? 2 : 1);
   // Among records, a place or a person comes before a rule that matches as well (a GM looking up a name wants the thing
   // itself): its score counts a quarter more, a rule's a fifth less. bm25 scores are negative, lower being better.
   const reg = typeRegistry(db);
