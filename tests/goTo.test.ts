@@ -104,8 +104,14 @@ describe('Go to', () => {
   });
 
   it('offers a page that has no sidebar item only where it is a page of the app', () => {
-    expect(go('battle map', rules({ isPage: (p) => routes.has(p) }))).not.toContain('/atlas/battle-map');
-    expect(go('world map', rules({ isPage: () => false }))).not.toContain('/atlas/world-map');
+    // Every address in the table has a sidebar item today; a later one without would be offered only as a real page.
+    GO_TO_WORDS['/zz-sketch'] = { label: 'Sketchbook', words: ['sketchbook'] };
+    try {
+      expect(go('sketchbook', rules({ isPage: () => false }))).not.toContain('/zz-sketch');
+      expect(go('sketchbook', rules({ isPage: (p) => p === '/zz-sketch' }))).toContain('/zz-sketch');
+    } finally {
+      delete GO_TO_WORDS['/zz-sketch'];
+    }
   });
 
   it('lists each page once, and nothing for a letter or for nonsense', () => {

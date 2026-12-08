@@ -423,7 +423,7 @@ export function WorldMapMaker() {
               </button>
             )}
             <Link className="btn" to={mapId != null ? `/atlas/${mapId}` : '/atlas'}>
-              <MapIcon size={14} /> {mapId != null ? 'Back to the map' : 'The Atlas'}
+              <MapIcon size={14} /> {mapId != null ? 'Back to the map' : 'Manage maps'}
             </Link>
           </>
         }

@@ -252,9 +252,9 @@ export const HELP_FOR_PAGE: [prefix: string, slug: string, anchor: string][] = [
   ['/settings', 'features', 'interface-and-technical-options'],
   ['/help', 'start', ''],
   // A record's battle map (/e/<id>/plan): `helpFor` sends it here, since its address begins as a record's does.
-  ['/plan', 'features', 'plans-of-places'],
+  ['/plan', 'features', 'battle-maps-plans-of-places-dungeon-maps-floor-plans-town-maps'],
   // The battle map maker (1.1.15).
-  ['/atlas/battle-map', 'features', 'plans-of-places'],
+  ['/atlas/battle-map', 'features', 'battle-maps-plans-of-places-dungeon-maps-floor-plans-town-maps'],
 ];
 
 /** Where the "?" leads from a page: `/help/<guide>#<heading>`. */

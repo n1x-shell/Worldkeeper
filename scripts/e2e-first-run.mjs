@@ -168,11 +168,11 @@ try {
       body: '## Rooms\n\n1. **Entry stair**\n2. **Guard room**\n3. **Great hall**\n4. **Crypt**\n5. **Treasury**\n',
     });
     await page.goto(`${base}/e/${vault.id}`);
-    await page.getByTestId('plan-panel').getByRole('link', { name: 'Draw a plan' }).click();
+    await page.getByTestId('plan-panel').getByRole('link', { name: 'Draw a battle map' }).click();
     await page.getByTestId('plan-drawing').waitFor();
     const keyed = await page.getByTestId('plan-key').locator('li').count();
     if (keyed !== 5) throw new Error(`the plan has ${keyed} numbered places for a record that lists 5 rooms`);
-    await page.getByTestId('plan-keep').getByRole('button', { name: 'Keep this plan' }).click();
+    await page.getByTestId('plan-keep').getByRole('button', { name: 'Keep this battle map' }).click();
     await page.getByTestId('plan-keep').getByRole('button', { name: 'Kept' }).waitFor();
     const drawn = await page.getByTestId('plan-drawing').getAttribute('src');
     await page.getByTestId('plan-another').click();
@@ -254,7 +254,7 @@ try {
     }
     if (!second || second.aloud !== 'Two benches and an overturned table.' || second.items.map((i) => i.kind).join() !== 'encounter,trap')
       throw new Error(`the key was not kept as it was written: ${JSON.stringify(second)}`);
-    await page.getByText('This is the plan kept with the record').waitFor();
+    await page.getByText('This is the battle map kept with the record').waitFor();
     if (second.items[0].creatures[0].id !== 'srd:skeleton' || second.items[0].creatures[0].count !== 3) throw new Error('the creature typed was not matched to its stat block');
     if (!second.items[1].dc || !second.items[1].title) throw new Error('the suggested trap has no difficulty or no name');
     // Keying a room does not move a wall.
@@ -339,10 +339,11 @@ try {
     await page.getByTestId('plan-by-hand-note').waitFor();
     step('a level below added from one of its places: a record under it with a plan of its own, a way on keyed here, and a link each way');
 
-    // The lie of the land, and a ship (v0.9.28): a plan for no record yet, on the Generators page. A ship is drawn at
-    // sea; in the void its sheet is black; kept as a record, it is that ship on that ground.
-    await page.goto(`${base}/generators`);
-    await page.getByRole('tab', { name: /Places/ }).click();
+    // The lie of the land, and a ship (v0.9.28): a battle map for no record yet, on Atlas → Battle maps (1.1.15; it was
+    // the Generators page's Places tab, whose old address leads there). A ship is drawn at sea; in the void its sheet
+    // is black; kept as a record, it is that ship on that ground.
+    await page.goto(`${base}/generators?tab=places`);
+    await page.waitForURL(/\/atlas\/battle-map$/);
     await page.getByTestId('plan-drawing').waitFor();
     // A name is suggested to suit what the plan is of (1.1.5): a dungeon's is from the lists of the dark and the old; a
     // ship is called as a sign is; and asked again it is another. (The check on a dungeon's name was that it did not
@@ -351,7 +352,7 @@ try {
     const dungeonName = await page.getByTestId('plan-called').inputValue();
     const darkLists = Object.values(JSON.parse(fs.readFileSync(new URL('../shared/placenames/towns.json', import.meta.url), 'utf8'))).filter((l) => l.fits.dungeon || l.fits.ruin);
     if (!darkLists.length || !darkLists.some((l) => l.names.includes(dungeonName))) throw new Error(`the name suggested for a dungeon: "${dungeonName}"`);
-    await page.getByLabel('A plan of a').selectOption('ship');
+    await page.getByLabel('A battle map of a').selectOption('ship');
     await page.getByTestId('plan-suggest-name').click();
     const firstName = await page.getByTestId('plan-called').inputValue();
     await page.getByTestId('plan-suggest-name').click();

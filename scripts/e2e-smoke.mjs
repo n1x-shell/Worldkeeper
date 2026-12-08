@@ -344,7 +344,7 @@ try {
 
   // Atlas page loads
   await page.goto(`${base}/atlas`);
-  await expectText('World Atlas');
+  await expectText('Manage maps');
   step('atlas page');
 } catch (e) {
   errors.push(`FAILED: ${e.message}`);
