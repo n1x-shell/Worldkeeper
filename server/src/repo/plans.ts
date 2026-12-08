@@ -117,6 +117,7 @@ const zGrid = z
           h: z.number().positive().max(40),
           dir: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).optional(),
           gm: z.boolean().optional(),
+          n: z.number().int().min(1).max(3).optional(),
         }),
       )
       .max(6000),
