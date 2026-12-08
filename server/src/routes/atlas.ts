@@ -6,7 +6,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { AppContext } from '../context.js';
 import { h, intParam, mountCrud } from './util.js';
-import { mapDetail, maps, markers, shapes, unplacedLocations } from '../repo/maps.js';
+import { mapDetail, maps, markers, setMapImage, shapes, unplacedLocations } from '../repo/maps.js';
 import { defaultRevealTarget, mapRevealsFor, revealCampaigns, revealMapPart } from '../repo/reveals.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { addImage, deleteImage, listImages, updateImage } from '../repo/entityImages.js';
@@ -93,7 +93,7 @@ export function atlasRoutes(ctx: AppContext) {
       const size = imageSize(req.file.buffer) ?? { width: 2000, height: 1400 };
       const name = `map-${id}-${randomBytes(6).toString('hex')}${ext}`;
       fs.writeFileSync(path.join(ctx.paths.uploadsDir, name), req.file.buffer);
-      return maps.update(ctx.db, id, { image_file: name, kind: 'image', width: size.width, height: size.height });
+      return setMapImage(ctx.db, id, name, size);
     }),
   );
   // World maps drawn by the app (1.1.1): what one was made from, and keeping one as an Atlas map with its pins.
