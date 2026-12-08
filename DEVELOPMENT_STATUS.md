@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-08 · v1.1.15_
+_Last updated: 2026-12-08 · v1.1.16_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,21 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.16: keeping
+
+Step 3 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (pattern 2.2, and the one-window half of 2.15). A shared leave guard first, then three parts in parallel (the world map maker; the battle map maker; forms that threw work away), each checked in a running copy of its own, then merged and checked together. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Leaving** (`client/src/lib/leaveGuard.ts`): the app uses `BrowserRouter`, which cannot block a move, so `useLeaveGuard({ dirty, what, keep, leave })` catches a click on an app link in the capture phase and asks (`askToLeave`: Stay / Leave without keeping / Keep, then leave), then clicks the link again; `beforeunload` covers closing and reloading. Back and Forward are not caught; each maker holds a copy on the device instead. `leave` is told of "Leave without keeping" so that copy is dropped. Moving to a data router would let `useBlocker` catch everything: not done.
+- **Dialogs** (`client/src/components/ui/overlays.tsx`): `askChoice()` (a few buttons); `Modal` and `Drawer` take `dirty` and `discardWhat` and ask "Discard what you wrote for …?" on Escape, a click outside and the X; `askDiscard()` for a form's own Cancel. `[data-autofocus]` now wins over the first control in `useOverlay` (it never did, so a question's focus fell on its first button).
+- **World map maker** (`WorldMapMaker.tsx`, `WorldMapStudio.tsx`): the keep row is in the page header; the studio no longer renders it (`renderTakeAway` is gone; the page draws through `drawerRef`). A kept map's unkept changes are in `localStorage` under `wk.world.map.at.<id>`; the loose drawing (`wk.world.map`) is removed on a first keep. After a keep the page sends `wk-maps-changed`, and the shell reads the Atlas's map list again.
+- **Battle map maker** (`PlacePlan.tsx`, `PlanEditor.tsx`): the keep bar heads the drawing column; the grid has two columns from `lg` (1024 px). An unkept battle map is in `sessionStorage` under `wk.plan.unkept.<record id or "new">`. The first hand change keeps it when the record has none (`applyEdit`). `PlanEditor` takes `kept`, `doneLabel`, `beside`.
+- **Atlas map behind its battle map** (`server/src/repo/plans.ts`): `maps` has no `updated_at`, so instead of a schema step a short hash of what the map shows (drawing, choices, place names and records; not the key's text) is put in the picture's file name, `map-plan-<id>-v<hash>-<rand>.png`; `planInfo` gives `map.behind` when the kept plan's hash differs. Maps made before this, or with a picture put in by hand, are never "behind".
+- **Stat blocks** (`server/src/repo/statblocks.ts`): the GM's own block carries `overWorldbook: true` when a worldbook block lies under it, for the Remove question.
+- **Tests:** 863, one skipped (new cases in `plan.test.ts` and `statblockEditor.test.ts`). Lint, dead code and the builds pass; the end-to-end runs follow the new questions (the first run accepts the browser's leave question before one reload, and discards the offered battle map).
+- **Decided without asking:** a battle map's unkept copy is held only in this window (`sessionStorage`) and a world map's on the device (`localStorage`), as the findings proposed; the hash in the file name instead of a schema step; refusals in the world map maker are not also toasts (`tests/worldDemo.test.ts` keeps the studio free of app imports, and the line is beside the sheet); the template editor's and calendar's own Cancel buttons still close at once (only Escape, outside and X ask).
+- **Not verified:** on a Mac, in Safari, on a phone; the spell form, the Drawer path, and the template and calendar opt-ins were typechecked, not clicked through; a change of kind in the battle map maker bringing the drawing into view (same code as "Draw another", which was seen).
+- **Forms that should opt in later** (listed by the forms part): Calendar "Add an event", the world/realm form, "Travel to here", "New map", level up on the players' sheet.
 
 ## v1.1.15: ways in
 
