@@ -490,6 +490,8 @@ export function WorldMapMaker() {
     form.append('image', new File([await toPng(drawing.svg, drawing.width, drawing.height)], `${file}.png`, { type: 'image/png' }));
     const r = await api.post<{ map: { id: number; name: string }; updated: boolean; pins: number }>('/api/world-maps', form);
     keptAs.current = r.map.id;
+    // The Atlas sidebar's list of maps reads again (a map renamed and kept again keeps the same address).
+    window.dispatchEvent(new Event('wk-maps-changed'));
     setMade({ ...r.map, missing: unrecordedOf(k) });
     setDirty(false);
     setOffer(null);
