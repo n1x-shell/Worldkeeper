@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable=true]';
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable=true]';
 
 /**
  * What every dialog and drawer does for someone using the keyboard: Esc closes it, the focus starts on its first
@@ -137,7 +138,17 @@ export interface AskTextOptions {
   confirmLabel?: string;
   multiline?: boolean;
 }
-type Asking = (AskOptions & { kind: 'confirm'; resolve: (ok: boolean) => void }) | (AskTextOptions & { kind: 'text'; resolve: (v: string | null) => void });
+export interface AskChoiceOptions<K extends string> {
+  title: string;
+  body?: ReactNode;
+  /** The buttons, left to right; the last is the main one. Escape or a click outside gives `cancel`. */
+  choices: { key: K; label: string; primary?: boolean; danger?: boolean }[];
+  cancel: K;
+}
+type Asking =
+  | (AskOptions & { kind: 'confirm'; resolve: (ok: boolean) => void })
+  | (AskTextOptions & { kind: 'text'; resolve: (v: string | null) => void })
+  | (AskChoiceOptions<string> & { kind: 'choice'; resolve: (k: string) => void });
 let pushAsk: ((a: Asking) => void) | null = null;
 
 /**
@@ -157,6 +168,19 @@ export function ask(o: AskOptions | string): Promise<boolean> {
 export function askText(o: AskTextOptions): Promise<string | null> {
   if (!pushAsk) return Promise.resolve(window.prompt(o.title, o.initial ?? ''));
   return new Promise((resolve) => pushAsk!({ ...o, kind: 'text', resolve }));
+}
+
+/**
+ * Ask the reader to choose one of a few things, in the app's own dialog:
+ * `const k = await askChoice({ title: 'Leave?', choices: [{ key: 'stay', label: 'Stay' }, { key: 'keep', label: 'Keep', primary: true }], cancel: 'stay' })`.
+ * Without a <ConfirmHost/>, falls back to the browser's confirm (OK gives the main choice).
+ */
+export function askChoice<K extends string>(o: AskChoiceOptions<K>): Promise<K> {
+  if (!pushAsk) {
+    const main = o.choices.find((c) => c.primary) ?? o.choices[o.choices.length - 1];
+    return Promise.resolve(window.confirm(o.title) ? main.key : o.cancel);
+  }
+  return new Promise((resolve) => pushAsk!({ ...(o as AskChoiceOptions<string>), kind: 'choice', resolve: resolve as (k: string) => void }));
 }
 
 function TextDialog({ o, done }: { o: AskTextOptions; done: (v: string | null) => void }) {
@@ -213,6 +237,26 @@ export function ConfirmHost() {
         }}
       />
     );
+  if (cur.kind === 'choice') {
+    const choose = (k: string) => {
+      cur.resolve(k);
+      setQueue((q) => q.slice(1));
+    };
+    return (
+      <Modal key={queue.length} title={cur.title} onClose={() => choose(cur.cancel)}>
+        <div className="text-sm space-y-4">
+          {cur.body && <div>{cur.body}</div>}
+          <div className="flex flex-wrap justify-end gap-2">
+            {cur.choices.map((c) => (
+              <button key={c.key} className={c.primary ? 'btn-primary' : c.danger ? 'btn-danger' : 'btn'} onClick={() => choose(c.key)} data-autofocus={c.primary || undefined}>
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Modal>
+    );
+  }
   const done = (ok: boolean) => {
     cur.resolve(ok);
     setQueue((q) => q.slice(1));
