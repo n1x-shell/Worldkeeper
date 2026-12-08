@@ -70,7 +70,7 @@ jobs:
           sudo apt-get install -y xvfb
           sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
           xvfb-run -a node scripts/desktop-smoke.mjs /usr/bin/worldkeeper
-          xvfb-run -a node scripts/desktop-smoke.mjs "$(ls src-tauri/target/release/bundle/appimage/*.AppImage | head -1)"
+          xvfb-run -a node scripts/desktop-smoke.mjs "$(ls src-tauri/target/release/bundle/appimage/The*.AppImage | head -1)"
       - name: Try the app (macOS, from the .app)
         if: runner.os == 'macOS'
         run: node scripts/desktop-smoke.mjs --find
@@ -87,7 +87,7 @@ jobs:
           path: |
             src-tauri/target/release/bundle/**/*.deb
             src-tauri/target/release/bundle/**/*.rpm
-            src-tauri/target/release/bundle/**/*.AppImage
+            src-tauri/target/release/bundle/appimage/The*.AppImage
             src-tauri/target/release/bundle/**/*.dmg
             src-tauri/target/release/bundle/**/*.msi
             src-tauri/target/release/bundle/**/*.exe
