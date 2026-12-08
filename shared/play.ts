@@ -161,6 +161,13 @@ export function sortByInitiative(list: Combatant[]): Combatant[] {
   });
 }
 
+/** Re-sort by initiative and keep the turn on whoever had it: their new place in the order (or the old place when no one had the turn). */
+export function sortKeepingTurn(list: Combatant[], activeId: string | null | undefined, turnIndex: number): { combatants: Combatant[]; turnIndex: number } {
+  const combatants = sortByInitiative(list);
+  const at = activeId ? combatants.findIndex((c) => c.id === activeId) : -1;
+  return { combatants, turnIndex: at >= 0 ? at : turnIndex };
+}
+
 export interface TurnState {
   round: number;
   turnIndex: number;
