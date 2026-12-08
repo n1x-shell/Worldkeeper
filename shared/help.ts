@@ -251,8 +251,10 @@ export const HELP_FOR_PAGE: [prefix: string, slug: string, anchor: string][] = [
   ['/books', 'rules', 'importing-your-books-from-5etools'],
   ['/settings', 'features', 'interface-and-technical-options'],
   ['/help', 'start', ''],
-  // A record's plan (/e/<id>/plan): `helpFor` sends it here, since its address begins as a record's does.
+  // A record's battle map (/e/<id>/plan): `helpFor` sends it here, since its address begins as a record's does.
   ['/plan', 'features', 'plans-of-places'],
+  // The battle map maker (1.1.15).
+  ['/atlas/battle-map', 'features', 'plans-of-places'],
 ];
 
 /** Where the "?" leads from a page: `/help/<guide>#<heading>`. */
