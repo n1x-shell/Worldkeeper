@@ -20,8 +20,10 @@ import {
   madeNames,
   makePlan,
   newItem,
+  pack,
   planKey,
   readNumber,
+  removeRoom,
   rng,
   roomMarks,
   roomsFor,
@@ -468,7 +470,7 @@ describe('a record’s plan, kept', () => {
     expect(detail.markers[0]).toMatchObject({ label: `1. ${plan.areas[0].name}`, x: Math.round(plan.areas[0].x * 70), y: Math.round(plan.h * 70 - plan.areas[0].y * 70), hidden: true, category: 'plan' });
     const file = String(detail.map.image_file);
     expect(fs.existsSync(path.join(ctx.paths.uploadsDir, file))).toBe(true);
-    expect((await request(gm).get(`/api/entities/${vault.id}/plan`)).body.map).toEqual(first.map);
+    expect((await request(gm).get(`/api/entities/${vault.id}/plan`)).body.map).toEqual({ ...first.map, behind: false });
 
     // A pin of the GM's own on that map; then the plan drawn again, larger, with fewer places.
     await request(gm).post('/api/markers').send({ map_id: first.map.id, label: 'Where the party camped', x: 10, y: 10 });
@@ -485,6 +487,30 @@ describe('a record’s plan, kept', () => {
     await request(gm).delete(`/api/maps/${first.map.id}`);
     expect((await request(gm).get(`/api/entities/${vault.id}/plan`)).body).toMatchObject({ map: null, saved: info.suggested });
     expect((await send(plan.w * 70, plan.h * 70)).body.updated).toBe(false);
+  });
+
+  it('says when its Atlas map shows the plan as it was, but not for what is only written in the key (1.1.16)', async () => {
+    const { gm, make } = await world();
+    const vault = await make({ name: 'The Sunken Vault', type: 'dungeon' });
+    const info = (await request(gm).get(`/api/entities/${vault.id}/plan`)).body;
+    const plan = makePlan(info.suggested);
+    const rooms = roomsFor(plan, info.suggested.names);
+    const keep = async (s: object) => (await request(gm).put(`/api/entities/${vault.id}/plan`).send(s)).body;
+    await keep({ ...info.suggested, key: rooms });
+    await request(gm)
+      .post(`/api/entities/${vault.id}/plan/map`)
+      .field('plan', JSON.stringify({ squares: plan.w, feet: plan.feet, areas: plan.areas.map((a) => ({ n: a.n, name: a.name, x: a.x, y: a.y })) }))
+      .attach('image', png(plan.w * 70, plan.h * 70), { filename: 'plan.png', contentType: 'image/png' });
+    const behind = async () => (await request(gm).get(`/api/entities/${vault.id}/plan`)).body.map.behind as boolean;
+    expect(await behind()).toBe(false);
+    // Read-aloud text and what is keyed to a place are not on the map: it is not out of date for them.
+    const written = rooms.map((r, i) => (i === 0 ? { ...r, aloud: 'Cold air rises from below.', items: [newItem('note', { text: 'A draught.' })] } : r));
+    expect((await keep({ ...info.suggested, key: written })).map.behind).toBe(false);
+    // A place renamed is a pin renamed; a room drawn by hand is a different picture.
+    expect((await keep({ ...info.suggested, key: written.map((r, i) => (i === 0 ? { ...r, name: 'The Well Room' } : r)) })).map.behind).toBe(true);
+    expect((await keep({ ...info.suggested, key: written, drawn: pack(removeRoom(plan as GridPlan, plan.areas.length)) })).map.behind).toBe(true);
+    // Back as it was drawn: in step again.
+    expect((await keep({ ...info.suggested, key: written })).map.behind).toBe(false);
   });
 
   it('keeps the key with the plan, refuses what is not a key, and never shows it to players', async () => {
