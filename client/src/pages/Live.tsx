@@ -2,7 +2,7 @@ import { useRecordTypes } from '../components/recordTypes';
 import { LiveTools, ToolSection } from './LiveTools';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BookOpen, CalendarDays, Check, Dices, Eye, Flag, Globe2, Map as MapIcon, MapPin, MonitorPlay, Pin, Plus, ScrollText, Square, Swords } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, Dices, Eye, Flag, Globe2, Grid3x3, Map as MapIcon, MapPin, MonitorPlay, Pin, Plus, ScrollText, Square, Swords } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
@@ -656,7 +656,16 @@ function LiveMap() {
   if (maps && !maps.length)
     return (
       <div className="p-4">
-        <Empty compact title="No maps yet." action={<Link to="/atlas">Open the Atlas</Link>} />
+        <Empty
+          compact
+          title="No maps yet."
+          action={
+            <>
+              <Link to="/atlas">Manage maps</Link>
+              <Link to="/atlas/battle-map">New battle map</Link>
+            </>
+          }
+        />
       </div>
     );
   const m = data?.map;
@@ -672,7 +681,10 @@ function LiveMap() {
             </option>
           ))}
         </select>
-        <span className="min-w-0 flex-1 truncate text-dim">{ex?.trail.length ? `The party: ${ex.trail[ex.trail.length - 1].label || 'on the road'}` : 'The party isn’t on this map.'}</span>
+        <span className="min-w-32 flex-1 truncate text-dim">{ex?.trail.length ? `The party: ${ex.trail[ex.trail.length - 1].label || 'on the road'}` : 'The party isn’t on this map.'}</span>
+        <Link className="btn h-10 text-xs" to="/atlas/battle-map" title="Draw a battle map of a tavern, shop, temple, dungeon, cave, town or ship">
+          <Grid3x3 size={13} /> New battle map
+        </Link>
         {current && (
           <Link className="btn h-10 text-xs" to={`/atlas/explore/${current}`} title="Open this map in the Atlas">
             <Globe2 size={13} /> Atlas

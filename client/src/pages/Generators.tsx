@@ -1,10 +1,11 @@
 /**
- * Generators (v0.9.12): somebody to meet, and a shop with its shelves and prices; and (v0.9.24) the plan of a place.
+ * Generators (v0.9.12): somebody to meet, and a shop with its shelves and prices. (The battle map maker, once a tab here,
+ * is in the Atlas at /atlas/battle-map since 1.1.15.)
  * Nothing is saved until the GM keeps one, which makes an ordinary record (for the GM only, until revealed). The
  * weather card is for the campaign calendar.
  */
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { BookmarkPlus, CloudSun, Map as MapIcon, RefreshCw, Store, Users } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
@@ -12,7 +13,6 @@ import { useRealms } from '../components/realms';
 import { Card, Empty, Field, Loading, PageHeader, Tabs, toast } from '../components/ui';
 import { article, coins, npcText, shopText, type NpcIdea, type Shop, type Weather } from '../../../shared/generators';
 import type { Entity } from '../lib/types';
-import { PlanMaker } from './PlacePlan';
 
 interface Sources {
   names: { id: string; name: string; builtIn: boolean }[];
@@ -299,7 +299,7 @@ function Shops({ sources }: { sources: Sources }) {
             ) : (
               <div className="px-4 pb-4">
                 <Empty compact title="Nothing on the shelves.">
-                  No items of this kind are in your rules. Turn the SRD on, or add a book, in Your Books.
+                  No items of this kind are in your rules. Turn the SRD on, or add a book, in Creatures and Items.
                 </Empty>
               </div>
             )}
@@ -313,10 +313,23 @@ function Shops({ sources }: { sources: Sources }) {
 
 export function GeneratorsPage() {
   const { data } = useApi<Sources>('/api/generate/sources');
-  const [tab, setTab] = useState<'people' | 'shops' | 'places'>('people');
+  const [tab, setTab] = useState<'people' | 'shops'>('people');
+  const [sp] = useSearchParams();
+  // The battle map maker was this page's third tab; it is in the Atlas now.
+  if (sp.get('tab') === 'places') return <Navigate to="/atlas/battle-map" replace />;
   return (
     <div className="max-w-5xl space-y-4">
-      <PageHeader title="Generators" subtitle="Somebody to meet, a shop and what it sells, or the plan of a place, when the party goes where you hadn't planned." note="Nothing is saved until you keep it; what you keep becomes a record only you see." />
+      <PageHeader
+        title="People and Shops"
+        subtitle="Somebody to meet, or a shop and what it sells, when the party goes where you hadn't planned."
+        note="Nothing is saved until you keep it; what you keep becomes a record only you see."
+        actions={
+          <Link to="/atlas/battle-map" className="text-sm text-arcane hover:underline">
+            <MapIcon size={14} className="mr-1 inline" />
+            Need a battle map? Battle maps
+          </Link>
+        }
+      />
       <Tabs
         value={tab}
         onChange={setTab}
@@ -337,17 +350,9 @@ export function GeneratorsPage() {
               </>
             ),
           },
-          {
-            id: 'places',
-            label: (
-              <>
-                <MapIcon size={14} className="mr-1 inline" /> Places
-              </>
-            ),
-          },
         ]}
       />
-      {tab === 'places' ? <PlanMaker /> : !data ? <Loading /> : tab === 'people' ? <People sources={data} /> : <Shops sources={data} />}
+      {!data ? <Loading /> : tab === 'people' ? <People sources={data} /> : <Shops sources={data} />}
     </div>
   );
 }

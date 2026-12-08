@@ -20,6 +20,7 @@ const ReturnPage = page(() => import('./pages/ReturnAndWeb'), 'ReturnPage');
 const NamesPage = page(() => import('./pages/Names'), 'NamesPage');
 const GeneratorsPage = page(() => import('./pages/Generators'), 'GeneratorsPage');
 const PlacePlanPage = page(() => import('./pages/PlacePlan'), 'PlacePlanPage');
+const PlanMaker = page(() => import('./pages/PlacePlan'), 'PlanMaker');
 const StandingPage = page(() => import('./pages/Standing'), 'StandingPage');
 const TreasurePage = page(() => import('./pages/Treasure'), 'TreasurePage');
 const BooksPage = page(() => import('./pages/Books'), 'BooksPage');
@@ -98,6 +99,19 @@ function Page({ children }: { children: React.ReactNode }) {
     <ErrorBoundary onError={reportScreenError} actions={screenErrorActions} resetKey={pathname}>
       <Suspense fallback={<Loading />}>{children}</Suspense>
     </ErrorBoundary>
+  );
+}
+
+/** The battle map maker, in the Atlas: a map of a place that has no record yet (a place's own is on its record). */
+function BattleMapsPage() {
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Battle maps"
+        subtitle="Draw a battle map of a tavern, shop, temple, dungeon, cave, town or ship. To give a place in your world its own, open the place and press Battle map."
+      />
+      <PlanMaker />
+    </div>
   );
 }
 
@@ -207,6 +221,14 @@ export function App() {
             element={
               <Page>
                 <WorldMapMaker />
+              </Page>
+            }
+          />
+          <Route
+            path="atlas/battle-map"
+            element={
+              <Page>
+                <BattleMapsPage />
               </Page>
             }
           />

@@ -28,7 +28,7 @@ export function BooksPage() {
   const { data: counts } = useApi<{ creatures: number; items: number }>('/api/books');
   return (
     <div className="space-y-4">
-      <PageHeader title="Your Books" subtitle="Creatures, items and hazards from the SRD 5.2.1 and the books you imported, and the items and spells you made. Only you see these." />
+      <PageHeader title="Creatures and Items" subtitle="Creatures, items and hazards from the SRD 5.2.1 and the books you imported, and the items and spells you made. Only you see these." />
       {counts && !counts.creatures && !counts.items ? (
         <Empty
           title="Nothing imported yet"
