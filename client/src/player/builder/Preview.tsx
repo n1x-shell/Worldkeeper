@@ -40,17 +40,18 @@ function Body({ b, sheet, todo, onStep }: { b: Build; sheet: Sheet; todo: StepTo
         {ABILITIES.map((a) => (
           <div key={a} className="rounded-md border border-line bg-raised/60 px-1 py-1.5 text-center" title={ABILITY_NAMES[a]}>
             <div className="text-[10px] uppercase tracking-[0.16em] text-dim">{a}</div>
-            <div className="num text-lg font-semibold leading-tight text-ink">{signed(mod(s, a))}</div>
-            <div className="num text-[11px] text-dim">{s.abilities?.[a]}</div>
+            {/* A score not placed yet shows a dash, not the modifier of a zero. */}
+            <div className="num text-lg font-semibold leading-tight text-ink">{b.base[a] > 0 ? signed(mod(s, a)) : '—'}</div>
+            <div className="num text-[11px] text-dim">{b.base[a] > 0 ? s.abilities?.[a] : '—'}</div>
           </div>
         ))}
       </div>
       <div className="grid grid-cols-4 gap-1.5 text-center">
         {(
           [
-            ['HP', s.maxHp],
-            ['AC', s.ac],
-            ['Init', signed(s.initiativeBonus ?? mod(s, 'DEX'))],
+            ['HP', b.base.CON > 0 ? s.maxHp : '—'],
+            ['AC', b.base.DEX > 0 ? s.ac : '—'],
+            ['Init', b.base.DEX > 0 ? signed(s.initiativeBonus ?? mod(s, 'DEX')) : '—'],
             ['Prof', `+${pb}`],
           ] as const
         ).map(([k, v]) => (
