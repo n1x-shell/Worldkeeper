@@ -1,6 +1,6 @@
 # A review of the app's screens and workflows
 
-Status: **findings for the owner to choose from** (6 to 8 December 2026, at version 1.1.13). Nothing in the app has been changed by this. The decisions it needs are in section 6.
+Status: **findings, with the owner's decisions in section 6** (6 to 8 December 2026, at version 1.1.13). Nothing in the app has been changed by this. The owner's decisions on it are in section 6.
 
 The owner asked for a complete review of the app: its workflows, its layouts and what to improve. This is what was found, what it adds up to and an order to act in. Every finding, with where it is, what is wrong, what to do and the code behind it, is in [ux-review/](ux-review/README.md), one page per part of the app.
 
@@ -36,7 +36,7 @@ What to do:
 2. On a place's record, beside Edit: "Draw a plan" (or "Open the plan"), and "Show on the map" (or "Put it on the map"). On a person: "Show on the map", going to where they live.
 3. In the New menu, a first group "For the table" (Session, Encounter, Character, Quest, Handout, Note) and a group "Maps" (Draw a world map, Map from a picture, Plan of a place).
 4. In search, a first group "Go to", matching every label in the sidebars and the Library menu, with a few everyday words each ("battle map" for the plan maker, "version" and "update" for Settings, "phone" and "QR" for the table).
-5. Offer plans as "battle maps" wherever they are offered; keep "plan" as the word on the page.
+5. Call plans "battle maps" everywhere, the plan page included (decided: section 6, 1).
 6. Move "Your Books" to Live as "Creatures and Items", and the generators to Live ("Make it up": Names, People and Shops, Random Tables) with the plan maker under the Atlas.
 
 ### 2.2 What you made is kept by a button you cannot see, and lost without a word
@@ -286,12 +286,14 @@ The reviewers were sent to find faults, so this is short, and it is not a judgem
 
 Nothing in section 4 should disturb these.
 
-## 6. Decisions for the owner
+## 6. Decisions
 
-1. **The word.** Offer plans as "battle maps" in menus, search and buttons, and keep "plan" on the page itself. I would.
-2. **GM or DM.** GM everywhere, "GM Screen" included. I would: the app already says GM far more often.
-3. **Where the app opens.** Keep opening on the campaign's overview, but lead it with the next session (step 7), or open on the Codex dashboard. I would keep the overview.
-4. **Moving things between workspaces.** "Your Books" and the generators out of Characters into Live, the plan maker under the Atlas (step 2). It changes where things are for anyone used to them. I would, and say so in the release note.
-5. **The order.** Whether steps 1 to 4 come before the owner's own sessions. I would.
-6. **Two windows.** [DESKTOP.md](DESKTOP.md) tells the GM to keep to one window, while the app offers the GM app on a tablet beside the computer. Either make saving safe for two (step 5), or say on that screen that only one should write at a time. I would do step 5, its first half at least (send only what changed), which is small.
-7. **The numbers.** Twenty-one releases as 1.1.14 to 1.1.34, or fewer, larger ones.
+Asked of the owner and answered on 8 December 2026. They settle the open questions in sections 2 and 4.
+
+1. **The word: "battle map" everywhere.** The plan maker is called a battle map throughout the app, on its own page as well as in menus, search and buttons. "Plan" stays only as a word search also finds. (This goes further than the "both words" the review proposed.)
+2. **GM everywhere.** Every "DM" becomes "GM", the "DM only" badge and "DM NOTES" included.
+3. **Where the app opens: the campaign's overview, led by the next session.** A "Next session" band at the top (title, date, how much prep is done, "Open prep", "Start live session"), with the campaign's details below it (step 8).
+4. **Move things between workspaces.** "Your Books" and the generators move from Characters to Live; the battle map maker goes under the Atlas (step 2). The release notes say where each went.
+5. **The order: steps 1 to 4 first,** before the owner's own sessions (step 1 of [RELEASE_PLAN.md](RELEASE_PLAN.md)). The rest follow, reordered by what those sessions turn up.
+6. **Two windows: make saving safe** (step 5). First send only the fields that changed; then refuse a save made from an older copy and offer "Keep mine" or "Take theirs".
+7. **Twenty-one small releases,** 1.1.14 to 1.1.34, one theme each, as in section 4.
