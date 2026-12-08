@@ -96,6 +96,7 @@ export function HomebrewEditor({
   const d = (start?.data ?? {}) as Partial<ItemData & SpellData>;
   const [name, setName] = useState(start?.name ?? entity?.name ?? '');
   const [err, setErr] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
   // An item.
   const [type, setType] = useState(d.type ?? 'Wondrous Item');
   const [rarity, setRarity] = useState(d.rarity ?? 'uncommon');
@@ -119,6 +120,8 @@ export function HomebrewEditor({
   const item: ItemData = { type: type.trim() || 'Wondrous Item', rarity, attunement: attuned ? `requires attunement${attuneBy.trim() ? ` by ${attuneBy.trim()}` : ''}` : '', value: num(value), weight: num(weight), text };
   const spell: SpellData = { level, school, classes, time, range, components, duration, ritual, text };
   const save = async () => {
+    // A name is needed: say so under the field rather than send it and show the server's words.
+    if (!name.trim()) return setTried(true);
     const body = { kind, name, entity_id: entity?.id ?? start?.entity_id ?? null, data: kind === 'item' ? item : spell };
     try {
       if (start) await api.put(`/api/homebrew/${start.id}`, body);
@@ -157,11 +160,12 @@ export function HomebrewEditor({
         </>
       }
     >
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]" data-testid="homebrew-editor">
+      {/* Any change to the form clears the last save's error: it may be put right now. */}
+      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]" data-testid="homebrew-editor" onChange={() => setErr(null)}>
         <div className="space-y-3">
           {err && <ErrorBox error={err} />}
           {start?.pack_id && <p className="text-xs text-dim">This came with a worldbook. Saving a change makes it yours: updating the worldbook then leaves it alone.</p>}
-          <Field label="Name" hint={entity ? 'It goes by the record’s name.' : undefined}>
+          <Field label="Name" hint={tried && !name.trim() ? <span className="text-danger">Give it a name.</span> : entity ? 'It goes by the record’s name.' : undefined}>
             <input className="input" value={name} disabled={!!entity || !!start?.entity_id} onChange={(e) => setName(e.target.value)} placeholder={kind === 'item' ? 'Lantern of the Drowned' : 'Ashen Step'} />
           </Field>
           {kind === 'item' ? (

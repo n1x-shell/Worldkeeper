@@ -5,9 +5,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Badge } from '../../components/ui/badges';
-import { ABILITIES } from '../../../../shared/sheet';
 import { classInfo, masteryCount, spellCounts } from '../../../../shared/rules2024';
-import { expertiseCount, type Build, type buildSheet } from './compute';
+import { expertiseCount, placedScores, type Build, type buildSheet } from './compute';
 
 export const STEPS = ['People', 'Class', 'Background', 'Abilities', 'Skills', 'Equipment', 'Spells', 'Details', 'Ties', 'Sheet'] as const;
 
@@ -36,7 +35,7 @@ export function progress(b: Build, sheet: ReturnType<typeof buildSheet>, bgFixed
     [1, b.level < 3 || !!b.subclass, 'a subclass'],
     [2, !!b.background, 'a background'],
     [2, !b.background || bgFixed || b.bgAbilities.length === 3, 'the three abilities your background raises'],
-    [3, ABILITIES.every((a) => b.base[a] > 0), 'all six ability scores'],
+    [3, placedScores(b) === 6, 'all six ability scores'],
     [3, b.bonusMode === '1-1-1' ? b.bgAbilities.length === 3 : !!b.plusTwo && !!b.plusOne, "your background's increases"],
     [4, !info || b.classSkills.length >= info.skillCount, `${info?.skillCount ?? 0} class skills`],
     [4, b.expertise.length >= expertiseCount(b.cls, b.level), 'Expertise'],

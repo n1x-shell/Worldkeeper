@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Check, Copy, Printer, RotateCcw, Search, Send, UserPlus } from 'lucide-react';
 import { usePlayer, usePlayerIndex } from './context';
 import { usePlayerData, type PEntity } from './source';
-import { generateNames } from '../../../shared/names';
+import { GENERAL_SEEDS, generateNames } from '../../../shared/names';
 import { ABILITY_NAMES, ORIGIN_FEATS, classInfo } from '../../../shared/rules2024';
 import { backgroundsFrom, classesFrom, isBackgroundTable, loadRulesText, loadSpells, peoplesFrom, subclassChoices, useLoaded } from './sheet/options';
 import { PrintSheet } from './sheet/PrintSheet';
@@ -105,13 +105,16 @@ export function CharacterBuilder() {
   const bg = backgroundFor(b, world, text);
   const sheet = useMemo(() => buildSheet(b, { world, speciesRules: people?.rules ?? null, text, spells }), [b, world, people, text, spells]);
 
+  const ownSeeds =
+    /Common names[.:]*\**\s*([^\n]+)/i
+      .exec(people?.summary ?? '')?.[1]
+      ?.replace(/\.$/, '')
+      .split(',')
+      .map((s) => s.replace(/\*+/g, '').trim())
+      .filter(Boolean) ?? [];
   const suggestName = () => {
-    const seeds =
-      /Common names[.:]*\**\s*([^\n]+)/i
-        .exec(people?.summary ?? '')?.[1]
-        ?.replace(/\.$/, '')
-        .split(',')
-        .map((s) => s.replace(/\*+/g, '').trim()) ?? [];
+    // A people that comes only from the rules has no list of names: build from a general one, so a name always comes.
+    const seeds = ownSeeds.length ? ownSeeds : GENERAL_SEEDS;
     const used = new Set(
       (entities ?? []).flatMap((e) =>
         e.name
@@ -337,7 +340,20 @@ export function CharacterBuilder() {
             {step === 5 && <EquipmentStep b={b} set={set} world={world} rules={text} nav={nav} />}
             {step === 6 && <SpellsStep b={b} set={set} srd={spells} nav={nav} />}
             {step === 7 && (
-              <DetailsStep b={b} set={set} canSuggest={!!people} suggestTitle={people ? `A ${people.name} name nobody in the world has` : 'Choose a people first'} onSuggest={suggestName} nav={nav} />
+              <DetailsStep
+                b={b}
+                set={set}
+                canSuggest={!!people}
+                suggestTitle={
+                  !people
+                    ? 'Choose a people first'
+                    : ownSeeds.length
+                      ? `A ${people.name} name nobody in the world has`
+                      : `A name nobody in the world has (there is no list of ${people.name} names, so it is a general one)`
+                }
+                onSuggest={suggestName}
+                nav={nav}
+              />
             )}
             {step === 8 && <TiesStep b={b} set={set} starts={starts} factions={factions} nav={nav} />}
           </div>

@@ -20,7 +20,7 @@ import {
 } from '../../../../shared/rules2024';
 import type { PEntity } from '../source';
 import { portraitFromFile, type backgroundsFrom, type SrdSpell, type SrdText } from '../sheet/options';
-import { backgroundFor, expertiseCount, finalScores, improvementSlots, kitFor, methodPool, packBackground, pointsSpent, rollScore, type Build, type Improvement } from './compute';
+import { backgroundFor, expertiseCount, finalScores, improvementSlots, kitFor, methodPool, packBackground, placedScores, pointsSpent, rollScore, type Build, type Improvement } from './compute';
 import { ChoiceCard, Count, Group, Pill, StepCard, cardGrid } from './parts';
 
 type SetB = (p: Partial<Build>) => void;
@@ -139,7 +139,7 @@ export function AbilitiesStep({ b, set, feats, nav }: { b: Build; set: SetB; fea
   const setImp = (imp: Improvement) => set({ improvements: [...b.improvements.filter((i) => i.level !== imp.level), imp] });
   const bgAb = b.bgAbilities;
   const left = POINT_BUY_BUDGET - spent;
-  const assigned = ABILITIES.filter((a) => b.base[a] > 0).length;
+  const assigned = placedScores(b);
   return (
     <StepCard {...nav} title="Ability scores" note="Choose how to set your scores, then where your background's increases go.">
       <Group title="How to set them">

@@ -7,6 +7,32 @@
 /** Peoples that go by a single name, or a name with no family part. */
 export const SINGLE_NAMES = new Set(['autognomes', 'bloomborn', 'changelings', 'fairies', 'githyanki', 'githzerai', 'kenku', 'plasmoids', 'tabaxi', 'thri-kreen', 'warforged']);
 
+/** Names to build from for a people with no list of its own (one that comes only from the rules). */
+export const GENERAL_SEEDS = [
+  'Aldric',
+  'Bryn',
+  'Caelan',
+  'Dara',
+  'Edda',
+  'Fenna',
+  'Garrick',
+  'Halden',
+  'Isolde',
+  'Jorin',
+  'Kestra',
+  'Lira',
+  'Maren',
+  'Nessa',
+  'Orrin',
+  'Perrin',
+  'Rowan',
+  'Senna',
+  'Tobin',
+  'Ulric',
+  'Vessa',
+  'Wendel',
+];
+
 /** Peoples whose names are ordinary words: new names come from these, alongside the people's own. */
 const WORD_NAMES: Record<string, string[]> = {
   kenku: [

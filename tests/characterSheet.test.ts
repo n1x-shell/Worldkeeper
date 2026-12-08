@@ -8,7 +8,7 @@ import { createApp } from '../server/src/app.js';
 import { AppContext } from '../server/src/context.js';
 import { exportCampaign, importCampaign } from '../server/src/backup/exporter.js';
 import { armorClass, attackFor, hitPointsFor, spellSlotsFor, weaponInfo, resourcesFor } from '../shared/rules2024.js';
-import { buildSheet, EMPTY_BUILD, finalScores } from '../client/src/player/builder/compute.js';
+import { buildSheet, EMPTY_BUILD, finalScores, placedScores } from '../client/src/player/builder/compute.js';
 import spells from '../shared/srd/spells.json';
 import text from '../shared/srd/text.json';
 import { srdRulesView } from '../shared/rulesView.js';
@@ -155,5 +155,13 @@ describe('the 2024 rules', () => {
     expect(s.languages).toBe('Common, Dwarvish, Giant');
     expect(s.coins?.gp).toBe(4 + 14);
     expect(s.resources?.map((r) => r.name)).toEqual(['Second Wind', 'Action Surge']);
+  });
+
+  it('a new build has no ability scores placed, and the standard array counts each score once', () => {
+    expect(placedScores(EMPTY_BUILD)).toBe(0);
+    expect(placedScores({ ...EMPTY_BUILD, base: { STR: 8, DEX: 8, CON: 8, INT: 8, WIS: 8, CHA: 8 } })).toBe(1);
+    expect(placedScores({ ...EMPTY_BUILD, base: { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 0 } })).toBe(5);
+    expect(placedScores({ ...EMPTY_BUILD, base: { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } })).toBe(6);
+    expect(placedScores({ ...EMPTY_BUILD, method: 'pointbuy', base: { STR: 8, DEX: 8, CON: 8, INT: 8, WIS: 8, CHA: 8 } })).toBe(6);
   });
 });
