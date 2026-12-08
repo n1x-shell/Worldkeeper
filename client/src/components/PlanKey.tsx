@@ -189,7 +189,7 @@ function ItemEditor({ item, place, onChange, onRemove }: { item: KeyItem; place:
           </div>
           {item.entity && (
             <Link className="btn-ghost text-xs" to={`/e/${encodeURIComponent(item.entity)}/plan`} data-testid="key-way-plan">
-              <MapIcon size={12} /> Open its plan
+              <MapIcon size={12} /> Open its battle map
             </Link>
           )}
         </div>
@@ -268,7 +268,7 @@ export function PlanKey({
   const remove = async (i: number) => {
     const r = rooms[i];
     const off = kind === 'settlement' ? 'Its building stays on the plan, as a house like any other.' : kind === 'cave' ? 'Its number comes off the plan.' : 'The room comes off the plan, with what is in it.';
-    const body = `${isKeyed(r) ? 'What is keyed to it goes with it. ' : ''}${drawn ? off : 'The plan is drawn again without it.'} The places after it are renumbered.`;
+    const body = `${isKeyed(r) ? 'What is keyed to it goes with it. ' : ''}${drawn ? off : 'The battle map is drawn again without it.'} The places after it are renumbered.`;
     if ((drawn || isKeyed(r)) && !(await ask({ title: `Remove ${r.name}?`, body, confirmLabel: 'Remove it', danger: true }))) return;
     onRooms(
       rooms.filter((_, j) => j !== i),
@@ -352,12 +352,12 @@ export function PlanKey({
                       <button type="button" className="btn-ghost" disabled={i === rooms.length - 1} aria-label={`Move ${r.name} later in the key`} title="Later in the key" onClick={() => move(i, 1)}>
                         <ArrowDown size={14} />
                       </button>
-                      <button type="button" className="btn-ghost" disabled={rooms.length <= 1} aria-label={`Remove ${r.name} from the plan`} title="Remove from the plan" onClick={() => void remove(i)}>
+                      <button type="button" className="btn-ghost" disabled={rooms.length <= 1} aria-label={`Remove ${r.name} from the battle map`} title="Remove from the battle map" onClick={() => void remove(i)}>
                         <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
-                  {!drawn && r.name.trim() !== r.drawnAs && <p className="text-xs text-dim">The plan was drawn for “{r.drawnAs}”. It stays as it is until you draw it again.</p>}
+                  {!drawn && r.name.trim() !== r.drawnAs && <p className="text-xs text-dim">The battle map was drawn for “{r.drawnAs}”. It stays as it is until you draw it again.</p>}
 
                   {/* A place that is a record of its own (an inn in a town) has a plan of its own, a step away. */}
                   <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="key-room-record">
@@ -368,7 +368,7 @@ export function PlanKey({
                           {index.get(recordOf(r)!)?.name ?? 'a record that is gone'}
                         </Link>
                         <Link className="btn-ghost text-xs" to={`/e/${encodeURIComponent(recordOf(r)!)}/plan`} data-testid="key-room-plan">
-                          <MapIcon size={12} /> Its plan
+                          <MapIcon size={12} /> Its battle map
                         </Link>
                         {r.record && (
                           <button type="button" className="btn-ghost text-xs" onClick={() => change(i, { record: undefined })} title="The record stays; this place is no longer tied to it.">
@@ -427,7 +427,7 @@ export function PlanKey({
       </ol>
       {drawn ? (
         <p className="mt-3 text-xs text-dim" data-testid="key-add-by-hand">
-          {kind === 'settlement' ? 'To add a place, change the plan by hand: choose a building and give it a number.' : kind === 'cave' ? 'To add a place, change the plan by hand: put a number on a floor.' : 'To add a room, change the plan by hand: draw one, or put a number on a floor.'}
+          {kind === 'settlement' ? 'To add a place, change the battle map by hand: choose a building and give it a number.' : kind === 'cave' ? 'To add a place, change the battle map by hand: put a number on a floor.' : 'To add a room, change the battle map by hand: draw one, or put a number on a floor.'}
         </p>
       ) : (
         <button

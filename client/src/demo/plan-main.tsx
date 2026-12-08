@@ -141,14 +141,14 @@ function Demo() {
     <div className="mx-auto max-w-[1500px] space-y-4 p-4">
       <header className="space-y-1">
         <p className="label">The Worldkeeper {APP_VERSION}: to try</p>
-        <h1 className="font-display text-3xl">Plans of places</h1>
+        <h1 className="font-display text-3xl">Battle maps</h1>
         <p className="max-w-3xl text-sm text-dim">
           Lay out a dungeon, a cave, a building, a town or a ship, and take it away as a picture that lines up with a virtual tabletop&rsquo;s grid. This page is the generator alone, running in your
           browser. In{' '}
           <a className="underline" href={REPO}>
             the app
           </a>{' '}
-          a plan is drawn from the record of the place, kept with it, keyed room by room, changed by hand and joined to others.
+          a battle map is drawn from the record of the place, kept with it, keyed room by room, changed by hand and joined to others.
         </p>
       </header>
 
@@ -156,10 +156,10 @@ function Demo() {
         <div className="space-y-4">
           <Card title="The place">
             <div className="space-y-3">
-              <Field label="What it is called" hint="For the title on the plan, and to suit the rooms to the place.">
+              <Field label="What it is called" hint="For the title on the battle map, and to suit the rooms to the place.">
                 <input className="input" value={called} onChange={(e) => setCalled(e.target.value)} maxLength={80} />
               </Field>
-              <Pick label="A plan of a" value={settings.kind} onChange={(kind: PlanKind) => set({ kind })} options={PLAN_KINDS.map((k) => [k, PLAN_LABELS[k]])} />
+              <Pick label="A battle map of a" value={settings.kind} onChange={(kind: PlanKind) => set({ kind })} options={PLAN_KINDS.map((k) => [k, PLAN_LABELS[k]])} />
               {settings.kind === 'building' && (
                 <Pick label="What it is for" value={settings.use} onChange={(use) => set({ use })} options={Object.entries(BUILDING_USES).map(([k, v]) => [k, v.label])} />
               )}
@@ -334,7 +334,7 @@ function Demo() {
           <div className="panel elev-1 overflow-auto p-2">
             <img
               src={src}
-              alt={`A plan of ${called.trim() || 'a place'}: ${PLAN_LABELS[settings.kind].toLowerCase()}, ${key.length} numbered places`}
+              alt={`A battle map of ${called.trim() || 'a place'}: ${PLAN_LABELS[settings.kind].toLowerCase()}, ${key.length} numbered places`}
               className="mx-auto block h-auto max-w-full"
               style={{ width: drawing.width }}
               data-testid="demo-drawing"

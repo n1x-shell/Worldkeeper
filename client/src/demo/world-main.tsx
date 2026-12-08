@@ -48,7 +48,7 @@ function Demo() {
         </a>
         {' · '}
         <a className="underline" href="../plans/">
-          Draw a plan of a place
+          Draw a battle map
         </a>
         {' · '}
         <a className="underline" href="../">

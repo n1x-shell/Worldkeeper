@@ -1,10 +1,10 @@
 import { useRecordTypes } from '../components/recordTypes';
 import { RecordPictures } from '../components/RecordPictures';
-import { PlanPanel } from './PlacePlan';
+import { PlanPanel, type PlanInfo } from './PlacePlan';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MergeDialog } from './BulkTools';
-import { Archive, ArchiveRestore, Copy, Download, Network, Pencil, Star, AlertTriangle, ChevronRight, Undo2, Plus, Trash2, MoreHorizontal, Lock, History, Swords, Merge } from 'lucide-react';
+import { Archive, ArchiveRestore, Copy, Download, Network, Pencil, Star, AlertTriangle, ChevronRight, Undo2, Plus, Trash2, MoreHorizontal, Lock, History, Swords, Merge, Map as MapIcon, MapPin } from 'lucide-react';
 import {
   CANON_STATUSES,
   RELATIONSHIP_LABELS,
@@ -93,6 +93,7 @@ export function EntityPage() {
   const { reloadIndex, debug } = useAppState();
   const cleanerFor = useCleaners();
   const recordTypes = useRecordTypes();
+  const realms = useRealms();
   const { data, error, loading, reload, setData } = useApi<Detail>(`/api/entities/${encodeURIComponent(id)}`);
   const [tab, setTab] = useState<Tab>('record');
   const { toast, node: toastNode } = useToast();
@@ -105,6 +106,16 @@ export function EntityPage() {
   const entityId = data?.entity.id ?? null;
   const revisions = useApi<Revision[]>(entityId ? `/api/entities/${encodeURIComponent(entityId)}/revisions` : null);
   const reloadRevisions = revisions.reload;
+  // A single place (a town, a building, a dungeon) can have a battle map: the header offers it, as the panel does.
+  const typeInfo = data ? recordTypes.get(data.entity.type) : undefined;
+  const isPlace = !!typeInfo?.traits.place;
+  const singlePlace = isPlace && !typeInfo?.traits.regionLike;
+  const { data: planInfo } = useApi<PlanInfo>(entityId && singlePlace ? `/api/entities/${encodeURIComponent(entityId)}/plan` : null);
+  // Where it is on the map: a place's own pin, or for anyone else the pin of the place they live in.
+  const home = !isPlace && entityId ? data?.relationships.find((r) => r.type === 'lives_in' && r.source_id === entityId)?.target_id : undefined;
+  const onMap = isPlace ? entityId : (home ?? null);
+  const { data: pins } = useApi<{ map_id: number }[]>(onMap ? `/api/markers?entity_id=${encodeURIComponent(onMap)}` : null);
+  const { data: mapList } = useApi<{ id: number; parent_map_id: number | null; realm_id: string | null }[]>(isPlace && pins && !pins.length ? '/api/maps' : null);
   const version = data?.entity.version;
   const seenVersion = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -139,13 +150,33 @@ export function EntityPage() {
   const fieldMap = debug || clean === AS_WRITTEN ? e.fields : e.fields.filter(([, v]) => !/^\s*UNDEFINED\b/i.test(v)).map(([k, v]) => [k, clean.text(v)] as [string, string]);
   const profileKind = profileKindFor(e.type);
   const details = <RecordDetails data={data} revisions={revisions.data} inInspector={inspector.inInspector} onTab={setTab} />;
+  const battleMap = planInfo?.place ? { label: planInfo.saved ? 'Battle map' : 'Draw a battle map', to: `/e/${encodeURIComponent(e.id)}/plan` } : null;
+  // The map's own page finds the map with the pin (the top map first) when it is not named. With no pin: the map of its
+  // realm, or of the realm that holds it (a continent's place goes on its world's map), else the first map.
+  let realmMap: { id: number } | undefined;
+  const maps = mapList ?? [];
+  for (let r: string | null = e.realm, n = 0; r && !realmMap && n < 8; r = realms.get(r).parent_id, n++) {
+    const of = maps.filter((m) => m.realm_id === r);
+    realmMap = of.find((m) => m.parent_map_id == null) ?? of[0];
+  }
+  realmMap ??= mapList?.[0];
+  const mapLink =
+    onMap && pins?.length
+      ? { label: 'Show on the map', to: `/atlas/explore?place=${encodeURIComponent(onMap)}`, hint: isPlace ? 'Its pin on the map' : 'The pin of the place they live in' }
+      : isPlace && realmMap
+        ? { label: 'Put it on the map', to: `/atlas/${realmMap.id}`, hint: 'In Manage maps: choose it under Unplaced locations, then click the map' }
+        : null;
+  const hereOffers = addHere(e.type, (t) => recordTypes.offered.some((x) => x.key === t)).slice(0, 1);
+  // Beside Edit while the header has room for it (at 1440 with the inspector open, a town's would push More off the
+  // edge); a town, with its NPC and battle map buttons, has it first in More instead.
+  const mapInHeader = hereOffers.length + (battleMap ? 1 : 0) < 2;
   return (
     <div className="space-y-4">
       {toastNode}
       {data.redirectedFrom && debug && <div className="text-sm text-dim">Redirected from legacy ID {data.redirectedFrom}.</div>}
       <header className="title-band gilt-corners elev-1 px-4! py-4! sm:px-6! sm:py-5!">
         <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
-          <div className="min-w-0 flex-1 basis-[16rem]">
+          <div className="min-w-0 flex-1 basis-[24rem]">
             <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs text-dim mb-1.5">
               <Link to="/browse/all" className="hover:text-gold">
                 All lore
@@ -201,18 +232,28 @@ export function EntityPage() {
             >
               <Star size={15} fill={e.favorite ? 'currentColor' : 'none'} className={e.favorite ? 'text-gold' : ''} />
             </button>
-            {addHere(e.type, (t) => recordTypes.offered.some((x) => x.key === t))
-              .slice(0, 1)
-              .map((a) => (
-                <Link key={a.type} className="btn" to={addHereUrl(a.type, e)} title={`A new ${recordTypes.label(a.type).toLowerCase()} inside ${e.name}`}>
-                  <Plus size={14} /> <span className="hidden sm:inline">{a.label}</span>
-                </Link>
-              ))}
+            {hereOffers.map((a) => (
+              <Link key={a.type} className="btn" to={addHereUrl(a.type, e)} title={`A new ${recordTypes.label(a.type).toLowerCase()} inside ${e.name}`}>
+                <Plus size={14} /> <span className="hidden sm:inline">{a.label}</span>
+              </Link>
+            ))}
+            {battleMap && (
+              <Link className="btn" to={battleMap.to} title={battleMap.label === 'Battle map' ? `The battle map kept for ${e.name}` : `A battle map of ${e.name}, laid out from what this record says`} data-testid="record-battle-map">
+                <MapIcon size={14} /> <span className="hidden sm:inline">{battleMap.label}</span>
+              </Link>
+            )}
+            {mapLink && mapInHeader && (
+              <Link className="btn" to={mapLink.to} title={mapLink.hint} data-testid="record-on-map">
+                <MapPin size={14} /> <span className="hidden sm:inline">{mapLink.label}</span>
+              </Link>
+            )}
             <button className="btn-primary" onClick={() => setTab('edit')}>
               <Pencil size={14} /> Edit
             </button>
             <MoreMenu
               items={[
+                ...(battleMap ? [{ label: battleMap.label, icon: <MapIcon size={14} />, to: battleMap.to, hint: 'The place drawn to play on, with a grid and a key' }] : []),
+                ...(mapLink && !mapInHeader ? [{ label: mapLink.label, icon: <MapPin size={14} />, to: mapLink.to, hint: mapLink.hint }] : []),
                 { label: 'Graph', icon: <Network size={14} />, to: `/graph?focus=${encodeURIComponent(e.id)}`, hint: 'See its links on the relationship graph' },
                 {
                   label: 'Duplicate as draft',
@@ -274,7 +315,7 @@ export function EntityPage() {
       {/* In the inspector while it is docked; otherwise in the record tab's side column. */}
       {inspector.inInspector && inspector.render(details)}
       {merging && <MergeDialog keep={e} onClose={() => setMerging(false)} onMerged={() => (setMerging(false), void reload())} />}
-      {tab === 'record' && <RecordTab data={data} debug={debug} fieldMap={fieldMap} details={inspector.inInspector ? null : details} onEdit={() => setTab('edit')} askedBlock={askedBlock} onBlockClosed={() => setAskedBlock(false)} />}
+      {tab === 'record' && <RecordTab data={data} debug={debug} fieldMap={fieldMap} details={inspector.inInspector ? null : details} onEdit={() => setTab('edit')} askedBlock={askedBlock} onBlockClosed={() => setAskedBlock(false)} planInfo={planInfo} />}
       {tab === 'edit' && (
         <EntityEditor
           key={e.id}
@@ -446,6 +487,7 @@ function RecordTab({
   onEdit,
   askedBlock,
   onBlockClosed,
+  planInfo,
 }: {
   data: Detail;
   debug: boolean;
@@ -454,6 +496,8 @@ function RecordTab({
   onEdit: () => void;
   askedBlock: boolean;
   onBlockClosed: () => void;
+  /** The record's battle map, asked for once by the page (its header offers it too). */
+  planInfo: PlanInfo | undefined;
 }) {
   const e = data.entity;
   const recordTypes = useRecordTypes();
@@ -523,7 +567,7 @@ function RecordTab({
       <aside className="space-y-4 min-w-0" aria-label="Record facts">
         <RecordPictures entityId={e.id} name={e.name} />
         {layout !== 'one' && glance}
-        {place && <PlanPanel entityId={e.id} name={e.name} />}
+        {place && <PlanPanel entityId={e.id} name={e.name} info={planInfo} />}
         <StatBlockPanel entityId={e.id} name={e.name} fights={e.type === 'creature' || e.type === 'npc'} asked={askedBlock} onClosed={onBlockClosed} />
         {details && <section className="panel elev-1 p-4" aria-label="Record details">{details}</section>}
         {(e.type === 'item' || e.type === 'artifact') && <ItemRulesPanel entityId={e.id} name={e.name} />}
