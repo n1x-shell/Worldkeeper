@@ -5,11 +5,11 @@ import { Badge } from './ui/badges';
 
 export interface ClientTemplate extends TemplateSpec {
   id: string;
-  origin: 'builtin' | 'import' | 'user';
+  origin: 'builtin' | 'import' | 'user' | 'pack';
   markdown: string;
 }
 
-export const ORIGIN_LABEL: Record<ClientTemplate['origin'], string> = { builtin: 'Built-in', import: 'From your archive', user: 'Your own' };
+export const ORIGIN_LABEL: Record<ClientTemplate['origin'], string> = { builtin: 'Built-in', import: 'From imported files', user: 'Your own', pack: 'From Oros' };
 
 export function TemplatePreview({ template, compact }: { template: TemplateSpec; compact?: boolean }) {
   return (

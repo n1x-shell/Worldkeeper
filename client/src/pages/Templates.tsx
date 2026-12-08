@@ -98,7 +98,7 @@ export function TemplatesPage() {
                         className={`w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${current?.key === t.key ? 'bg-gold/10 text-gold' : 'hover:bg-raised'} ${t.archived ? 'opacity-60' : ''}`}
                       >
                         <span className="flex-1 truncate">{t.label}</span>
-                        {!t.builtin && <Badge tone="arcane">Yours</Badge>}
+                        {t.pack ? <Badge tone="gold">Oros</Badge> : !t.builtin && <Badge tone="arcane">Yours</Badge>}
                         <span className="text-xs text-dim num">{n || ''}</span>
                       </button>
                     </li>
@@ -173,7 +173,7 @@ export function TemplatesPage() {
                 title={
                   <span className="flex flex-wrap items-center gap-2">
                     {t.name}
-                    <Badge tone={t.origin === 'user' ? 'arcane' : 'dim'}>{ORIGIN_LABEL[t.origin]}</Badge>
+                    {ORIGIN_LABEL[t.origin] && <Badge tone={t.origin === 'user' ? 'arcane' : t.origin === 'pack' ? 'gold' : 'dim'}>{ORIGIN_LABEL[t.origin]}</Badge>}
                     {i === 0 && <Badge tone="gold">Used for new records</Badge>}
                   </span>
                 }
