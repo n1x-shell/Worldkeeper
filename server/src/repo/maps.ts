@@ -59,6 +59,30 @@ export const shapes = makeCrud({
   boolColumns: ['hidden'],
 });
 
+/**
+ * A new picture for a map. When the map had a picture and the new one is the same shape (within 2%), as a larger or
+ * smaller export of the same map is, every pin, outline, road and trail stop is moved to the same place on the new
+ * picture, all at once. Of another shape, they stay where they were (the GM is asked first). `moved` says which.
+ */
+export function setMapImage(db: DB, id: number, file: string, size: { width: number; height: number }) {
+  return db.transaction(() => {
+    const old = maps.get(db, id) as { image_file: string | null; width: number; height: number };
+    const sameShape = !!old.image_file && Math.abs(size.width / size.height / (old.width / old.height) - 1) <= 0.02;
+    const moved = sameShape && (size.width !== old.width || size.height !== old.height);
+    if (moved) {
+      const sx = size.width / old.width;
+      const sy = size.height / old.height;
+      db.prepare('UPDATE map_markers SET x = x * ?, y = y * ? WHERE map_id = ?').run(sx, sy, id);
+      db.prepare('UPDATE map_travel SET x = x * ?, y = y * ? WHERE map_id = ?').run(sx, sy, id);
+      const rows = db.prepare('SELECT id, points FROM map_shapes WHERE map_id = ?').all(id) as { id: number; points: string }[];
+      const put = db.prepare('UPDATE map_shapes SET points = ? WHERE id = ?');
+      for (const r of rows) put.run(JSON.stringify(parseJson<[number, number][]>(r.points, []).map(([x, y]) => [x * sx, y * sy])), r.id);
+    }
+    const map = maps.update(db, id, { image_file: file, kind: 'image', width: size.width, height: size.height });
+    return { ...map, moved };
+  })();
+}
+
 export function mapDetail(db: DB, id: number) {
   const map = maps.get(db, id);
   const ms = db

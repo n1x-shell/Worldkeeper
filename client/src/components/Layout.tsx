@@ -203,7 +203,8 @@ export function Layout() {
       .get<{ id: number; name: string }[]>('/api/maps')
       .then(setMaps)
       .catch(() => undefined);
-  }, [ws]);
+    // Read again as the GM moves about the Atlas, so a map just kept, added, renamed or deleted is in the list.
+  }, [ws, loc.pathname, loc.search]);
   useEffect(() => {
     const check = () =>
       void api

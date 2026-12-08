@@ -7,7 +7,7 @@ import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, 
 import { api, qs, useApi } from '../lib/api';
 import { CampaignChips, useMapReveals } from '../components/MapReveals';
 import { useAppState } from '../lib/store';
-import { Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, Modal, PageHeader, Toggle, TypeBadge, ask } from '../components/ui';
+import { Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, Modal, PageHeader, Toggle, TypeBadge, ask, toast } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
 import { displaySections } from '../lib/sections';
@@ -274,6 +274,7 @@ export function AtlasPage() {
             )}
             {selected && data && (
               <MarkerPanel
+                key={selected.id}
                 marker={selected}
                 maps={mapList}
                 onClose={() => setSelected(null)}
@@ -342,7 +343,7 @@ function MapCanvas({
           const pts = s.points.map(([x, y]) => [y, x] as [number, number]);
           const opts = { color: s.color, weight: 2, dashArray: s.hidden ? '6 6' : undefined, fillOpacity: 0.12 };
           return s.kind === 'region' ? (
-            <Polygon key={s.id} positions={pts} pathOptions={opts} eventHandlers={{ click: () => void (s.entity_id && nav(`/e/${s.entity_id}`)) }}>
+            <Polygon key={s.id} positions={pts} pathOptions={opts} eventHandlers={{ click: () => void (mode.kind === 'view' && s.entity_id && nav(`/e/${s.entity_id}`)) }}>
               {s.label && <Tooltip sticky>{s.label}</Tooltip>}
             </Polygon>
           ) : (
@@ -393,6 +394,18 @@ function ShapeSave({ mode, mapId, onSaved }: { mode: Extract<Mode, { kind: 'draw
       </button>
     </>
   );
+}
+
+/** The pixel size of a picture the GM chose, or null when the browser cannot read it. */
+async function pictureSize(f: File): Promise<{ width: number; height: number } | null> {
+  try {
+    const b = await createImageBitmap(f);
+    const size = { width: b.width, height: b.height };
+    b.close();
+    return size;
+  } catch {
+    return null;
+  }
 }
 
 function MapTree({ maps, current, onPick }: { maps: MapRow[]; current?: number; onPick: (id: number) => void }) {
@@ -452,8 +465,18 @@ function MapSettings({
           onChange={async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;
+            e.target.value = '';
             try {
-              await api.upload(`/api/maps/${m.id}/image`, 'image', f);
+              // A picture of another shape cannot carry the pins along: ask first (a same-shaped one moves them to fit).
+              if (m.image_file && (detail.markers.length || detail.shapes.length)) {
+                const size = await pictureSize(f);
+                if (size && Math.abs(size.width / size.height / (m.width / m.height) - 1) > 0.02) {
+                  const ok = await ask({ title: 'Replace the picture?', body: 'The new picture is a different shape. Pins stay where they were and may need moving.', confirmLabel: 'Replace' });
+                  if (!ok) return;
+                }
+              }
+              const r = await api.upload<{ moved?: boolean }>(`/api/maps/${m.id}/image`, 'image', f);
+              if (r?.moved) toast('Pins moved to fit the new picture.', 'ok');
               onChange();
             } catch (x) {
               setErr((x as Error).message);
