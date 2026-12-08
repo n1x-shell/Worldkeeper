@@ -4,7 +4,7 @@
  * describes the version that is installed. (Which files are guides is said in shared/help.ts; the list here has to
  * be written out for the bundler, and tests/help.test.ts checks the two agree.)
  */
-import { GUIDES, searchHelp, type HelpHit } from '@shared/help';
+import { GUIDES, nearestHelp, searchHelp, type HelpHit } from '@shared/help';
 
 const files = import.meta.glob<string>('../../../docs/{QUICKSTART,FEATURES,PLAYER_VIEW,DATA,RULES_PACKS,WORLDBOOKS,SHORTCUTS,INSTALL,TROUBLESHOOTING,WHATS_NEW}.md', { query: '?raw', import: 'default' });
 
@@ -28,4 +28,9 @@ export function loadGuides() {
 
 export async function findInHelp(query: string, limit?: number): Promise<HelpHit[]> {
   return searchHelp(await loadGuides(), query, limit);
+}
+
+/** When nothing matches every word: the nearest part of a guide to point to. */
+export async function nearestInHelp(query: string): Promise<HelpHit | null> {
+  return nearestHelp(await loadGuides(), query);
 }

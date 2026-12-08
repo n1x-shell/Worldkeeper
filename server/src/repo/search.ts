@@ -1,5 +1,6 @@
 import type { DB } from '../db/connection.js';
 import { parseJson } from '../lib/json.js';
+import { types as typeRegistry } from './recordTypes.js';
 
 /**
  * Full-text search index (SQLite FTS5). Rows:
@@ -241,7 +242,19 @@ export function search(db: DB, q: string, opts: SearchOptions = {}): SearchHit[]
     });
     if (results.length >= limit) break;
   }
-  // Records first (they are the primary targets), then documents, sessions and notes; stable within each group.
-  const rank = (h: SearchHit) => (h.score === -1000 ? -1 : h.kind === 'entity' ? 0 : h.kind === 'doc' ? 2 : 1);
-  return results.map((h, i) => ({ h, i })).sort((a, b) => rank(a.h) - rank(b.h) || a.i - b.i).map((x) => x.h);
+  // A thing called exactly what was typed comes first ("Kaelholm" is the town, not "Standing with Kaelholm"); then
+  // records (they are the primary targets), then sessions and notes, then documents.
+  const same = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  const asked = same(q);
+  const rank = (h: SearchHit) => (h.score === -1000 ? -2 : same(h.title) === asked ? (h.kind === 'entity' ? -1.5 : -1) : h.kind === 'entity' ? 0 : h.kind === 'doc' ? 2 : 1);
+  // Among records, a place or a person comes before a rule that matches as well (a GM looking up a name wants the thing
+  // itself): its score counts a quarter more, a rule's a fifth less. bm25 scores are negative, lower being better.
+  const reg = typeRegistry(db);
+  const placesAndPeople = new Set([...reg.of('place'), ...reg.of('person')]);
+  const rules = new Set(reg.of('rule'));
+  const weight = (h: SearchHit) => (h.kind !== 'entity' || !h.type ? 1 : placesAndPeople.has(h.type) ? 1.25 : rules.has(h.type) ? 0.8 : 1);
+  return results
+    .map((h, i) => ({ h, i, s: h.score * weight(h) }))
+    .sort((a, b) => rank(a.h) - rank(b.h) || (a.h.kind === 'entity' && b.h.kind === 'entity' ? a.s - b.s : 0) || a.i - b.i)
+    .map((x) => x.h);
 }
