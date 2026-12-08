@@ -68,13 +68,13 @@ export function listBackups(paths: Paths): BackupInfo[] {
 }
 
 /**
- * Keep the newest `keep` automatic backups (and the newest eight made before an update); manual and pre-restore
- * backups are never pruned.
+ * Keep the newest `keep` automatic backups (worldbook updates count among them) and the newest eight made before an
+ * update of the app; manual and pre-restore backups are never pruned.
  */
 function pruneBackups(paths: Paths, keep: number) {
   const all = listBackups(paths);
-  const auto = all.filter((b) => /-(auto|pre-import|daily|pre-merge|pre-replace)/.test(b.file));
-  const updates = all.filter((b) => /-pre-update/.test(b.file));
+  const auto = all.filter((b) => /-(auto|pre-import|daily|pre-merge|pre-replace|pre-update-(?!step-))/.test(b.file));
+  const updates = all.filter((b) => /-pre-update-step-/.test(b.file));
   for (const b of [...auto.slice(keep), ...updates.slice(8)]) fs.unlinkSync(path.join(paths.backupsDir, b.file));
 }
 

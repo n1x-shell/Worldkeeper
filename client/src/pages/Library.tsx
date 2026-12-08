@@ -949,7 +949,8 @@ export function HistoryPage() {
 /** Why a backup was made, from its file name. */
 function backupWhy(file: string): string {
   const why: [RegExp, string][] = [
-    [/-pre-update/, 'Made before an update of the app changed this library (the pictures aren’t in it; they weren’t touched)'],
+    [/-pre-update-step-/, 'Made before an update of the app changed this library (the pictures aren’t in it; they weren’t touched)'],
+    [/-pre-update-/, 'Made before a worldbook was updated'],
     [/-pre-import/, 'Made before records were added from files'],
     [/-pre-merge/, 'Made before two records were merged'],
     [/-pre-replace/, 'Made before a find-and-replace'],
