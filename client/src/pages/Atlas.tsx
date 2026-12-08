@@ -1,9 +1,9 @@
 import { useRealms } from '../components/realms';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import { ImageOverlay, MapContainer, Marker, Polygon, Polyline, Rectangle, Tooltip, useMapEvents, useMap } from 'react-leaflet';
-import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, ArrowUpLeft, Maximize2, PenLine } from 'lucide-react';
+import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, ArrowUpLeft, Maximize2, PenLine, Grid3x3, ImagePlus } from 'lucide-react';
 import { api, qs, useApi } from '../lib/api';
 import { CampaignChips, useMapReveals } from '../components/MapReveals';
 import { useAppState } from '../lib/store';
@@ -116,6 +116,15 @@ export function AtlasPage() {
     setSelected(null);
     setMode({ kind: 'view' });
   }, [current]);
+  // "Add a map picture" (the Atlas sidebar, the New menu) comes here with ?new=1: open the New map form, then drop the flag.
+  const [sp, setSp] = useSearchParams();
+  useEffect(() => {
+    if (sp.get('new') !== '1') return;
+    setCreating(true);
+    const next = new URLSearchParams(sp);
+    next.delete('new');
+    setSp(next, { replace: true });
+  }, [sp, setSp]);
 
   if (listErr) return <ErrorBox error={listErr} />;
   if (!mapList) return <Loading />;
@@ -147,7 +156,7 @@ export function AtlasPage() {
   return (
     <div className="space-y-3">
       <PageHeader
-        title="World Atlas"
+        title="Manage maps"
         subtitle="Upload your maps and place locations on them."
         note="The source gives positions in words, so no coordinates are invented."
         actions={
@@ -165,6 +174,9 @@ export function AtlasPage() {
             <Link className="btn" to="/atlas/world-map" title="The app draws a world map for you, from a few choices" data-testid="atlas-draw-world">
               <PenLine size={14} /> Draw a world map
             </Link>
+            <Link className="btn" to="/atlas/battle-map" title="A battle map of a tavern, shop, temple, dungeon, cave, town or ship">
+              <Grid3x3 size={14} /> Battle maps
+            </Link>
             <button className="btn-primary" onClick={() => setCreating(true)}>
               <Plus size={14} /> New map
             </button>
@@ -176,12 +188,17 @@ export function AtlasPage() {
         <Empty
           title="No maps yet"
           action={
-            <button className="btn-primary" onClick={() => setCreating(true)}>
-              <Plus size={14} /> New map
-            </button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link className="btn-primary" to="/atlas/world-map">
+                <PenLine size={14} /> Draw a world map
+              </Link>
+              <button className="btn" onClick={() => setCreating(true)}>
+                <ImagePlus size={14} /> Add a map picture
+              </button>
+            </div>
           }
         >
-          Create a world map (upload an image) or an abstract diagram, then place locations from the unplaced list. Maps can nest: World → Continent → Region → Settlement → Building.
+          Draw a map here, or add a picture of one you have. Then pin your places on it.
         </Empty>
       ) : (
         <div className="grid gap-3 lg:grid-cols-[240px_1fr_300px]">
@@ -713,6 +730,12 @@ function NewMapModal({ maps, parent, onClose, onCreated }: { maps: MapRow[]; par
   return (
     <Modal title="New map" onClose={onClose}>
       <div className="space-y-3">
+        <p className="text-sm text-dim">
+          No picture yet?{' '}
+          <Link to="/atlas/world-map" className="text-arcane hover:underline">
+            Draw a world map
+          </Link>
+        </p>
         {err && <ErrorBox error={err} />}
         <Field label="Name">
           <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />

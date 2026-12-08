@@ -1,7 +1,7 @@
 import { useRecordTypes } from '../components/recordTypes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Columns2, ExternalLink, Eye, EyeOff, Flag, MapPin, PanelRight, PenLine, Trash2, X } from 'lucide-react';
+import { ArrowRight, Columns2, ExternalLink, Eye, EyeOff, Flag, ImagePlus, MapPin, PanelRight, PenLine, Trash2, X } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { CampaignChips, useMapReveals } from '../components/MapReveals';
 import { useAppState } from '../lib/store';
@@ -388,14 +388,27 @@ export function AtlasExplorer() {
     return (
       <div className="p-6">
         <Empty
-          title="There are no maps yet."
+          title="No maps yet."
           action={
-            <Link to="/atlas" className="btn-primary">
-              Open the Atlas
-            </Link>
+            <div className="flex flex-col items-center gap-3">
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link to="/atlas/world-map" className="btn-primary">
+                  <PenLine size={14} /> Draw a world map
+                </Link>
+                <Link to="/atlas?new=1" className="btn">
+                  <ImagePlus size={14} /> Add a map picture
+                </Link>
+                <Link to="/worldbooks" className="btn">
+                  Add the Oros worldbook
+                </Link>
+              </div>
+              <Link to="/atlas/battle-map" className="text-sm text-arcane hover:underline">
+                Battle maps
+              </Link>
+            </div>
           }
         >
-          Add one in the Atlas, or add the Oros worldbook (Library → Worldbooks).
+          Have one drawn for you, or add a picture of your own.
         </Empty>
       </div>
     );
@@ -685,7 +698,7 @@ export function AtlasExplorer() {
         maps={[...mapList].sort((a, b) => a.id - b.id).map((x) => ({ id: x.id, name: x.name }))}
         mapHref={(x) => `/atlas/explore/${x}`}
         contained
-        back={{ href: `/atlas/${m.id}`, label: 'Atlas' }}
+        back={{ href: `/atlas/${m.id}`, label: 'Manage maps' }}
         pins={pins}
         shapes={data.shapes}
         selected={selected}

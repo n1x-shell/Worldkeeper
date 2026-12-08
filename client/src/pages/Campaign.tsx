@@ -1625,7 +1625,16 @@ export function SessionPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-dim">
-              <span className="uppercase tracking-[0.18em]">{overview?.campaign.title ?? 'Session'}</span>
+              {/* The way back: the campaign, and its list of sessions. */}
+              <nav aria-label="Where this session is" className="flex flex-wrap items-center gap-2 uppercase tracking-[0.18em]">
+                <Link to="/campaign" className="hover:text-gold">
+                  {overview?.campaign.title ?? 'Campaign'}
+                </Link>
+                <span aria-hidden>›</span>
+                <Link to="/campaign/sessions" className="hover:text-gold">
+                  Sessions
+                </Link>
+              </nav>
             </div>
             <h1 className="text-2xl text-gold leading-tight mt-1">
               Session <span className="num">{s.number}</span>
