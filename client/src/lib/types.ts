@@ -57,6 +57,8 @@ export interface StateRow {
   campaign_id: number;
   entity_id: string | null;
   entity_name?: string | null;
+  /** A pending proposal to make this change world canon is waiting in Canon Review. */
+  awaiting_canon?: boolean;
   field: string;
   value: string;
   note: string;

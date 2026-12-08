@@ -103,7 +103,8 @@ function BastionCard({ b: init, level, onDelete }: { b: Bastion; level: number; 
       notes: x.notes,
     }),
   );
-  const { data: host, reload: reloadHost } = useApi<{ name: string; rank: string; renown: number; welcome: boolean } | null>(`/api/bastions/${b.id}/host`);
+  const { data: hostData, reload: reloadHost } = useApi<{ host: { name: string; rank: string; renown: number; welcome: boolean } | null }>(`/api/bastions/${b.id}/host`);
+  const host = hostData?.host?.name ? hostData.host : null;
   const { data: turns, reload: reloadTurns } = useApi<Turn[]>(`/api/bastions/${b.id}/turns`);
   const [event, setEvent] = useState('');
   const set = (p: Partial<Bastion>) => {

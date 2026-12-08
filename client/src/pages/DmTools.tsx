@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownWideNarrow, Award, BookOpen, ChevronLeft, ChevronRight, Dice5, Hourglass, Minus, Plus, Shield, Skull, Trash2, Users, Sword, Eye, EyeOff, Brain, Pin, X } from 'lucide-react';
 import { CONDITIONS_2024 } from '@shared/domain';
-import { addEffect, applyDamage, applyHealing, defeatedXp, effectRoundsLeft, newCombatant, nextTurn, previousTurn, rollDice, rollInitiatives, sortByInitiative, startTurn, type Combatant, type Counter, type DiceResult } from '@shared/play';
+import { addEffect, applyDamage, applyHealing, defeatedXp, effectRoundsLeft, newCombatant, nextTurn, previousTurn, rollDice, rollInitiatives, sortByInitiative, sortKeepingTurn, startTurn, type Combatant, type Counter, type DiceResult } from '@shared/play';
 import { countersFrom } from '@shared/statblock';
 import { onServerChange } from '../player/changes';
 import { api, qs, useApi, useAutosave } from '../lib/api';
@@ -268,7 +268,11 @@ export function EncounterTracker({
         ...(counters.length ? { counters: counters.map((k) => ({ ...k })) } : {}),
       }),
     );
-    save({ combatants: [...list, ...extra] });
+    if (enc.round > 0) {
+      // Reinforcements mid-fight: roll their initiative now if none was given and put them in order, the turn staying where it is.
+      const s = sortKeepingTurn([...list, ...rollInitiatives(extra)], active?.id, enc.turn_index);
+      save({ combatants: s.combatants, turn_index: s.turnIndex });
+    } else save({ combatants: [...list, ...extra] });
     setNewName('');
     setNewEntity(null);
     setNewBook(null);
@@ -279,9 +283,8 @@ export function EncounterTracker({
     setNewCount('1');
   };
   const sort = () => {
-    const cur = active?.id;
-    const sorted = sortByInitiative(list);
-    save({ combatants: sorted, turn_index: cur ? Math.max(0, sorted.findIndex((c) => c.id === cur)) : enc.turn_index });
+    const s = sortKeepingTurn(list, active?.id, enc.turn_index);
+    save({ combatants: s.combatants, turn_index: s.turnIndex });
   };
   const rollMissing = async () => {
     // A player who rolled Initiative from their sheet in the last quarter of an hour keeps that roll.
@@ -294,7 +297,9 @@ export function EncounterTracker({
           if (r) given[c.id] = r.total;
         }
     }
-    save({ combatants: sortByInitiative(rollInitiatives(list, given)) });
+    // The turn stays with whoever had it, wherever the new rolls put them.
+    const s = sortKeepingTurn(rollInitiatives(list, given), active?.id, enc.turn_index);
+    save({ combatants: s.combatants, turn_index: s.turnIndex });
   };
   const next = () => {
     const sorted = enc.round === 0 ? sortByInitiative(list) : list;
@@ -1258,7 +1263,11 @@ function TableEditor({ t, result, setResult, onDelete }: { t: RTable; result: st
       >
         <Dice5 size={14} /> Roll on table
       </button>
-      {result && <div className="parchment p-3 font-serif text-lg">{result}</div>}
+      {result && (
+        <div className="parchment p-3 font-serif text-lg">
+          <Markdown text={result} />
+        </div>
+      )}
       {result && <CreatureLinks creatures={mentioned} label="From your books" />}
     </Card>
   );

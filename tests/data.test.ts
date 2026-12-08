@@ -125,12 +125,13 @@ describe('campaign state never overwrites canon', () => {
     const ctx = seeded();
     const c = campaigns.create(ctx.db, { title: 'C' }) as { id: number };
     const s = createNextSession(ctx.db, c.id, 'First') as { id: number };
-    expect(generateRecapDraft(ctx.db, s.id)).toContain('No events were recorded');
+    expect(generateRecapDraft(ctx.db, s.id)).toBe('');
     sessionLog.create(ctx.db, { session_id: s.id, kind: 'npc', text: 'Spoke with the keeper', entity_id: 'NPC-001' });
     recordState(ctx.db, { campaign_id: c.id, entity_id: 'LOC-002', field: 'State', value: 'Burned', session_id: s.id, status: 'proposed' });
     const draft = generateRecapDraft(ctx.db, s.id);
     expect(draft).toContain('Spoke with the keeper (@[Test Keeper])');
-    expect(draft).toContain('State: Burned');
+    // A world change still to review is for the GM, not the players' recap.
+    expect(draft).not.toContain('State: Burned');
     expect(draft).not.toContain('Hidden Test Villain');
     sessions.update(ctx.db, s.id, { recap: draft });
     expect((sessions.get(ctx.db, s.id) as { recap: string }).recap).toBe(draft);

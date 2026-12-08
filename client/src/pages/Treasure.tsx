@@ -201,7 +201,7 @@ export function TreasurePage() {
         title="The party's treasure"
         aside={
           <span className="text-sm">
-            <span className="num">{held.length}</span> things carried or stored, worth about <span className="num">{gp(worth)}</span>
+            <span className="num">{held.length}</span> {held.length === 1 ? 'thing' : 'things'} carried or stored, worth about <span className="num">{gp(worth)}</span>
           </span>
         }
         actions={

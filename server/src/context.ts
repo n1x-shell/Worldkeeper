@@ -13,6 +13,7 @@ import { syncInstalledPacks } from './packs/registry.js';
 import { adoptCampaignDates, adoptSessionDates, adoptTimelineDates } from './repo/calendars.js';
 import { adoptTableBands } from './repo/tables.js';
 import { adoptHandbookCodes } from './repo/handbookCodes.js';
+import { adoptPlainSearchText } from './repo/search.js';
 import { adoptSharedRules, attachSharedRules, keepOldDefaults } from './repo/sharedRules.js';
 import { ensureUndoTriggers } from './repo/undo.js';
 import { schemaVersion } from './db/migrations.js';
@@ -68,6 +69,7 @@ export class AppContext {
     adoptTimelineDates(db);
     adoptTableBands(db);
     adoptHandbookCodes(db);
+    adoptPlainSearchText(db);
     ensureEras(db);
     // Said once in the app: this library was updated, and where the copy from before is.
     if (upgraded) db.prepare(`INSERT INTO settings (key, value) VALUES ('upgrade_notice', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(JSON.stringify({ ...upgraded, at: new Date().toISOString() }));

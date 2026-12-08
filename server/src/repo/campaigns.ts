@@ -2,7 +2,7 @@ import { campaignDates, syncCampaignDateText, syncSessionDate } from './calendar
 import { z } from 'zod';
 import type { DB } from '../db/connection.js';
 import { makeCrud, zId, zText } from './crud.js';
-import { indexAux, removeAux } from './search.js';
+import { indexAux, plainText, removeAux } from './search.js';
 import { parseJson, now } from '../lib/json.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { acceptAsBaseline, getEntity, updateEntity } from './entities.js';
@@ -184,7 +184,7 @@ export const adventures = makeCrud({
   }),
   jsonColumns: ['data', 'linked_ids'],
   orderBy: 'updated_at DESC',
-  onChange: (db, r) => indexAux(db, 'adventure', r.id as number, r.title as string, JSON.stringify(r.data)),
+  onChange: (db, r) => indexAux(db, 'adventure', r.id as number, r.title as string, plainText(r.data)),
   onDelete: (db, id) => removeAux(db, 'adventure', id),
 });
 
@@ -276,16 +276,29 @@ export const sessions = makeCrud({
   orderBy: 'number DESC',
   onChange: (db, r) => {
     syncSessionDate(db, r.id as number);
-    indexAux(db, 'session', r.id as number, `Session ${r.number}: ${r.title}`, `${r.recap}\n${JSON.stringify(r.prep)}`);
+    indexAux(db, 'session', r.id as number, `Session ${r.number}: ${r.title}`, `${r.recap}\n${plainText(r.prep)}`);
   },
   onDelete: (db, id) => removeAux(db, 'session', id),
 });
 
+/** How soon after a new session another "Prepare next session" counts as the same press. */
+const REPEAT_PRESS_MS = 15_000;
+
 export function createNextSession(db: DB, campaignId: number, title = '') {
   campaigns.get(db, campaignId);
   const last = db.prepare('SELECT * FROM sessions WHERE campaign_id = ? ORDER BY number DESC LIMIT 1').get(campaignId) as
-    | { number: number; recap: string }
+    | { id: number; number: number; recap: string; title: string; status: string; updated_at: string }
     | undefined;
+  // The same press arriving again (a GM pressing twice while the first was on its way): the session it just made is
+  // the answer, not another one.
+  if (
+    last &&
+    last.status === 'planned' &&
+    last.title === title &&
+    Date.now() - Date.parse(last.updated_at) < REPEAT_PRESS_MS &&
+    !db.prepare('SELECT 1 FROM session_log WHERE session_id = ?').get(last.id)
+  )
+    return sessions.get(db, last.id);
   const prep = prepSchema.parse({ recap: last?.recap ?? '' });
   // It starts on the campaign's date, which the GM changes as play moves on.
   const now = campaignDates(db, campaignId).date;
@@ -303,8 +316,18 @@ export const sessionLog = makeCrud({
   orderBy: 'id',
 });
 
-/** Build an editable recap draft strictly from what was recorded. Nothing is invented. */
-export function generateRecapDraft(db: DB, sessionId: number): string {
+/** Lines of the log the tracker and the app wrote for the GM's bookkeeping, not for a recap. */
+const ROAD_ROLL = /^On the road to .+, day \d+ \(/;
+const COMBAT_BOOKKEEPING = /^(Combat begins: .+|Round \d+ begins in .+\.|.+ ended after \d+ round\(s\)\.)$/;
+const RECORD_SHOWN = /^record (made known to|hidden from) /;
+
+/**
+ * Build an editable recap draft strictly from what was recorded. Nothing is invented. The draft is text the players
+ * may read once the GM publishes it, so what is for the GM alone stays out of it: the world changes still to review,
+ * the encounter rolls of a journey (suggestions, not what was played), the tracker's round-by-round lines, and the
+ * app's note on how the draft was made. Those come back separately, in `forGm`, for the GM's page only.
+ */
+export function recapDraft(db: DB, sessionId: number): { draft: string; entries: number; forGm: string[] } {
   const s = sessions.get(db, sessionId) as { number: number; title: string; in_world_date: string; played_on: string; campaign_id: number };
   const log = sessionLog.list(db, { session_id: sessionId }) as { kind: string; text: string; entity_id: string | null; created_at: string }[];
   const mentions = loadMentionIndex(db);
@@ -319,39 +342,68 @@ export function generateRecapDraft(db: DB, sessionId: number): string {
     ['Treasure and items', []],
     ['Revealed to players', []],
   ];
-  const bucket: Record<string, number> = { scene: 0, note: 1, npc: 2, location: 3, quest: 4, combat: 5, loot: 6, reveal: 7 };
+  const bucket: Record<string, number> = { scene: 0, note: 1, npc: 2, location: 3, quest: 4, combat: 5, loot: 6, treasure: 6, reveal: 7 };
+  const forGm: string[] = [];
+  let roadRolls = 0;
+  const rounds = new Map<string, number>();
   for (const l of log) {
     if (l.kind === 'change') continue;
+    if (ROAD_ROLL.test(l.text)) {
+      roadRolls++;
+      continue;
+    }
+    if (l.kind === 'combat' && COMBAT_BOOKKEEPING.test(l.text)) {
+      const ended = /^(.+) ended after (\d+) round\(s\)\.$/.exec(l.text);
+      if (ended) rounds.set(ended[1], Number(ended[2]));
+      continue;
+    }
+    if (l.kind === 'reveal') {
+      // "Revealed to players: record made known to players; fact: ..." keeps only what was told.
+      const told = (/^Revealed to [^:]+: ([\s\S]*)$/.exec(l.text)?.[1] ?? l.text)
+        .split('; ')
+        .filter((n) => !RECORD_SHOWN.test(n))
+        .map((n) => n.replace(/^fact: /, ''));
+      if (told.length) sections[7][1].push(`- ${told.join('; ')}${name(l.entity_id)}`);
+      continue;
+    }
     sections[bucket[l.kind] ?? 1][1].push(`- ${l.text}${name(l.entity_id)}`);
   }
-  const encs = db.prepare('SELECT title, round, combatants FROM encounters WHERE session_id = ?').all(sessionId) as {
+  if (roadRolls) forGm.push(`${roadRolls} encounter roll${roadRolls === 1 ? '' : 's'} on the road, left out: add the ones that were played.`);
+  const encs = db.prepare('SELECT title, round, status, combatants FROM encounters WHERE session_id = ?').all(sessionId) as {
     title: string;
     round: number;
+    status: string;
     combatants: string;
   }[];
   for (const e of encs) {
-    const cs = parseJson<{ name: string; defeated: boolean; hidden: boolean }[]>(e.combatants, []);
-    sections[5][1].push(
-      `- ${e.title}: ${e.round} round(s). Participants: ${cs.map((c) => c.name + (c.defeated ? ' (defeated)' : '')).join(', ') || 'none recorded'}.`,
-    );
+    const n = rounds.get(e.title) ?? e.round;
+    if (e.status === 'prepared' && !n) continue; // never fought
+    // Who the players saw: a combatant hidden from them stays out.
+    const cs = parseJson<{ name: string; defeated?: boolean; hidden?: boolean }[]>(e.combatants, []).filter((c) => !c.hidden);
+    const who = cs.map((c) => c.name + (c.defeated ? ' (defeated)' : '')).join(', ');
+    sections[5][1].push(`- ${e.title}${n ? ` (${n} round${n === 1 ? '' : 's'})` : ''}${who ? `: ${who}` : ''}.`);
   }
   const changes = db
     .prepare(`SELECT entity_id, field, value, status FROM campaign_state WHERE session_id = ? ORDER BY id`)
     .all(sessionId) as { entity_id: string | null; field: string; value: string; status: string }[];
-  const out = [
-    `# Session ${s.number}${s.title ? `: ${s.title}` : ''}`,
-    '',
-    `_Draft generated from ${log.length} recorded log entr${log.length === 1 ? 'y' : 'ies'}. Edit before sharing; nothing here was added that was not recorded._`,
-    s.in_world_date ? `\n**In-world date:** ${s.in_world_date}` : '',
-    s.played_on ? `**Played on:** ${s.played_on}` : '',
-  ];
-  for (const [title, lines] of sections) if (lines.length) out.push('', `## ${title}`, ...lines);
-  if (changes.length) {
-    out.push('', '## Recorded world changes (campaign only)');
-    for (const c of changes) out.push(`- ${c.field}: ${c.value}${name(c.entity_id)} _(${c.status})_`);
+  for (const c of changes) {
+    const what = c.entity_id && mentions.byId.has(c.entity_id) ? `${mentions.byId.get(c.entity_id)!.name}: ` : '';
+    forGm.push(`World change (${c.status === 'proposed' ? 'to review' : c.status}): ${what}${c.field}: ${c.value}`);
   }
-  if (!log.length && !encs.length && !changes.length) out.push('', '_No events were recorded during this session._');
-  return out.filter((l, i) => !(l === '' && out[i - 1] === '')).join('\n');
+  // Nothing recorded for the players: no draft at all (the GM's page says so), not a lone date.
+  if (!sections.some(([, lines]) => lines.length)) return { draft: '', entries: log.length, forGm };
+  const out: string[] = [s.in_world_date ? `**In-world date:** ${s.in_world_date}` : ''];
+  for (const [title, lines] of sections) if (lines.length) out.push('', `## ${title}`, ...lines);
+  const draft = out
+    .filter((l, i) => !(l === '' && (i === 0 || out[i - 1] === '')))
+    .join('\n')
+    .trim();
+  return { draft, entries: log.length, forGm };
+}
+
+/** The recap draft's text alone (see recapDraft). */
+export function generateRecapDraft(db: DB, sessionId: number): string {
+  return recapDraft(db, sessionId).draft;
 }
 
 // ---------- Campaign state (overlay on canon; never edits the encyclopedia) ----------
@@ -407,9 +459,28 @@ export function stateForEntity(db: DB, entityId: string) {
 }
 
 /** Ask for a campaign development to become world canon. Nothing changes until the DM approves. */
+/** The campaign changes already proposed as world canon and still waiting in Canon Review. */
+function pendingPromotions(db: DB): Set<number> {
+  const rows = db.prepare(`SELECT json_extract(payload, '$.stateId') AS sid FROM proposals WHERE kind = 'campaign_promotion' AND status = 'pending'`).all() as { sid: number | null }[];
+  return new Set(rows.filter((r) => r.sid != null).map((r) => Number(r.sid)));
+}
+
+/** Campaign changes as the pages show them: with the record's name, and whether one is waiting in Canon Review. */
+export function listCampaignState(db: DB, where: Record<string, string | number | null>) {
+  const rows = campaignState.list(db, where) as { id: number; entity_id: string | null }[];
+  const pending = pendingPromotions(db);
+  const nameOf = db.prepare('SELECT name FROM entities WHERE id = ?');
+  return rows.map((r) => ({
+    ...r,
+    entity_name: r.entity_id ? ((nameOf.get(r.entity_id) as { name: string } | undefined)?.name ?? null) : null,
+    awaiting_canon: pending.has(r.id),
+  }));
+}
+
 export function proposePromotion(db: DB, stateId: number, reason: string) {
   const s = campaignState.get(db, stateId) as { id: number; campaign_id: number; entity_id: string | null; field: string; value: string; note: string };
   if (!s.entity_id) throw badRequest('Only changes attached to a record can be promoted to canon');
+  if (pendingPromotions(db).has(s.id)) throw badRequest('This change is already waiting for your approval in Canon Review.');
   const c = campaigns.get(db, s.campaign_id) as { title: string };
   const res = db
     .prepare(`INSERT INTO proposals (kind, entity_id, campaign_id, title, payload, reason) VALUES ('campaign_promotion', ?, ?, ?, ?, ?)`)
@@ -577,7 +648,7 @@ export function campaignOverview(db: DB, id: number) {
     sessions: sessions.list(db, { campaign_id: id }),
     adventures: adventures.list(db, { campaign_id: id }),
     plans: factionPlans.list(db, { campaign_id: id }),
-    state: db.prepare(`SELECT s.*, e.name AS entity_name FROM campaign_state s LEFT JOIN entities e ON e.id = s.entity_id WHERE s.campaign_id = ? ORDER BY s.id DESC`).all(id),
+    state: listCampaignState(db, { campaign_id: id }),
     encounters: encounters.list(db, { campaign_id: id }),
   };
 }

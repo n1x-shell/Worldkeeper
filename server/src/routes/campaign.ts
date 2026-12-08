@@ -23,7 +23,8 @@ import {
   decideState,
   encounters,
   factionPlans,
-  generateRecapDraft,
+  recapDraft,
+  listCampaignState,
   getActiveCampaignId,
   notes,
   proposePromotion,
@@ -379,7 +380,7 @@ export function campaignRoutes(ctx: AppContext) {
   );
   r.post(
     '/sessions/:id/recap-draft',
-    h((req) => ({ draft: generateRecapDraft(ctx.db, intParam(req.params.id)) })),
+    h((req) => recapDraft(ctx.db, intParam(req.params.id))),
   );
   r.post(
     '/sessions/:id/start',
@@ -433,6 +434,19 @@ export function campaignRoutes(ctx: AppContext) {
       const s = stateRow(intParam(req.params.id));
       undoable(ctx.db, `Deleted ${s.field} → ${s.value}`, s.campaign_id, () => campaignState.remove(ctx.db, intParam(req.params.id)));
       return { ok: true };
+    }),
+  );
+  // The list with each record's name and whether it is waiting in Canon Review (before the plain list below).
+  r.get(
+    '/campaign-state',
+    h((req) => {
+      const where: Record<string, string | number | null> = {};
+      for (const f of ['campaign_id', 'entity_id', 'session_id', 'status']) {
+        const v = req.query[f];
+        if (v === undefined) continue;
+        where[f] = v === 'null' ? null : /^-?\d+$/.test(String(v)) ? Number(v) : String(v);
+      }
+      return listCampaignState(ctx.db, where);
     }),
   );
   mountCrud(r, ctx, '/campaign-state', campaignState, ['campaign_id', 'entity_id', 'session_id', 'status']);
@@ -813,7 +827,8 @@ export function campaignRoutes(ctx: AppContext) {
     '/bastions/:id/host',
     h((req) => {
       const b = bastions.get(ctx.db, intParam(req.params.id)) as { campaign_id: number; host_faction_id: string | null };
-      return hostStanding(ctx.db, b.campaign_id, b.host_faction_id);
+      // Always an object: a bastion with no host faction answers { host: null }, never a bare null.
+      return { host: hostStanding(ctx.db, b.campaign_id, b.host_faction_id) };
     }),
   );
   mountCrud(r, ctx, '/downtime', downtime, ['campaign_id']);

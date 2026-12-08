@@ -56,7 +56,8 @@ export function Empty({ title, children, action, icon, compact }: { title: strin
 
 export function SaveStatus({ state, error }: { state: SaveState; error?: string | null }) {
   const map: Record<SaveState, [ReactNode, string, string]> = {
-    idle: [<CircleDashed size={13} key="i" />, 'No changes', 'text-dim'],
+    // Nothing typed since the page opened: what is shown is what is stored. (Not "No changes", which read as "nothing happened".)
+    idle: [<Check size={13} key="i" />, 'Saved', 'text-dim'],
     dirty: [<CircleDashed size={13} key="d" />, 'Unsaved changes…', 'text-warn'],
     saving: [<Loader2 size={13} className="animate-spin" key="s" />, 'Saving…', 'text-dim'],
     saved: [<Check size={13} key="ok" />, 'All changes saved', 'text-ok'],
