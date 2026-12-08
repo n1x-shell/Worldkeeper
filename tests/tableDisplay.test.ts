@@ -34,6 +34,12 @@ describe('the table display', () => {
     expect((await request(gm).get(`/api/campaigns/${camp.id}/display`)).body).toMatchObject({ display: { kind: 'title' }, maps: [], handouts: [] });
   });
 
+  it('the title card carries the campaign’s own date, not today’s', async () => {
+    const { ctx, camp, shown } = await table();
+    ctx.db.prepare('UPDATE campaigns SET "current_date" = ? WHERE id = ?').run('Spring Equinox, 300 AB', camp.id);
+    expect(await shown()).toEqual({ kind: 'title', title: 'The Iron Crown', date: 'Spring Equinox, 300 AB' });
+  });
+
   it('a handout shown is a handout given; taken back, the title card returns', async () => {
     const { gm, camp, shown, put } = await table();
     const h = (await request(gm).post('/api/handouts').send({ campaign_id: camp.id, title: 'A sealed letter', body: 'Come at once.' })).body as { id: number };

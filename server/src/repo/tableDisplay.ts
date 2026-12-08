@@ -80,7 +80,7 @@ export type PlayerDisplay =
  * taken back, a picture unticked) falls back to the title card.
  */
 export function playerDisplay(db: DB, campaignId: number | null): PlayerDisplay {
-  const c = campaignId == null ? undefined : (db.prepare('SELECT title, current_date FROM campaigns WHERE id = ?').get(campaignId) as { title: string; current_date: string } | undefined);
+  const c = campaignId == null ? undefined : (db.prepare('SELECT title, "current_date" FROM campaigns WHERE id = ?').get(campaignId) as { title: string; current_date: string } | undefined);
   const title: PlayerDisplay = { kind: 'title', title: c?.title ?? '', date: c?.current_date ?? '' };
   if (!c || campaignId == null) return title;
   const d = getDisplay(db, campaignId);
