@@ -27,9 +27,11 @@ import {
   Gem,
   Gift,
   Globe2,
+  Grid3x3,
   HeartPulse,
   History,
   Home,
+  ImagePlus,
   KeyRound,
   Landmark,
   Library,
@@ -77,6 +79,8 @@ export type Item = {
   /** How far it's nested (a continent inside its world). */ depth?: number;
   /** Its name where a setting pack is installed: [pack, label]. */
   packLabel?: [string, string];
+  /** Other addresses that light it in the sidebar (a session lights Sessions), when no item names them more closely. */
+  also?: RegExp;
 };
 export type Group = { title: string; items: Item[] };
 export type WorkspaceId = 'codex' | 'campaign' | 'characters' | 'atlas' | 'live';
@@ -109,7 +113,7 @@ export const WORKSPACES: Workspace[] = [
       {
         title: 'Records',
         items: [
-          { to: '/browse/all', label: 'All Lore', icon: Library },
+          { to: '/browse/all', label: 'All Lore', icon: Library, also: /^\/(e|new)(\/|$)/ },
           { to: '/browse/regions', label: 'Regions and Settlements', icon: Castle },
           { to: '/browse/landmarks', label: 'Landmarks and Buildings', icon: Landmark },
           { to: '/browse/npcs', label: 'NPCs', icon: UserSquare2 },
@@ -139,7 +143,7 @@ export const WORKSPACES: Workspace[] = [
         items: [
           { to: '/campaign', label: 'Overview', icon: Compass },
           { to: '/campaigns', label: 'All Campaigns', icon: BookMarked },
-          { to: '/campaign/sessions', label: 'Sessions', icon: BookOpen },
+          { to: '/campaign/sessions', label: 'Sessions', icon: BookOpen, also: /^\/session\// },
           { to: '/campaign/journal', label: 'Session Journal', icon: Feather },
           { to: '/campaign/calendar', label: 'Calendar', icon: CalendarDays },
         ],
@@ -147,7 +151,7 @@ export const WORKSPACES: Workspace[] = [
       {
         title: 'Story',
         items: [
-          { to: '/campaign/adventures', label: 'Adventures', icon: MapPinned },
+          { to: '/campaign/adventures', label: 'Adventures', icon: MapPinned, also: /^\/adventure\// },
           { to: '/campaign/arcs', label: 'Story Arcs', icon: Waypoints },
           { to: '/campaign/quests', label: 'Quests', icon: ListChecks },
           { to: '/campaign/handouts', label: 'Handouts', icon: Gift },
@@ -194,12 +198,7 @@ export const WORKSPACES: Workspace[] = [
       },
       {
         title: 'Reference',
-        items: [
-          { to: '/npc-ref', label: 'NPC Quick Reference', icon: UserSquare2 },
-          { to: '/books', label: 'Your Books', icon: LibraryBig },
-          { to: '/names', label: 'Name Generator', icon: Signature },
-          { to: '/generators', label: 'People, Shops and Places', icon: Store },
-        ],
+        items: [{ to: '/npc-ref', label: 'NPC Quick Reference', icon: UserSquare2 }],
       },
     ],
   },
@@ -208,12 +207,20 @@ export const WORKSPACES: Workspace[] = [
     label: 'Atlas',
     icon: MapIcon,
     // The full map view is the Atlas's home. The sidebar lists each map (added by the shell) and, on the map
-    // itself, holds its legend; Manage maps is where maps are added and pins are listed.
+    // itself, holds its legend; the makers come next, and Manage maps is where maps are added and pins are listed.
     home: '/atlas/explore',
     groups: [
       {
+        title: 'Make a map',
+        items: [
+          { to: '/atlas/world-map', label: 'Draw a world map', icon: Globe2 },
+          { to: '/atlas?new=1', label: 'Add a map picture', icon: ImagePlus },
+          { to: '/atlas/battle-map', label: 'Battle maps', icon: Grid3x3 },
+        ],
+      },
+      {
         title: 'Manage',
-        items: [{ to: '/atlas', label: 'Manage maps', icon: MapIcon }],
+        items: [{ to: '/atlas', label: 'Manage maps', icon: MapIcon, also: /^\/atlas\/\d+$/ }],
       },
     ],
   },
@@ -234,7 +241,7 @@ export const WORKSPACES: Workspace[] = [
       {
         title: 'Combat',
         items: [
-          { to: '/tracker', label: 'Encounter Tracker', icon: Swords },
+          { to: '/tracker', label: 'Encounter Tracker', icon: Swords, also: /^\/tracker\/\d+$/ },
           { to: '/tracker/quick', label: 'Initiative', icon: HeartPulse },
           { to: '/conditions', label: 'Combat Conditions', icon: Scale },
           { to: '/dice', label: 'Dice Roller', icon: Dice5 },
@@ -245,6 +252,14 @@ export const WORKSPACES: Workspace[] = [
         items: [
           { to: '/rules', label: 'Rules Reference', icon: Gavel },
           { to: '/quick-reference', label: 'Quick Reference', icon: ScrollText },
+          { to: '/books', label: 'Creatures and Items', icon: LibraryBig },
+        ],
+      },
+      {
+        title: 'Make it up',
+        items: [
+          { to: '/names', label: 'Names', icon: Signature },
+          { to: '/generators', label: 'People and Shops', icon: Store },
           { to: '/tables', label: 'Random Tables', icon: Table2 },
         ],
       },
@@ -294,13 +309,30 @@ const FALLBACK: [RegExp, WorkspaceId | 'library'][] = [
 ];
 export const matches = (path: string, to: string) => (to === '/' ? path === '/' : path === to || path.startsWith(to + '/'));
 
+/** Items lit only on their own address, not on the pages under it. */
+const EXACT = new Set(['/', '/campaign', '/tracker', '/atlas', '/atlas/explore']);
+/**
+ * The one sidebar item to light for a path: the item whose address holds it most closely, else one that names it among
+ * its other addresses. An item that opens a page with something already set (/atlas?new=1) is never lit.
+ */
+export function activeItem(path: string, items: Item[]): string | undefined {
+  let best: { to: string; len: number } | undefined;
+  for (const it of items) {
+    if (it.external || it.to.includes('?')) continue;
+    const own = EXACT.has(it.to) ? path === it.to : matches(path, it.to);
+    const len = own ? it.to.length : it.also?.test(path) ? 0 : -1;
+    if (len >= 0 && (!best || len > best.len)) best = { to: it.to, len };
+  }
+  return best?.to;
+}
+
 /** Which workspace a path belongs to ('library' for the Library menu's pages). */
 export function workspaceFor(path: string): WorkspaceId | 'library' {
   let best: { ws: WorkspaceId | 'library'; len: number } | null = null;
   const consider = (ws: WorkspaceId | 'library', to: string) => {
     if (matches(path, to) && (!best || to.length > best.len)) best = { ws, len: to.length };
   };
-  for (const w of WORKSPACES) for (const g of w.groups) for (const it of g.items) if (!it.external) consider(w.id, it.to);
+  for (const w of WORKSPACES) for (const g of w.groups) for (const it of g.items) if (!it.external && !it.to.includes('?')) consider(w.id, it.to);
   for (const it of LIBRARY.items) consider('library', it.to);
   if (best) return (best as { ws: WorkspaceId | 'library' }).ws;
   return FALLBACK.find(([re]) => re.test(path))?.[1] ?? 'codex';
