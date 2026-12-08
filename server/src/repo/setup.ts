@@ -481,7 +481,7 @@ export function gettingStarted(db: DB) {
     { key: 'new', label: 'Make a record of your own with New', done: own > baseline, to: '/new?type=npc' },
     { key: 'reveal', label: 'Reveal a section to your players', done: count(db, `SELECT COUNT(*) n FROM entities WHERE revealed = 1`) > 0, to: npc ? `/e/${npc}` : '/browse/all' },
     { key: 'map', label: 'Add a map of your world in the Atlas', done: count(db, `SELECT COUNT(*) n FROM maps`) > 0, to: '/atlas' },
-    { key: 'session', label: 'Plan your first session', done: count(db, `SELECT COUNT(*) n FROM sessions`) > 0, to: '/sessions' },
+    { key: 'session', label: 'Plan your first session', done: count(db, `SELECT COUNT(*) n FROM sessions`) > 0, to: '/campaign/sessions' },
   ].map((i) => ({ ...i, done: i.done || ticked.has(i.key) }));
   return {
     show: !!setup.at && setup.path !== 'skipped' && !p.dismissed,
