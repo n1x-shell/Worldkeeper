@@ -35,7 +35,8 @@ export function useOverlay(onClose: () => void) {
       else if (!e.shiftKey && at === last) (e.preventDefault(), first.focus());
     };
     window.addEventListener('keydown', k);
-    ref.current?.querySelector<HTMLElement>('[data-autofocus],input,textarea,select,button:not([aria-label="Close"])')?.focus();
+    // The control marked to start on (a question's safe answer) wins over the first one in the box.
+    (ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? ref.current?.querySelector<HTMLElement>('input,textarea,select,button:not([aria-label="Close"])'))?.focus();
     return () => {
       window.removeEventListener('keydown', k);
       back?.focus?.();
@@ -45,14 +46,57 @@ export function useOverlay(onClose: () => void) {
   return ref;
 }
 
-export function Modal({ title, onClose, children, wide, footer }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
-  const ref = useOverlay(onClose);
+/** What a form in a dialog or drawer passes to be asked about before it is closed with changes (1.1.16). */
+export interface DiscardGuard {
+  /** Has anything been changed since the form opened? Then Escape, a click outside and the X ask first. */
+  dirty?: boolean;
+  /** Whose form it is, for the question: "Discard what you wrote for <discardWhat>?". */
+  discardWhat?: string;
+}
+
+/** Ask whether to throw away what was written in a form. True to discard; "Keep editing" (the default) gives false. */
+export async function askDiscard(what?: string): Promise<boolean> {
+  const k = await askChoice({
+    title: what ? `Discard what you wrote for ${what}?` : 'Discard what you wrote?',
+    body: 'It has not been saved.',
+    choices: [
+      { key: 'discard', label: 'Discard', danger: true },
+      { key: 'keep', label: 'Keep editing', primary: true },
+    ],
+    cancel: 'keep',
+  });
+  return k === 'discard';
+}
+
+/**
+ * The close a dialog or drawer gives its X, Escape and a click outside: with `dirty`, it asks first (once at a time;
+ * a second Escape while the question is up goes to the question). It reads the latest `dirty` and `onClose` each time.
+ */
+function useGuardedClose(onClose: () => void, g: DiscardGuard) {
+  const latest = useRef({ onClose, g });
+  latest.current = { onClose, g };
+  const asking = useRef(false);
+  return useCallback(() => {
+    const { onClose: close, g: guard } = latest.current;
+    if (!guard.dirty) return close();
+    if (asking.current) return;
+    asking.current = true;
+    void askDiscard(guard.discardWhat).then((yes) => {
+      asking.current = false;
+      if (yes) latest.current.onClose();
+    });
+  }, []);
+}
+
+export function Modal({ title, onClose, children, wide, footer, dirty, discardWhat }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode } & DiscardGuard) {
+  const close = useGuardedClose(onClose, { dirty, discardWhat });
+  const ref = useOverlay(close);
   return (
-    <div className="fixed inset-0 z-2000 flex items-start justify-center bg-black/60 p-4 pt-[8vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-2000 flex items-start justify-center bg-black/60 p-4 pt-[8vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div ref={ref} data-overlay role="dialog" aria-modal="true" aria-label={title} className={`panel elev-3 w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} max-h-[84vh] overflow-auto`}>
         <div className="flex items-center justify-between border-b border-line px-4 py-3 sticky top-0 bg-panel z-10">
           <h2 className="text-gold text-base">{title}</h2>
-          <button className="btn-ghost" onClick={onClose} aria-label="Close">
+          <button className="btn-ghost" onClick={close} aria-label="Close">
             <X size={16} />
           </button>
         </div>
@@ -64,10 +108,19 @@ export function Modal({ title, onClose, children, wide, footer }: { title: strin
 }
 
 /** A panel that slides in from the side (the inspector's content on narrow screens, long side lists). */
-export function Drawer({ title, onClose, children, side = 'right', width = 380 }: { title: ReactNode; onClose: () => void; children: ReactNode; side?: 'left' | 'right'; width?: number }) {
-  const ref = useOverlay(onClose);
+export function Drawer({
+  title,
+  onClose,
+  children,
+  side = 'right',
+  width = 380,
+  dirty,
+  discardWhat,
+}: { title: ReactNode; onClose: () => void; children: ReactNode; side?: 'left' | 'right'; width?: number } & DiscardGuard) {
+  const close = useGuardedClose(onClose, { dirty, discardWhat });
+  const ref = useOverlay(close);
   return (
-    <div className="fixed inset-0 z-1900 bg-black/40" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-1900 bg-black/40" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div
         ref={ref}
         data-overlay
@@ -79,7 +132,7 @@ export function Drawer({ title, onClose, children, side = 'right', width = 380 }
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 className="text-gold text-base truncate">{title}</h2>
-          <button className="btn-ghost" onClick={onClose} aria-label="Close">
+          <button className="btn-ghost" onClick={close} aria-label="Close">
             <X size={16} />
           </button>
         </div>

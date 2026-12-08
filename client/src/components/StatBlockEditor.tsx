@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { ArrowUp, Copy, Plus, Trash2 } from 'lucide-react';
 import { CHALLENGE_RATINGS, XP_BY_CR, abilityMod, crPb, hitPoints } from '@shared/statblock';
 import { api, useApi } from '../lib/api';
-import { ErrorBox, Field, Modal, Segmented } from './ui';
+import { ErrorBox, Field, Modal, Segmented, ask, askDiscard } from './ui';
 import { StatBlock, type StatBlockData } from './StatBlock';
 
 type Mode = 'book' | 'own' | 'hazard';
@@ -225,6 +225,7 @@ export function StatBlockEditor({
   name,
   start,
   mine,
+  overWorldbook,
   hazardFirst,
   onClose,
   onSaved,
@@ -235,6 +236,8 @@ export function StatBlockEditor({
   start: StatBlockData | null;
   /** Whether `start` is the GM's own (so it can be removed). */
   mine: boolean;
+  /** Whether a worldbook's block lies under the GM's own (removing it brings that one back). */
+  overWorldbook?: boolean;
   /** For a record that isn't a creature or a person: a new block starts as a hazard. */
   hazardFirst?: boolean;
   onClose: () => void;
@@ -242,6 +245,16 @@ export function StatBlockEditor({
 }) {
   const [mode, setMode] = useState<Mode>(start?.kind === 'hazard' || (!start && hazardFirst) ? 'hazard' : !start || start.base ? 'book' : 'own');
   const [d, setD] = useState<Draft>(() => draftFrom(start));
+  // What the form opened with: Escape, a click outside, the X and Cancel ask before throwing away a change to it.
+  const [opened] = useState(() => JSON.stringify(draftFrom(start)));
+  const dirty = JSON.stringify(d) !== opened;
+  const cancel = async () => (!dirty || (await askDiscard(name))) && onClose();
+  const remove = async () => {
+    const body = overWorldbook ? 'The worldbook’s own comes back.' : 'It can’t be undone.';
+    if (!(await ask({ title: `Remove ${name}'s stat block?`, body, confirmLabel: 'Remove', danger: true }))) return;
+    await api.del(`/api/statblocks/${encodeURIComponent(entityId)}`);
+    onSaved();
+  };
   const [err, setErr] = useState<string | null>(null);
   const set = (p: Partial<Draft>) => setD((v) => ({ ...v, ...p }));
   const { data: options } = useApi<{ id: string; name: string; cr?: string | null }[]>(mode === 'book' ? `/api/books/creatures?q=${encodeURIComponent(d.base)}&limit=40` : null);
@@ -263,14 +276,16 @@ export function StatBlockEditor({
       title={`${name}: stat block`}
       wide={mode !== 'book'}
       onClose={onClose}
+      dirty={dirty}
+      discardWhat={name}
       footer={
         <>
           {mine && (
-            <button className="btn mr-auto" onClick={async () => (await api.del(`/api/statblocks/${encodeURIComponent(entityId)}`), onSaved())}>
+            <button className="btn mr-auto" onClick={() => void remove()}>
               Remove
             </button>
           )}
-          <button className="btn" onClick={onClose}>
+          <button className="btn" onClick={() => void cancel()}>
             Cancel
           </button>
           <button className="btn-primary" onClick={() => void save()}>

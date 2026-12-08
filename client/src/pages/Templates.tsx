@@ -272,6 +272,8 @@ function TemplateEditor({ initial, onClose, onSave }: { initial: string; onClose
       title="Edit template"
       wide
       onClose={onClose}
+      dirty={md !== initial}
+      discardWhat="this template"
       footer={
         <>
           <button className="btn" onClick={onClose}>

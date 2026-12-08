@@ -307,7 +307,7 @@ export function StatBlockById({ id, onRoll }: { id: string; onRoll?: BlockRoller
  * or a person always has the panel; any other record has it once it has a stat block, or when one is asked for.
  */
 export function StatBlockPanel({ entityId, name, fights, asked, onClosed }: { entityId: string; name: string; fights: boolean; asked: boolean; onClosed: () => void }) {
-  const { data, reload } = useApi<(StatBlockData & { own?: boolean }) | null>(`/api/statblocks/${encodeURIComponent(entityId)}`);
+  const { data, reload } = useApi<(StatBlockData & { own?: boolean; overWorldbook?: boolean }) | null>(`/api/statblocks/${encodeURIComponent(entityId)}`);
   const [editing, setEditing] = useState(false);
   if (data === undefined) return null;
   const has = !!data && !!data.name;
@@ -319,6 +319,7 @@ export function StatBlockPanel({ entityId, name, fights, asked, onClosed }: { en
       name={name}
       start={has ? data : null}
       mine={has && !!data.own}
+      overWorldbook={has && !!data.overWorldbook}
       hazardFirst={!fights}
       onClose={close}
       onSaved={() => {
