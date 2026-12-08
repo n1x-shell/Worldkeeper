@@ -767,7 +767,7 @@ function CombatTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p: Partia
           <p className="text-sm text-dim">Add your weapons: the bonus and damage are worked out from your scores and training.</p>
         ) : (
           <div className="space-y-2 md:space-y-0">
-            <div className="hidden grid-cols-[minmax(0,1.3fr)_5.5rem_minmax(0,1.2fr)_minmax(0,1fr)_1.75rem] gap-3 border-b border-line px-1 pb-1 md:grid">
+            <div className="hidden grid-cols-[minmax(0,1.3fr)_5.5rem_minmax(0,1.2fr)_minmax(0,1fr)_1.75rem] gap-3 border-b border-line px-1 pb-1 md:grid xl:grid-cols-[minmax(0,1.3fr)_5.5rem_minmax(0,1.2fr)_minmax(0,1fr)_12rem_1.75rem]">
               {['Name', 'Atk / DC', 'Damage and type', 'Notes'].map((h) => (
                 <span key={h} className={LABEL}>
                   {h}
@@ -777,7 +777,7 @@ function CombatTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p: Partia
             {attacks.map((a, i) => (
               <div
                 key={i}
-                className="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-1 rounded-md border border-line bg-raised/40 p-2 md:grid-cols-[minmax(0,1.3fr)_5.5rem_minmax(0,1.2fr)_minmax(0,1fr)_1.75rem] md:rounded-none md:border-0 md:border-b md:border-line/60 md:bg-transparent md:px-1 md:py-1"
+                className="grid grid-cols-[4.5rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-1 rounded-md border border-line bg-raised/40 p-2 md:grid-cols-[minmax(0,1.3fr)_5.5rem_minmax(0,1.2fr)_minmax(0,1fr)_1.75rem] xl:grid-cols-[minmax(0,1.3fr)_5.5rem_minmax(0,1.2fr)_minmax(0,1fr)_12rem_1.75rem] md:rounded-none md:border-0 md:border-b md:border-line/60 md:bg-transparent md:px-1 md:py-1"
               >
                 {(
                   [
@@ -792,6 +792,7 @@ function CombatTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p: Partia
                     <input
                       className="input-bare max-sm:min-h-9"
                       value={a[k]}
+                      title={k === 'notes' || k === 'damage' ? a[k] : undefined}
                       aria-label={label}
                       placeholder={k === 'name' ? 'Weapon or cantrip' : ''}
                       disabled={readOnly}
@@ -800,7 +801,7 @@ function CombatTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p: Partia
                   </label>
                 ))}
                 {canRoll && (attackDice(a.bonus) || damageDice(a.damage)) && (
-                  <span className="col-span-full flex flex-wrap gap-2 text-xs">
+                  <span className="col-span-full flex flex-wrap gap-2 text-xs xl:col-span-1 xl:col-start-5 xl:row-start-1">
                     {attackDice(a.bonus) && (
                       <Rollable label={`${a.name || 'Attack'}: to hit`} expression={attackDice(a.bonus)!} className="btn no-underline">
                         Roll to hit
@@ -816,7 +817,7 @@ function CombatTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p: Partia
                 {!readOnly ? (
                   <button
                     aria-label={`Remove ${a.name || 'attack'}`}
-                    className="col-start-3 row-start-1 flex h-10 w-10 items-center justify-center justify-self-end rounded-sm text-dim hover:bg-danger/10 hover:text-danger md:col-start-auto md:row-start-auto md:h-7 md:w-7"
+                    className="col-start-3 row-start-1 flex h-10 w-10 items-center justify-center justify-self-end rounded-sm text-dim hover:bg-danger/10 hover:text-danger md:col-start-5 md:row-start-1 md:h-7 md:w-7 xl:col-start-6"
                     onClick={() => put({ attacks: attacks.filter((_, j) => j !== i) })}
                   >
                     <X size={14} />
