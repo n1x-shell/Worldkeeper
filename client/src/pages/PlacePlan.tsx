@@ -778,6 +778,14 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
         /* nothing was held */
       }
     },
+    // Left without keeping: what was held in this window goes too, so it is not offered back.
+    leave: () => {
+      try {
+        sessionStorage.removeItem(heldKey(info));
+      } catch {
+        /* nothing was held */
+      }
+    },
   });
 
   /** The players' copy put in the Atlas as a map, with a hidden pin on each numbered place; or drawn again there. */

@@ -527,13 +527,22 @@ export function WorldMapMaker() {
       setBusy('');
     }
   };
-  useLeaveGuard({ dirty, what, keep: keepAsked });
+  /** Left without keeping: the copy of a kept map's changes on this device goes too, so it is not offered back. */
+  const letGo = () => {
+    try {
+      if (mapId != null) localStorage.removeItem(keptKey(mapId));
+    } catch {
+      /* nothing was remembered */
+    }
+  };
+  useLeaveGuard({ dirty, what, keep: keepAsked, leave: letGo });
 
   const back = async () => {
     // The page's own way back asks too: a part drawn closer and not kept is not remembered anywhere.
     if (dirty) {
       const choice = await askToLeave(what, true);
       if (choice === 'stay' || (choice === 'keep' && !(await keepAsked()))) return;
+      if (choice === 'leave') letGo();
     }
     if (over) {
       try {

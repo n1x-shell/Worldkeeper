@@ -14,6 +14,8 @@ export interface LeaveGuard {
   what: string;
   /** Keep it, then leave; throw or return false to stay. Without it the question has no Keep button. */
   keep?: () => Promise<boolean | void>;
+  /** Told when the GM chose "Leave without keeping", so a copy held on the device is let go too. */
+  leave?: () => void;
 }
 
 /** The choice a GM makes on leaving with work not kept. */
@@ -63,6 +65,7 @@ export function useLeaveGuard(g: LeaveGuard) {
             return;
           }
         }
+        if (choice === 'leave') cur.current.leave?.();
         cur.current = { ...cur.current, dirty: false };
         a.click();
       })();
