@@ -117,8 +117,10 @@ function GmCodex({
   const { debug } = useAppState();
   const cleanerFor = useCleaners();
   const peek = usePeek();
-  const { data } = useApi<{ entity: Entity }>(`/api/entities/${encodeURIComponent(id)}`);
+  const { data, reload } = useApi<{ entity: Entity }>(`/api/entities/${encodeURIComponent(id)}`);
   const { data: reveals, reload: reloadReveals } = useMapReveals(mapId);
+  // Whether any campaign knows the record (a pin shown to players shows only its name until one does).
+  const { data: known, reload: reloadKnown } = useApi<{ campaigns: unknown[] }>(`/api/entities/${encodeURIComponent(id)}/reveals`);
   const many = (reveals?.choices.length ?? 0) >= 2;
   const [err, setErr] = useState<string | null>(null);
   const e = data?.entity;
@@ -133,6 +135,9 @@ function GmCodex({
   };
   if (!e) return <Loading />;
   const discovered = exploration?.discovered.includes(id) ?? false;
+  const pinShown = !!marker && (!marker.hidden || !!reveals?.marker[marker.id]?.length);
+  const revealTo = many ? (exploration?.campaign_id ?? reveals?.default ?? null) : null;
+  const nameOnly = pinShown && !e.revealed && known != null && !known.campaigns.length;
   const sections = displaySections(e.body, debug, cleanerFor(e.pack_id));
   return (
     <div className="flex flex-col h-full" aria-label={e.name}>
@@ -242,6 +247,30 @@ function GmCodex({
             </>
           )}
         </div>
+        {nameOnly && (
+          <p className="text-xs text-dim mt-2">
+            Players see this pin’s name only.{' '}
+            {many && revealTo == null ? (
+              <Link to={`/e/${encodeURIComponent(e.id)}`} className="text-gold hover:underline">
+                Reveal the record
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="text-gold hover:underline"
+                onClick={() =>
+                  void run(async () => {
+                    if (revealTo != null) await api.post(`/api/entities/${encodeURIComponent(e.id)}/reveals`, { campaign_id: revealTo, revealed: true });
+                    else await api.patch(`/api/entities/${encodeURIComponent(e.id)}`, { revealed: true });
+                    await Promise.all([reload(), reloadKnown()]);
+                  })
+                }
+              >
+                Reveal the record
+              </button>
+            )}
+          </p>
+        )}
         {err && <p className="text-danger text-xs mt-2">{err}</p>}
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
