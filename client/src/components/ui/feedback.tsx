@@ -2,6 +2,7 @@
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, Check, CircleDashed, Loader2 } from 'lucide-react';
 import type { SaveState } from '../../lib/api';
+import { isScreenFileLoadError } from './loadError';
 
 /** A grey placeholder bar while something loads. */
 export function Skeleton({ className = 'h-4 w-full' }: { className?: string }) {
@@ -56,7 +57,8 @@ export function Empty({ title, children, action, icon, compact }: { title: strin
 
 export function SaveStatus({ state, error }: { state: SaveState; error?: string | null }) {
   const map: Record<SaveState, [ReactNode, string, string]> = {
-    idle: [<CircleDashed size={13} key="i" />, 'No changes', 'text-dim'],
+    // Nothing typed since the page opened: what is shown is what is stored. (Not "No changes", which read as "nothing happened".)
+    idle: [<Check size={13} key="i" />, 'Saved', 'text-dim'],
     dirty: [<CircleDashed size={13} key="d" />, 'Unsaved changes…', 'text-warn'],
     saving: [<Loader2 size={13} className="animate-spin" key="s" />, 'Saving…', 'text-dim'],
     saved: [<Check size={13} key="ok" />, 'All changes saved', 'text-ok'],
@@ -73,30 +75,52 @@ export function SaveStatus({ state, error }: { state: SaveState; error?: string 
 
 /**
  * A screen that broke shows this instead of a blank page. `onError` hears about it (the GM app writes it into the log);
- * `actions` are shown beside "Try again" (the GM app offers "Copy details for a bug report").
+ * `actions` are shown beside "Try again" (the GM app offers "Copy details for a bug report"). A change of `resetKey` (the
+ * address) forgets the error, so one broken screen does not stand in for every other.
  */
-export class ErrorBoundary extends Component<{ children: ReactNode; onError?: (error: Error, componentStack: string) => void; actions?: (error: Error) => ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
+export class ErrorBoundary extends Component<
+  { children: ReactNode; onError?: (error: Error, componentStack: string) => void; actions?: (error: Error) => ReactNode; resetKey?: string },
+  { error: Error | null; resetKey?: string }
+> {
+  state = { error: null as Error | null, resetKey: this.props.resetKey };
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+  static getDerivedStateFromProps(props: { resetKey?: string }, state: { resetKey?: string }) {
+    return props.resetKey !== state.resetKey ? { error: null, resetKey: props.resetKey } : null;
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(error, info);
     this.props.onError?.(error, info.componentStack ?? '');
   }
   render() {
-    if (this.state.error)
+    if (this.state.error) {
+      // "Try again" cannot fetch a screen's file again; only reloading the window does.
+      const unloaded = isScreenFileLoadError(this.state.error.message);
       return (
         <div className="p-6 space-y-3" data-testid="screen-error">
-          <ErrorBox error={`This screen hit an error: ${this.state.error.message}. Your saved data is safe.`} />
+          <ErrorBox
+            error={
+              unloaded
+                ? 'This screen couldn’t be loaded. The app may have been closed or restarted. Your saved data is safe.'
+                : `This screen hit an error: ${this.state.error.message}. Your saved data is safe.`
+            }
+          />
           <div className="flex flex-wrap items-center gap-3">
-            <button className="btn" onClick={() => this.setState({ error: null })}>
-              Try again
-            </button>
+            {unloaded ? (
+              <button className="btn-primary" onClick={() => window.location.reload()}>
+                Reload the window
+              </button>
+            ) : (
+              <button className="btn" onClick={() => this.setState({ error: null })}>
+                Try again
+              </button>
+            )}
             {this.props.actions?.(this.state.error)}
           </div>
         </div>
       );
+    }
     return this.props.children;
   }
 }

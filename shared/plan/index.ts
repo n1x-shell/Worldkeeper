@@ -15,7 +15,7 @@ import { lieGrid, lieTown } from './land.js';
 import { makeShip } from './ship.js';
 
 export * from './model.js';
-export { drawPlan, DRAW_DEFAULTS, ART_KINDS, type DrawOptions, type PlanArt } from './draw.js';
+export { drawPlan, pinThings, barrelCount, sheetSeed, DRAW_DEFAULTS, ART_KINDS, type DrawOptions, type PlanArt } from './draw.js';
 export { BUILDING_USES } from './building.js';
 export { TOWN_SIZES, type TownSize } from './settlement.js';
 export * from './key.js';
@@ -202,8 +202,11 @@ export function keyedNames(body: string): string[] {
   let depth = 0;
   let headings: string[] = [];
   let listed: string[] = [];
+  // A key may name a place twice (an inn's four guest rooms): each is a place of its own. A name another key has
+  // already given is not given again.
   const close = () => {
-    for (const n of headings.length ? headings : listed) add(n);
+    const before = out.slice();
+    for (const n of headings.length ? headings : listed) if (n && n.length >= 2 && out.length < MAX_NAMES && !before.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n);
     [headings, listed] = [[], []];
   };
   for (const line of lines) {

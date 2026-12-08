@@ -230,6 +230,16 @@ describe('reading a record for its plan', () => {
     expect(keyedNames(`## Map key (GM only)\n\n${keyMarkdown(plan, names)}\n`)).toEqual(names);
   });
 
+  it('reads back an inn’s key with its rooms of the same name, each a place of its own', () => {
+    // An inn kept from Generators has four guest rooms: read back as one, the key and the text never matched.
+    const plan = makePlan({ ...base, kind: 'building', use: 'tavern', size: 'large' });
+    const names = roomsFor(plan, []).map((r) => r.name);
+    expect(new Set(names).size).toBeLessThan(names.length);
+    expect(keyedNames(`## A first look\n\nWarm.\n\n## Map key (GM only)\n\n${keyMarkdown(plan, names)}\n`)).toEqual(names);
+    // A name another key has already given is not given twice.
+    expect(keyedNames('## Rooms\n\n1. Hall\n2. Hall\n\n## Places\n\n1. Hall\n2. Yard\n')).toEqual(['Hall', 'Hall', 'Yard']);
+  });
+
   it('reads numbers as people write them', () => {
     expect(readNumber('about 400')).toBe(400);
     expect(readNumber('40,000')).toBe(40000);

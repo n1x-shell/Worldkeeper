@@ -438,7 +438,7 @@ function LogEntryForm({ onSave }: { onSave: (kind: string, text: string, entity:
     <section className="panel elev-1 p-3 sm:p-4 space-y-2" aria-label="Record what happened">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="section-title flex items-center gap-2 mr-auto">
-          <ScrollText size={15} /> Record
+          <ScrollText size={15} /> Note what happened
         </h2>
         <div className="max-w-full overflow-x-auto [&_.segmented_button]:min-h-10 [&_.segmented_button]:px-2.5">
           <Segmented size="sm" label="Kind of entry" value={kind} onChange={setKind} options={KINDS.map(([value, label]) => ({ value, label }))} />
@@ -453,8 +453,8 @@ function LogEntryForm({ onSave }: { onSave: (kind: string, text: string, entity:
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) {
             e.preventDefault();
-            onSave(kind, text.trim(), entity);
-            setText('');
+            // The same save as the button: the text and the linked record both clear, so the next note starts unlinked.
+            save();
           }
         }}
         placeholder="What happened? (Ctrl+Enter to save)"
@@ -464,7 +464,7 @@ function LogEntryForm({ onSave }: { onSave: (kind: string, text: string, entity:
           <EntityPicker value={entity} onChange={setEntity} placeholder="Link a record (optional)" />
         </div>
         <button className="btn-primary h-10 justify-center px-4" disabled={!text.trim()} onClick={save}>
-          <Check size={14} /> Save to log
+          <Check size={14} /> Add to log
         </button>
       </div>
     </section>

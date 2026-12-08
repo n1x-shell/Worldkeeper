@@ -69,6 +69,50 @@ export function indexAux(db: DB, kind: string, ref: string | number, title: stri
   put(db, kind, String(ref), title, '', '', body);
 }
 
+/**
+ * The words of a stored set of fields (an adventure's data, a session's prep, a profile): each piece of text on a line
+ * of its own, so search shows sentences, not the stored braces and quotes. Takes the object or its stored JSON text.
+ */
+export function plainText(data: unknown): string {
+  const out: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') {
+      if (v.trim()) out.push(v.trim());
+    } else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(typeof data === 'string' ? parseJson<unknown>(data, data) : data);
+  return out.join('\n');
+}
+
+/** Libraries indexed before 1.1.14 hold adventures, session prep and profiles as stored JSON: indexed again once, as text. */
+export function adoptPlainSearchText(db: DB) {
+  if (db.prepare(`SELECT 1 FROM settings WHERE key = 'search_plain_text'`).get()) return;
+  db.transaction(() => {
+    reindexStructured(db);
+    db.prepare(`INSERT INTO settings (key, value) VALUES ('search_plain_text', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run();
+  })();
+}
+
+function reindexStructured(db: DB) {
+  for (const s of db.prepare('SELECT id, title, number, recap, prep FROM sessions').all() as {
+    id: number;
+    title: string;
+    number: number;
+    recap: string;
+    prep: string;
+  }[])
+    indexAux(db, 'session', s.id, `Session ${s.number}: ${s.title}`, `${s.recap}\n${plainText(s.prep)}`);
+  for (const a of db.prepare('SELECT id, title, data FROM adventures').all() as { id: number; title: string; data: string }[]) indexAux(db, 'adventure', a.id, a.title, plainText(a.data));
+  for (const p of db.prepare('SELECT p.entity_id, p.campaign_id, p.data, e.name FROM profiles p JOIN entities e ON e.id = p.entity_id').all() as {
+    entity_id: string;
+    campaign_id: number;
+    data: string;
+    name: string;
+  }[])
+    indexAux(db, 'profile', `${p.entity_id}:${p.campaign_id}`, `${p.name} (profile)`, plainText(p.data));
+}
+
 export function removeAux(db: DB, kind: string, ref: string | number) {
   drop(db, kind, String(ref));
 }
@@ -87,14 +131,6 @@ export function reindexAll(db: DB) {
     }[]) {
       put(db, 'doc', d.path, d.title, d.path, d.kind, d.content);
     }
-    for (const s of db.prepare('SELECT id, title, number, recap, prep FROM sessions').all() as {
-      id: number;
-      title: string;
-      number: number;
-      recap: string;
-      prep: string;
-    }[])
-      indexAux(db, 'session', s.id, `Session ${s.number}: ${s.title}`, `${s.recap}\n${s.prep}`);
     for (const q of db.prepare('SELECT id, title, description, notes FROM quests').all() as {
       id: number;
       title: string;
@@ -104,15 +140,7 @@ export function reindexAll(db: DB) {
       indexAux(db, 'quest', q.id, q.title, `${q.description}\n${q.notes}`);
     for (const n of db.prepare('SELECT id, title, body FROM notes').all() as { id: number; title: string; body: string }[])
       indexAux(db, 'note', n.id, n.title, n.body);
-    for (const a of db.prepare('SELECT id, title, data FROM adventures').all() as { id: number; title: string; data: string }[])
-      indexAux(db, 'adventure', a.id, a.title, a.data);
-    for (const p of db.prepare('SELECT p.entity_id, p.campaign_id, p.data, e.name FROM profiles p JOIN entities e ON e.id = p.entity_id').all() as {
-      entity_id: string;
-      campaign_id: number;
-      data: string;
-      name: string;
-    }[])
-      indexAux(db, 'profile', `${p.entity_id}:${p.campaign_id}`, `${p.name} (profile)`, p.data);
+    reindexStructured(db);
   });
   tx();
 }

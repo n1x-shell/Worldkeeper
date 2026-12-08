@@ -104,6 +104,8 @@ export interface Feature {
   dir?: 0 | 1 | 2 | 3;
   /** For the GM's copy only (a trap). */
   gm?: boolean;
+  /** How many there are, of a thing drawn as several (a stack of barrels): kept, so that it stays as the plan is changed. */
+  n?: number;
 }
 
 /** A plan on squares: a dungeon, a cave or a building. */

@@ -6,6 +6,7 @@ import { useAppState } from '../lib/store';
 import { Badge, Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, PageHeader, RarityTag, Segmented } from '../components/ui';
 import { NeedCampaign } from './Campaign';
 import { ItemRulesList } from '../components/ItemRules';
+import { Markdown } from '../components/Markdown';
 
 /**
  * Treasure for the active campaign: roll individual treasure or a hoard by tier and region (Treasure [RUL-620]), add it
@@ -201,7 +202,7 @@ export function TreasurePage() {
         title="The party's treasure"
         aside={
           <span className="text-sm">
-            <span className="num">{held.length}</span> things carried or stored, worth about <span className="num">{gp(worth)}</span>
+            <span className="num">{held.length}</span> {held.length === 1 ? 'thing' : 'things'} carried or stored, worth about <span className="num">{gp(worth)}</span>
           </span>
         }
         actions={
@@ -339,7 +340,7 @@ export function TreasurePanel({ entityId, type }: { entityId: string; type: stri
       {data.where && (
         <div>
           <div className="label">Where it turns up</div>
-          <p>{data.where}</p>
+          <Markdown text={data.where} className="[&_a]:text-arcane [&_a]:underline [&_a]:decoration-dotted [&_a]:underline-offset-2 [&_a:hover]:text-gold" />
         </div>
       )}
       {data.place && (
@@ -353,7 +354,7 @@ export function TreasurePanel({ entityId, type }: { entityId: string; type: stri
       {data.wants && (
         <div>
           <div className="label">Who wants it</div>
-          <p>{data.wants}</p>
+          <Markdown text={data.wants} className="[&_a]:text-arcane [&_a]:underline [&_a]:decoration-dotted [&_a]:underline-offset-2 [&_a:hover]:text-gold" />
         </div>
       )}
       {!!data.leads?.length && (

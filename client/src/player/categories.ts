@@ -81,10 +81,10 @@ export type PlayerWorkspace = 'world' | 'records' | 'maps' | 'campaign' | 'chara
 
 /** Which workspace a handbook path belongs to. */
 export function playerWorkspaceFor(path: string): PlayerWorkspace {
-  const p = path.replace(/^\/player(?=\/|$)/, '') || '/';
+  const p = path.replace(/^\/player(\/c\/[^/]+)?(?=\/|$)/, '') || '/';
   if (/^\/(browse|e|search|factions-web)(\/|$)/.test(p)) return 'records';
   if (/^\/maps(\/|$)/.test(p)) return 'maps';
-  if (/^\/(quests|recaps|standing|treasure|handouts|calendar|regions|omens|journal)(\/|$)/.test(p)) return 'campaign';
+  if (/^\/(quests|recaps|timeline|standing|treasure|handouts|calendar|regions|omens|journal)(\/|$)/.test(p)) return 'campaign';
   if (/^\/(me|builder|print)(\/|$)/.test(p)) return 'character';
   return 'world';
 }

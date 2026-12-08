@@ -93,6 +93,8 @@ export function createApp(ctx: AppContext, opts: { staticDir?: string; /** Stand
       next();
     });
     app.use(express.static(opts.staticDir, { index: false }));
+    // The table server holds only the players' handbook: a player who types the bare address (or a GM page's) is sent to it.
+    if (ctx.mode === 'player') app.get(/^(?!\/player(\/|$)|\/api\/)/, (_req, res) => res.redirect(302, '/player'));
     // Sent by its name inside the folder, not by its full path: a file whose path has a hidden folder in it is refused
     // otherwise, and the app's own folder often is under one (an AppImage runs from /tmp/.mount_…).
     app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile('index.html', { root: opts.staticDir! }));

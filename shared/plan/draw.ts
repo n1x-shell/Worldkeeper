@@ -144,12 +144,29 @@ export function legend(plan: Plan, o: DrawOptions, sheet: string, dark = false):
   return out.join('');
 }
 
+/** What the small unevenness of a plan on squares is drawn from: its size and how many places it has. */
+export const sheetSeed = (plan: GridPlan) => (plan.w * 73856093) ^ (plan.h * 19349663) ^ (plan.areas.length * 83492791);
+
+/** How many barrels a stack has: as many as it was given, or else two or three, by where it stands. */
+export const barrelCount = (f: Feature, seed: number) => f.n ?? 2 + (noise(r1(f.x), r1(f.y), seed) > 0.5 ? 1 : 0);
+
+/**
+ * The plan with every stack of barrels given the number it is drawn with now. The rest of the drawing follows the
+ * sheet's size and its number of places, which a change by hand alters: done before each change, so that what the GM
+ * has not touched stays as it was.
+ */
+export function pinThings<P extends Plan>(plan: P): P {
+  if (plan.kind === 'settlement' || !plan.features.some((f) => f.kind === 'barrel' && f.n == null)) return plan;
+  const seed = sheetSeed(plan);
+  return { ...plan, features: plan.features.map((f) => (f.kind === 'barrel' && f.n == null ? { ...f, n: barrelCount(f, seed) } : f)) };
+}
+
 function drawGrid(plan: GridPlan, o: DrawOptions): string {
   const { w, h, cells } = plan;
   const painted = o.style === 'painted';
   const paper = PAPERS[painted ? 'white' : o.paper];
   const doorFill = painted ? '#b9925e' : paper.floor;
-  const seed = (w * 73856093) ^ (h * 19349663) ^ (plan.areas.length * 83492791);
+  const seed = sheetSeed(plan);
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : cells[y * w + x]);
   const floor = (x: number, y: number) => at(x, y) !== 0;
   const openings = new Map<string, Opening>(plan.openings.map((p) => [edgeKey(p), p]));
@@ -704,7 +721,7 @@ export function feature(f: Feature, floor: string, seed: number): string {
         [0.7, 0.42],
         [0.38, 0.72],
       ];
-      const n = 2 + (noise(x, y, seed) > 0.5 ? 1 : 0);
+      const n = Math.min(spots.length, barrelCount(f, seed));
       for (let i = 0; i < n; i++) {
         const [bx, by] = [Math.round(x + spots[i][0] * w), Math.round(y + spots[i][1] * h)];
         out += `<circle cx="${bx}" cy="${by}" r="19" fill="${floor}" stroke="${INK}" stroke-width="5"/><circle cx="${bx}" cy="${by}" r="9" fill="none" stroke="${INK}" stroke-width="3"/>`;

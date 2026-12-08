@@ -4,11 +4,11 @@ import { briefingFill, type Briefing } from './Briefing';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ReactFlow, Background, Controls, MarkerType, type Connection, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
-import { BookOpen, CalendarDays, Check, Compass, Copy, Dices, Download, Eye, FileText, Flag, Hourglass, MapPin, Play, Plus, ScrollText, Search, Shield as ShieldIcon, Sun, Swords, Trash2, Upload, UserPlus, Users, Wand2, ArrowUp, ArrowDown, X } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, Compass, Copy, Dices, Download, Eye, FileText, Flag, Hourglass, MapPin, Play, Plus, ScrollText, Search, Shield as ShieldIcon, Sun, Swords, Trash2, Upload, UserPlus, Users, Wand2, ArrowUp, ArrowDown, Undo2, X } from 'lucide-react';
 import { api, useApi, useAutosave } from '../lib/api';
 import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
-import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, GmOnly, HpBar, KeyValue, Loading, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, useToast, type Tone } from '../components/ui';
+import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, GmOnly, HpBar, KeyValue, Loading, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
 import { DatePicker } from '../components/DatePicker';
 import { GettingStarted } from '../components/GettingStarted';
 import { HandbookAddress } from '../components/HandbookAddress';
@@ -321,18 +321,39 @@ export function ActiveCampaign() {
   );
 }
 
-export function StateTable({ rows, onChange, title = 'Campaign-specific world changes', campaignId }: { rows: StateRow[]; onChange: () => void; title?: string; campaignId?: number }) {
+/**
+ * `rowUndo`: each decided row carries its own Undo instead of the "Recent changes" list above them (the session's
+ * Review tab, where the list only repeated the rows).
+ */
+export function StateTable({
+  rows,
+  onChange,
+  title = 'Campaign-specific world changes',
+  campaignId,
+  rowUndo = false,
+}: {
+  rows: StateRow[];
+  onChange: () => void;
+  title?: string;
+  campaignId?: number;
+  rowUndo?: boolean;
+}) {
   const cid = campaignId ?? rows[0]?.campaign_id;
-  const [msg, setMsg] = useState<string | null>(null);
+  const { data: undo, reload: reloadUndo } = useApi<{ id: number; label: string; can_undo: boolean }[]>(rowUndo && cid != null ? `/api/undo?campaign_id=${cid}` : null);
+  useEffect(() => {
+    if (rowUndo) void reloadUndo();
+  }, [rows, rowUndo, reloadUndo]);
+  // The step that decided this row (its label is the one the server gave it), newest first.
+  const undoFor = (r: StateRow) => (undo ?? []).find((a) => a.label === `${r.status === 'rejected' ? 'Rejected' : 'Accepted'} ${r.field} → ${r.value}`);
+  const [busy, setBusy] = useState<number | null>(null);
   return (
     <Card title={title} className="text-sm">
       <p className="text-xs text-dim mb-2">Only true in this campaign.</p>
-      {cid != null && (
+      {cid != null && !rowUndo && (
         <div className="mb-2">
           <RecentChanges campaignId={cid} watch={rows} onUndone={onChange} limit={3} />
         </div>
       )}
-      {msg && <div className="text-ok text-xs mb-1">{msg}</div>}
       <ul className="space-y-1.5 max-h-96 overflow-auto">
         {rows
           .filter((r) => r.status !== 'superseded')
@@ -352,17 +373,50 @@ export function StateTable({ rows, onChange, title = 'Campaign-specific world ch
                     </button>
                   </>
                 )}
-                {r.status === 'active' && r.entity_id && (
+                {r.status === 'active' && r.entity_id && !r.awaiting_canon && (
                   <button
                     className="btn-ghost text-xs"
+                    disabled={busy === r.id}
                     onClick={async () => {
-                      await api.post(`/api/campaign-state/${r.id}/promote`, { reason: 'Proposed from campaign' });
-                      setMsg('Sent to Canon Review.');
+                      setBusy(r.id);
+                      try {
+                        await api.post(`/api/campaign-state/${r.id}/promote`, { reason: 'Proposed from campaign' });
+                        onChange();
+                      } catch (x) {
+                        flash((x as Error).message, 'danger');
+                      } finally {
+                        setBusy(null);
+                      }
                     }}
                   >
                     Propose as world canon
                   </button>
                 )}
+                {r.status === 'active' && r.awaiting_canon && (
+                  <Link to="/review" className="text-xs text-arcane underline">
+                    Awaiting your approval in Canon Review
+                  </Link>
+                )}
+                {rowUndo &&
+                  ((r.status === 'active' && !r.awaiting_canon) || r.status === 'rejected') &&
+                  (() => {
+                    const a = undoFor(r);
+                    return a?.can_undo ? (
+                      <button
+                        className="btn-ghost text-xs"
+                        onClick={async () => {
+                          try {
+                            await api.post(`/api/undo/${a.id}`, {});
+                            onChange();
+                          } catch (x) {
+                            flash((x as Error).message, 'danger');
+                          }
+                        }}
+                      >
+                        <Undo2 size={12} /> Undo
+                      </button>
+                    ) : null;
+                  })()}
               </div>
             </li>
           ))}
@@ -991,6 +1045,7 @@ function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: ()
 export function SessionsPage() {
   const { data, activeCampaignId } = useActiveOverview();
   const nav = useNavigate();
+  const [preparing, setPreparing] = useState(false);
   if (!activeCampaignId) return <NeedCampaign />;
   if (!data) return <Loading />;
   return (
@@ -1000,12 +1055,21 @@ export function SessionsPage() {
         actions={
           <button
             className="btn-primary"
+            disabled={preparing}
             onClick={async () => {
-              const s = await api.post<Session>('/api/sessions/next', { campaignId: activeCampaignId });
-              void nav(`/session/${s.id}`);
+              // Locked until the answer: a second press in a slow moment made a second session.
+              setPreparing(true);
+              try {
+                const s = await api.post<Session>('/api/sessions/next', { campaignId: activeCampaignId });
+                void nav(`/session/${s.id}`);
+              } catch (x) {
+                flash((x as Error).message, 'danger');
+              } finally {
+                setPreparing(false);
+              }
             }}
           >
-            <Plus size={14} /> Prepare next session
+            <Plus size={14} /> {preparing ? 'Preparing…' : 'Prepare next session'}
           </button>
         }
       />
@@ -1182,8 +1246,8 @@ function PrepBoard({ s, b, overview, advs, setPrep }: { s: Session; b: Briefing 
         title="Where the party is"
         icon={<MapPin size={15} />}
         more={
-          <Link to="/atlas" className="text-arcane hover:text-gold">
-            Open the Atlas
+          <Link to={`/atlas/explore${b?.location?.id ? `?place=${encodeURIComponent(b.location.id)}` : ''}`} className="text-arcane hover:text-gold">
+            Show on the map
           </Link>
         }
       >
@@ -1508,6 +1572,9 @@ export function SessionPage() {
   const { data: briefing } = useApi<Briefing>(`/api/sessions/${id}/briefing`);
   const [s, setS] = useState<Session | null>(null);
   const [tab, setTab] = useState<'prep' | 'log' | 'recap' | 'review'>('prep');
+  // What the last generated draft was made from, and what it left out for the GM alone (never published).
+  const [drafted, setDrafted] = useState<{ entries: number; forGm: string[] } | null>(null);
+  useEffect(() => setDrafted(null), [id]);
   const nav = useNavigate();
   const { toast, node } = useToast();
   useEffect(() => {
@@ -1605,7 +1672,7 @@ export function SessionPage() {
           </Field>
           <SessionDate campaignId={s.campaign_id} session={s} onChange={set} />
         </div>
-        {overview && <Attendance sessionId={s.id} chars={overview.characters} />}
+        {overview && (s.status === 'live' || s.status === 'completed') && <Attendance sessionId={s.id} chars={overview.characters} />}
       </header>
       <Tabs
         value={tab}
@@ -1719,10 +1786,11 @@ export function SessionPage() {
             <button
               className="btn"
               onClick={async () => {
-                const { draft } = await api.post<{ draft: string }>(`/api/sessions/${s.id}/recap-draft`);
+                const { draft, entries, forGm } = await api.post<{ draft: string; entries: number; forGm: string[] }>(`/api/sessions/${s.id}/recap-draft`);
                 if (s.recap.trim() && !(await ask({ body: 'Replace the current recap with a new draft generated from the log?', confirmLabel: 'Replace' }))) return;
                 set({ recap: draft });
-                toast('Draft generated from recorded entries only. Edit freely.');
+                setDrafted({ entries, forGm });
+                toast(draft ? 'Draft generated from recorded entries only. Edit freely.' : 'Nothing was recorded during this session to draft from.');
               }}
             >
               <Wand2 size={14} /> Generate draft from recorded log
@@ -1743,6 +1811,20 @@ export function SessionPage() {
               </button>
             )}
           </Card>
+          {drafted && (
+            <p className="text-sm text-dim">
+              Draft from {drafted.entries} log {drafted.entries === 1 ? 'entry' : 'entries'}. Nothing was added that was not recorded. Edit before publishing.
+            </p>
+          )}
+          {drafted && drafted.forGm.length > 0 && (
+            <Card title="For you, not published">
+              <ul className="list-disc pl-5 text-sm space-y-1">
+                {drafted.forGm.map((l, i) => (
+                  <li key={i}>{l}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Write" aside="Markdown">
               <AutoTextarea full minRows={16} value={s.recap} onChange={(e) => set({ recap: e.target.value })} aria-label="Recap" />
@@ -1759,8 +1841,12 @@ export function SessionPage() {
         <div className="space-y-3">
           <p className="text-sm text-dim max-w-[72ch]">Changes recorded during play. Accept the ones that happened; they apply to this campaign only. Accepted changes can then be proposed as world canon.</p>
           <StateTable
-            title={`Changes recorded in this session (${changes?.filter((c) => c.status !== 'superseded').length ?? 0})`}
+            title={(() => {
+              const n = changes?.filter((c) => c.status !== 'superseded').length ?? 0;
+              return `Changes recorded in this session: ${n} change${n === 1 ? '' : 's'}, ${proposed.length} to decide`;
+            })()}
             rows={changes ?? []}
+            rowUndo
             onChange={() => {
               void reloadChanges();
             }}

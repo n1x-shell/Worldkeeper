@@ -500,7 +500,8 @@ export function MapView(p: MapViewProps) {
   ];
   const regionShapes = p.shapes.filter((s) => s.kind === 'region' && s.id !== p.editingShapeId);
   const routes = p.shapes.filter((s) => s.kind !== 'region');
-  const known = (pin: ViewPin) => !ex || pin.kind === 'region' || (pin.entity_id != null && ex.discovered.has(pin.entity_id));
+  // A pin with no record is known: a label, or (on the players' map) a pin the GM showed whose record players don't know.
+  const known = (pin: ViewPin) => !ex || pin.kind === 'region' || pin.entity_id == null || ex.discovered.has(pin.entity_id);
   const counts: Record<string, number> = { routes: routes.length };
   for (const pin of p.pins) if (fogMode === 'dim' || known(pin)) counts[pin.kind] = (counts[pin.kind] ?? 0) + 1;
   const gmOnlyCount = p.pins.filter((pin) => pin.hidden).length;

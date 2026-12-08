@@ -81,7 +81,7 @@ export const EMPTY_BUILD: Build = {
   plusTwo: '',
   plusOne: '',
   method: 'standard',
-  base: { STR: 8, DEX: 8, CON: 8, INT: 8, WIS: 8, CHA: 8 },
+  base: { STR: 0, DEX: 0, CON: 0, INT: 0, WIS: 0, CHA: 0 },
   rolls: [],
   improvements: [],
   classSkills: [],
@@ -114,6 +114,17 @@ export const rollScore = () => {
 export const pointsSpent = (base: Record<Ability, number>) => ABILITIES.reduce((n, a) => n + (POINT_BUY_COST[base[a]] ?? 99), 0);
 /** The scores the chosen method can hand out (for the array and rolls). */
 export const methodPool = (b: Build) => (b.method === 'standard' ? STANDARD_ARRAY : b.method === 'roll' ? b.rolls : []);
+/** How many scores are placed: for the array and rolls, only scores the pool still has (each used once). */
+export function placedScores(b: Build): number {
+  if (b.method !== 'standard' && b.method !== 'roll') return ABILITIES.filter((a) => b.base[a] > 0).length;
+  const left = [...methodPool(b)];
+  let n = 0;
+  for (const a of ABILITIES) {
+    const i = b.base[a] > 0 ? left.indexOf(b.base[a]) : -1;
+    if (i >= 0) (left.splice(i, 1), n++);
+  }
+  return n;
+}
 
 /** A background's kit A from its rules text: "Choose A or B: (A) Item, Item, 8 GP; or (B) 50 GP". */
 export function parseKit(equipment: string | undefined): { items: string[]; gp: number } | null {

@@ -70,7 +70,7 @@ function Codex({ id, fallback, onClose, onPlace, pinned }: { id: string; fallbac
         </button>
       </div>
       <div className="flex-1 overflow-y-auto p-4 prose-lore wk-codex">
-        {e.summary ? md(e.summary) : <p className="text-dim">You know of this, but little more.</p>}
+        {e.summary ? md(e.summary) : !e.sections?.length && <p className="text-dim">You know of this, but little more.</p>}
         {e.sections?.map((s) => (
           <div key={s.heading}>{md(`## ${s.heading}\n\n${s.content}`)}</div>
         ))}

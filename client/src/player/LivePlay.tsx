@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronDown, Compass, Dices, Gift, Shield, Swords, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -14,6 +14,7 @@ import { HpBar } from '../components/ui/data';
 import { Empty } from '../components/ui/feedback';
 
 const SEEN = 'wk.player.handout-seen';
+const narrow = () => typeof window !== 'undefined' && window.innerWidth < 640;
 const read = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -117,13 +118,22 @@ export function PlayerLiveCard() {
   const { live } = usePlayerIndex();
   const { base } = usePlayer();
   const me = useMyName();
-  const [open, setOpen] = useState(true);
+  // On a phone the turn order starts as its one-line header: open, it would cover half the character sheet.
+  const [open, setOpen] = useState(() => !narrow());
   const [seen, setSeen] = useState<number | null>(() => Number(read(SEEN)) || null);
   const fight = live?.fight;
-  // A new fight opens the card again.
+  const isMe = (n: string) => !!me && n.trim().toLowerCase() === me.trim().toLowerCase();
+  const current = fight?.order.find((c) => c.current);
+  const myTurn = !!current && isMe(current.name);
+  // The player's choice holds while the table changes: the card opens again only when a fight begins or their turn comes.
+  const had = useRef({ fight: !!fight, mine: myTurn });
   useEffect(() => {
-    if (fight) setOpen(true);
-  }, [fight?.round, fight]);
+    const began = !!fight && !had.current.fight;
+    const turn = myTurn && !had.current.mine;
+    had.current = { fight: !!fight, mine: myTurn };
+    if (turn) setOpen(true);
+    else if (began) setOpen(!narrow());
+  }, [fight, myTurn]);
   const handout = live?.latest_handout;
   const fresh = handout && handout.id !== seen;
   const markSeen = () => {
@@ -137,9 +147,6 @@ export function PlayerLiveCard() {
   };
   const rolls = useTableRolls(live?.rolls);
   if ((!live?.live || (!fight && !fresh)) && !rolls.length) return null;
-  const isMe = (n: string) => !!me && n.trim().toLowerCase() === me.trim().toLowerCase();
-  const current = fight?.order.find((c) => c.current);
-  const myTurn = !!current && isMe(current.name);
   const next = fight ? fight.order[(fight.order.findIndex((c) => c.current) + 1) % fight.order.length] : undefined;
   return (
     <div className="fixed inset-x-3 bottom-3 z-1400 space-y-2 sm:left-auto sm:w-96" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
@@ -220,6 +227,11 @@ export function PlayerLiveCard() {
             <Swords size={16} className="text-gold" />
             <span className={`text-base font-semibold ${myTurn ? 'text-gold' : 'text-ink'}`}>{myTurn ? 'Your turn' : `${current?.name ?? 'Combat'}'s turn`}</span>
             <span className="num text-xs text-dim">Round {fight.round || 1}</span>
+            {next && current && next !== current && (
+              <span className="truncate text-xs text-dim">
+                Next: <span className={isMe(next.name) ? 'font-semibold text-gold' : 'text-ink'}>{isMe(next.name) ? 'you' : next.name}</span>
+              </span>
+            )}
           </button>
         ))}
     </div>

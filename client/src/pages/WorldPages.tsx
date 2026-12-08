@@ -114,6 +114,14 @@ export function RealmPage() {
   const root = info.intro_id ?? undefined;
   const inside = realms.list.filter((r) => r.parent_id === info.id && !r.archived);
   const parent = info.parent_id ? realms.get(info.parent_id) : null;
+  // Its map: one whose realm is this one, else the nearest realm above it that has one (the top map of several).
+  const { data: mapList } = useApi<{ id: number; parent_map_id: number | null; realm_id: string | null }[]>('/api/maps');
+  const mapOf = (id: string | null, depth = 0): number | undefined => {
+    if (!id || depth > 20) return undefined;
+    const ms = (mapList ?? []).filter((m) => m.realm_id === id);
+    return (ms.find((m) => m.parent_map_id == null) ?? ms[0])?.id ?? mapOf(realms.get(id).parent_id ?? null, depth + 1);
+  };
+  const realmMap = mapOf(info.id);
   return (
     <div className="space-y-5">
       <PageHeader
@@ -125,9 +133,11 @@ export function RealmPage() {
         subtitle={[REALM_KIND_LABELS[info.kind], parent ? `in ${parent.name}` : '', list ? `${list.length} records` : ''].filter(Boolean).join(' · ') || undefined}
         actions={
           <>
-            <Link className="btn" to="/atlas">
-              <MapIcon size={14} /> Atlas
-            </Link>
+            {realmMap && (
+              <Link className="btn" to={`/atlas/explore/${realmMap}`}>
+                <MapIcon size={14} /> Map
+              </Link>
+            )}
             {root && (
               <Link className="btn" to={`/graph?focus=${root}`}>
                 <Network size={14} /> Graph

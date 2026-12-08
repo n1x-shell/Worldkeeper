@@ -334,7 +334,8 @@ function TemplateSelect({ templates, value, onChange }: { templates: ClientTempl
       <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Template">
         {templates.map((t) => (
           <option key={t.id} value={t.id}>
-            {t.name} ({ORIGIN_LABEL[t.origin].toLowerCase()})
+            {t.name}
+            {ORIGIN_LABEL[t.origin] ? ` (${ORIGIN_LABEL[t.origin].replace(/^\w+/, (w) => w.toLowerCase())})` : ''}
           </option>
         ))}
       </select>

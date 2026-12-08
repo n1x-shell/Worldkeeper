@@ -5,6 +5,16 @@ import { tempContext } from './helpers.js';
 import { createApp } from '../server/src/app.js';
 import { AppContext } from '../server/src/context.js';
 import { createEntity } from '../server/src/repo/entities.js';
+import fs from 'node:fs';
+
+/** Does the GM app have a page at this address? Read from the routes in client/src/App.tsx (not the catch-all). */
+function appHasPage(to: string): boolean {
+  const app = fs.readFileSync(new URL('../client/src/App.tsx', import.meta.url), 'utf8');
+  const paths = [...app.matchAll(/path="([^"]+)"/g)].map((m) => m[1]).filter((p) => p !== '*' && !p.startsWith('/player'));
+  const patterns = ['/', ...paths.map((p) => '/' + p.replace(/^\//, ''))].map((p) => new RegExp('^' + p.replace(/:[^/]+/g, '[^/]+').replace(/\*/g, '.*') + '$'));
+  const path = to.split(/[?#]/)[0];
+  return patterns.some((re) => re.test(path));
+}
 
 describe('the first-run wizard', () => {
   it('builds your own world: Next, Next, Finish', async () => {
@@ -78,6 +88,8 @@ describe('the first-run wizard', () => {
     expect(gs.tutorial).toBe(5);
     expect(gs.items.map((i: { key: string }) => i.key)).toEqual(['start', 'town', 'peek', 'new', 'reveal', 'map', 'session']);
     expect(gs.items[1].label).toBe('Write Harrowgate: fill in a section or two');
+    // Every step goes to a page the app has ("Plan your first session" went to /sessions, which it has not).
+    for (const i of gs.items as { key: string; to: string }[]) expect(appHasPage(i.to), `${i.key}: ${i.to}`).toBe(true);
     // Start Here was opened above (to read it); nothing else is done yet.
     expect(gs.items.filter((i: { done: boolean }) => i.done).map((i: { key: string }) => i.key)).toEqual(['start']);
     await request(gm).get(`/api/entities/${byName['Start Here'].id}`);

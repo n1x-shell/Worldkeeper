@@ -102,7 +102,7 @@ export function PartyProgress({
             const xp = xpOf(c);
             const next = xpForNext(c.level);
             const ready = mode === 'xp' && readyToLevel(c.level, xp);
-            const sat = data?.attendance.taken ? `${data.attendance.by[c.id] ?? 0} of ${data.attendance.taken} sessions` : null;
+            const sat = data?.attendance.taken ? `${data.attendance.by[c.id] ?? 0} of ${data.attendance.taken} session${data.attendance.taken === 1 ? '' : 's'}` : null;
             return (
               <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
                 <span className="font-medium">{c.name}</span>

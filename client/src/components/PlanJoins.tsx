@@ -16,7 +16,7 @@ export interface Joined {
   from: { id: string; name: string; n: number; room: string; how: string }[];
 }
 
-const planOf = (id: string, room?: number | null) => `/e/${encodeURIComponent(id)}/plan${room ? `?room=${room}` : ''}`;
+export const planOf = (id: string, room?: number | null) => `/e/${encodeURIComponent(id)}/plan${room ? `?room=${room}` : ''}`;
 
 export function PlanJoins({
   name,

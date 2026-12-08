@@ -36,6 +36,7 @@ interface MapRow {
   height: number;
   /** Miles across (the image's width), for distances and travel times. */
   scale_miles?: number | null;
+  realm_id?: string | null;
 }
 interface MarkerRow {
   id: number;
@@ -117,8 +118,10 @@ function GmCodex({
   const { debug } = useAppState();
   const cleanerFor = useCleaners();
   const peek = usePeek();
-  const { data } = useApi<{ entity: Entity }>(`/api/entities/${encodeURIComponent(id)}`);
+  const { data, reload } = useApi<{ entity: Entity }>(`/api/entities/${encodeURIComponent(id)}`);
   const { data: reveals, reload: reloadReveals } = useMapReveals(mapId);
+  // Whether any campaign knows the record (a pin shown to players shows only its name until one does).
+  const { data: known, reload: reloadKnown } = useApi<{ campaigns: unknown[] }>(`/api/entities/${encodeURIComponent(id)}/reveals`);
   const many = (reveals?.choices.length ?? 0) >= 2;
   const [err, setErr] = useState<string | null>(null);
   const e = data?.entity;
@@ -133,6 +136,9 @@ function GmCodex({
   };
   if (!e) return <Loading />;
   const discovered = exploration?.discovered.includes(id) ?? false;
+  const pinShown = !!marker && (!marker.hidden || !!reveals?.marker[marker.id]?.length);
+  const revealTo = many ? (exploration?.campaign_id ?? reveals?.default ?? null) : null;
+  const nameOnly = pinShown && !e.revealed && known != null && !known.campaigns.length;
   const sections = displaySections(e.body, debug, cleanerFor(e.pack_id));
   return (
     <div className="flex flex-col h-full" aria-label={e.name}>
@@ -204,7 +210,7 @@ function GmCodex({
                 type="button"
                 className="btn text-xs"
                 onClick={async () => {
-                  if (await ask({ body: `Remove the outline-solid of ${e.name}?`, danger: true, confirmLabel: 'Remove' })) void run(() => api.del(`/api/shapes/${outline.id}`));
+                  if (await ask({ body: `Remove the outline of ${e.name}?`, danger: true, confirmLabel: 'Remove' })) void run(() => api.del(`/api/shapes/${outline.id}`));
                 }}
               >
                 <Trash2 size={13} /> Remove outline
@@ -242,6 +248,30 @@ function GmCodex({
             </>
           )}
         </div>
+        {nameOnly && (
+          <p className="text-xs text-dim mt-2">
+            Players see this pin’s name only.{' '}
+            {many && revealTo == null ? (
+              <Link to={`/e/${encodeURIComponent(e.id)}`} className="text-gold hover:underline">
+                Reveal the record
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="text-gold hover:underline"
+                onClick={() =>
+                  void run(async () => {
+                    if (revealTo != null) await api.post(`/api/entities/${encodeURIComponent(e.id)}/reveals`, { campaign_id: revealTo, revealed: true });
+                    else await api.patch(`/api/entities/${encodeURIComponent(e.id)}`, { revealed: true });
+                    await Promise.all([reload(), reloadKnown()]);
+                  })
+                }
+              >
+                Reveal the record
+              </button>
+            )}
+          </p>
+        )}
         {err && <p className="text-danger text-xs mt-2">{err}</p>}
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
@@ -282,7 +312,18 @@ export function AtlasExplorer() {
   const [sp, setSp] = useSearchParams();
   const nav = useNavigate();
   const { data: mapList, error: listErr } = useApi<MapRow[]>('/api/maps');
-  const current = mapId ? Number(mapId) : mapList?.find((m) => m.parent_map_id == null)?.id;
+  const top = mapList?.find((m) => m.parent_map_id == null)?.id;
+  // Opened on a place with no map named (a session's "Show on the map"): the map with its pin, else a map of its realm; the top map if that is one.
+  const startPlace = mapId ? null : sp.get('place');
+  const { data: placePins, error: placeErr } = useApi<{ map_id: number }[]>(startPlace ? `/api/markers?entity_id=${encodeURIComponent(startPlace)}` : null);
+  const { data: placeRec, error: recErr } = useApi<{ entity: Entity }>(startPlace && placePins && !placePins.length ? `/api/entities/${encodeURIComponent(startPlace)}` : null);
+  const placeMaps = placePins?.length ? placePins.map((p) => p.map_id) : (mapList ?? []).filter((m) => placeRec && m.realm_id === placeRec.entity.realm).map((m) => m.id);
+  const pinMap = startPlace && top && !placeMaps.includes(top) ? mapList?.find((m) => placeMaps.includes(m.id))?.id : undefined;
+  const placeWaiting = !!startPlace && !placeErr && !recErr && (!placePins || (!placePins.length && !placeRec));
+  useEffect(() => {
+    if (pinMap && startPlace) void nav(`/atlas/explore/${pinMap}?place=${encodeURIComponent(startPlace)}`, { replace: true });
+  }, [pinMap, startPlace, nav]);
+  const current = mapId ? Number(mapId) : top;
   const { data, reload, setData } = useApi<Detail>(current ? `/api/maps/${current}/detail` : null);
   const { data: status } = useApi<{
     active_campaign_id: number | null;
@@ -342,7 +383,7 @@ export function AtlasExplorer() {
   });
 
   if (listErr) return <ErrorBox error={listErr} />;
-  if (!mapList) return <Loading />;
+  if (!mapList || pinMap || (placeWaiting && !data?.markers.some((mk) => mk.entity_id === startPlace))) return <Loading />;
   if (!mapList.length || !current)
     return (
       <div className="p-6">
@@ -445,7 +486,7 @@ export function AtlasExplorer() {
   async function saveOutline() {
     const o = outline;
     if (!o) return;
-    if (o.points.length < 3) return setErr('An outline-solid needs at least three corners.');
+    if (o.points.length < 3) return setErr('An outline needs at least three corners.');
     await act(async () => {
       if (o.shapeId) await api.patch(`/api/shapes/${o.shapeId}`, { points: o.points });
       else

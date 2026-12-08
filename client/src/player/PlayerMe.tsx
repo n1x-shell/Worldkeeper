@@ -36,7 +36,7 @@ const remembered = () => {
  * everything but their level and Thinning, which the GM sets. Not in the published handbook, which can't save anything.
  */
 export function PlayerMe() {
-  const { code = '' } = useParams();
+  const { character: code = '' } = useParams();
   const { source, base } = usePlayer();
   const navigate = useNavigate();
   const [entered, setEntered] = useState('');

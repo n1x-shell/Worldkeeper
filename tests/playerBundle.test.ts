@@ -46,7 +46,7 @@ export function reachable(entry: string) {
 const ALLOWED = [
   /^client\/src\/player\//,
   /^shared\//,
-  /^client\/src\/components\/ui\/(badges|surfaces|data|inputs|overlays|feedback)\.tsx$/,
+  /^client\/src\/components\/ui\/(badges|surfaces|data|inputs|overlays|feedback|loadError)\.tsx?$/,
   /^client\/src\/components\/peek\/hover\.ts$/,
   /^client\/src\/components\/sidebarSlot\.ts$/,
   /^client\/src\/components\/map\/(MapView|grouping)\.tsx?$/,
@@ -81,7 +81,28 @@ describe('the handbook navigation', () => {
       ['/player/me/ABCD2345', 'character'],
       ['/builder', 'character'],
       ['/print', 'character'],
+      ['/player/timeline', 'campaign'],
+      // A campaign's own handbook address.
+      ['/player/c/ABCD2345', 'world'],
+      ['/player/c/ABCD2345/realm/kaelmar', 'world'],
+      ['/player/c/ABCD2345/maps', 'maps'],
+      ['/player/c/ABCD2345/maps/3', 'maps'],
+      ['/player/c/ABCD2345/quests', 'campaign'],
+      ['/player/c/ABCD2345/browse/all', 'records'],
+      ['/player/c/ABCD2345/me', 'character'],
+      ['/player/c/ABCD2345/me/WXYZ6789', 'character'],
     ] as const)
       expect(playerWorkspaceFor(p), p).toBe(w);
+  });
+});
+
+describe('a campaign’s own handbook address', () => {
+  it('keeps the campaign’s code apart from a character’s (/player/c/<code>/me asks for the character’s)', () => {
+    // The handbook's pages sit under /player/c/:code, so a page's own parameter named code would read the campaign's.
+    const app = fs.readFileSync(path.join(client, 'player/PlayerApp.tsx'), 'utf8');
+    expect(app).toContain('path="me/:character"');
+    expect(app).not.toMatch(/path="[^"]*:code\b/);
+    expect(fs.readFileSync(path.join(client, 'App.tsx'), 'utf8')).toContain('path="/player/c/:code/*"');
+    expect(fs.readFileSync(path.join(client, 'player/PlayerMe.tsx'), 'utf8')).toMatch(/\{ character: code = '' \} = useParams\(\)/);
   });
 });
