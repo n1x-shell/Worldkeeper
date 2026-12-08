@@ -1,8 +1,10 @@
 /** Open the table: the GM's server serves the player-only table on the network itself (v0.6.1). */
+import fs from 'node:fs';
 import net from 'node:net';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { tempContext } from './helpers.js';
+import { tempContext, tempDir } from './helpers.js';
 import { createApp } from '../server/src/app.js';
 import { AppContext } from '../server/src/context.js';
 import { closeTable, tableStatus } from '../server/src/table.js';
@@ -73,5 +75,26 @@ describe('opening the table from the GM app', () => {
           .send({ open: true })
       ).status,
     ).toBe(404);
+  });
+});
+
+describe('the table’s bare address', () => {
+  it('sends a player to the handbook, not to the GM’s pages', async () => {
+    const ctx = tempContext();
+    const client = tempDir();
+    fs.mkdirSync(path.join(client, 'assets'));
+    fs.writeFileSync(path.join(client, 'index.html'), '<!doctype html><title>The Worldkeeper</title>');
+    fs.writeFileSync(path.join(client, 'assets', 'app.js'), 'console.log(1)');
+    const table = createApp(new AppContext(ctx.paths, 'player'), { staticDir: client });
+    for (const url of ['/', '/codex', '/campaign', '/settings', '/playerx']) {
+      const r = await request(table).get(url);
+      expect(r.status, url).toBe(302);
+      expect(r.headers.location, url).toBe('/player');
+    }
+    for (const url of ['/player', '/player/maps', '/player/c/ABCD1234/me']) expect((await request(table).get(url)).status, url).toBe(200);
+    expect((await request(table).get('/assets/app.js')).status).toBe(200);
+    expect((await request(table).get('/api/campaigns')).status).toBe(404);
+    // The GM's own app still answers every address with its page.
+    expect((await request(createApp(ctx, { staticDir: client })).get('/codex')).status).toBe(200);
   });
 });

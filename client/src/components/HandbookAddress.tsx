@@ -22,7 +22,7 @@ interface Handbook {
 /** Open or close the table from the GM app: the players' handbook on this computer's network. */
 export async function setTableOpen(open: boolean) {
   const r = await api.post<{ open: boolean; port: number }>('/api/table', { open });
-  toast(r.open ? `The table is open: players on your network can reach it on port ${r.port}` : 'The table is closed', 'ok');
+  toast(r.open ? 'The table is open. Give players the address or QR code in The players’ handbook card.' : 'The table is closed', 'ok');
   window.dispatchEvent(new CustomEvent('wk:table', { detail: r.open }));
   return r;
 }
