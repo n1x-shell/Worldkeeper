@@ -1,10 +1,10 @@
 import { LibraryPicker } from './components/Libraries';
 import { lazy, Suspense, type ComponentType } from 'react';
 import { RemoteGate } from './components/RemoteAccess';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppStateProvider } from './lib/store';
 import { Layout } from './components/Layout';
-import { ErrorBoundary, Loading } from './components/ui';
+import { Empty, ErrorBoundary, Loading, PageHeader } from './components/ui';
 import { screenErrorActions } from './components/Help';
 import { reportScreenError } from './lib/report';
 import { Dashboard } from './pages/Dashboard';
@@ -92,10 +92,39 @@ const StyleGuidePage = page(() => import('./pages/StyleGuide'), 'StyleGuidePage'
 const HelpPage = page(() => import('./pages/Help'), 'HelpPage');
 
 function Page({ children }: { children: React.ReactNode }) {
+  // Every screen shares this one wrapper, so a screen that broke is forgotten once the GM goes to another address.
+  const { pathname } = useLocation();
   return (
-    <ErrorBoundary onError={reportScreenError} actions={screenErrorActions}>
+    <ErrorBoundary onError={reportScreenError} actions={screenErrorActions} resetKey={pathname}>
       <Suspense fallback={<Loading />}>{children}</Suspense>
     </ErrorBoundary>
+  );
+}
+
+/** An address the app has no page for (a mistyped or old link): said plainly, with the way back, not a silent jump to the front page. */
+function NotFound() {
+  const { pathname } = useLocation();
+  return (
+    <div className="space-y-4" data-testid="not-found">
+      <PageHeader title="This page isn’t in the app" />
+      <Empty
+        title="Nothing here"
+        action={
+          <>
+            <Link to="/" className="btn-primary">
+              Go to the World Dashboard
+            </Link>
+            {window.history.length > 1 && (
+              <button type="button" className="btn" onClick={() => window.history.back()}>
+                Go back
+              </button>
+            )}
+          </>
+        }
+      >
+        There is no page at <span className="font-mono">{pathname}</span>. The link may be mistyped or out of date. Your saved data is safe.
+      </Empty>
+    </div>
   );
 }
 
@@ -751,7 +780,14 @@ export function App() {
               </Page>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route
+            path="*"
+            element={
+              <Page>
+                <NotFound />
+              </Page>
+            }
+          />
         </Route>
       </Routes>
     </BrowserRouter>
