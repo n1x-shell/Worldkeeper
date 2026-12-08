@@ -453,6 +453,7 @@ try {
     if (!(await page.getByTestId('world-another').isDisabled())) throw new Error('a world map changed by hand can still be drawn anew under what was placed');
     await page.getByTestId('world-tool-paint').click();
     await page.getByTestId('world-brush-land').click();
+    await page.getByTestId('world-hand').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const handBox = await page.getByTestId('world-hand').boundingBox();
     await page.mouse.move(handBox.x + handBox.width * 0.5, handBox.y + handBox.height * 0.5);
     await page.mouse.down();
@@ -479,6 +480,7 @@ try {
     await page.getByTestId('world-tool-add').click();
     await page.getByTestId('world-landmark-kind').selectOption('castle');
     await page.getByTestId('world-landmark-size').selectOption('small');
+    await page.getByTestId('world-hand').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const markBox = await page.getByTestId('world-hand').boundingBox();
     await page.mouse.click(markBox.x + markBox.width * 0.3, markBox.y + markBox.height * 0.6);
     await page.getByTestId('world-tool-move').click();
@@ -519,6 +521,7 @@ try {
     await page.getByTestId('world-picked-lettered').getByRole('checkbox').uncheck();
     await page.getByTestId('world-tool-add').click();
     await page.getByTestId('world-landmark-kind').selectOption('name');
+    await page.getByTestId('world-hand').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const nameBox = await page.getByTestId('world-hand').boundingBox();
     await page.mouse.click(nameBox.x + nameBox.width * 0.5, nameBox.y + nameBox.height * 0.3);
     await page.getByTestId('world-tool-move').click();
@@ -571,6 +574,7 @@ try {
     await page.getByText('No cities or towns.').waitFor();
     await page.getByTestId('world-tool-add').click();
     await page.getByTestId('world-adding').selectOption('capital');
+    await page.getByTestId('world-hand').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const addBox = await page.getByTestId('world-hand').boundingBox();
     // On land wherever the islands are: the land painted a moment ago, in the middle of the sheet.
     await page.mouse.click(addBox.x + addBox.width * 0.53, addBox.y + addBox.height * 0.52);
@@ -596,9 +600,13 @@ try {
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the world map that was cleared');
     step('the world map cleared to its land and water, a chief city and its region put back and named, and the clearing undone');
     // The three ways to begin are over the sheet: a bare land to build on by hand is one click, and Undo takes it back.
+    // On a map kept in the Atlas each asks first: a new map, or this one's drawing replaced (1.1.16).
+    const replaceDrawing = () => page.getByRole('button', { name: /^Replace the drawing of/ }).click();
     await page.getByTestId('world-start-bare').click();
+    await replaceDrawing();
     await page.getByText('No cities or towns.').waitFor();
     await page.getByTestId('world-start-made').click();
+    await replaceDrawing();
     await page.getByTestId('world-name-towns-0').waitFor();
     if (await page.getByTestId('world-another').isDisabled()) throw new Error('"A world made for you" left the choices held');
     await page.getByTestId('world-undo').click();
@@ -608,7 +616,13 @@ try {
     // The way down (1.1.7). The map is kept as it stands first, so that what is made from it is pinned on it.
     await keptAgain();
     const beforeDown = (await api(`/api/maps/${worldMap.id}/world`)).kept;
-    await Promise.all([page.waitForResponse((r) => r.url().includes(`/api/maps/${worldMap.id}/world/links`) && r.request().method() === 'PUT' && r.ok()), page.getByTestId('world-records').click()]);
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes(`/api/maps/${worldMap.id}/world/links`) && r.request().method() === 'PUT' && r.ok()),
+      page
+        .getByTestId('world-records')
+        .click()
+        .then(() => page.getByRole('button', { name: /^Make (it|\d+ records)$/ }).click()),
+    ]);
     const afterDown = (await api(`/api/maps/${worldMap.id}/world`)).kept;
     const newTowns = afterDown.links.towns.filter((id, i) => id && !beforeDown.links.towns[i]);
     if (!newTowns.length || afterDown.links.towns.some((id) => !id) || afterDown.links.realms.some((id) => !id))
