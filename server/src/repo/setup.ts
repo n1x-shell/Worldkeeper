@@ -480,7 +480,7 @@ export function gettingStarted(db: DB) {
     { key: 'peek', label: 'Hover a link to peek at a record, then press ] to open it beside', done: false, to: start ? `/e/${start}` : '/browse/all' },
     { key: 'new', label: 'Make a record of your own with New', done: own > baseline, to: '/new?type=npc' },
     { key: 'reveal', label: 'Reveal a section to your players', done: count(db, `SELECT COUNT(*) n FROM entities WHERE revealed = 1`) > 0, to: npc ? `/e/${npc}` : '/browse/all' },
-    { key: 'map', label: 'Add a map of your world in the Atlas', done: count(db, `SELECT COUNT(*) n FROM maps`) > 0, to: '/atlas' },
+    { key: 'map', label: 'Add a map of your world in the Atlas', done: count(db, `SELECT COUNT(*) n FROM maps`) > 0, to: '/atlas/explore' },
     { key: 'session', label: 'Plan your first session', done: count(db, `SELECT COUNT(*) n FROM sessions`) > 0, to: '/campaign/sessions' },
   ].map((i) => ({ ...i, done: i.done || ticked.has(i.key) }));
   return {

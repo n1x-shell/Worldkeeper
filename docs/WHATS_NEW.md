@@ -2,6 +2,42 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.15
+
+Ways in: the second release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 2). Every maker now has more than one door, in the places a GM looks first. Nothing in your worlds changes, but **some pages have moved**: see "Moved" below.
+
+**Moved**
+
+- **"Your Books" is now "Creatures and Items", under Live → Reference**, where stat blocks are needed in play. Its pages are the same.
+- **The generators are under Live → "Make it up"**: Names (was Name Generator), People and Shops (was "People, Shops and Places"), and Random Tables, moved there from Live → Reference.
+- **The battle map maker is under the Atlas**, on a page of its own, **Atlas → Battle maps**. It was the third tab of the generators; that tab, and any old link to it, now lead there.
+- Characters keeps Party and Characters, Make a Character and NPC Quick Reference.
+
+**Battle maps**
+
+- **The app now says "battle map"** for what it called a plan of a place: on the page, in the maker, in its messages and in the guide. Search and Help also find it under "plan", "floor plan" or "dungeon map".
+- **A town's, building's or dungeon's record has "Draw a battle map"** beside Edit ("Battle map" once one is kept), and first in its More menu. The record's Battle map panel has a proper "Open the battle map" button.
+- **In the maker, what to draw ("A battle map of a…") and "Draw another" are just above the drawing**, on the first screen.
+- **A running session's Map tab has "New battle map".**
+
+**The Atlas**
+
+- **The Atlas sidebar has "Make a map":** Draw a world map, Add a map picture and Battle maps. The full-screen map's sidebar has the same three, above "Manage maps".
+- **With no maps, the Atlas offers "Draw a world map", "Add a map picture" and the Oros worldbook**, where it said "Open the Atlas" to a GM already in it. Getting started's map step now goes to the Atlas tab.
+- **The page where maps are managed is called "Manage maps" everywhere** (it was also "World Atlas" and "The Atlas"). Its New map form starts with "No picture yet? Draw a world map".
+- **A place's record has "Show on the map"**, which opens the map on its pin, or "Put it on the map" when it has none yet. **A person's record has "Show on the map"** too, going to the place they live in.
+
+**New and search**
+
+- **The "+ New" menu starts with what you make for the table:** Session, Encounter, Character, Quest, Handout and Note (all but Note need a campaign, and say so when there is none), then Maps: Draw a world map, Add a map picture, Battle map. The record types follow under "Records for the Codex".
+- **Search (Ctrl+K) finds the app's own pages and tools**, first, under "Go to", each with the part of the app it is in. Type "dice", "backup", "settings", "version", "world map", "battle map", "handout" or "QR" and the page itself is offered.
+- **A town's exact name puts that town first** in search, and a place or person comes before a rule that only mentions it.
+- **Help's search knows "battle map"**, puts the how-to guides before the release notes, and when nothing matches points to the nearest guide.
+
+**Finding your place**
+
+- **The sidebar shows where you are** inside a session, an adventure, a fight, a map or a record, where nothing was lit before. A session's page has links back to the campaign and to Sessions.
+
 ## 1.1.14
 
 The first release from the review of the app's screens and workflows ([UX_REVIEW.md](UX_REVIEW.md)): its plain faults, things that were simply wrong. Nothing in your worlds changes. Nothing has moved either; that comes in the next releases.

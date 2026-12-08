@@ -8,13 +8,34 @@ import { reloadModules, useModules } from '../lib/modules';
 import { moduleForPage } from '../../../shared/modules';
 import { usePacks } from '../lib/packs';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { NavLink, NavigationType, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { Link, NavLink, NavigationType, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { LibraryMenuSection } from './Libraries';
 import { TableIndicator } from './HandbookAddress';
 import { UpdateIndicator } from './Updates';
 import { helpFor } from '@shared/help';
 import { WhatsNewNote } from './Help';
-import { BookMarked, Check, ChevronDown, CircleHelp, ChevronsLeft, ChevronsRight, Compass, Eye, Map as MapIcon, MapPinned, Menu, Moon, Plus, Search, Settings, Sun, X } from 'lucide-react';
+import {
+  BookMarked,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  ChevronsLeft,
+  ChevronsRight,
+  Compass,
+  Eye,
+  Globe2,
+  Grid3x3,
+  ImagePlus,
+  Map as MapIcon,
+  MapPinned,
+  Menu,
+  Moon,
+  Plus,
+  Search,
+  Settings,
+  Sun,
+  X,
+} from 'lucide-react';
 import { newMenu } from '@shared/newRecord';
 import { useRecordTypes } from './recordTypes';
 import { recentTypes } from '../lib/recentTypes';
@@ -22,7 +43,7 @@ import { useAppState } from '../lib/store';
 import { api } from '../lib/api';
 import { SearchPalette } from './SearchPalette';
 import { SidebarSlotContext } from './sidebarSlot';
-import { DEBUG_ONLY, FULL_BLEED, LIBRARY, NEEDS_PACK, WORKSPACES, matches, withRealms, workspaceFor, type Group, type Item } from './navigation';
+import { DEBUG_ONLY, FULL_BLEED, LIBRARY, NEEDS_PACK, WORKSPACES, activeItem, matches, withRealms, workspaceFor, type Group, type Item } from './navigation';
 import { useRealms } from './realms';
 import { ConfirmHost, Empty, PageAnnouncer, SkipLink, ToastHost, toast } from './ui';
 import { PeekProvider } from './peek/PeekProvider';
@@ -69,8 +90,27 @@ const helpPath = (pathname: string) => {
 
 const menuItem = 'flex items-center gap-2.5 px-3 py-1.5 text-sm text-ink hover:bg-raised hover:text-gold w-full text-left';
 
-/** New ▸ anything (docs/OWN_WORLD_PLAN.md §2.4): every record type, grouped as the Codex is, recently used first. */
-function NewMenu() {
+/** The things a GM makes for the table, each opening the page where it is made (all but a note belong to a campaign). */
+const FOR_THE_TABLE: [label: string, to: string][] = [
+  ['Session', '/campaign/sessions'],
+  ['Encounter', '/campaign/encounters'],
+  ['Character', '/campaign/party'],
+  ['Quest', '/campaign/quests'],
+  ['Handout', '/campaign/handouts'],
+  ['Note', '/notes'],
+];
+const MAPS: [label: string, to: string][] = [
+  ['Draw a world map', '/atlas/world-map'],
+  ['Add a map picture', '/atlas?new=1'],
+  ['Battle map', '/atlas/battle-map'],
+];
+const groupHead = 'px-2 pt-1 pb-0.5 text-[10px] uppercase tracking-[0.2em] text-dim';
+
+/**
+ * New ▸ anything (docs/OWN_WORLD_PLAN.md §2.4): first the things for the table and the maps, then every record type,
+ * grouped as the Codex is, recently used first.
+ */
+function NewMenu({ hasCampaign }: { hasCampaign: boolean }) {
   const recordTypes = useRecordTypes();
   const nav = useNavigate();
   const [recent, setRecent] = useState<string[]>([]);
@@ -101,6 +141,50 @@ function NewMenu() {
       >
         {(close) => (
           <div className="w-[min(92vw,560px)] max-h-[75vh] overflow-auto px-2 py-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-2 gap-y-2 mb-2">
+              <div role="group" aria-label="For the table" className="sm:col-span-2">
+                <div className={groupHead}>For the table</div>
+                <div className="grid sm:grid-cols-2 gap-x-2">
+                  {FOR_THE_TABLE.map(([label, to]) => {
+                    const off = !hasCampaign && to !== '/notes';
+                    return (
+                      <button
+                        key={to}
+                        role="menuitem"
+                        disabled={off}
+                        aria-disabled={off}
+                        title={off ? 'Choose or start a campaign first' : undefined}
+                        className="flex w-full items-baseline gap-1.5 truncate rounded-sm px-2 py-1 text-left text-sm text-ink hover:bg-raised hover:text-gold disabled:text-dim disabled:hover:bg-transparent disabled:cursor-default"
+                        onClick={() => {
+                          close();
+                          void nav(to);
+                        }}
+                      >
+                        {label}
+                        {off && <span className="text-[11px] text-dim">needs a campaign</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div role="group" aria-label="Maps">
+                <div className={groupHead}>Maps</div>
+                {MAPS.map(([label, to]) => (
+                  <button
+                    key={to}
+                    role="menuitem"
+                    className="block w-full truncate rounded-sm px-2 py-1 text-left text-sm text-ink hover:bg-raised hover:text-gold"
+                    onClick={() => {
+                      close();
+                      void nav(to);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="border-t border-line pt-2 px-2 pb-1 text-xs font-display tracking-wide text-gold">Records for the Codex</div>
             {menu.recent.length > 0 && (
               <div className="mb-2">
                 <div className="px-2 pt-1 pb-0.5 text-[10px] uppercase tracking-[0.2em] text-dim">Recently used</div>
@@ -262,7 +346,7 @@ export function Layout() {
     return [{ title: 'Maps', items: maps.map((m) => ({ to: `/atlas/explore/${m.id}`, label: m.name, icon: MapPinned })) }, ...gs];
   }, [ws, current, maps, realms]);
 
-  const link = (it: Item, compact: boolean) =>
+  const link = (it: Item, compact: boolean, lit: string | undefined) =>
     it.external ? (
       <a
         key={it.to}
@@ -278,52 +362,59 @@ export function Layout() {
         {!compact && <span className="truncate">{labelOf(it)}</span>}
       </a>
     ) : (
-      <NavLink
+      <Link
         key={it.to}
         to={it.to}
-        end={it.to === '/' || it.to === '/campaign' || it.to === '/tracker' || it.to === '/atlas' || it.to === '/atlas/explore'}
         title={compact ? labelOf(it) : undefined}
-        className={({ isActive }) =>
-          `flex items-center gap-2.5 mx-2 px-2 py-1.5 rounded-md text-[13px] transition-colors ${compact ? 'justify-center' : ''} ${isActive ? 'bg-gold/10 text-gold font-medium' : 'text-ink/80 hover:bg-raised hover:text-ink'}`
-        }
+        aria-current={it.to === lit ? 'page' : undefined}
+        className={`flex items-center gap-2.5 mx-2 px-2 py-1.5 rounded-md text-[13px] transition-colors ${compact ? 'justify-center' : ''} ${it.to === lit ? 'bg-gold/10 text-gold font-medium' : 'text-ink/80 hover:bg-raised hover:text-ink'}`}
         style={!compact && it.depth ? { paddingLeft: 8 + it.depth * 16 } : undefined}
       >
         <span className="shrink-0 opacity-90">
           <it.icon size={I} />
         </span>
         {!compact && <span className="truncate">{labelOf(it)}</span>}
-      </NavLink>
+      </Link>
     );
 
-  const sidebar = (compact: boolean, all = false) => (
-    <nav aria-label={all ? 'All pages' : `${current?.label ?? 'Library'} pages`} className="flex flex-col h-full">
-      {!compact && !all && (
-        <div className="px-4 pt-4 pb-2 flex items-center gap-2 text-gold">
-          {current ? <current.icon size={I} /> : <Settings size={I} />}
-          <span className="font-display text-[15px] tracking-wide">{current?.label ?? 'Library'}</span>
+  const sidebar = (compact: boolean, all = false) => {
+    const shown = (all ? [...WORKSPACES.map((w) => ({ title: w.label, items: w.groups.flatMap((g) => withRealms(g, realms.list).items) })), LIBRARY] : groups).map((g) => ({
+      ...g,
+      items: g.items.filter(visible),
+    }));
+    const lit = activeItem(
+      loc.pathname,
+      shown.flatMap((g) => g.items),
+    );
+    return (
+      <nav aria-label={all ? 'All pages' : `${current?.label ?? 'Library'} pages`} className="flex flex-col h-full">
+        {!compact && !all && (
+          <div className="px-4 pt-4 pb-2 flex items-center gap-2 text-gold">
+            {current ? <current.icon size={I} /> : <Settings size={I} />}
+            <span className="font-display text-[15px] tracking-wide">{current?.label ?? 'Library'}</span>
+          </div>
+        )}
+        <div className="flex-1 overflow-y-auto py-2">
+          {shown.map(({ title, items }) => {
+            if (!items.length) return null;
+            return (
+              <div key={title} className="mb-2">
+                {!compact ? <div className="px-4 pt-2 pb-1 text-[10px] uppercase tracking-[0.2em] text-dim">{title}</div> : <div className="mx-3 my-1.5 border-t border-line" />}
+                {items.map((it) => link(it, compact, lit))}
+              </div>
+            );
+          })}
         </div>
-      )}
-      <div className="flex-1 overflow-y-auto py-2">
-        {(all ? [...WORKSPACES.map((w) => ({ title: w.label, items: w.groups.flatMap((g) => withRealms(g, realms.list).items) })), LIBRARY] : groups).map((g) => {
-          const items = g.items.filter(visible);
-          if (!items.length) return null;
-          return (
-            <div key={g.title} className="mb-2">
-              {!compact ? <div className="px-4 pt-2 pb-1 text-[10px] uppercase tracking-[0.2em] text-dim">{g.title}</div> : <div className="mx-3 my-1.5 border-t border-line" />}
-              {items.map((it) => link(it, compact))}
-            </div>
-          );
-        })}
-      </div>
-      {!all && (
-        <div className={`border-t border-line p-2 flex ${compact ? 'justify-center' : 'justify-end'}`}>
-          <button className="btn-ghost" onClick={toggleSidebar} aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} title="Collapse or expand ( [ )">
-            {compact ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
-          </button>
-        </div>
-      )}
-    </nav>
-  );
+        {!all && (
+          <div className={`border-t border-line p-2 flex ${compact ? 'justify-center' : 'justify-end'}`}>
+            <button className="btn-ghost" onClick={toggleSidebar} aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'} title="Collapse or expand ( [ )">
+              {compact ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+            </button>
+          </div>
+        )}
+      </nav>
+    );
+  };
 
   const activeTitle = campaigns.find((c) => c.id === activeCampaignId)?.title;
 
@@ -378,7 +469,7 @@ export function Layout() {
             </kbd>
           </button>
           <div className="ml-auto flex items-center gap-1">
-            <NewMenu />
+            <NewMenu hasCampaign={activeCampaignId != null && (!campaigns.length || campaigns.some((c) => c.id === activeCampaignId))} />
             <Dropdown
               label={activeTitle ? `${activeTitle} (the active campaign)` : 'No campaign: choose one'}
               align="right"
@@ -475,8 +566,21 @@ export function Layout() {
             {fullBleed && !compact ? (
               <div className="flex flex-col h-full">
                 <div ref={setSlotEl} className="flex-1 overflow-y-auto" />
+                {/* Under the maps and their legend, always in sight: the ways to make a map. */}
+                <div className="border-t border-line px-2 pt-2 pb-1 flex flex-col items-start" aria-label="Make a map" role="group">
+                  <div className="px-2 pb-1 text-[10px] uppercase tracking-[0.2em] text-dim">Make a map</div>
+                  <NavLink to="/atlas/world-map" className="btn-ghost text-xs">
+                    <Globe2 size={14} /> Draw a world map
+                  </NavLink>
+                  <NavLink to="/atlas?new=1" className="btn-ghost text-xs">
+                    <ImagePlus size={14} /> Add a map picture
+                  </NavLink>
+                  <NavLink to="/atlas/battle-map" className="btn-ghost text-xs">
+                    <Grid3x3 size={14} /> Battle maps
+                  </NavLink>
+                </div>
                 <div className="border-t border-line p-2 flex items-center">
-                  <NavLink to="/atlas" className="btn-ghost text-xs" title="Add maps and list their pins">
+                  <NavLink to="/atlas" end className="btn-ghost text-xs" title="Add maps and list their pins">
                     <MapIcon size={14} /> Manage maps
                   </NavLink>
                   <button className="btn-ghost ml-auto" onClick={toggleSidebar} aria-label="Collapse sidebar" title="Collapse ( [ ): the map's legend floats over it instead">

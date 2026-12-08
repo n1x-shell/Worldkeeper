@@ -46,8 +46,8 @@ Any combination of books works, from one book to every book in the copy, adventu
 
 ### Creatures and items
 
-- **Creatures** become stat blocks in the app's own layout. They are for the GM only: they appear in **Your Books**, the encounter tracker's "From your books" field, and on NPC cards that name a book stat block (for example "Use the Priest stat block"). They are never sent to players: not in the rules the table server gives players, nor anywhere in the handbook.
-- **Items** are the magic items, gear, weapons and armor of the chosen books, plus the generic magic items that fit many base items ("+1 Weapon", "Flame Tongue"). Their rules show in **Your Books**, in treasure (the GM's and the players' Party Treasure page), on character sheets (equipment and attuned items) and in the builder's starting kit. A player's server looks items up only by the names on their sheet or in the party's treasure; it has no way to list the books.
+- **Creatures** become stat blocks in the app's own layout. They are for the GM only: they appear in **Live → Creatures and Items**, the encounter tracker's "From your books" field, and on NPC cards that name a book stat block (for example "Use the Priest stat block"). They are never sent to players: not in the rules the table server gives players, nor anywhere in the handbook.
+- **Items** are the magic items, gear, weapons and armor of the chosen books, plus the generic magic items that fit many base items ("+1 Weapon", "Flame Tongue"). Their rules show in **Live → Creatures and Items**, in treasure (the GM's and the players' Party Treasure page), on character sheets (equipment and attuned items) and in the builder's starting kit. A player's server looks items up only by the names on their sheet or in the party's treasure; it has no way to list the books.
 
 Items are found by the names people write: "Weapon, +1" finds "+1 Weapon", "Moon-Touched Sword (XGE)" drops the book code, "2 Daggers" finds the Dagger, and "Flame Tongue Longsword" finds Flame Tongue, with the Longsword's own rules.
 
@@ -209,7 +209,7 @@ The feat's text…
 
 ### Creature
 
-For the GM only: it appears in **Your Books**, the encounter tracker and on NPC cards that name it, like a creature from a book, and is never sent to players.
+For the GM only: it appears in **Live → Creatures and Items**, the encounter tracker and on NPC cards that name it, like a creature from a book, and is never sent to players.
 
 ```
 Kind: creature
@@ -266,7 +266,7 @@ The crust gives way…
 
 ### Item
 
-Its rules show in **Your Books**, in treasure and on character sheets, like an item from a book.
+Its rules show in **Live → Creatures and Items**, in treasure and on character sheets, like an item from a book.
 
 ```
 Kind: item

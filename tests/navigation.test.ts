@@ -3,7 +3,7 @@
  * home in a workspace or the Library menu, and every route belongs to the right workspace.
  */
 import { describe, expect, it } from 'vitest';
-import { LIBRARY, WORKSPACES, withRealms, workspaceFor } from '../client/src/components/navigation';
+import { LIBRARY, WORKSPACES, activeItem, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
 
 // The 66 links of the sidebar before the overhaul (v0.3.7), plus the style guide added then.
 const OLD =
@@ -39,10 +39,16 @@ describe('navigation', () => {
     ['/adventure/4', 'campaign'],
     ['/session/2', 'campaign'],
     ['/campaign/party', 'characters'],
-    ['/books', 'characters'],
+    ['/books', 'live'],
+    ['/names', 'live'],
+    ['/generators', 'live'],
+    ['/tables', 'live'],
+    ['/npc-ref', 'characters'],
     ['/atlas', 'atlas'],
     ['/atlas/3', 'atlas'],
     ['/atlas/explore/3', 'atlas'],
+    ['/atlas/world-map', 'atlas'],
+    ['/atlas/battle-map', 'atlas'],
     ['/campaign/live', 'live'],
     ['/tracker', 'live'],
     ['/tracker/12', 'live'],
@@ -52,5 +58,44 @@ describe('navigation', () => {
     ['/review', 'library'],
   ])('%s belongs to %s', (path, ws) => {
     expect(workspaceFor(path)).toBe(ws);
+  });
+
+  it('puts the reference books and the makers where a GM looks (1.1.15)', () => {
+    const labels = (id: WorkspaceId) => Object.fromEntries(WORKSPACES.find((w) => w.id === id)!.groups.map((g) => [g.title, g.items.map((i) => i.label)]));
+    expect(labels('characters')).toEqual({ Party: ['Party and Characters', 'Make a Character'], Reference: ['NPC Quick Reference'] });
+    expect(labels('live').Reference).toContain('Creatures and Items');
+    expect(labels('live')['Make it up']).toEqual(['Names', 'People and Shops', 'Random Tables']);
+    expect(labels('atlas')).toEqual({ 'Make a map': ['Draw a world map', 'Add a map picture', 'Battle maps'], Manage: ['Manage maps'] });
+  });
+});
+
+describe('the lit sidebar item', () => {
+  const items = (id: WorkspaceId) => WORKSPACES.find((w) => w.id === id)!.groups.flatMap((g) => withRealms(g, [...SETTING]).items);
+  it.each([
+    ['campaign', '/campaign', '/campaign'],
+    ['campaign', '/campaign/sessions', '/campaign/sessions'],
+    ['campaign', '/session/2', '/campaign/sessions'],
+    ['campaign', '/adventure/4', '/campaign/adventures'],
+    ['live', '/tracker', '/tracker'],
+    ['live', '/tracker/12', '/tracker'],
+    ['live', '/tracker/quick', '/tracker/quick'],
+    ['atlas', '/atlas', '/atlas'],
+    ['atlas', '/atlas/3', '/atlas'],
+    ['atlas', '/atlas/world-map', '/atlas/world-map'],
+    ['atlas', '/atlas/battle-map', '/atlas/battle-map'],
+    ['codex', '/e/SET-001', '/browse/all'],
+    ['codex', '/e/SET-001/plan', '/browse/all'],
+    ['codex', '/new', '/browse/all'],
+    ['codex', '/browse/npcs', '/browse/npcs'],
+    ['codex', '/realm/aetheris', '/realm/aetheris'],
+    ['codex', '/', '/'],
+  ] as const)('in %s, %s lights %s', (ws, path, to) => {
+    expect(activeItem(path, items(ws))).toBe(to);
+  });
+  it('lights nothing for a page with no item, and never the item that opens a form (/atlas?new=1)', () => {
+    expect(activeItem('/campaign/live', items('campaign'))).toBeUndefined();
+    expect(activeItem('/atlas/explore/3', items('atlas'))).toBeUndefined();
+    expect(activeItem('/atlas', items('atlas'))).toBe('/atlas');
+    expect(items('atlas').some((i) => i.to === '/atlas?new=1')).toBe(true);
   });
 });

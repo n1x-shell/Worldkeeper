@@ -383,7 +383,7 @@ export function planToMap(db: DB, id: string, uploadsDir: string, image: { buffe
     })
     .parse(input);
   const e = getEntity(db, id);
-  if (!savedRow(db, id)) throw badRequest('Keep the plan first');
+  if (!savedRow(db, id)) throw badRequest('Keep the battle map first');
   const row = savedRow(db, id)!;
   const existing = row.map_id ? (db.prepare('SELECT id, image_file FROM maps WHERE id = ?').get(row.map_id) as { id: number; image_file: string | null } | undefined) : undefined;
   const px = image.width / o.squares;
@@ -393,7 +393,7 @@ export function planToMap(db: DB, id: string, uploadsDir: string, image: { buffe
   let mapId: number;
   try {
     mapId = db.transaction(() => {
-      const map = existing ? maps.update(db, existing.id, data) : maps.create(db, { name: `${e.name}: plan`, entity_id: id, realm_id: e.realm || null, layers: ['Locations'], ...data });
+      const map = existing ? maps.update(db, existing.id, data) : maps.create(db, { name: `${e.name}: battle map`, entity_id: id, realm_id: e.realm || null, layers: ['Locations'], ...data });
       const mid = Number((map as { id: number }).id);
       db.prepare(`DELETE FROM map_markers WHERE map_id = ? AND category = 'plan'`).run(mid);
       // A numbered place that is a record (tied to one in the key, or kept under this one by the same name) has its

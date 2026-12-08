@@ -315,7 +315,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   const keep = async (quiet = false, what: PlanSettings = full) => {
     const next = await api.put<PlanInfo>(url, what);
     onInfo?.(next);
-    if (!quiet) toast('The plan is kept with the record.', 'ok');
+    if (!quiet) toast('The battle map is kept with the record.', 'ok');
     return next;
   };
 
@@ -421,7 +421,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     if (drawn) {
       if (
         !(await ask({
-          title: 'Start again from a plan made afresh?',
+          title: 'Start again from a battle map made afresh?',
           body: 'What you have changed by hand goes: the places of the key are laid out anew. (Undo, among the tools for changing it by hand, brings it back until you leave this page.)',
           confirmLabel: 'Start again',
           danger: true,
@@ -457,7 +457,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       gone.length ? `Taken out: ${gone.join(', ')}.` : '',
       come.length ? `Put in: ${come.join(', ')}.` : '',
       left.length ? `What is keyed to ${left.map((r) => r.name).join(', ')} here would be lost.` : '',
-      'The plan is drawn again for them.',
+      'The battle map is drawn again for them.',
     ]
       .filter(Boolean)
       .join(' ');
@@ -550,7 +550,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       ownKey(next);
       if (saved) await keep(true, { ...full, key: next });
       await reloadIndex();
-      toast(`${r.name.trim()} is a record of its own now, kept under ${info.entity.name}. Open its plan from here.`, 'ok');
+      toast(`${r.name.trim()} is a record of its own now, kept under ${info.entity.name}. Open its battle map from here.`, 'ok');
     });
   const addBelow = (at: number, title: string, kind: 'dungeon' | 'cave', stairs: boolean) =>
     run('below', async () => {
@@ -575,7 +575,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       await reloadIndex();
       setSelected(at);
       toast(
-        `${title} is a record under ${info.entity.name}, with a plan of its own.${stairs && !withStairs && plan.kind !== 'settlement' ? ' There was no room to draw the stairs: set them down by hand.' : ''}`,
+        `${title} is a record under ${info.entity.name}, with a battle map of its own.${stairs && !withStairs && plan.kind !== 'settlement' ? ' There was no room to draw the stairs: set them down by hand.' : ''}`,
         'ok',
       );
     });
@@ -629,7 +629,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       });
       await api.put(`/api/entities/${encodeURIComponent(e.id)}/plan`, withKey());
       await reloadIndex();
-      toast(`${title} is now a record, with this plan.`, 'ok');
+      toast(`${title} is now a record, with this battle map.`, 'ok');
       void nav(`/e/${e.id}/plan`);
     });
 
@@ -661,7 +661,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       height={drawing.height}
       className={`block h-auto w-auto max-w-full rounded-sm ${whole ? 'max-h-[62vh]' : ''}`}
       style={{ background: view.paper === 'clear' && !painted ? 'repeating-conic-gradient(#e9e6df 0% 25%, #ffffff 0% 50%) 50% / 20px 20px' : undefined }}
-      alt={`${name ? `Plan of ${name}` : 'The plan'}: a ${PLAN_LABELS[settings.kind].toLowerCase()} with ${key.length} numbered ${key.length === 1 ? 'place' : 'places'}, listed in the key below.`}
+      alt={`${name ? `Battle map of ${name}` : 'The battle map'}: a ${PLAN_LABELS[settings.kind].toLowerCase()} with ${key.length} numbered ${key.length === 1 ? 'place' : 'places'}, listed in the key below.`}
       data-testid="plan-drawing"
     />
   );
@@ -675,13 +675,13 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
         <Card title="The place">
           <div className="space-y-3">
             {!info && (
-              <Field label="What it is called" hint="For the title on the plan, and to suit the rooms to the place. Suggest offers a name to suit the kind of place: ask again for another.">
+              <Field label="What it is called" hint="For the title on the battle map, and to suit the rooms to the place. Suggest offers a name to suit the kind of place: ask again for another.">
                 <div className="flex gap-2">
                   <input className="input min-w-0 flex-1" value={called} onChange={(e) => setCalled(e.target.value)} maxLength={80} placeholder="Tomb of the Last King" data-testid="plan-called" />
                   <button
                     type="button"
                     className="btn shrink-0"
-                    title="A name from the lists of place names, to suit what this is a plan of"
+                    title="A name from the lists of place names, to suit what this is a battle map of"
                     onClick={() => {
                       // A different one each time it is asked, and the same ones in the same order for the same plan.
                       const { kind, use, rough, water, around, walled, land } = settings;
@@ -698,11 +698,9 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             )}
             {drawn && (
               <p className="rounded-sm border border-line bg-raised/40 p-2 text-xs" data-testid="plan-by-hand-note">
-                This plan has been changed by hand, so it is its own drawing now: these choices no longer redraw it. They are used when you redraw around the rooms you have kept, or start again.
+                This battle map has been changed by hand, so it is its own drawing now: these choices no longer redraw it. They are used when you redraw around the rooms you have kept, or start again.
               </p>
             )}
-            <Select label="A plan of a" value={settings.kind} onChange={(kind) => set({ kind })} options={kindChoices} disabled={!!drawn || editing} />
-            {building && <Select label="What it is for" value={settings.use} onChange={changeUse} options={Object.entries(BUILDING_USES).map(([k, v]) => [k, v.label])} />}
             {settings.kind === 'settlement' ? (
               <>
                 <Select label="How big it is" value={settings.town} onChange={(town) => set({ town })} options={Object.entries(TOWN_LABELS) as [TownSize, string][]} />
@@ -823,10 +821,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                       : 'The numbered places are made up to suit it. Change them in the key below, and they are yours.'}
             </p>
             <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
-              <button type="button" className={drawn ? 'btn' : 'btn-primary'} onClick={() => void another()} data-testid="plan-another">
-                <RefreshCw size={14} /> {drawn ? 'Start again' : 'Draw another'}
-              </button>
-              <Field label="Plan number" hint={drawn ? 'The number it was first made from.' : 'The same number and choices always give the same plan.'}>
+              <Field label="Battle map number" hint={drawn ? 'The number it was first made from.' : 'The same number and choices always give the same battle map.'}>
                 <input
                   className="input w-36"
                   type="number"
@@ -927,11 +922,20 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
         </Card>
       </div>
 
-      {/* ---- The drawing ---- */}
+      {/* ---- The drawing, with what it is of and Draw another above it, on the first screen ---- */}
       <div className="order-1 min-w-0 space-y-2 2xl:order-none">
+        <div className="flex flex-wrap items-end gap-2" data-testid="plan-kind-row">
+          <Select label="A battle map of a" value={settings.kind} onChange={(kind) => set({ kind })} options={kindChoices} disabled={!!drawn || editing} />
+          {building && <Select label="What it is for" value={settings.use} onChange={changeUse} options={Object.entries(BUILDING_USES).map(([k, v]) => [k, v.label])} />}
+          <button type="button" className={drawn ? 'btn' : 'btn-primary'} onClick={() => void another()} data-testid="plan-another">
+            <RefreshCw size={14} /> {drawn ? 'Start again' : 'Draw another'}
+          </button>
+        </div>
         {textMoved && (
           <div className="panel flex flex-wrap items-center gap-3 border-warn/60 bg-warn/10 p-3 text-sm" role="status">
-            <span className="min-w-0 flex-1">{keyed ? 'The key here and the record’s text name different places.' : 'The record’s text names different places now than when this plan was kept.'}</span>
+            <span className="min-w-0 flex-1">
+              {keyed ? 'The key here and the record’s text name different places.' : 'The record’s text names different places now than when this battle map was kept.'}
+            </span>
             <button type="button" className="btn" onClick={() => void fromRecord()}>
               <RefreshCw size={14} /> {keyed ? 'Take the places from the text' : 'Draw it for the text as it is now'}
             </button>
@@ -944,7 +948,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
         )}
         {tookText && !textMoved && saved && changed && !sameLayout && !savesItself && (
           <div className="panel flex flex-wrap items-center gap-3 p-3 text-sm" role="status">
-            <span className="min-w-0 flex-1">The places are taken from the text. This plan is not kept until you keep it.</span>
+            <span className="min-w-0 flex-1">The places are taken from the text. This battle map is not kept until you keep it.</span>
             <button type="button" className="btn" onClick={backToKept}>
               <Undo2 size={14} /> Back to the one kept
             </button>
@@ -952,7 +956,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
         )}
         {keyed && !drawn && renamed(keyed) && (
           <div className="panel flex flex-wrap items-center gap-3 p-3 text-sm" role="status">
-            <span className="min-w-0 flex-1">Some rooms have new names. The plan is still drawn for the old ones.</span>
+            <span className="min-w-0 flex-1">Some rooms have new names. The battle map is still drawn for the old ones.</span>
             <button type="button" className="btn" onClick={redrawForNames}>
               <RefreshCw size={14} /> Draw it to suit the names
             </button>
@@ -1060,7 +1064,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             {info && (
               <div className="flex flex-wrap items-center gap-2" data-testid="plan-keep">
                 <button type="button" className="btn-primary" disabled={!changed || !!busy} onClick={() => void run('keep', () => keep().then(() => undefined))}>
-                  <Tick size={14} /> {saved ? (changed ? 'Keep this one instead' : 'Kept') : 'Keep this plan'}
+                  <Tick size={14} /> {saved ? (changed ? 'Keep this one instead' : 'Kept') : 'Keep this battle map'}
                 </button>
                 {saved && changed && !sameLayout && !savesItself && (
                   <button type="button" className="btn" disabled={!!busy} onClick={backToKept}>
@@ -1072,15 +1076,15 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                     ? 'Nothing is kept until you say so, the key included.'
                     : !changed
                       ? drawn
-                        ? 'This is the plan kept with the record. What you change by hand is kept as you change it.'
-                        : 'This is the plan kept with the record: it will be here, the same, next time.'
+                        ? 'This is the battle map kept with the record. What you change by hand is kept as you change it.'
+                        : 'This is the battle map kept with the record: it will be here, the same, next time.'
                       : savesItself
                         ? keySaved === 'failed'
-                          ? 'It could not be saved just now. Keep the plan to try again.'
+                          ? 'It could not be saved just now. Keep the battle map to try again.'
                           : drawn
                             ? 'Saving what you have changed…'
                             : 'Saving the key…'
-                        : 'This is not the plan kept with the record. What you change in the key is not kept until you keep this plan.'}
+                        : 'This is not the battle map kept with the record. What you change in the key is not kept until you keep this battle map.'}
                 </span>
               </div>
             )}
@@ -1116,15 +1120,15 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             <div className="flex flex-wrap items-center gap-2" data-testid="plan-print-buttons">
               <span className="label">Print</span>
               <button type="button" className="btn" disabled={!!busy} onClick={() => printIt('plan')} data-testid="plan-print-plan">
-                <Printer size={14} /> The plan
+                <Printer size={14} /> The battle map
               </button>
               <button type="button" className="btn" disabled={!!busy} onClick={() => printIt('key')} data-testid="plan-print-key">
-                <Printer size={14} /> The plan and its key
+                <Printer size={14} /> The battle map and its key
               </button>
             </div>
             <p className="text-xs text-dim">
               {tooBig ? (
-                <span className="text-danger">At {view.px} pixels to a square this plan is larger than a picture can be. Choose fewer.</span>
+                <span className="text-danger">At {view.px} pixels to a square this battle map is larger than a picture can be. Choose fewer.</span>
               ) : (
                 <>
                   The picture is {drawing.width} × {drawing.height} pixels, as it is shown above ({view.gm ? 'your copy' : 'the players’ copy'}). In a mapping tool or a virtual tabletop, set the grid
@@ -1142,7 +1146,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                     void run('picture', async () => {
                       const form = new FormData();
                       form.append('image', new File([await picture(false)], 'plan.png', { type: 'image/png' }));
-                      form.append('caption', view.gm ? 'Plan' : 'Plan (players’ copy)');
+                      form.append('caption', view.gm ? 'Battle map' : 'Battle map (players’ copy)');
                       await api.post(`/api/entities/${encodeURIComponent(info.entity.id)}/images`, form);
                       toast('Added to the record’s pictures, for you only. Open the record to show it to the players.', 'ok');
                     })
@@ -1175,7 +1179,10 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                       form.append('image', new File([await picture(true)], 'plan.png', { type: 'image/png' }));
                       const made = await api.post<{ map: { id: number; name: string }; updated: boolean }>(`${url}/map`, form);
                       onInfo?.(await api.get<PlanInfo>(url));
-                      toast(made.updated ? 'The map in the Atlas is drawn again from this plan.' : 'It is a map in the Atlas now: the players’ copy, with a hidden pin on each numbered place.', 'ok');
+                      toast(
+                        made.updated ? 'The map in the Atlas is drawn again from this battle map.' : 'It is a map in the Atlas now: the players’ copy, with a hidden pin on each numbered place.',
+                        'ok',
+                      );
                     })
                   }
                 >
@@ -1195,7 +1202,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                 <button type="button" className="btn" disabled={!!busy} onClick={keepAsRecord} data-testid="plan-record">
                   <BookmarkPlus size={14} /> Keep it as a record
                 </button>
-                <span className="text-xs text-dim">A record for you only, with this plan and its key. Nothing is kept until you say so.</span>
+                <span className="text-xs text-dim">A record for you only, with this battle map and its key. Nothing is kept until you say so.</span>
               </div>
             )}
           </div>
@@ -1204,7 +1211,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
 
       {/* ---- On paper: the drawing on one page, and the key after it. Shown only when printed. ---- */}
       <div className="wk-print wk-plan-print hidden print:block" data-testid="plan-print">
-        <img src={drawingUrl} alt={`Plan of ${name || PLAN_LABELS[settings.kind]}`} className="wk-plan-print-drawing" />
+        <img src={drawingUrl} alt={`Battle map of ${name || PLAN_LABELS[settings.kind]}`} className="wk-plan-print-drawing" />
         {printKey && (
           <div className="wk-plan-print-key">
             <h1 className="mb-3 text-lg font-semibold">Key to {name || PLAN_LABELS[settings.kind]}</h1>
@@ -1254,11 +1261,11 @@ export function PlacePlanPage() {
   return (
     <div>
       <PageHeader
-        title={`Plan of ${data.entity.name}`}
+        title={`Battle map of ${data.entity.name}`}
         subtitle={
           data.place
             ? 'Laid out from what the record says. Change what you like, draw another, and keep the one you want.'
-            : 'This record is not a single place (a town, a building, a dungeon), so there is little to go on: the plan is whatever you choose here.'
+            : 'This record is not a single place (a town, a building, a dungeon), so there is little to go on: the battle map is whatever you choose here.'
         }
         actions={
           <>
@@ -1284,40 +1291,43 @@ export function PlacePlanPage() {
   );
 }
 
-/** On a place's record: its plan, small, if one is kept; or the way to draw one. */
-export function PlanPanel({ entityId, name }: { entityId: string; name: string }) {
-  const { data } = useApi<PlanInfo>(`/api/entities/${encodeURIComponent(entityId)}/plan`);
+/** On a place's record: its battle map, small, if one is kept; or the way to draw one. The page asks for `info` once. */
+export function PlanPanel({ entityId, name, info }: { entityId: string; name: string; info: PlanInfo | undefined }) {
   // Drawn after the page has shown itself: a city's plan takes a moment.
   const [small, setSmall] = useState('');
-  const saved = data?.saved;
+  const saved = info?.saved;
   useEffect(() => {
     setSmall('');
     if (!saved) return;
     const t = window.setTimeout(() => setSmall(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawPlan(makePlan(saved), { px: 12, numbers: false, title: '', gm: false }).svg)}`), 30);
     return () => window.clearTimeout(t);
   }, [saved]);
-  if (!data?.place) return null;
+  if (!info?.place) return null;
   return (
-    <section className="panel elev-1 p-4" aria-label="Plan" data-testid="plan-panel">
+    <section className="panel elev-1 p-4" aria-label="Battle map" data-testid="plan-panel">
       <div className="mb-2 flex items-center gap-2">
         <h2 className="section-title flex items-center gap-2">
-          <MapIcon size={15} /> Plan
+          <MapIcon size={15} /> Battle map
         </h2>
       </div>
       {saved ? (
-        <Link to={`/e/${entityId}/plan`} className="block">
-          {small ? (
-            <img src={small} alt={`The plan kept for ${name}. Open it.`} className="h-auto max-h-56 w-full rounded-sm border border-line bg-white object-contain" />
-          ) : (
-            <div className="h-32 rounded-sm border border-line bg-raised/40" />
-          )}
-          <span className="mt-2 block text-sm">Open the plan</span>
-        </Link>
+        <>
+          <Link to={`/e/${entityId}/plan`} className="block" tabIndex={-1} aria-hidden>
+            {small ? (
+              <img src={small} alt="" className="h-auto max-h-56 w-full rounded-sm border border-line bg-white object-contain" />
+            ) : (
+              <div className="h-32 rounded-sm border border-line bg-raised/40" />
+            )}
+          </Link>
+          <Link className="btn mt-2" to={`/e/${entityId}/plan`} title={`The battle map kept for ${name}`}>
+            <MapIcon size={14} /> Open the battle map
+          </Link>
+        </>
       ) : (
         <>
-          <p className="mb-2 text-sm text-dim">A {PLAN_LABELS[data.suggested.kind].toLowerCase()} laid out from what this record says, drawn in ink with a grid.</p>
+          <p className="mb-2 text-sm text-dim">A {PLAN_LABELS[info.suggested.kind].toLowerCase()} laid out from what this record says, drawn in ink with a grid.</p>
           <Link className="btn" to={`/e/${entityId}/plan`}>
-            <MapIcon size={14} /> Draw a plan
+            <MapIcon size={14} /> Draw a battle map
           </Link>
         </>
       )}

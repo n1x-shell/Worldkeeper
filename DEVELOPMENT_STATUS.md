@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-08 · v1.1.14_
+_Last updated: 2026-12-08 · v1.1.15_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,19 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.15: ways in
+
+Step 2 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (pattern 2.1), with the owner's decisions of section 6 (battle map everywhere; Your Books and the generators to Live; the battle map maker under the Atlas). Done in three parts in parallel (navigation and the Atlas; search; records and the word "battle map"), each checked in a running copy of its own, then merged and checked together. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Navigation** (`client/src/components/navigation.ts`): an `Item` may name `also` addresses that light it; `activeItem()` picks the one item to light (closest own address wins; an item whose address has `?` is never lit). Sidebar items are plain links so that choice alone decides. `/atlas/battle-map` is Atlas; `/books`, `/names`, `/generators`, `/tables` are Live.
+- **Battle map maker:** route `/atlas/battle-map` renders `PlanMaker` (from `PlacePlan.tsx`); `/generators?tab=places` redirects there; Generators lost its Places tab. A record's own battle map is still `/e/<id>/plan`. Code names, data keys and `category: 'plan'` are unchanged; only words shown changed.
+- **Atlas:** `/atlas?new=1` opens the New map form and clears the flag. Getting started's map step (`server/src/repo/setup.ts`) points at `/atlas/explore`.
+- **Record header** (`EntityPage.tsx`): the page fetches `/api/entities/<id>/plan` once and passes it to `PlanPanel`; pins come from `/api/markers?entity_id=` (maps from `/api/maps` only when there is none). A person's home is the `lives_in` link. "Show on the map" goes to `/atlas/explore?place=<id>`; "Put it on the map" to `/atlas/<map of its realm, walking up to the parent, else the first>`. When the header is crowded the map item is in More.
+- **Search:** `shared/goTo.ts` holds `GO_TO_WORDS` (extra words by address) and the matcher; `client/src/components/goToEntries.ts` builds Go to from the sidebar's own items and hiding rules each time the panel opens; an address with words and no sidebar item is offered only if it is a static route of the app. `/api/search` (`server/src/repo/search.ts`) puts an exact name first and weighs places and people over rules. Help search (`shared/help.ts`): `HELP_WORDS` synonyms, release notes and installing weigh 8 less, `nearestHelp()`.
+- **Tests:** 862, one skipped (42 new; new files `goTo`, `searchRanking`, `waysIn`). Lint, dead code, both builds, the demo build, and all four end-to-end runs (own world, Oros, at the table, accessibility: now 46 screens, with Battle maps) pass here.
+- **Decided without asking:** the Atlas page keeps the name "Manage maps" (one finding proposed "Maps, pins and regions"); the battle map maker is not also in Live's sidebar (a running session's Map tab links to it instead); in Help's search the release notes are weighed down, not put under a heading of their own; the record's map button moves to More when the header is full.
+- **Not verified:** on a Mac, in Safari, on a phone; the New menu's greyed campaign items were seen only in a library with no campaign made by the helper, not after deleting one.
 
 ## v1.1.14: the plain faults of the review
 

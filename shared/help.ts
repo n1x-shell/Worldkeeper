@@ -118,15 +118,32 @@ const plain = (md: string) =>
     .trim();
 
 /**
- * Search the guides. Every word asked for must be in the section (in its heading or its text); a word in the heading
- * counts for much more than one in the text, and the quick start comes before the reference when they tie.
+ * The GM's own words for what the guides may call something else, as [what is typed, a word in the heading]: a section
+ * whose heading holds the second is found for the first too (a battle map is a "plan" in older guides).
  */
-export function searchHelp(docs: { slug: string; markdown: string }[], query: string, limit = 12): HelpHit[] {
-  const words = query
+export const HELP_WORDS: [RegExp, string][] = [[/\bbattle maps?\b/, 'plan']];
+
+/** The release notes and the installing guide: found, but after the guides that say how to do a thing. */
+const LESS = new Set(['whats-new', 'install']);
+
+/** What is typed, as the words searched for: lower case, and "battle-map" or "battlemap" as two words. */
+const askWords = (query: string) =>
+  query
     .toLowerCase()
+    .replace(/\bbattle[-‐–]?(maps?)\b/g, 'battle $1')
     .split(/\s+/)
     .filter((w) => w.length >= 2);
+
+/**
+ * Search the guides. Every word asked for must be in the section (in its heading or its text); a word in the heading
+ * counts for much more than one in the text, and the quick start comes before the reference when they tie. The
+ * release notes and the installing guide count for less (LESS), and the GM's own words find the guides' (HELP_WORDS).
+ */
+export function searchHelp(docs: { slug: string; markdown: string }[], query: string, limit = 12): HelpHit[] {
+  const words = askWords(query);
   if (!words.length) return [];
+  const asked = words.join(' ');
+  const also = HELP_WORDS.filter(([re]) => re.test(asked)).map(([, word]) => word);
   const hits: HelpHit[] = [];
   docs.forEach((d, order) => {
     const guide = GUIDES.find((g) => g.slug === d.slug);
@@ -145,8 +162,12 @@ export function searchHelp(docs: { slug: string; markdown: string }[], query: st
         }
         score += (inTitle ? 10 : 0) + (at >= 0 ? 1 + Math.min(3, lower.split(w).length - 1) * 0.5 : 0);
       }
+      // The guides' own word for it in the heading ("Plans of places" for a battle map): as good as every word there.
+      const byOwnWord = also.some((w) => new RegExp(`\\b${w}s?\\b`).test(title));
+      if (byOwnWord) score = Math.max(score, words.length * 10 + 1);
       if (!score) continue;
-      const first = Math.max(0, ...words.map((w) => lower.indexOf(w)).filter((i) => i >= 0).slice(0, 1));
+      const shown = byOwnWord && !words.some((w) => lower.includes(w)) ? also : words;
+      const first = Math.max(0, ...shown.map((w) => lower.indexOf(w)).filter((i) => i >= 0).slice(0, 1));
       // From a little before the first word found, starting at a whole word.
       const near = Math.max(0, first - 50);
       const from = near === 0 ? 0 : near + text.slice(near).search(/\s/) + 1;
@@ -156,12 +177,33 @@ export function searchHelp(docs: { slug: string; markdown: string }[], query: st
         id: s.id,
         title: s.level === 1 ? guide.title : s.title,
         snippet: `${from > 0 ? '… ' : ''}${text.slice(from, from + 170)}${text.length > from + 170 ? ' …' : ''}`,
-        // The guide's own title is the whole guide, not a place in it: the parts come first.
-        score: score - order * 0.01 - (s.level === 1 ? 0.5 : 0),
+        // The guide's own title is the whole guide, not a place in it: the parts come first. The release notes and
+        // installing say what changed and how to set up, not how to do a thing: they come after the guides.
+        score: score - order * 0.01 - (s.level === 1 ? 0.5 : 0) - (LESS.has(d.slug) ? 8 : 0),
       });
     }
   });
   return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+/**
+ * When nothing in the guides holds every word asked for: the nearest part of a guide to point to instead (the one
+ * that holds most of the words, not in the release notes), or else the quick start.
+ */
+export function nearestHelp(docs: { slug: string; markdown: string }[], query: string): HelpHit | null {
+  const words = askWords(query);
+  if (!words.length) return null;
+  const guides = docs.filter((d) => !LESS.has(d.slug));
+  const best = new Map<string, { hit: HelpHit; n: number }>();
+  for (const w of words)
+    for (const hit of searchHelp(guides, w, 50)) {
+      const key = `${hit.slug}#${hit.id}`;
+      best.set(key, { hit, n: (best.get(key)?.n ?? 0) + 1000 + hit.score });
+    }
+  const top = [...best.values()].sort((a, b) => b.n - a.n)[0]?.hit;
+  if (top) return top;
+  const start = GUIDES.find((g) => g.slug === 'start')!;
+  return { slug: start.slug, guide: start.title, id: '', title: start.title, snippet: start.about, score: 0 };
 }
 
 /**
@@ -209,8 +251,10 @@ export const HELP_FOR_PAGE: [prefix: string, slug: string, anchor: string][] = [
   ['/books', 'rules', 'importing-your-books-from-5etools'],
   ['/settings', 'features', 'interface-and-technical-options'],
   ['/help', 'start', ''],
-  // A record's plan (/e/<id>/plan): `helpFor` sends it here, since its address begins as a record's does.
-  ['/plan', 'features', 'plans-of-places'],
+  // A record's battle map (/e/<id>/plan): `helpFor` sends it here, since its address begins as a record's does.
+  ['/plan', 'features', 'battle-maps-plans-of-places-dungeon-maps-floor-plans-town-maps'],
+  // The battle map maker (1.1.15).
+  ['/atlas/battle-map', 'features', 'battle-maps-plans-of-places-dungeon-maps-floor-plans-town-maps'],
 ];
 
 /** Where the "?" leads from a page: `/help/<guide>#<heading>`. */

@@ -96,7 +96,7 @@ export function RulesPacksPanel() {
   return (
     <Card title="Rules packs" icon={<BookOpen size={14} />} className="space-y-3">
       <p className="text-sm text-dim">
-        The rules the character sheets and the builder use: spells, species, class and subclass features, backgrounds and feats. Packs from your books also bring creatures (in Your Books, the
+        The rules the character sheets and the builder use: spells, species, class and subclass features, backgrounds and feats. Packs from your books also bring creatures (in Creatures and Items, the
         encounter tracker and NPC cards; only you see them) and items (their rules show in treasure and on sheets). Import a pack made from your own books, or your homebrew, as a zip of Markdown
         files: it can hold creatures, hazards and items of your own too. A pack is imported once for all your libraries and switched on in this one; your other libraries leave it off until you tick it
         there. Each library also chooses whether it publishes a pack. Packs reach your sheets and your table server, never a player export or a campaign export, and never the published handbook unless

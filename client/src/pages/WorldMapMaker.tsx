@@ -345,7 +345,7 @@ export function WorldMapMaker() {
         const part = unrecorded(map, { ...kept.links, towns: kept.links.towns.map((l, k) => (k === i ? null : l)) }).find((p) => p.what === 'town' && p.i === i);
         id = part ? ((await record([part])).links.towns[i] ?? null) : null;
       }
-      if (!id) throw new Error('This library has no kind of record for a town, so it has no plan to keep.');
+      if (!id) throw new Error('This library has no kind of record for a town, so it has no battle map to keep.');
       const info = await api.get<{ saved: PlanSettings | null; suggested: PlanSettings }>(`/api/entities/${encodeURIComponent(id)}/plan`);
       const ask = planOfTown(map, i);
       if (!info.saved && ask) await api.put(`/api/entities/${encodeURIComponent(id)}/plan`, { ...info.suggested, ...ask });
@@ -423,7 +423,7 @@ export function WorldMapMaker() {
               </button>
             )}
             <Link className="btn" to={mapId != null ? `/atlas/${mapId}` : '/atlas'}>
-              <MapIcon size={14} /> {mapId != null ? 'Back to the map' : 'The Atlas'}
+              <MapIcon size={14} /> {mapId != null ? 'Back to the map' : 'Manage maps'}
             </Link>
           </>
         }
@@ -438,10 +438,10 @@ export function WorldMapMaker() {
                 className="btn"
                 disabled={!!busy}
                 onClick={() => void planOf(of.i, map)}
-                title="A plan of the town, laid out to suit where it stands: a harbour on a shore, walls for a chief city or among mountains, woods or fields about it. If the town is not yet one of your records it is made one."
+                title="A battle map of the town, laid out to suit where it stands: a harbour on a shore, walls for a chief city or among mountains, woods or fields about it. If the town is not yet one of your records it is made one."
                 data-testid="world-plan"
               >
-                <LayoutGrid size={14} /> {busy === 'plan' ? 'Opening it…' : 'Its plan'}
+                <LayoutGrid size={14} /> {busy === 'plan' ? 'Opening it…' : 'Its battle map'}
               </button>
             )}
             <button

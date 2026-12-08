@@ -110,6 +110,7 @@ const GM = [
   ['a world map, drawn', '/atlas/world-map'],
   ['the timeline', '/timeline'],
   ['generators', '/generators'],
+  ['battle maps', '/atlas/battle-map'],
   ['tags', '/tags'],
   ['backups', '/backups'],
   ['libraries', '/libraries'],

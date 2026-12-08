@@ -8,7 +8,7 @@ import remarkGfm from 'remark-gfm';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { GUIDES, resolveLink, sections, slugify, type HelpHit } from '@shared/help';
-import { findInHelp, loadGuide } from '../lib/helpDocs';
+import { findInHelp, loadGuide, nearestInHelp } from '../lib/helpDocs';
 import { ErrorBox, Loading, PageHeader } from '../components/ui';
 
 const PLUGINS = [remarkGfm];
@@ -80,6 +80,7 @@ export function HelpPage() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<HelpHit[] | null>(null);
+  const [nearest, setNearest] = useState<HelpHit | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -107,7 +108,18 @@ export function HelpPage() {
   useEffect(() => {
     if (q.trim().length < 2) return setHits(null);
     let live = true;
-    const t = setTimeout(() => void findInHelp(q).then((h) => live && setHits(h)), 100);
+    const t = setTimeout(
+      () =>
+        void findInHelp(q).then(async (h) => {
+          // Nothing holds every word: point to the nearest part of a guide instead.
+          const near = h.length ? null : await nearestInHelp(q);
+          if (live) {
+            setNearest(near);
+            setHits(h);
+          }
+        }),
+      100,
+    );
     return () => {
       live = false;
       clearTimeout(t);
@@ -161,6 +173,15 @@ export function HelpPage() {
               <p className="text-sm text-dim mb-2" role="status">
                 {hits.length ? `${hits.length} part${hits.length === 1 ? '' : 's'} of the guides mention “${q.trim()}”` : `Nothing in the guides mentions “${q.trim()}”. Try fewer or other words.`}
               </p>
+              {!hits.length && nearest && (
+                <p className="text-sm mb-2">
+                  The nearest guide:{' '}
+                  <Link to={`/help/${nearest.slug}${nearest.id ? `#${nearest.id}` : ''}`} onClick={() => setQ('')} className="text-gold hover:underline">
+                    {nearest.title}
+                  </Link>
+                  {nearest.title !== nearest.guide && <span className="text-dim"> · {nearest.guide}</span>}
+                </p>
+              )}
               <ul className="space-y-1">
                 {hits.map((h) => (
                   <li key={`${h.slug}#${h.id}`}>

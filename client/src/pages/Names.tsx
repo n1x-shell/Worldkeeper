@@ -23,7 +23,7 @@ export function NamesPage() {
   if (!peoples.length)
     return (
       <div className="space-y-4 max-w-3xl">
-        <PageHeader title="Name Generator" subtitle="New names in a people's style. Nobody in the world already has any of these first names or surnames." />
+        <PageHeader title="Names" subtitle="New names in a people's style. Nobody in the world already has any of these first names or surnames." />
         <Empty
           title="No peoples with names yet"
           action={
@@ -38,7 +38,7 @@ export function NamesPage() {
     );
   return (
     <div className="space-y-4 max-w-3xl">
-      <PageHeader title="Name Generator" subtitle="New names in a people's style. Nobody in the world already has any of these first names or surnames." />
+      <PageHeader title="Names" subtitle="New names in a people's style. Nobody in the world already has any of these first names or surnames." />
       <div className="flex flex-wrap items-center gap-2">
         <select className="input max-w-xs" value={chosen} onChange={(e) => setPeople(e.target.value)} aria-label="People">
           {peoples.some((p) => !p.builtIn) && (

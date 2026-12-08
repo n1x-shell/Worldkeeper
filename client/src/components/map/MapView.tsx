@@ -1020,7 +1020,7 @@ export function MapView(p: MapViewProps) {
       {!inSidebar && (
         <div className="absolute top-3 left-3 right-3 z-1000 flex items-center gap-2 pointer-events-none">
           {!p.contained && (
-            <Link to={p.back.href} className="wk-map-btn pointer-events-auto" title={`Back to the ${p.back.label.toLowerCase()}`}>
+            <Link to={p.back.href} className="wk-map-btn pointer-events-auto" title={`Back to ${p.back.label}`}>
               <ArrowLeft size={16} /> <span className="hidden sm:inline">{p.back.label}</span>
             </Link>
           )}
