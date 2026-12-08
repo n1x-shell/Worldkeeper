@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { tempContext } from './helpers.js';
 import { createApp } from '../server/src/app.js';
-import { GUIDES, HELP_FOR_PAGE, helpFor, resolveLink, searchHelp, sections, slugify } from '../shared/help.js';
+import { GUIDES, HELP_FOR_PAGE, helpFor, nearestHelp, resolveLink, searchHelp, sections, slugify } from '../shared/help.js';
 import { updatedNote, updatedNoteSeen } from '../server/src/whatsNew.js';
 import { APP_VERSION } from '../shared/version.js';
 
@@ -123,6 +123,30 @@ describe('searching the guides', () => {
     expect(hit.snippet.length).toBeLessThan(200);
     expect(find('backup').length).toBeLessThanOrEqual(12);
     expect(searchHelp(docs, 'backup', 3)).toHaveLength(3);
+  });
+
+  // UX review firstrun-7: the GM's word "battle map" found only release notes about a battlefield symbol.
+  const battleMaps = (h: { title: string }) => /battle map|plans? of places/i.test(h.title);
+  it('finds the battle maps part for "battle map", however it is written', () => {
+    for (const q of ['battle map', 'Battle maps', 'battlemap', 'battle-map', 'BattleMap']) expect(battleMaps(find(q)[0]), q).toBe(true);
+  });
+
+  it('puts the release notes and installing after the guides that say how to do a thing', () => {
+    for (const q of ['battle map', 'draw a map', 'first session']) {
+      const hits = find(q);
+      const firstLess = hits.findIndex((h) => h.slug === 'whats-new' || h.slug === 'install');
+      if (firstLess >= 0) expect(hits.slice(firstLess).every((h) => h.slug === 'whats-new' || h.slug === 'install'), q).toBe(true);
+    }
+    // Still found when they are what is asked for.
+    expect(find('installing').some((h) => h.slug === 'install')).toBe(true);
+  });
+
+  it('points to the nearest guide when nothing holds every word', () => {
+    expect(find('backup zzzznothing')).toEqual([]);
+    expect(nearestHelp(docs, 'backup zzzznothing')).toMatchObject({ slug: 'data', id: 'backups' });
+    const near = nearestHelp(docs, 'zzzznothing');
+    expect(near?.slug).toBe('start');
+    expect(nearestHelp(docs, '  ')).toBeNull();
   });
 });
 
