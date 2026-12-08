@@ -1182,8 +1182,8 @@ function PrepBoard({ s, b, overview, advs, setPrep }: { s: Session; b: Briefing 
         title="Where the party is"
         icon={<MapPin size={15} />}
         more={
-          <Link to="/atlas" className="text-arcane hover:text-gold">
-            Open the Atlas
+          <Link to={`/atlas/explore${b?.location?.id ? `?place=${encodeURIComponent(b.location.id)}` : ''}`} className="text-arcane hover:text-gold">
+            Show on the map
           </Link>
         }
       >
