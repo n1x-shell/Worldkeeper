@@ -53,3 +53,16 @@ export function useTableOpen(): boolean | null {
   }, []);
   return open;
 }
+
+const LIVE_EVENT = 'wk:live';
+
+/** Say a session has just started or ended, so the top bar's live dot looks again at once (nav-8). */
+export function sayLiveChanged() {
+  window.dispatchEvent(new Event(LIVE_EVENT));
+}
+
+/** Call `listener` when a session starts or ends in this app. Returns how to stop. */
+export function onLiveChanged(listener: () => void): () => void {
+  window.addEventListener(LIVE_EVENT, listener);
+  return () => window.removeEventListener(LIVE_EVENT, listener);
+}

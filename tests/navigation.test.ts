@@ -98,4 +98,14 @@ describe('the lit sidebar item', () => {
     expect(activeItem('/atlas', items('atlas'))).toBe('/atlas');
     expect(items('atlas').some((i) => i.to === '/atlas?new=1')).toBe(true);
   });
+
+  it("has the players' handbook and links in Campaign's For players group, pointing at the overview's card, never lit (1.1.17)", () => {
+    const forPlayers = WORKSPACES.find((w) => w.id === 'campaign')!.groups.find((g) => g.title === 'For players')!;
+    expect(forPlayers.items.map((i) => [i.label, i.to])).toEqual([
+      ['Players’ handbook and links', '/campaign?show=table'],
+      ['What the Party Knows', '/campaign/party-export'],
+    ]);
+    expect(activeItem('/campaign', items('campaign'))).toBe('/campaign');
+    expect(workspaceFor('/campaign')).toBe('campaign');
+  });
 });
