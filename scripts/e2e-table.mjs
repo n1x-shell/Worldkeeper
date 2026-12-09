@@ -94,7 +94,7 @@ try {
   if ((await reachable(`${table}/api/health`)) !== null) fail('The table answers before the GM has opened it');
   await gm.goto(`${base}/campaign`);
   await gm.getByTestId('table-status').waitFor();
-  await gm.getByRole('button', { name: 'Open the table' }).click();
+  await gm.getByTestId('table-status').getByRole('button', { name: 'Open the table' }).click();
   await gm.getByTestId('table-status').getByText('The table is open').waitFor();
   await shot(gm, '1-table-open');
   step('the table is closed until the GM opens it');
@@ -165,7 +165,8 @@ try {
   step('a roll on one phone shows on the GM’s screen and on the other phone; the GM’s hidden roll does not');
 
   // ---- Nothing secret was ever said to a phone --------------------------------------------------------------------------
-  for (const h of heard) for (const secret of [SECRET_LINE, GM_NOTE, SECRET_NPC, 'Ashen Hand']) if (h.text.includes(secret)) fail(`The table's server said something secret to a phone ("${secret}" in ${h.url})`);
+  for (const h of heard)
+    for (const secret of [SECRET_LINE, GM_NOTE, SECRET_NPC, 'Ashen Hand']) if (h.text.includes(secret)) fail(`The table's server said something secret to a phone ("${secret}" in ${h.url})`);
   // (And what was looked through is the real thing: the revealed section came the same way.)
   if (!heard.some((h) => h.text.includes(PUBLIC_LINE))) fail('The answers looked through never held the revealed text either: the check is looking in the wrong place');
   step(`none of the ${heard.length} answers the table gave a phone held anything secret`);
@@ -196,7 +197,9 @@ try {
 
   // ---- Closing the table ------------------------------------------------------------------------------------------------
   await gm.goto(`${base}/campaign`);
-  await gm.getByRole('button', { name: 'Close the table' }).click();
+  await gm.getByTestId('table-status').getByRole('button', { name: 'Close the table' }).click();
+  // Closing asks first, since players' phones stop working.
+  await gm.getByRole('dialog', { name: 'Close the table?' }).getByRole('button', { name: 'Close the table' }).click();
   await gm.getByTestId('table-status').getByText('The table is closed').waitFor();
   if ((await reachable(`${table}/api/health`)) !== null) fail('The table still answers after the GM closed it');
   step('closing the table cuts the phones off');
