@@ -1,5 +1,6 @@
 /** Data display: the sortable table, hit points and conditions. */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { conditionRule } from '@shared/conditions';
 import { ArrowDown, ArrowUp, ChevronsUpDown, Heart, Shield, Sword, X } from 'lucide-react';
 
 export interface Column<T> {
@@ -145,74 +146,130 @@ export function HpBar({ hp, max, temp = 0, label, className = '' }: { hp: number
   );
 }
 
-/** Enter an amount, then Damage, Heal or (optionally) set Temporary hit points. Enter in the box deals damage. */
+/**
+ * Enter an amount, then Damage, Heal or (optionally) set Temporary hit points. Enter in the box deals damage, Shift+Enter
+ * heals. A button pressed with the box empty puts the cursor in the box (1.1.19, live-8).
+ */
 export function HpStepper({
   onDamage,
   onHeal,
   onTemp,
   disabled,
   size = 'sm',
+  words,
 }: {
   onDamage: (n: number) => void;
   onHeal: (n: number) => void;
   onTemp?: (n: number) => void;
   disabled?: boolean;
   size?: 'sm' | 'md';
+  /** Short words on the buttons ("Hit", "Heal", "Temp"); the class says where they show (e.g. "hidden sm:inline"). */
+  words?: string;
 }) {
   const [amount, setAmount] = useState('');
+  const box = useRef<HTMLInputElement>(null);
   const n = Math.max(0, Math.round(Number(amount)) || 0);
   const run = (f: (n: number) => void) => {
-    if (!n) return;
+    if (!n) return box.current?.focus();
     f(n);
     setAmount('');
   };
   const pad = size === 'sm' ? 'px-1.5 py-0.5' : '';
+  const word = (sm: string, md: string) => (size === 'md' ? md : words !== undefined ? <span className={words}>{sm}</span> : null);
   return (
     <div className="inline-flex items-center gap-1">
       <input
+        ref={box}
         className={`input num text-center ${size === 'sm' ? 'w-14 py-0.5' : 'w-20'}`}
         inputMode="numeric"
         value={amount}
         disabled={disabled}
         onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ''))}
-        onKeyDown={(e) => e.key === 'Enter' && run(onDamage)}
-        aria-label="Amount"
-        placeholder="0"
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          run(e.shiftKey ? onHeal : onDamage);
+        }}
+        aria-label="Amount of damage or healing"
+        title="Type an amount: Enter = damage, Shift+Enter = heal"
+        placeholder="Dmg"
       />
-      <button type="button" className={`btn ${pad} text-danger`} disabled={disabled || !n} onClick={() => run(onDamage)} title="Damage">
+      <button type="button" className={`btn ${pad} text-danger`} disabled={disabled} onClick={() => run(onDamage)} title="Damage (Enter in the box)">
         <Sword size={12} />
-        {size === 'md' && 'Damage'}
+        {word('Hit', 'Damage')}
       </button>
-      <button type="button" className={`btn ${pad} text-ok`} disabled={disabled || !n} onClick={() => run(onHeal)} title="Heal">
+      <button type="button" className={`btn ${pad} text-ok`} disabled={disabled} onClick={() => run(onHeal)} title="Heal (Shift+Enter in the box)">
         <Heart size={12} />
-        {size === 'md' && 'Heal'}
+        {word('Heal', 'Heal')}
       </button>
       {onTemp && (
-        <button type="button" className={`btn ${pad} text-arcane`} disabled={disabled} onClick={() => (onTemp(n), setAmount(''))} title="Set temporary hit points">
+        <button type="button" className={`btn ${pad} text-arcane`} disabled={disabled} onClick={() => run(onTemp)} title="Set temporary hit points">
           <Shield size={12} />
-          {size === 'md' && 'Temp'}
+          {word('Temp', 'Temp')}
         </button>
       )}
     </div>
   );
 }
 
-/** Conditions as chips. Click one to remove it; pick from the list to add one. */
+/**
+ * A condition's name, which opens what it does (SRD 5.2.1, shared/conditions.ts) under it: on a click, or Enter, and
+ * Escape or a click elsewhere puts it away. A name that is not one of the fifteen is plain text.
+ */
+export function ConditionName({ name, className = '' }: { name: string; className?: string }) {
+  const rule = conditionRule(name);
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const wrap = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [open]);
+  if (!rule) return <span className={className}>{name}</span>;
+  return (
+    <span ref={wrap} className="relative inline-flex">
+      <button
+        type="button"
+        className={`underline decoration-dotted underline-offset-2 ${className}`}
+        aria-expanded={open}
+        aria-controls={id}
+        title={rule.short}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => e.key === 'Escape' && open && (e.stopPropagation(), setOpen(false))}
+      >
+        {name}
+      </button>
+      {open && (
+        <span id={id} role="note" className="panel elev-2 absolute left-0 top-full z-1500 mt-1 block w-72 max-w-[80vw] p-2.5 text-left text-xs font-normal normal-case tracking-normal text-ink">
+          <b className="block font-display text-sm text-gold">{rule.name}</b>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {rule.points.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Conditions as chips. The name opens what it does; the x removes it; pick from the list to add one. */
 export function ConditionChips({ value, options, onChange, readOnly }: { value: string[]; options: readonly string[]; onChange?: (next: string[]) => void; readOnly?: boolean }) {
   const edit = !readOnly && !!onChange;
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {value.map((k) =>
-        edit ? (
-          <button key={k} type="button" className="chip border-danger/60 text-danger bg-danger/10 hover:bg-danger/20" onClick={() => onChange(value.filter((x) => x !== k))} title={`Remove ${k}`}>
-            {k} <X size={10} />
-          </button>
-        ) : (
-          <span key={k} className="chip border-danger/60 text-danger bg-danger/10">
-            {k}
-          </span>
-        ),
-      )}
+      {value.map((k) => (
+        <span key={k} className="chip border-danger/60 text-danger bg-danger/10">
+          <ConditionName name={k} />
+          {edit && (
+            <button type="button" className="-mr-1 rounded-sm px-0.5 hover:bg-danger/20" onClick={() => onChange(value.filter((x) => x !== k))} aria-label={`Remove ${k}`} title={`Remove ${k}`}>
+              <X size={10} />
+            </button>
+          )}
+        </span>
+      ))}
       {edit && (
         <select className="input w-auto py-0 text-xs" value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])} aria-label="Add condition">
           <option value="">+ Condition</option>
