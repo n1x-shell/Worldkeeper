@@ -246,7 +246,7 @@ export const WORKSPACES: Workspace[] = [
         title: 'Combat',
         items: [
           { to: '/tracker', label: 'Encounter Tracker', icon: Swords, also: /^\/tracker\/\d+$/ },
-          { to: '/tracker/quick', label: 'Initiative', icon: HeartPulse },
+          { to: '/tracker/quick', label: 'Quick initiative', icon: HeartPulse },
           { to: '/conditions', label: 'Combat Conditions', icon: Scale },
           { to: '/dice', label: 'Dice Roller', icon: Dice5 },
         ],

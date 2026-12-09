@@ -3,8 +3,8 @@
  * docs/RULES_PACKS.md), to browse and search. Creatures go into the encounter tracker and NPC cards; items show their
  * rules in treasure and on character sheets. Nothing here is published or exported.
  */
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../lib/api';
 import { Card, Empty, PageHeader, Segmented } from '../components/ui';
 import { StatBlockById } from '../components/StatBlock';
@@ -23,8 +23,22 @@ interface Creature {
 const crNum = (cr: string | null) => (!cr ? -1 : cr.includes('/') ? Number(cr.split('/')[0]) / Number(cr.split('/')[1]) : Number(cr));
 const RARITIES = ['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact'];
 
+const TABS = ['creatures', 'items', 'encounters', 'own'] as const;
+type Tab = (typeof TABS)[number];
+
 export function BooksPage() {
-  const [tab, setTab] = useState<'creatures' | 'items' | 'encounters' | 'own'>('creatures');
+  // The tab is in the address (/books?tab=encounters), so Back from an encounter comes back to it (1.1.19, homebrew-4).
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'creatures';
+  const setTab = (t: Tab) =>
+    setParams(
+      (p) => {
+        if (t === 'creatures') p.delete('tab');
+        else p.set('tab', t);
+        return p;
+      },
+      { replace: true },
+    );
   const { data: counts } = useApi<{ creatures: number; items: number }>('/api/books');
   return (
     <div className="space-y-4">
@@ -46,7 +60,7 @@ export function BooksPage() {
             label="Book section"
             value={tab}
             onChange={setTab}
-            options={(['creatures', 'items', 'encounters', 'own'] as const).map((t) => ({
+            options={TABS.map((t) => ({
               value: t,
               label: (
                 <span className="capitalize">
@@ -130,12 +144,30 @@ function Items() {
 }
 
 /** Encounter ideas for a party: its level, and a terrain or one of the world's regions. */
+/** The encounter builder's level and where, kept for this browser tab with its suggestions (EncounterIdeas). */
+const WHERE_KEY = 'wk.books.encounters';
+function readWhere(): { level: number; terrain: string[]; region: string } | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(WHERE_KEY) ?? 'null') as { level: number; terrain: string[]; region: string } | null;
+  } catch {
+    return null;
+  }
+}
+
 function Encounters() {
   const { activeCampaignId } = useAppState();
   const { data } = useApi<{ terrains: string[]; regions: { id: string; label: string; terrain: string[] }[] }>('/api/books/terrains');
-  const [level, setLevel] = useState(3);
-  const [terrain, setTerrain] = useState<string[]>([]);
-  const [region, setRegion] = useState('');
+  const [kept] = useState(readWhere);
+  const [level, setLevel] = useState(kept?.level ?? 3);
+  const [terrain, setTerrain] = useState<string[]>(kept?.terrain ?? []);
+  const [region, setRegion] = useState(kept?.region ?? '');
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(WHERE_KEY, JSON.stringify({ level, terrain, region }));
+    } catch {
+      /* kept for this tab only when the browser lets it */
+    }
+  }, [level, terrain, region]);
   const toggle = (t: string) => {
     setRegion('');
     setTerrain(terrain.includes(t) ? terrain.filter((x) => x !== t) : [...terrain, t]);

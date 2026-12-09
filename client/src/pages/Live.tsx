@@ -1,7 +1,7 @@
 import { useRecordTypes } from '../components/recordTypes';
 import { LiveTools, ToolSection } from './LiveTools';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, CalendarDays, Check, Dices, Eye, Flag, Globe2, Grid3x3, Map as MapIcon, MapPin, MonitorPlay, Pin, Plus, ScrollText, Square, Swords } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
@@ -21,6 +21,7 @@ import { useCleaners } from '../lib/packs';
 import { usePeek } from '../components/peek/context';
 import { RecordPeek } from '../components/peek/RecordPeek';
 import { MapView, kindOf, type MapLayerSpot, type ViewPin } from '../components/map/MapView';
+import { pickerGroups } from '@shared/encounters';
 
 interface LogEntry {
   id: number;
@@ -164,7 +165,10 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
   const tableOpen = useTableOpen();
   const peek = usePeek();
   const { data: log, reload: reloadLog } = useApi<LogEntry[]>(`/api/session-log?session_id=${session.id}`);
-  const { data: encs, reload: reloadEncs } = useApi<{ id: number; title: string; status: string }[]>(`/api/encounters?session_id=${session.id}`);
+  // The campaign's encounters: this session's, then the prepared ones not yet run (1.1.19, live-2, jobs-10).
+  const { data: allEncs, reload: reloadEncs } = useApi<{ id: number; title: string; status: string; session_id: number | null; combatants: unknown[] }[]>(`/api/encounters?campaign_id=${session.campaign_id}`);
+  const groups = allEncs ? pickerGroups(allEncs, session.id) : null;
+  const encs = groups?.mine;
   const advIds = session.prep.adventureIds ?? [];
   const { data: scenes } = useApi<Scene[]>(advIds.length ? `/api/scenes?adventure_id=${advIds[0]}` : null);
   const [sceneId, setSceneId] = useState<number | null>(session.current_scene_id);
@@ -174,9 +178,14 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
   const [tab, setTabState] = useState<PaneTab>(() => (['scene', 'map', 'record'].includes(pref.get('wk.live.pane') ?? '') ? (pref.get('wk.live.pane') as PaneTab) : 'scene'));
   const setTab = (t: PaneTab) => (setTabState(t), pref.set('wk.live.pane', t));
   const [recordId, setRecordId] = useState<string | null>(null);
+  // An encounter asked for by the address (/campaign/live?encounter=3: Run on the prep page, the encounters list, the
+  // GM screen) is chosen, and one prepared with no session is taken into this one first.
+  const [params, setParams] = useSearchParams();
+  const asked = Number(params.get('encounter')) || null;
+  const handled = useRef<number | null>(null);
   useEffect(() => {
-    if (encs && !encId) setEncId(encs.find((e) => e.status !== 'finished')?.id ?? null);
-  }, [encs, encId]);
+    if (encs && !encId && !asked) setEncId(encs.find((e) => e.status !== 'finished')?.id ?? null);
+  }, [encs, encId, asked]);
   useEffect(() => setCombat(null), [encId]);
   const scene = scenes?.find((s) => s.id === sceneId);
 
@@ -195,6 +204,44 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
     setRecordId(id);
     setTab('record');
   };
+  /** Choose an encounter; one prepared with no session joins this session first, and combat begins in the log. */
+  const chooseEncounter = async (id: number | null) => {
+    const prepared = id ? groups?.prepared.find((e) => e.id === id) : undefined;
+    if (!prepared) return setEncId(id);
+    try {
+      await api.patch(`/api/encounters/${prepared.id}`, { session_id: session.id, _was: { session_id: null } });
+      await reloadEncs();
+      setEncId(prepared.id);
+      void addLog('combat', `Combat begins: ${prepared.title}`);
+    } catch (x) {
+      toast(`Couldn't bring ${prepared.title} into this session: ${(x as Error).message}`, 'danger');
+      void reloadEncs();
+    }
+  };
+  useEffect(() => {
+    if (!asked || !groups || handled.current === asked) return;
+    handled.current = asked;
+    void (async () => {
+      if (groups.mine.some((e) => e.id === asked) || groups.prepared.some((e) => e.id === asked)) await chooseEncounter(asked);
+      else toast('That encounter is not this session’s and is not waiting to be run: open it from Encounters.', 'gold');
+      // Only now: until it is chosen, the first fight of the session is not chosen in its place.
+      setParams(
+        (p) => {
+          p.delete('encounter');
+          return p;
+        },
+        { replace: true },
+      );
+    })();
+    // Once, when the list has come.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, !groups]);
+  // The tracker's fight started or ended: the picker's "(running)" and "(finished)" are read again.
+  const combatOn = combat != null;
+  useEffect(() => {
+    const t = setTimeout(() => void reloadEncs(), 800);
+    return () => clearTimeout(t);
+  }, [combatOn, reloadEncs]);
 
   // Two panes side by side when the canvas has room for both (it shrinks when the inspector is docked); stacked otherwise.
   const [paneBox, width] = useWidth<HTMLDivElement>();
@@ -221,13 +268,23 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
           <h2 className="section-title flex items-center gap-2 mr-1">
             <Swords size={15} /> Encounter
           </h2>
-          <select className="input h-10 w-auto min-w-40 flex-1" value={encId ?? ''} onChange={(e) => setEncId(e.target.value ? Number(e.target.value) : null)} aria-label="Encounter">
+          <select className="input h-10 w-auto min-w-40 flex-1" value={encId ?? ''} onChange={(e) => void chooseEncounter(e.target.value ? Number(e.target.value) : null)} aria-label="Encounter">
             <option value="">No encounter</option>
             {encs?.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.title} ({e.status})
               </option>
             ))}
+            {groups && groups.prepared.length > 0 && (
+              <optgroup label="Prepared, not yet run">
+                {groups.prepared.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.title}
+                    {e.combatants.length ? ` (${e.combatants.length} ${e.combatants.length === 1 ? 'combatant' : 'combatants'})` : ''}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           <button
             className="btn h-10"
@@ -247,7 +304,7 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
           <EncounterTracker key={encId} encounterId={encId} compact onLog={(t) => void addLog('combat', t)} onStatus={setCombat} />
         ) : (
           <Empty compact title="No encounter running.">
-            Start one with New encounter when initiative is rolled.
+            Pick a prepared encounter above, or start a New encounter.
           </Empty>
         )}
       </section>

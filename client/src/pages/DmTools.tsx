@@ -1,7 +1,7 @@
 import { CreatureLinks } from '../components/CreatureLinks';
 import { useModules } from '../lib/modules';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownWideNarrow, Award, BookOpen, ChevronLeft, ChevronRight, Dice5, Hourglass, Minus, Plus, Shield, Skull, Trash2, Users, Sword, Eye, EyeOff, Brain, Pin, X } from 'lucide-react';
 import { CONDITIONS_2024 } from '@shared/domain';
 import { addEffect, applyDamage, applyHealing, defeatedXp, effectRoundsLeft, newCombatant, nextTurn, previousTurn, rollDice, rollInitiatives, sortByInitiative, sortKeepingTurn, startTurn, type Combatant, type Counter, type DiceResult } from '@shared/play';
@@ -29,6 +29,9 @@ import { usePeek } from '../components/peek/context';
 import { useRealms } from '../components/realms';
 import { TableRolls } from '../components/TableRolls';
 import { TableDisplayControl } from '../components/TableDisplayControl';
+import { EncounterList } from '../components/EncounterList';
+import { useLiveSessionId } from '../lib/encounters';
+import { encounterHref } from '@shared/encounters';
 
 // ------------------------------------------------------------------ Encounter tracker (used standalone and in live mode)
 interface Encounter {
@@ -684,61 +687,111 @@ export function EncounterTracker({
 
 export function TrackerPage() {
   const { encounterId } = useParams();
-  const nav = useNavigate();
-  const { activeCampaignId } = useAppState();
-  const { data: list, reload } = useApi<Encounter[]>(activeCampaignId ? `/api/encounters?campaign_id=${activeCampaignId}` : '/api/encounters');
-  useEffect(() => {
-    if (encounterId !== 'quick' || !list) return;
-    (async () => {
-      const existing = list.find((e) => e.title === 'Quick initiative');
-      const id = existing?.id ?? (await api.post<Encounter>('/api/encounters', { title: 'Quick initiative', campaign_id: activeCampaignId })).id;
-      void nav(`/tracker/${id}`, { replace: true });
-    })().catch((x: Error) => toast(`Couldn't start quick initiative: ${x.message}`, 'danger'));
-  }, [encounterId, list, activeCampaignId, nav]);
-  if (encounterId && encounterId !== 'quick')
-    return (
-      <div className="space-y-3">
-        <PageHeader title="Encounter Tracker" actions={<Link className="btn" to="/tracker">All encounters</Link>} />
-        <EncounterTracker key={encounterId} encounterId={Number(encounterId)} />
-      </div>
-    );
+  if (encounterId === 'quick') return <QuickTracker />;
+  if (encounterId) return <OneEncounter key={encounterId} id={Number(encounterId)} />;
+  // The same list as Campaign → Encounters (1.1.19, nav-10, layout-5).
+  return <EncounterList from="live" />;
+}
+
+/** One encounter in the tracker, with a way back to where it was opened from and to its session's prep (campaign-2). */
+function OneEncounter({ id }: { id: number }) {
+  const [params] = useSearchParams();
+  const fromCampaign = params.get('from') === 'campaign';
+  const { data: enc } = useApi<Encounter>(`/api/encounters/${id}`);
+  const { data: session } = useApi<{ id: number; number: number }>(enc?.session_id ? `/api/sessions/${enc.session_id}` : null);
   return (
     <div className="space-y-3">
       <PageHeader
         title="Encounter Tracker"
         actions={
-          <button
-            className="btn-primary"
-            onClick={async () => {
-              const e = await api.post<Encounter>('/api/encounters', { title: 'New encounter', campaign_id: activeCampaignId });
-              void reload();
-              void nav(`/tracker/${e.id}`);
-            }}
-          >
-            <Plus size={14} /> New encounter
-          </button>
+          <>
+            {session && (
+              <Link className="btn" to={`/session/${session.id}`}>
+                <ChevronLeft size={14} /> Back to Session {session.number} prep
+              </Link>
+            )}
+            {fromCampaign ? (
+              <Link className="btn" to="/campaign/encounters">
+                Back to Encounters
+              </Link>
+            ) : (
+              <Link className="btn" to="/tracker">
+                All encounters
+              </Link>
+            )}
+          </>
         }
       />
-      {!list ? (
-        <Loading />
+      <EncounterTracker encounterId={id} />
+    </div>
+  );
+}
+
+/**
+ * The sidebar's "Quick initiative" (live-17, nav-10): the campaign's one quick fight, found or made by the server in one
+ * call, shown here under its own heading with "Clear all" to start the next one empty.
+ */
+function QuickTracker() {
+  const { activeCampaignId } = useAppState();
+  const [id, setId] = useState<number | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
+  // Cleared: the tracker is opened afresh on the emptied fight.
+  const [cleared, setCleared] = useState(0);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    setId(null);
+    setProblem(null);
+    if (!activeCampaignId) return;
+    let live = true;
+    api
+      .post<Encounter>('/api/encounters/quick', { campaign_id: activeCampaignId })
+      .then((e) => live && setId(e.id))
+      .catch((x: Error) => live && setProblem(x));
+    return () => {
+      live = false;
+    };
+  }, [activeCampaignId, tries]);
+  const clear = async () => {
+    if (!id) return;
+    if (!(await ask({ body: 'Clear everyone out of the quick fight and start again at round 0?', danger: true, confirmLabel: 'Clear all' }))) return;
+    try {
+      await api.patch(`/api/encounters/${id}`, { combatants: [], round: 0, turn_index: 0, status: 'prepared' });
+      setCleared((n) => n + 1);
+    } catch (x) {
+      toast(`Couldn't clear it: ${(x as Error).message}`, 'danger');
+    }
+  };
+  return (
+    <div className="space-y-3">
+      <PageHeader
+        title="Quick initiative"
+        subtitle="A fight with no preparation. It stays here until you clear it."
+        actions={
+          <>
+            {id && (
+              <button className="btn" onClick={() => void clear()}>
+                <Trash2 size={14} /> Clear all
+              </button>
+            )}
+            <Link className="btn" to="/tracker">
+              All encounters
+            </Link>
+          </>
+        }
+      />
+      {!activeCampaignId ? (
+        <Empty title="No active campaign">
+          <Link to="/campaigns" className="text-arcane underline">
+            Create or choose a campaign
+          </Link>{' '}
+          first: the quick fight belongs to a campaign.
+        </Empty>
+      ) : problem ? (
+        <LoadProblem error={problem} retry={() => setTries((n) => n + 1)} what="quick fight" />
+      ) : id ? (
+        <EncounterTracker key={`${id}-${cleared}`} encounterId={id} />
       ) : (
-        <ul className="grid gap-2 md:grid-cols-3">
-          {list.map((e) => (
-            <li key={e.id}>
-              <Link to={`/tracker/${e.id}`} className="panel p-3 block hover:border-gold/60">
-                <div className="font-display text-gold">{e.title}</div>
-                <div className="text-xs text-dim">
-                  {e.status} · {e.combatants.length} combatants · round {e.round}
-                </div>
-              </Link>
-            </li>
-          ))}
-          {!list.length && (
-            <li className="md:col-span-3">
-              <Empty title="No encounters yet" />
-            </li>
-          )}
-        </ul>
+        <Loading />
       )}
     </div>
   );
@@ -1407,6 +1460,7 @@ export function DmScreen() {
   const { data: notes } = useApi<Note[]>('/api/notes');
   const { data: favNpcs } = useApi<EntitySummary[]>('/api/entities?type=npc&favorite=1');
   const { data: encs } = useApi<Encounter[]>(activeCampaignId ? `/api/encounters?campaign_id=${activeCampaignId}&status=running` : null);
+  const liveId = useLiveSessionId(activeCampaignId);
   const [q, setQ] = useState('');
   const { data: hits } = useApi<{ ref: string; title: string; kind: string }[]>(q.trim() ? `/api/search${qs({ q, limit: 8, kinds: 'entity' })}` : null);
   return (
@@ -1441,7 +1495,7 @@ export function DmScreen() {
         <Card title="Running encounters">
           {encs?.length ? (
             encs.map((e) => (
-              <Link key={e.id} className="block text-arcane" to={`/tracker/${e.id}`}>
+              <Link key={e.id} className="block text-arcane" to={encounterHref(e, liveId)}>
                 {e.title} (round <span className="num">{e.round}</span>)
               </Link>
             ))
