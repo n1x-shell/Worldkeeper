@@ -1,5 +1,5 @@
 /** Long text in the GM app: the Markdown editor (components/editor), used like a text area. */
-import { lazy, Suspense, useContext, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useContext, useRef, type KeyboardEvent } from 'react';
 import { FieldLabel } from './inputs';
 
 // The editor (CodeMirror and its Markdown support) loads on first use, so the app's first page stays quick.
@@ -34,6 +34,9 @@ export function AutoTextarea(props: {
   const field = useContext(FieldLabel);
   const name = props['aria-label'] ?? field ?? placeholder ?? undefined;
   const change = (v: string) => onChange?.({ target: { value: v }, currentTarget: { value: v } });
+  // Typing in the plain box while the editor loads: the editor takes the focus and the cursor over, so the next
+  // keys land in it rather than nowhere (1.1.18).
+  const typing = useRef<number | null>(null);
   const fallback = (
     <textarea
       className="input w-full leading-relaxed"
@@ -41,8 +44,16 @@ export function AutoTextarea(props: {
       value={text}
       placeholder={placeholder}
       aria-label={name}
-      onChange={(e) => change(e.target.value)}
-      onBlur={onBlur}
+      onChange={(e) => {
+        typing.current = e.target.selectionStart;
+        change(e.target.value);
+      }}
+      onFocus={(e) => (typing.current = e.target.selectionStart)}
+      onSelect={(e) => (typing.current = e.currentTarget.selectionStart)}
+      onBlur={() => {
+        typing.current = null;
+        onBlur?.();
+      }}
     />
   );
   return (
@@ -67,6 +78,7 @@ export function AutoTextarea(props: {
           full={full}
           label={name}
           autoFocus={autoFocus}
+          takeOver={typing.current}
           startMode={props.startMode}
           className={className.replace(/\b(input|font-mono|font-sans|text-sm|text-\[\d+px\]|min-h-\d+)\b/g, '').trim()}
         />

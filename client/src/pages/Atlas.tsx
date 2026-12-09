@@ -7,7 +7,7 @@ import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, 
 import { api, qs, useApi } from '../lib/api';
 import { CampaignChips, useMapReveals } from '../components/MapReveals';
 import { useAppState } from '../lib/store';
-import { Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, Modal, PageHeader, Toggle, TypeBadge, ask, toast } from '../components/ui';
+import { Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, LoadProblem, Modal, PageHeader, Toggle, TypeBadge, ask, toast } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
 import { displaySections } from '../lib/sections';
@@ -126,8 +126,7 @@ export function AtlasPage() {
     setSp(next, { replace: true });
   }, [sp, setSp]);
 
-  if (listErr) return <ErrorBox error={listErr} />;
-  if (!mapList) return <Loading />;
+  if (!mapList) return listErr ? <LoadProblem error={listErr} retry={reloadMaps} what="list of maps" /> : <Loading />;
 
   const placeAt = async (x: number, y: number) => {
     if (!data) return;
@@ -183,7 +182,7 @@ export function AtlasPage() {
           </>
         }
       />
-      {(err || error) && <ErrorBox error={(err ?? error?.message)!} />}
+      {err && <ErrorBox error={err} />}
       {!mapList.length ? (
         <Empty
           title="No maps yet"
@@ -205,7 +204,11 @@ export function AtlasPage() {
           <MapTree maps={mapList} current={current} onPick={(id) => nav(`/atlas/${id}`)} />
           <Card flush className="overflow-hidden min-h-[60vh] relative">
             {!data ? (
-              <Loading />
+              error ? (
+                <LoadProblem error={error} retry={reload} what="map" back={mapId ? { to: '/atlas', label: 'Maps' } : undefined} />
+              ) : (
+                <Loading />
+              )
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2 p-2 border-b border-line text-sm">

@@ -8,7 +8,7 @@ import { useAppState } from '../lib/store';
 import { displaySections } from '../lib/sections';
 import { useCleaners } from '../lib/packs';
 import { Markdown } from '../components/Markdown';
-import { Badge, Empty, ErrorBox, GmOnly, Loading, RealmBadge, Section, Toggle, TypeBadge, VisibilityBadge, ask } from '../components/ui';
+import { Badge, Empty, GmOnly, Loading, LoadProblem, RealmBadge, Section, Toggle, TypeBadge, VisibilityBadge, ask } from '../components/ui';
 import { usePeek } from '../components/peek/context';
 import { MapView, kindOf, type ViewPin } from '../components/map/MapView';
 import { OutlineEditor, type Pt } from '../components/map/OutlineEditor';
@@ -311,7 +311,7 @@ export function AtlasExplorer() {
   const { mapId } = useParams();
   const [sp, setSp] = useSearchParams();
   const nav = useNavigate();
-  const { data: mapList, error: listErr } = useApi<MapRow[]>('/api/maps');
+  const { data: mapList, error: listErr, reload: reloadMaps } = useApi<MapRow[]>('/api/maps');
   const top = mapList?.find((m) => m.parent_map_id == null)?.id;
   // Opened on a place with no map named (a session's "Show on the map"): the map with its pin, else a map of its realm; the top map if that is one.
   const startPlace = mapId ? null : sp.get('place');
@@ -324,7 +324,7 @@ export function AtlasExplorer() {
     if (pinMap && startPlace) void nav(`/atlas/explore/${pinMap}?place=${encodeURIComponent(startPlace)}`, { replace: true });
   }, [pinMap, startPlace, nav]);
   const current = mapId ? Number(mapId) : top;
-  const { data, reload, setData } = useApi<Detail>(current ? `/api/maps/${current}/detail` : null);
+  const { data, error, reload, setData } = useApi<Detail>(current ? `/api/maps/${current}/detail` : null);
   const { data: status } = useApi<{
     active_campaign_id: number | null;
     in_play: { campaignId: number; sessionId: number } | null;
@@ -382,7 +382,12 @@ export function AtlasExplorer() {
     return () => window.removeEventListener('keydown', k);
   });
 
-  if (listErr) return <ErrorBox error={listErr} />;
+  if (!mapList && listErr)
+    return (
+      <div className="p-6">
+        <LoadProblem error={listErr} retry={reloadMaps} what="list of maps" />
+      </div>
+    );
   if (!mapList || pinMap || (placeWaiting && !data?.markers.some((mk) => mk.entity_id === startPlace))) return <Loading />;
   if (!mapList.length || !current)
     return (
@@ -412,7 +417,14 @@ export function AtlasExplorer() {
         </Empty>
       </div>
     );
-  if (!data) return <Loading />;
+  if (!data)
+    return error ? (
+      <div className="p-6">
+        <LoadProblem error={error} retry={reload} what="map" back={{ to: '/atlas', label: 'Maps' }} />
+      </div>
+    ) : (
+      <Loading />
+    );
   const m = data.map;
   const select = (id: string | null) => {
     const next = new URLSearchParams(sp);

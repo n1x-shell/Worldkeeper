@@ -40,6 +40,7 @@ import {
   Field,
   GmOnly,
   Loading,
+  LoadProblem,
   Modal,
   RealmBadge,
   SaveStatus,
@@ -129,9 +130,7 @@ export function EntityPage() {
     if (data?.redirectedFrom) void nav(`/e/${encodeURIComponent(data.entity.id)}`, { replace: true });
   }, [data, nav]);
 
-  if (loading && !data) return <Loading />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  if (!data) return null;
+  if (!data) return error ? <LoadProblem error={error} retry={reload} what="record" back={{ to: '/world', label: 'World Overview' }} /> : loading ? <Loading /> : null;
   const e = data.entity;
 
   const patch = async (body: Record<string, unknown>, msg?: string) => {
@@ -875,11 +874,12 @@ export function EntityEditor({ entity, onSaved, onDone }: { entity: Entity; onSa
   const [draft, setDraft] = useState(entity);
   const [reason, setReason] = useState('');
   const version = useRef(entity.version);
-  const [conflict, setConflict] = useState<string | null>(null);
+  // Keep mine: that save goes into History as a step of its own, so the other window's version stays there (edits
+  // with the same reason made close together are otherwise one step).
+  const keptOver = useRef(false);
   const save = useCallback(
     async (d: Entity) => {
-      try {
-        const updated = await api.patch<Entity>(`/api/entities/${encodeURIComponent(d.id)}`, {
+      const updated = await api.patch<Entity>(`/api/entities/${encodeURIComponent(d.id)}`, {
           name: d.name,
           aliases: d.aliases,
           category_raw: d.category_raw,
@@ -894,19 +894,42 @@ export function EntityEditor({ entity, onSaved, onDone }: { entity: Entity; onSa
           fields: d.fields,
           body: d.body,
           notes: d.notes,
-          reason,
+          reason: keptOver.current ? (reason.trim() ? `${reason.trim()} (kept over a change made in another window)` : 'Kept over a change made in another window') : reason,
           expected_version: version.current,
         });
-        version.current = updated.version;
-        onSaved(updated);
-      } catch (e) {
-        if ((e as { status?: number }).status === 409) setConflict('This record was changed in another window. Reload to see the latest version before editing again.');
-        throw e;
-      }
+      keptOver.current = false;
+      version.current = updated.version;
+      onSaved(updated);
     },
     [reason, onSaved],
   );
   const auto = useAutosave(save, 1000);
+  // Saved in another window since this one opened it (1.1.18, trouble-3): what is typed here is held until the GM
+  // chooses. Keep mine saves it over the other version, which stays in the record's History; Take theirs puts this
+  // window's text on the clipboard and shows the other version.
+  const theirs = auto.state === 'conflict' ? (auto.problem as { current?: Entity } | null)?.current : undefined;
+  const keepMine = () => {
+    if (!theirs) return;
+    version.current = theirs.version;
+    keptOver.current = true;
+    auto.schedule(draft);
+    void auto.flush();
+  };
+  const takeTheirs = async () => {
+    if (!theirs) return;
+    const mine = [draft.body !== theirs.body ? draft.body : '', draft.notes !== theirs.notes && draft.notes.trim() ? `GM notes:\n${draft.notes}` : ''].filter(Boolean).join('\n\n') || draft.body;
+    try {
+      await navigator.clipboard.writeText(mine);
+    } catch {
+      toast('Couldn’t copy your text to the clipboard, so it is still shown here. Copy it yourself, then choose Take theirs again.', 'danger');
+      return;
+    }
+    version.current = theirs.version;
+    setDraft(theirs);
+    auto.settle();
+    onSaved(theirs);
+    toast('Your text is on the clipboard: paste it back in if you need it. Showing the other window’s version.', 'ok');
+  };
   const debug = useDebug();
   const update = (p: Partial<Entity>) => {
     const next = { ...draft, ...p };
@@ -917,7 +940,6 @@ export function EntityEditor({ entity, onSaved, onDone }: { entity: Entity; onSa
 
   return (
     <div className="space-y-4">
-      {conflict && <ErrorBox error={conflict} />}
       {isCanonImport && (
         <div className="flex gap-2 rounded-md border border-warn/40 bg-warn/5 px-4 py-3 text-sm">
           <AlertTriangle size={16} className="text-warn shrink-0 mt-0.5" />
@@ -930,9 +952,26 @@ export function EntityEditor({ entity, onSaved, onDone }: { entity: Entity; onSa
         </div>
       )}
       <div className="panel elev-2 sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
-        <SaveStatus state={auto.state} error={auto.error} />
+        {theirs ? (
+          <span className="inline-flex items-center gap-1 text-xs text-danger" role="status" aria-live="polite" data-testid="record-conflict">
+            <AlertTriangle size={13} />
+            This record was also changed in another window. Your text here is not saved yet.
+          </span>
+        ) : (
+          <SaveStatus state={auto.state} error={auto.error} />
+        )}
         <input className="input min-w-0 flex-1 basis-56 max-w-md" placeholder="Reason for change (recorded in history)" value={reason} onChange={(e) => setReason(e.target.value)} />
         <div className="ml-auto flex gap-2">
+          {theirs && (
+            <>
+              <button className="btn" onClick={keepMine} title="Save this window’s version; the other one stays in the record’s History">
+                Keep mine
+              </button>
+              <button className="btn" onClick={() => void takeTheirs()} title="Copy this window’s text to the clipboard, then show the other window’s version">
+                Take theirs
+              </button>
+            </>
+          )}
           <button
             className="btn-primary"
             onClick={async () => {

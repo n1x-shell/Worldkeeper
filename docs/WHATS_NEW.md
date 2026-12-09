@@ -2,6 +2,26 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.18
+
+Saving that can be trusted: the fifth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 5). It matters most when the GM app is open in two places at once, a browser beside the desktop app or a tablet beside the computer, and when the app can't be reached for a moment. Nothing in your worlds changes.
+
+**Two windows**
+
+- **A page saves only what you changed in it.** A word typed in an older window no longer puts back a recap, a plan or a fight that another window changed meanwhile. A session's prep, and an adventure's plan, are saved part by part, so two windows can each write their own part.
+- **When two windows change the same thing, neither is lost without a word.** The second save is held, and the page says "Also changed in another window. Yours isn't saved yet." with **Keep mine** (save yours over it) and **Take theirs** (show the other window's version here). This covers sessions, adventures, scenes, quests, the campaign's details, fights, handouts, notes, faction plans, random tables and Bastions.
+- **What another window changed comes in by itself** when your own next save is answered, for the parts you haven't touched.
+- **A fight open in two windows**: a note typed in the window that still showed "Not started" no longer puts the fight back to the start with its initiative gone. The tracker reads the fight again when its window comes back to the front.
+- **A record changed in two windows** now offers Keep mine and Take theirs beside Done, where it used to tell you to reload (which lost what you had typed). Keep mine keeps the other version in the record's History; Take theirs copies your text to the clipboard first.
+- **Hit points changed on the GM's sheet and a player's phone in the same moment**: the sheet says so under the bar, "Changed elsewhere as well: now 10.", on both screens.
+
+**When the app can't be reached**
+
+- **A save that can't reach the app is tried again every few seconds**, saying "Not saved: can't reach the app. Trying again…" in place of "Save failed: Failed to fetch". It goes through as soon as the app is back.
+- **Leaving a page while a change isn't saved asks first.**
+- **Typing as soon as a page opens is kept.** The first words typed into a long text, before its full editor has loaded, were lost when the editor appeared; now the editor takes them over and you carry on typing.
+- **A page that can't be loaded says why**, instead of "Loading…" for ever: "Can't reach the app." (and loads by itself once it can), or, for a session, adventure, record, fight or map that doesn't exist, "This session isn't in this library." with the way back.
+
 ## 1.1.17
 
 The table: the fourth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 4). Letting the players in is now in plain sight, and the app says so when they cannot see what you give them. Nothing in your worlds changes.
