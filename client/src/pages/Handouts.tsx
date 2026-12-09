@@ -5,6 +5,7 @@ import { useAppState } from '../lib/store';
 import { ask, AutoTextarea, Card, Empty, ErrorBox, Loading, PageHeader, SaveStatus, Segmented } from '../components/ui';
 import { Markdown } from '../components/Markdown';
 import { NeedCampaign } from './Campaign';
+import { TableClosedNotice } from '../components/TableLinks';
 
 /**
  * Handouts for the active campaign: letters, read-aloud passages, maps and pictures. Write them ahead of time, then
@@ -64,6 +65,8 @@ export function HandoutsPage() {
 function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }) {
   const [h, setH] = useState(init);
   const [preview, setPreview] = useState(false);
+  // Given just now: if the table is closed, say so here (jobs-1).
+  const [given, setGiven] = useState(false);
   const auto = useAutosave((x: Handout) => api.patch(`/api/handouts/${x.id}`, { title: x.title, body: x.body }));
   const set = (p: Partial<Handout>) => {
     const n = { ...h, ...p };
@@ -121,7 +124,9 @@ function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }
         <button
           className={`btn text-xs ${h.pushed_at ? '' : 'border-gold/60 text-gold'}`}
           onClick={async () => {
-            setH(await api.post<Handout>(`/api/handouts/${h.id}/push`, { pushed: !h.pushed_at }));
+            const next = await api.post<Handout>(`/api/handouts/${h.id}/push`, { pushed: !h.pushed_at });
+            setH(next);
+            setGiven(!!next.pushed_at);
             onChange();
           }}
         >
@@ -148,6 +153,7 @@ function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }
           <Trash2 size={13} />
         </button>
       </div>
+      {given && h.pushed_at && <TableClosedNotice />}
     </Card>
   );
 }

@@ -12,6 +12,7 @@ import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, 
 import { DatePicker } from '../components/DatePicker';
 import { GettingStarted } from '../components/GettingStarted';
 import { HandbookAddress } from '../components/HandbookAddress';
+import { PlayerLinkBar, PlayersLinksCard, TableClosedNotice } from '../components/TableLinks';
 import { RecentChanges } from '../components/RecentChanges';
 import { formatDate, type CalendarDef, type WDate } from '../../../shared/calendar';
 import { EntityMultiPicker, EntityPicker } from '../components/EntityPicker';
@@ -314,6 +315,7 @@ export function ActiveCampaign() {
             />
           </Card>
           <HandbookAddress campaignId={c.id} title={c.title} />
+          <PlayersLinksCard campaignId={c.id} characters={data.characters.filter((x) => x.kind !== 'dead' && x.kind !== 'retired')} />
           <StateTable rows={data.state} onChange={reload} campaignId={c.id} />
         </div>
       </div>
@@ -738,6 +740,7 @@ function CharacterSheet({
             </select>
           </Field>
         </div>
+        {page.data && <PlayerLinkBar campaignId={ch.campaign_id} code={page.data.code} name={ch.name} />}
         <div className="pb-2">
           <SaveStatus state={auto.state === 'idle' ? page.state : auto.state} error={auto.error ?? page.error} />
         </div>
@@ -830,19 +833,15 @@ function useCharacterPage(characterId: number) {
   };
 }
 
-/** The player's private code and link to their sheet on the table server. */
+/** The player's private code: the link itself is in the "For the GM" band above the sheet; a new code is made here. */
 function PlayerLink({ characterId, code, updatedAt, onNewCode }: { characterId: number; code: string; updatedAt: string; onNewCode: () => void }) {
-  const link = `/player/me/${code}`;
   return (
     <Section title="The player's link" className="space-y-2">
       <p className="text-sm text-dim">
-        The player keeps this sheet on the table server: code <b className="text-gold tracking-widest">{code}</b>, or the link {link} on the table server&apos;s address. Only they and you can see it.
-        Updated {new Date(updatedAt).toLocaleString()}.
+        The player keeps this sheet on the table, with the code <b className="text-gold tracking-widest">{code}</b>. Copy their link or show its QR code from &ldquo;Player&apos;s link&rdquo; above the
+        sheet. Only they and you can see it. Updated {new Date(updatedAt).toLocaleString()}.
       </p>
       <div className="flex flex-wrap gap-2">
-        <button className="btn text-xs" onClick={() => void navigator.clipboard?.writeText(link)}>
-          <Copy size={12} /> Copy link
-        </button>
         <button
           className="btn text-xs"
           onClick={async () => {
@@ -990,6 +989,8 @@ export function QuestsPage() {
 
 function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: () => void; highlight?: boolean }) {
   const [q, setQ] = useState(initial);
+  // Shown to players just now: if the table is closed, say so here (jobs-1).
+  const [shown, setShown] = useState(false);
   const auto = useAutosave((x: Quest) => api.patch(`/api/quests/${x.id}`, { title: x.title, status: x.status, description: x.description, giver_id: x.giver_id, location_id: x.location_id, player_visible: x.player_visible, notes: x.notes }));
   const set = (p: Partial<Quest>) => {
     const n = { ...q, ...p };
@@ -1005,7 +1006,13 @@ function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: ()
             <option key={s}>{s}</option>
           ))}
         </select>
-        <Toggle checked={q.player_visible} onChange={(v) => set({ player_visible: v })}>
+        <Toggle
+          checked={q.player_visible}
+          onChange={(v) => {
+            set({ player_visible: v });
+            setShown(v);
+          }}
+        >
           Players see
         </Toggle>
         <SaveStatus state={auto.state} />
@@ -1021,6 +1028,7 @@ function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: ()
           <Trash2 size={14} />
         </button>
       </div>
+      {shown && q.player_visible && <TableClosedNotice />}
       <div className="grid gap-2 md:grid-cols-2">
         <Field label="Quest giver">
           <EntityPicker value={q.giver_id} types={['@person', '@group']} onChange={(id) => set({ giver_id: id })} />
@@ -1575,6 +1583,8 @@ export function SessionPage() {
   // What the last generated draft was made from, and what it left out for the GM alone (never published).
   const [drafted, setDrafted] = useState<{ entries: number; forGm: string[] } | null>(null);
   useEffect(() => setDrafted(null), [id]);
+  // The recap published just now: if the table is closed, say so under its switch (jobs-1).
+  const [published, setPublished] = useState(false);
   const nav = useNavigate();
   const { toast, node } = useToast();
   useEffect(() => {
@@ -1804,7 +1814,13 @@ export function SessionPage() {
             >
               <Wand2 size={14} /> Generate draft from recorded log
             </button>
-            <Toggle checked={s.recap_player_visible} onChange={(v) => set({ recap_player_visible: v })}>
+            <Toggle
+              checked={s.recap_player_visible}
+              onChange={(v) => {
+                set({ recap_player_visible: v });
+                setPublished(v);
+              }}
+            >
               Publish recap to player view
             </Toggle>
             {s.status === 'live' && (
@@ -1820,6 +1836,7 @@ export function SessionPage() {
               </button>
             )}
           </Card>
+          {published && s.recap_player_visible && <TableClosedNotice />}
           {drafted && (
             <p className="text-sm text-dim">
               Draft from {drafted.entries} log {drafted.entries === 1 ? 'entry' : 'entries'}. Nothing was added that was not recorded. Edit before publishing.
