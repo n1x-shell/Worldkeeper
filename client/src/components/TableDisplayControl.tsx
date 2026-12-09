@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { ExternalLink, MonitorPlay } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { onServerChange } from '../player/changes';
+import { toggleTable, useTableOpen } from '../lib/table';
 import { toast } from './ui';
 
 type Display = { kind: 'title' } | { kind: 'map'; map_id: number } | { kind: 'handout'; handout_id: number } | { kind: 'picture'; image_id: number };
@@ -37,6 +38,7 @@ export async function showOnDisplay(campaignId: number, display: Display, what: 
 export function TableDisplayControl({ campaignId }: { campaignId: number }) {
   const { data, reload } = useApi<Options>(`/api/campaigns/${campaignId}/display`);
   const { data: book } = useApi<Handbook>(`/api/campaigns/${campaignId}/handbook`);
+  const tableOpen = useTableOpen() ?? !!book?.table_open;
   useEffect(() => onServerChange('/api/events', () => void reload()), [reload]);
   if (!data) return null;
   const d = data.display;
@@ -98,13 +100,18 @@ export function TableDisplayControl({ campaignId }: { campaignId: number }) {
       </div>
       {book && (
         <p className="text-xs text-dim">
-          For a screen with its own browser{book.table_open ? '' : ' (open the table first)'}:{' '}
+          For a screen with its own browser:{' '}
           <span className="num select-all text-ink/90">
             http://{book.addresses[0] ?? 'localhost'}:{book.port}
             {path}
           </span>
-          . A record’s picture is put up from the record’s page (Edit pictures).
+          {tableOpen ? '' : ', once the table is open'}. A record’s picture is put up from the record’s page (Edit pictures).
         </p>
+      )}
+      {book && !tableOpen && (
+        <button className="btn text-xs" onClick={() => void toggleTable(true)}>
+          Open the table
+        </button>
       )}
     </div>
   );
