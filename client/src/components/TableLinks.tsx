@@ -45,10 +45,10 @@ function LinkButtons({ url, name }: { url: string; name: string }) {
   const [qr, setQr] = useState(false);
   return (
     <>
-      <button className="btn text-xs" onClick={() => copyLink(url)} aria-label={`Copy ${name}’s link`}>
+      <button className="btn text-xs" onClick={() => copyLink(url)} aria-label={`Copy link: ${name}`}>
         <Copy size={12} /> Copy link
       </button>
-      <button className="btn-ghost text-xs" onClick={() => setQr(true)} aria-label={`QR code for ${name}’s link`}>
+      <button className="btn-ghost text-xs" onClick={() => setQr(true)} aria-label={`QR code: ${name}’s link`}>
         <QrIcon size={12} /> QR
       </button>
       {qr && (
