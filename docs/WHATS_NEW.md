@@ -2,6 +2,28 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.19
+
+The fight: the sixth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 6). Running a fight takes less scrolling and fewer clicks, and a fight prepared ahead can be run where the session is. Nothing in your worlds changes.
+
+**Running a fight**
+
+- **The turn bar stays at the top** as you scroll: round, whose turn, Previous, **Next turn** (key **N**; Shift+N goes back), Roll missing, Sort, Add party, **Add creature** and, at the far right, End combat. The creature whose turn it is is brought into view.
+- **One line per combatant.** Damage, conditions and concentration open under the one whose turn it is, or under any row you open with its arrow. Seven combatants fit on a 1440 × 900 screen.
+- **The damage box says what it does**: "Dmg", with **Hit**, **Heal** and **Temp**. Enter deals damage, Shift+Enter heals.
+- **End combat and Remove can be undone** from the notice that follows. A finished fight says "Finished after 3 rounds" and offers "Run it again".
+- **One box to add a creature or person.** Type "goblin" and pick from your books and your own records together, with challenge rating and source; the stat block, AC and hit points come with it. A name that matches nothing is added as it is.
+- **A creature added mid-fight** rolls its initiative and takes its place without moving whose turn it is.
+- **Conditions in short**: what Prone, Restrained and the rest do, from the free 2024 rules, on the Conditions page, behind each condition on a combatant and on the GM screen, and in search (Ctrl+K, "restrained").
+
+**A fight prepared ahead**
+
+- **The live page's encounter list offers "Prepared, not yet run"**: pick one and it becomes this session's fight.
+- **On a session's prep page**, prepare a fight for that session, or "Use in this session" on one prepared earlier. A fight's page leads back to its session.
+- **One list of encounters**, the same under Campaign and Live, each saying which session it belongs to, with a delete you can undo.
+- **"Quick initiative"** (was "Initiative") is one quick fight per campaign, with "Clear all"; it no longer makes doubles.
+- **The encounter builder keeps you on its page** after "Prepare this encounter", with the other ideas still there.
+
 ## 1.1.18
 
 Saving that can be trusted: the fifth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 5). It matters most when the GM app is open in two places at once, a browser beside the desktop app or a tablet beside the computer, and when the app can't be reached for a moment. Nothing in your worlds changes.

@@ -326,15 +326,34 @@ export function ConfirmHost() {
   );
 }
 
-export function Toast({ message, onDone, tone = 'gold' }: { message: ReactNode; onDone: () => void; tone?: 'gold' | 'danger' | 'ok' }) {
+/** Something the notice can do (Undo): pressed, it runs and the notice goes. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
+export function Toast({ message, onDone, tone = 'gold', action }: { message: ReactNode; onDone: () => void; tone?: 'gold' | 'danger' | 'ok'; action?: ToastAction }) {
+  // A notice with something to do stays long enough to do it.
+  const stay = action ? 10000 : 3500;
   useEffect(() => {
-    const t = setTimeout(onDone, 3500);
+    const t = setTimeout(onDone, stay);
     return () => clearTimeout(t);
-  }, [onDone]);
+  }, [onDone, stay]);
   const edge = tone === 'danger' ? 'border-danger/60' : tone === 'ok' ? 'border-ok/60' : 'border-gold/50';
   return (
     <div className={`panel elev-2 px-4 py-2 text-sm ${edge} flex items-center gap-3`} role="status">
       <span>{message}</span>
+      {action && (
+        <button
+          className="btn h-8 px-2.5 text-xs"
+          onClick={() => {
+            action.run();
+            onDone();
+          }}
+        >
+          {action.label}
+        </button>
+      )}
       <button className="btn-ghost p-0.5" onClick={onDone} aria-label="Dismiss">
         <X size={13} />
       </button>
@@ -356,15 +375,16 @@ export function useToast() {
   };
 }
 
-type Toasting = { id: number; message: ReactNode; tone?: 'gold' | 'danger' | 'ok' };
+type Toasting = { id: number; message: ReactNode; tone?: 'gold' | 'danger' | 'ok'; action?: ToastAction };
 let pushToast: ((t: Toasting) => void) | null = null;
 let nextToast = 1;
-/** Show a short message in the corner. Needs a <ToastHost/> (the layouts have one). */
-export function toast(message: ReactNode, tone?: 'gold' | 'danger' | 'ok') {
-  pushToast?.({ id: nextToast++, message, tone });
+/** Show a short message in the corner, with something to do if given (Undo). Needs a <ToastHost/> (the layouts have one). */
+export function toast(message: ReactNode, tone?: 'gold' | 'danger' | 'ok', action?: ToastAction) {
+  pushToast?.({ id: nextToast++, message, tone, action });
 }
 export function ToastHost() {
   const [list, setList] = useState<Toasting[]>([]);
+  const gone = useCallback((id: number) => setList((l) => l.filter((x) => x.id !== id)), []);
   useEffect(() => {
     pushToast = (t) => setList((l) => [...l.slice(-2), t]);
     return () => {
@@ -374,8 +394,14 @@ export function ToastHost() {
   return (
     <div className="fixed bottom-4 right-4 z-3000 flex flex-col items-end gap-2" aria-live="polite">
       {list.map((t) => (
-        <Toast key={t.id} message={t.message} tone={t.tone} onDone={() => setList((l) => l.filter((x) => x.id !== t.id))} />
+        <ToastItem key={t.id} t={t} onGone={gone} />
       ))}
     </div>
   );
+}
+
+/** One notice of the host's: its own steady onDone, so a notice arriving after it does not start its time again. */
+function ToastItem({ t, onGone }: { t: Toasting; onGone: (id: number) => void }) {
+  const done = useCallback(() => onGone(t.id), [onGone, t.id]);
+  return <Toast message={t.message} tone={t.tone} action={t.action} onDone={done} />;
 }

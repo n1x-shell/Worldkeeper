@@ -468,14 +468,14 @@ export function Layout() {
           </nav>
           <button
             onClick={() => setSearchOpen(true)}
-            className="@container ml-auto md:ml-3 flex items-center gap-2 rounded-md border border-line bg-raised px-2.5 h-8 text-sm text-dim hover:border-gold/60 min-w-8 shrink overflow-hidden lg:w-48 xl:w-72"
+            className="ml-auto md:ml-3 flex items-center justify-center xl:justify-start gap-2 rounded-md border border-line bg-raised h-8 w-8 shrink-0 text-sm text-dim hover:border-gold/60 overflow-hidden xl:w-72 xl:px-2.5"
             aria-keyshortcuts="Control+K"
             title="Search (Ctrl K)"
           >
-            {/* The word is always its name, shown or not; the key beside it is said by aria-keyshortcuts. The word and the key
-                show only when the box, squeezed by the rest of the bar, has room for them, so they never print over "+ New". */}
-            <Search size={14} className="shrink-0" aria-hidden /> <span className="sr-only @[5.5rem]:not-sr-only truncate">Search…</span>
-            <kbd className="ml-auto hidden @[11rem]:inline whitespace-nowrap text-[10px] border border-line rounded-sm px-1" aria-hidden>
+            {/* The word is always its name, shown or not; the key beside it is said by aria-keyshortcuts. Below 1280 px the
+                button is the magnifier alone, so it can never run into "+ New" (1.1.19, jobs-17). */}
+            <Search size={14} className="shrink-0" aria-hidden /> <span className="sr-only xl:not-sr-only truncate">Search…</span>
+            <kbd className="ml-auto hidden xl:inline whitespace-nowrap text-[10px] border border-line rounded-sm px-1" aria-hidden>
               Ctrl K
             </kbd>
           </button>

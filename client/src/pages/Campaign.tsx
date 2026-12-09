@@ -16,6 +16,9 @@ import { HandbookAddress } from '../components/HandbookAddress';
 import { PlayerLinkBar, PlayersLinksCard, TableClosedNotice } from '../components/TableLinks';
 import { sayLiveChanged } from '../lib/table';
 import { RecentChanges } from '../components/RecentChanges';
+import { EncounterList } from '../components/EncounterList';
+import { useLiveSessionId } from '../lib/encounters';
+import { encounterHref, listedEncounters, pickerGroups } from '@shared/encounters';
 import { formatDate, type CalendarDef, type WDate } from '../../../shared/calendar';
 import { EntityMultiPicker, EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
@@ -37,7 +40,7 @@ export interface Overview {
   adventures: Adventure[];
   plans: unknown[];
   state: StateRow[];
-  encounters: { id: number; title: string; status: string; session_id: number | null; round: number }[];
+  encounters: { id: number; title: string; status: string; session_id: number | null; round: number; combatants: unknown[] }[];
 }
 export interface Character {
   id: number;
@@ -333,7 +336,7 @@ export function ActiveCampaign() {
                 [<Link key="c" to="/campaign/party" className="hover:text-gold">Characters</Link>, data.characters.length],
                 [<Link key="q" to="/campaign/quests" className="hover:text-gold">Open quests</Link>, data.quests.filter((q) => ['open', 'active'].includes(q.status)).length],
                 [<Link key="a" to="/campaign/adventures" className="hover:text-gold">Adventures</Link>, data.adventures.length],
-                [<Link key="e" to="/campaign/encounters" className="hover:text-gold">Encounters</Link>, data.encounters.length],
+                [<Link key="e" to="/campaign/encounters" className="hover:text-gold">Encounters</Link>, listedEncounters(data.encounters).length],
                 [<Link key="p" to="/agendas" className="hover:text-gold">Faction plans</Link>, data.plans.length],
               ]}
             />
@@ -1175,13 +1178,13 @@ function BoardCard({ title, icon, count, more, className = '', children }: { tit
   );
 }
 
-function EncounterRow({ e, note }: { e: Overview['encounters'][number] & { combatants?: unknown[] }; note?: string }) {
+function EncounterRow({ e, to, action }: { e: Overview['encounters'][number]; to: string; action?: React.ReactNode }) {
   const foes = e.combatants?.length;
   return (
     <li className="flex items-center gap-2">
       <Swords size={13} className="shrink-0 text-dim" aria-hidden />
       <div className="min-w-0 flex-1">
-        <Link to={`/tracker/${e.id}`} className="block truncate hover:text-gold">
+        <Link to={to} className="block truncate hover:text-gold">
           {e.title}
         </Link>
         <div className="text-xs text-dim">
@@ -1192,13 +1195,105 @@ function EncounterRow({ e, note }: { e: Overview['encounters'][number] & { comba
               · <span className="num">{foes}</span> {foes === 1 ? 'combatant' : 'combatants'}
             </>
           ) : null}
-          {note && ` · ${note}`}
         </div>
       </div>
-      <Link to={`/tracker/${e.id}`} className="btn text-xs px-2! py-1!" aria-label={`Run ${e.title}`}>
+      {action}
+      <Link to={to} className="btn text-xs px-2! py-1!" aria-label={`Run ${e.title}`}>
         <Play size={12} /> Run
       </Link>
     </li>
+  );
+}
+
+/** The session prep page's Encounters card: this session's fights, a box to prepare one for it, and the campaign's prepared ones to take in (1.1.19, campaign-2, jobs-10). */
+function SessionEncounters({ s, overview, reload }: { s: Session; overview: Overview | null; reload: () => void }) {
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const liveId = useLiveSessionId(s.campaign_id);
+  const encs = overview?.encounters ?? [];
+  const mine = encs.filter((e) => e.session_id === s.id);
+  // Prepared and not yet run: the campaign's with no session yet (as in the live page's picker).
+  const other = pickerGroups(encs, s.id).prepared;
+  const run = async (f: () => Promise<unknown>, failed: string) => {
+    setBusy(true);
+    try {
+      await f();
+      reload();
+    } catch (x) {
+      flash(`${failed}: ${(x as Error).message}`, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const prepare = () =>
+    run(async () => {
+      const t = title.trim();
+      await api.post('/api/encounters', { campaign_id: s.campaign_id, session_id: s.id, title: t });
+      setTitle('');
+      flash(`Prepared for session ${s.number}: ${t}`, 'ok');
+    }, "Couldn't prepare it");
+  const take = (e: Overview['encounters'][number]) =>
+    run(async () => {
+      await api.patch(`/api/encounters/${e.id}`, { session_id: s.id, _was: { session_id: null } });
+      flash(`${e.title} is now in session ${s.number}.`, 'ok');
+    }, `Couldn't move ${e.title}`);
+  return (
+    <BoardCard
+      title="Encounters"
+      icon={<Swords size={15} />}
+      count={mine.length}
+      more={
+        <Link to="/campaign/encounters" className="text-arcane hover:text-gold">
+          All encounters
+        </Link>
+      }
+    >
+      {!overview ? (
+        <div className="space-y-2">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-4 w-full" />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {mine.length ? <Capped items={mine} n={5} className="space-y-2" render={(e) => <EncounterRow key={e.id} e={e} to={encounterHref(e, liveId)} />} /> : <p className="text-xs text-dim">None for this session yet.</p>}
+          <form
+            className="flex gap-2"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              if (title.trim() && !busy) void prepare();
+            }}
+          >
+            <input className="input h-8 min-w-0 flex-1 text-sm" placeholder="Encounter title" aria-label="Title of an encounter for this session" value={title} onChange={(ev) => setTitle(ev.target.value)} />
+            <button type="submit" className="btn text-xs" disabled={!title.trim() || busy}>
+              <Plus size={12} /> Prepare for this session
+            </button>
+          </form>
+          {other.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs text-dim">Prepared and not yet run:</p>
+              <Capped
+                items={other}
+                n={5}
+                className="space-y-2"
+                render={(e) => (
+                  <EncounterRow
+                    key={e.id}
+                    e={e}
+                    to={encounterHref(e, liveId)}
+                    action={
+                      <button type="button" className="btn-ghost text-xs px-2! py-1!" disabled={busy} onClick={() => void take(e)} aria-label={`Use ${e.title} in this session`}>
+                        Use in this session
+                      </button>
+                    }
+                  />
+                )}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </BoardCard>
   );
 }
 
@@ -1247,7 +1342,7 @@ function AdventureInPlay({ a, current, onRemove }: { a: Adventure; current: numb
   );
 }
 
-function PrepBoard({ s, b, overview, advs, setPrep }: { s: Session; b: Briefing | null; overview: Overview | null; advs: Adventure[] | null; setPrep: (k: string, v: unknown) => void }) {
+function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Session; b: Briefing | null; overview: Overview | null; reloadOverview: () => void; advs: Adventure[] | null; setPrep: (k: string, v: unknown) => void }) {
   const { index } = useAppState();
   const sk = (n = 3) => (
     <div className="space-y-2">
@@ -1268,11 +1363,6 @@ function PrepBoard({ s, b, overview, advs, setPrep }: { s: Session; b: Briefing 
   const seen = new Set<string>();
   for (const id of (s.prep.relevantIds ?? []).filter((id) => index.get(id)?.type === 'npc')) (seen.add(id), people.push({ id, picked: true, met: metIds.has(id) }));
   for (const p of [...(b?.locals ?? []), ...(b?.met ?? [])]) if (!seen.has(p.id)) (seen.add(p.id), people.push({ id: p.id, met: metIds.has(p.id) }));
-  // Encounters: this session's first, then prepared ones not yet run.
-  const encs = overview?.encounters ?? [];
-  const mine = encs.filter((e) => e.session_id === s.id);
-  const other = encs.filter((e) => e.session_id !== s.id && e.status === 'prepared');
-  const sessionNo = (id: number | null) => overview?.sessions.find((x) => x.id === id)?.number;
   const inPlay = (s.prep.adventureIds ?? []).map((id) => advs?.find((a) => a.id === id)).filter((a): a is Adventure => !!a);
   const notInPlay = (advs ?? []).filter((a) => !(s.prep.adventureIds ?? []).includes(a.id));
   const moving = b ? b.agendas.length + b.coming.length + b.standing.filter((x) => x.close && x.next).length : 0;
@@ -1441,34 +1531,7 @@ function PrepBoard({ s, b, overview, advs, setPrep }: { s: Session; b: Briefing 
         )}
       </BoardCard>
 
-      <BoardCard
-        title="Encounters"
-        icon={<Swords size={15} />}
-        count={mine.length || other.length}
-        more={
-          <Link to="/campaign/encounters" className="text-arcane hover:text-gold">
-            Prepare an encounter
-          </Link>
-        }
-      >
-        {!overview ? (
-          sk()
-        ) : mine.length ? (
-          <Capped items={mine} n={5} className="space-y-2" render={(e) => <EncounterRow key={e.id} e={e} />} />
-        ) : other.length ? (
-          <>
-            <p className="mb-2 text-xs text-dim">None for this session yet. Prepared and not yet run:</p>
-            <Capped
-              items={other}
-              n={5}
-              className="space-y-2"
-              render={(e) => <EncounterRow key={e.id} e={e} note={e.session_id ? `for session ${sessionNo(e.session_id) ?? '?'}` : undefined} />}
-            />
-          </>
-        ) : (
-          <Empty compact title="No encounters prepared." />
-        )}
-      </BoardCard>
+      <SessionEncounters s={s} overview={overview} reload={reloadOverview} />
 
       <BoardCard
         title="Moving soon"
@@ -1604,7 +1667,7 @@ export function SessionPage() {
   const { data: log, reload: reloadLog } = useApi<LogRow[]>(`/api/session-log?session_id=${id}`);
   const { data: changes, reload: reloadChanges } = useApi<StateRow[]>(`/api/campaign-state?session_id=${id}`);
   const { data: advs } = useApi<Adventure[]>(data ? `/api/adventures?campaign_id=${data.campaign_id}` : null);
-  const { data: overview } = useApi<Overview>(data ? `/api/campaigns/${data.campaign_id}/overview` : null);
+  const { data: overview, reload: reloadOverview } = useApi<Overview>(data ? `/api/campaigns/${data.campaign_id}/overview` : null);
   const { data: briefing } = useApi<Briefing>(`/api/sessions/${id}/briefing`);
   const [s, setS] = useState<Session | null>(null);
   const [tab, setTab] = useState<'prep' | 'log' | 'recap' | 'review'>('prep');
@@ -1770,7 +1833,7 @@ export function SessionPage() {
             <span className="h-px flex-1 bg-linear-to-r from-gold/50 to-transparent" aria-hidden />
             <span className="text-xs text-dim hidden sm:inline">Built from the campaign as it stands now</span>
           </div>
-          <PrepBoard s={s} b={briefing ?? null} overview={overview ?? null} advs={advs ?? null} setPrep={setPrep} />
+          <PrepBoard s={s} b={briefing ?? null} overview={overview ?? null} reloadOverview={() => void reloadOverview()} advs={advs ?? null} setPrep={setPrep} />
         </div>
       )}
       {tab === 'log' && (
@@ -1939,69 +2002,8 @@ export function JournalPage() {
 
 // ------------------------------------------------------------------ encounters list
 export function EncountersPage() {
-  const { data, reload, activeCampaignId } = useActiveOverview();
-  const [title, setTitle] = useState('');
-  const nav = useNavigate();
-  if (!activeCampaignId) return <NeedCampaign />;
-  if (!data) return <Loading />;
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Encounters" />
-      <div className="flex gap-2">
-        <input className="input max-w-md" placeholder="Encounter title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <button
-          className="btn-primary"
-          disabled={!title.trim()}
-          onClick={async () => {
-            const e = await api.post<{ id: number }>('/api/encounters', { campaign_id: activeCampaignId, title });
-            void nav(`/tracker/${e.id}`);
-          }}
-        >
-          <Plus size={14} /> Prepare encounter
-        </button>
-      </div>
-      <Card flush>
-        <DataTable
-          rows={data.encounters}
-          rowKey={(e) => e.id}
-          empty={<Empty compact title="No encounters prepared." />}
-          columns={[
-            {
-              key: 'title',
-              label: 'Encounter',
-              sortable: true,
-              render: (e) => (
-                <Link className="hover:text-gold" to={`/tracker/${e.id}`}>
-                  <Swords size={13} className="inline mr-1" />
-                  {e.title}
-                </Link>
-              ),
-            },
-            { key: 'status', label: 'Status', sortable: true },
-            { key: 'round', label: 'Round', num: true, sortable: true, render: (e) => `round ${e.round}` },
-            {
-              key: 'del',
-              label: <span className="sr-only">Delete</span>,
-              align: 'right',
-              render: (e) => (
-                <button
-                  className="btn-ghost"
-                  onClick={async () => {
-                    if (!(await ask({ body: 'Delete this encounter?', danger: true, confirmLabel: 'Delete' }))) return;
-                    await api.del(`/api/encounters/${e.id}`);
-                    void reload();
-                  }}
-                  aria-label="Delete"
-                >
-                  <Trash2 size={13} />
-                </button>
-              ),
-            },
-          ]}
-        />
-      </Card>
-    </div>
-  );
+  // One list with Live → Encounter Tracker (1.1.19, nav-10, layout-5).
+  return <EncounterList from="campaign" />;
 }
 
 // ------------------------------------------------------------------ adventures

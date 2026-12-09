@@ -22,6 +22,7 @@ import {
   createNextSession,
   decideState,
   encounters,
+  quickEncounter,
   factionPlans,
   recapDraft,
   listCampaignState,
@@ -604,6 +605,15 @@ export function campaignRoutes(ctx: AppContext) {
   r.post(
     '/rumours/:id/heard',
     h((req) => setHeard(ctx.db, intParam(req.params.id), Number(req.body?.campaign_id ?? getActiveCampaignId(ctx.db) ?? 0), !!req.body?.heard, String(req.body?.note ?? ''))),
+  );
+  // The campaign's quick fight, found or made in one call (1.1.19).
+  r.post(
+    '/encounters/quick',
+    h((req) => {
+      const id = Number(req.body?.campaign_id);
+      if (!Number.isInteger(id) || id <= 0) throw badRequest('Choose a campaign first.');
+      return quickEncounter(ctx.db, id);
+    }),
   );
   mountCrud(r, ctx, '/encounters', encounters, ['campaign_id', 'session_id', 'status']);
   mountCrud(r, ctx, '/notes', notes, ['campaign_id']);

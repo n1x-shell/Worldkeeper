@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-09 · v1.1.18_
+_Last updated: 2026-12-09 · v1.1.19_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,22 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.19: the fight
+
+Step 6 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (sections 2.4 and 2.5; findings live-3, jobs-17, live-8, live-9, jobs-9, live-5, live-2, jobs-10, campaign-2, nav-10, layout-5, live-17, homebrew-4, and live-6 finished). Two parts in parallel (the tracker; the lists of encounters and how a prepared one reaches the session), each checked in a running copy of its own, then merged and run together: a prepared fight picked on the live page, the party and three goblins added, four turns on N, End combat and Undo. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **The tracker** (`EncounterTracker` in `client/src/pages/DmTools.tsx`): a sticky turn bar (Round, Previous, Next turn on N / Shift+N, Roll missing, Sort, Add party, Add creature, save status, End combat last); rows of one line, the second line only for the active row and rows opened by their arrow; Remove keeps the turn when an earlier row goes. `HpStepper` (`client/src/components/ui/data.tsx`) has the "Dmg" placeholder, Shift+Enter to heal, buttons never greyed and a `words` prop.
+- **Undo on a notice**: `toast()` (`client/src/components/ui/overlays.tsx`) takes an optional action; a notice with one stays 10 s. Used by End combat (keeps the round count; a finished fight reads "Finished after N rounds" with "Run it again"), Remove, and deleting an encounter from the list (re-created under a new number).
+- **One add box** (`AddCombatant`; matching in `shared/combatantSearch.ts`): books and the GM's records together in one combobox, with a last "Just the name" option.
+- **Conditions** (`shared/conditions.ts`): short paraphrases of the 15 SRD 5.2.1 conditions (CC BY 4.0, attributed), on /conditions (each card has an anchor), in a popover on a condition chip (the shared `ConditionChips`, so the player sheet has it too), on the GM screen, and in Ctrl+K. The sidebar item is "Conditions".
+- **A prepared fight reaches the session**: Live's picker lists this session's encounters, then "Prepared, not yet run" (no session, not finished, not an empty quick fight); choosing one sets its `session_id` (a 409 if another session took it first) and logs "Combat begins". `/campaign/live?encounter=<id>` selects one; while a session is live, Run on the prep board, the list and the GM screen's "Running encounters" go there. The session prep page's Encounters card (`SessionEncounters` in Campaign.tsx) prepares one for this session and has "Use in this session"; /tracker/<id> has "Back to Session N prep".
+- **One list** (`client/src/components/EncounterList.tsx`) on Campaign → Encounters and Live → Encounter Tracker. **Quick initiative**: `POST /api/encounters/quick` (`quickEncounter` in `server/src/repo/campaigns.ts`) finds or makes the campaign's one quick fight (still known by its title), shown under its own heading with "Clear all"; an empty one is left out of lists and counts.
+- **Encounter builder**: "Prepare this encounter" keeps the GM on the page; the tab is in the address (`/books?tab=encounters`) and the suggestions are kept for the browser tab.
+- **Top bar**: Search is an icon only below 1280 px.
+- **Tests:** `tests/theFight.test.ts` (conditions, search, `findCombatants`), `tests/encounterLists.test.ts` (the quick route, taking a fight into a session with the 409, helpers, the sidebar). 898 passed, 1 skipped.
+- **Decided without asking:** Undo after End combat leaves the "ended" log line and adds "goes on, in round N"; N works only while a fight runs; in the add box the first match is highlighted (shortest name first, the GM's own records win ties) and the first Enter picks it, the second adds; "Combat begins" is logged when a prepared fight is taken into the session; "Prepared, not yet run" means fights with no session, so one waiting in another session's prep is not offered; "Prepare for this session" stays on the prep page; the quick fight is known by its title (no migration), and quick fights with no campaign left by earlier versions are left in place, shown nowhere; deleting an encounter is undone, not asked.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the player sheet's damage box and condition popovers (typechecked); "Clear all" while a save is still waiting; the builder's prepared line inside the live page's tools. Seen and left: the turn bar wraps to two lines in Live's left pane at 1440 and at 1024; "Unsaved changes…" shows for a moment after each turn; the Live sidebar still says "DM Screen" (step 21).
 
 ## v1.1.18: saving that can be trusted
 

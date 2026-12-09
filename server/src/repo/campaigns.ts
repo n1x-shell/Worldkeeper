@@ -8,6 +8,7 @@ import { badRequest, notFound } from '../lib/errors.js';
 import { acceptAsBaseline, getEntity, updateEntity } from './entities.js';
 import { loadMentionIndex } from './mentions.js';
 import { REALM_KEY_RE } from '../../../shared/realms.js';
+import { QUICK_ENCOUNTER_TITLE } from '../../../shared/encounters.js';
 
 // ---------- Campaigns ----------
 export const campaigns = makeCrud({
@@ -577,6 +578,16 @@ export const encounters = makeCrud({
   jsonColumns: ['combatants'],
   orderBy: 'updated_at DESC',
 });
+
+/**
+ * The campaign's quick fight (the sidebar's "Quick initiative", 1.1.19, live-17 and nav-10): the one already there, or a
+ * new one. One call, so a page whose list is out of date can no longer make a second; never without a campaign.
+ */
+export function quickEncounter(db: DB, campaignId: number) {
+  campaigns.get(db, campaignId);
+  const found = db.prepare('SELECT id FROM encounters WHERE campaign_id = ? AND title = ? ORDER BY updated_at DESC, id DESC LIMIT 1').get(campaignId, QUICK_ENCOUNTER_TITLE) as { id: number } | undefined;
+  return found ? encounters.get(db, found.id) : encounters.create(db, { campaign_id: campaignId, title: QUICK_ENCOUNTER_TITLE });
+}
 
 // ---------- Notes, random tables, dice ----------
 export const notes = makeCrud({
