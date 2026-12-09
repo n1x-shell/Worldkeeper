@@ -41,8 +41,11 @@ const MODES: [RollMode, string, string][] = [
   ['dis', 'Disadvantage', 'Roll two d20s and keep the lower'],
 ];
 
-/** Makes the numbers of the sheet inside it rollable. `RollBar` shows how the next d20 is rolled and the last result. */
-export function RollProvider({ onRoll, children }: { onRoll: Roller; children: ReactNode }) {
+/**
+ * Makes the numbers of the sheet inside it rollable. `RollBar` shows how the next d20 is rolled and the last result.
+ * `off`: the table can't be reached just now, so the numbers are greyed until it can (trouble-8).
+ */
+export function RollProvider({ onRoll, off = false, children }: { onRoll: Roller; off?: boolean; children: ReactNode }) {
   const [mode, setMode] = useState<RollMode>('normal');
   const [last, setLast] = useState<RollShown | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -59,7 +62,7 @@ export function RollProvider({ onRoll, children }: { onRoll: Roller; children: R
       .catch((e: unknown) => setErr((e as Error).message))
       .finally(() => setBusy(false));
   };
-  return <Ctx.Provider value={{ roll, busy, mode, setMode, last, err }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ roll, busy: busy || off, mode, setMode, last, err }}>{children}</Ctx.Provider>;
 }
 
 /** Under the sheet's header: how the next d20 is rolled, and what the last roll came to. Nothing on a sheet that can't roll. */
