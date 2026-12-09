@@ -11,6 +11,7 @@ import { NotesTab, ThinningTab, type ThinningPage } from './sheet/ThinningTab';
 import { PrintSheet } from './sheet/PrintSheet';
 import { lineFailed, onServerChange, onServerLine } from './changes';
 import { applySheetDiff, noChange, sheetDiff } from '@shared/sheetDiff';
+import { useHpElsewhere } from './sheet/hpElsewhere';
 
 const KEY = 'wk.player.me';
 const remember = (code: string) => {
@@ -111,6 +112,17 @@ function MyPage({ code }: { code: string }) {
   // Whether the table can be reached (trouble-8): the live connection says when it drops and when it's back.
   const [up, setUp] = useState<boolean | null>(null);
   const offline = up === false;
+  // Hit points set here and, in the same moment, by the GM: said under the bar (trouble-7).
+  const hpElsewhere = useHpElsewhere();
+  const { arrived } = hpElsewhere;
+  // A change held for the table's return is lost if the page is closed or reloaded meanwhile: the browser asks first
+  // (trouble-4). (The GM's leave guard lives in the GM app, which the player's pages may not load.)
+  useEffect(() => {
+    if (!held) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [held]);
 
   useEffect(() => {
     void source.myPage!(code).then((p) => {
@@ -128,18 +140,20 @@ function MyPage({ code }: { code: string }) {
         if (!p || busy() || p.sheet_at === known.current?.sheet_at) return;
         known.current = p;
         setPage(p);
+        arrived(p.sheet);
       });
     };
     if (source.changes) return onServerChange(source.changes, look);
     const every = window.setInterval(look, 20000);
     return () => window.clearInterval(every);
-  }, [code, source]);
+  }, [code, source, arrived]);
   useEffect(() => (source.changes ? onServerLine(source.changes, setUp) : undefined), [source]);
   const lost = () => {
     if (source.changes) lineFailed(source.changes);
   };
 
   const save = async (next: PCharacterPage, now = false) => {
+    hpElsewhere.setHere(pageRef.current?.sheet, next.sheet);
     setPage(next);
     window.clearTimeout(timer.current);
     waiting.current = true;
@@ -165,6 +179,7 @@ function MyPage({ code }: { code: string }) {
           ...(Object.keys(character).length ? { character } : {}),
         });
         known.current = saved;
+        arrived(saved.sheet, next.sheet);
         // The server's answer has everyone's changes. Anything typed since this was sent is laid back on top.
         setPage((cur) =>
           !cur || cur === next
@@ -261,6 +276,7 @@ function MyPage({ code }: { code: string }) {
           onChange={(next) => void save({ ...page, name: next.name, species: next.species, class_name: next.class_name, sheet: next.sheet })}
           levelLocked
           offline={offline}
+          hpNote={hpElsewhere.note}
           onRoll={
             source.rollMine
               ? (ask) =>

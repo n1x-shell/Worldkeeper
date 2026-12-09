@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Castle, Hourglass, Plus, Trash2 } from 'lucide-react';
-import { api, useApi, useAutosave } from '../lib/api';
+import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { ask, AutoTextarea, Badge, Card, DataTable, Empty, EntityLink, ErrorBox, Field, Loading, PageHeader, SaveStatus, Section } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
-import { NeedCampaign } from './Campaign';
+import { NeedCampaign, useEditedCopy } from './Campaign';
 import { BASIC_FACILITIES, ORDERS, SPACES, SPECIAL_FACILITIES, specialSlots } from '../../../shared/bastions';
 
 /**
@@ -90,28 +90,19 @@ export function BastionsPage() {
 }
 
 function BastionCard({ b: init, level, onDelete }: { b: Bastion; level: number; onDelete: () => void }) {
-  const [b, setB] = useState(init);
-  const auto = useAutosave((x: Bastion) =>
-    api.patch(`/api/bastions/${x.id}`, {
-      name: x.name,
-      owner: x.owner,
-      location_id: x.location_id,
-      host_faction_id: x.host_faction_id,
-      gold: x.gold,
-      defenders: x.defenders,
-      facilities: x.facilities,
-      notes: x.notes,
-    }),
-  );
+  // The Bastion as the server last gave it: the list's copy, then the one read again after a turn (which clears the
+  // orders). Only what this window changed is sent (1.1.18), so notes typed in an older window keep another's gold.
+  const [server, setServer] = useState(init);
+  const edited = useEditedCopy<Bastion>(server, {
+    url: (x) => `/api/bastions/${x.id}`,
+    fields: ['name', 'owner', 'location_id', 'host_faction_id', 'gold', 'defenders', 'facilities', 'notes'],
+  });
+  const { set, auto } = edited;
+  const b = edited.value ?? server;
   const { data: hostData, reload: reloadHost } = useApi<{ host: { name: string; rank: string; renown: number; welcome: boolean } | null }>(`/api/bastions/${b.id}/host`);
   const host = hostData?.host?.name ? hostData.host : null;
   const { data: turns, reload: reloadTurns } = useApi<Turn[]>(`/api/bastions/${b.id}/turns`);
   const [event, setEvent] = useState('');
-  const set = (p: Partial<Bastion>) => {
-    const n = { ...b, ...p };
-    setB(n);
-    auto.schedule(n);
-  };
   const setF = (id: string, p: Partial<Facility>) => set({ facilities: b.facilities.map((f) => (f.id === id ? { ...f, ...p } : f)) });
   const specials = b.facilities.filter((f) => f.kind === 'special');
   const slots = specialSlots(level);
@@ -123,7 +114,7 @@ function BastionCard({ b: init, level, onDelete }: { b: Bastion; level: number; 
       <div className="flex flex-wrap items-center gap-2">
         <Castle size={18} className="text-gold" />
         <input className="input font-display text-lg text-gold flex-1 min-w-48" value={b.name} onChange={(e) => set({ name: e.target.value })} aria-label="Bastion name" />
-        <SaveStatus state={auto.state} error={auto.error} />
+        <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
         <button
           className="btn-ghost hover:text-danger"
           onClick={async () => {
@@ -250,9 +241,11 @@ function BastionCard({ b: init, level, onDelete }: { b: Bastion; level: number; 
           <button
             className="btn"
             onClick={async () => {
+              // What is waiting goes first, so the turn records the orders as shown; then the Bastion as the turn left it.
+              await auto.flush();
               await api.post(`/api/bastions/${b.id}/turn`, { event });
               setEvent('');
-              setB({ ...b, facilities: b.facilities.map((f) => ({ ...f, order: '' })) });
+              setServer(await api.get<Bastion>(`/api/bastions/${b.id}`));
               void reloadTurns();
             }}
           >

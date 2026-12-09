@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ReactFlow, Background, Controls, MarkerType, type Connection, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import { BookOpen, CalendarDays, Check, Compass, Copy, Dices, Download, Eye, FileText, Flag, Hourglass, MapPin, Play, Plus, ScrollText, Search, Shield as ShieldIcon, Sun, Swords, Trash2, Upload, UserPlus, Users, Wand2, ArrowUp, ArrowDown, Undo2, X } from 'lucide-react';
 import { api, useApi, useAutosave } from '../lib/api';
-import { useFieldSave } from '../lib/saving';
+import { useFieldSave, type FieldSaveOptions } from '../lib/saving';
 import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
 import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, GmOnly, HpBar, KeyValue, Loading, LoadProblem, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
@@ -24,6 +24,7 @@ import { Attendance, PartyProgress } from './PartyProgress';
 import { onServerChange } from '../player/changes';
 import { applySheetDiff, noChange, sheetDiff } from '@shared/sheetDiff';
 import { NotesTab, ThinningTab } from '../player/sheet/ThinningTab';
+import { useHpElsewhere } from '../player/sheet/hpElsewhere';
 import type { LogEntry } from '../player/sheet/LogTab';
 import { passive, type Sheet } from '@shared/sheet';
 
@@ -96,6 +97,32 @@ export function useActiveOverview() {
   const { activeCampaignId } = useAppState();
   const res = useApi<Overview>(activeCampaignId ? `/api/campaigns/${activeCampaignId}/overview` : null);
   return { activeCampaignId, ...res };
+}
+
+/**
+ * A thing a page edits and saves by itself, field by field (1.1.18; UX review 2.15, trouble-1): the page's own copy,
+ * `set` to change it, and the saving (`useFieldSave`, with Keep mine and Take theirs). `base` is the thing exactly as
+ * the server gave it. A newer `base` (the list it sits in was read again) is shown when nothing of this window's is
+ * waiting to be saved, so the page never shows an older copy than the one its saves are measured from.
+ */
+export function useEditedCopy<T extends { id: number }>(base: T | null | undefined, o: Omit<FieldSaveOptions<T>, 'base' | 'adopt'>) {
+  const [value, setValue] = useState<T | null>(base ?? null);
+  const auto = useFieldSave<T>({ ...o, base, adopt: (fn) => setValue((cur) => (cur ? fn(cur) : cur)) });
+  const quiet = useRef(true);
+  quiet.current = auto.state === 'idle' || auto.state === 'saved';
+  const shownId = useRef(base?.id);
+  useEffect(() => {
+    if (!base) return;
+    if (quiet.current || base.id !== shownId.current) setValue(base);
+    shownId.current = base.id;
+  }, [base]);
+  const set = (p: Partial<T>) => {
+    if (!value) return;
+    const n = { ...value, ...p };
+    setValue(n);
+    auto.schedule(n);
+  };
+  return { value, set, auto };
 }
 
 export function NeedCampaign() {
@@ -220,25 +247,20 @@ export function CampaignsPage() {
 export function ActiveCampaign() {
   const realms = useRealms();
   const { data, error, reload, activeCampaignId } = useActiveOverview();
-  const auto = useAutosave((c: Partial<Campaign>) => api.patch(`/api/campaigns/${activeCampaignId}`, c));
-  const [c, setC] = useState<Campaign | null>(null);
-  useEffect(() => {
-    if (data) setC(data.campaign);
-  }, [data]);
+  // Only what this window changed is sent (1.1.18): notes typed in an older window no longer put back a title or a
+  // premise changed in another.
+  const { value: c, set, auto } = useEditedCopy<Campaign>(data?.campaign, {
+    url: (x) => `/api/campaigns/${x.id}`,
+    fields: ['title', 'world_id', 'premise', 'starting_location_id', 'status', 'players', 'active_factions', 'notes'],
+  });
   if (!activeCampaignId) return <NeedCampaign />;
-  if (error) return <ErrorBox error={error} />;
-  if (!data || !c) return <Loading />;
+  if (!data || !c) return error ? <LoadProblem error={error} retry={reload} what="campaign" back={{ to: '/campaigns', label: 'Campaigns' }} /> : <Loading />;
   const worlds = realms.list.filter((r) => r.kind === 'world' && (!r.archived || r.id === c.world_id));
-  const set = (p: Partial<Campaign>) => {
-    const n = { ...c, ...p };
-    setC(n);
-    auto.schedule({ title: n.title, world_id: n.world_id, premise: n.premise, starting_location_id: n.starting_location_id, status: n.status, players: n.players, active_factions: n.active_factions, notes: n.notes });
-  };
   return (
     <div className="space-y-4">
       <PageHeader
         title={c.title}
-        subtitle={<SaveStatus state={auto.state} error={auto.error} />}
+        subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />}
         actions={
           <>
             <Link to="/campaign/live" className="btn-primary">
@@ -688,6 +710,8 @@ function CharacterSheet({
   // The character as the server last gave it. A save sends only what changed since (shared/sheetDiff.ts), so what
   // the player changed on their own sheet meanwhile stays; the answer brings everyone's changes back.
   const known = useRef(initial);
+  // Hit points set here and, in the same moment, elsewhere (the player's phone): said under the bar (trouble-7).
+  const hpElsewhere = useHpElsewhere();
   const auto = useAutosave(async (c: Character) => {
     const from = known.current;
     const d = sheetDiff(from.sheet, c.sheet);
@@ -696,24 +720,29 @@ function CharacterSheet({
     if (!Object.keys(body).length) return;
     const saved = await api.patch<Character>(`/api/characters/${c.id}`, body);
     known.current = saved;
+    hpElsewhere.arrived(saved.sheet, c.sheet);
     // Anything typed since this was sent is laid back on top of the answer.
     setCh((cur) => (cur === c ? saved : { ...cur, updated_at: saved.updated_at, sheet: applySheetDiff(saved.sheet, sheetDiff(c.sheet, cur.sheet)) }));
   });
   const set = (p: Partial<Character>) => {
     const n = { ...ch, ...p };
+    hpElsewhere.setHere(ch.sheet, n.sheet);
     setCh(n);
     auto.schedule(n);
   };
   useEffect(() => {
     flushRef.current = auto.flush;
   }, [flushRef, auto.flush]);
-  // A change made elsewhere (the player on their own sheet) is taken in when nothing of the GM's is waiting to be saved.
-  const dirty = auto.state === 'dirty' || auto.state === 'saving';
+  // A change made elsewhere (the player on their own sheet) is taken in when nothing of the GM's is waiting to be saved
+  // (also not while a save is being tried again, or one failed: what it sends is measured from the copy it started on).
+  const dirty = auto.state !== 'idle' && auto.state !== 'saved';
+  const { arrived } = hpElsewhere;
   useEffect(() => {
     if (dirty || !server || server.updated_at <= known.current.updated_at) return;
     known.current = server;
     setChState(server);
-  }, [server, dirty]);
+    arrived(server.sheet);
+  }, [server, dirty, arrived]);
   const sh = ch.sheet;
   const setSheet = (p: Partial<Character['sheet']>) => set({ sheet: { ...sh, ...p } });
   const page = useCharacterPage(ch.id);
@@ -775,6 +804,7 @@ function CharacterSheet({
           });
         }}
         loadLog={loadLog}
+        hpNote={hpElsewhere.note}
         extraTabs={[
           ...(page.data && mech.has('thinning') ? [{ id: 'thinning', label: 'Thinning', content: <ThinningTab gm page={page.data} onChange={(t, now) => page.set(t, now)} /> }] : []),
           ...(page.data ? [{ id: 'notes', label: 'Player notes', content: <NotesTab gm notes={page.data.notes} onChange={(notes) => page.set({ ...page.data!, notes })} /> }] : []),
@@ -957,11 +987,11 @@ export function PartyTiesPanel({ entityId }: { entityId: string }) {
 
 // ------------------------------------------------------------------ quests
 export function QuestsPage() {
-  const { data, reload, activeCampaignId } = useActiveOverview();
+  const { data, error, reload, activeCampaignId } = useActiveOverview();
   const [sp] = useSearchParams();
   const [title, setTitle] = useState('');
   if (!activeCampaignId) return <NeedCampaign />;
-  if (!data) return <Loading />;
+  if (!data) return error ? <LoadProblem error={error} retry={reload} what="campaign" back={{ to: '/campaigns', label: 'Campaigns' }} /> : <Loading />;
   return (
     <div className="space-y-4">
       <PageHeader title="Quests" subtitle="Tick “Players see” to include a quest in the player journal." />
@@ -990,15 +1020,11 @@ export function QuestsPage() {
 }
 
 function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: () => void; highlight?: boolean }) {
-  const [q, setQ] = useState(initial);
   // Shown to players just now: if the table is closed, say so here (jobs-1).
   const [shown, setShown] = useState(false);
-  const auto = useAutosave((x: Quest) => api.patch(`/api/quests/${x.id}`, { title: x.title, status: x.status, description: x.description, giver_id: x.giver_id, location_id: x.location_id, player_visible: x.player_visible, notes: x.notes }));
-  const set = (p: Partial<Quest>) => {
-    const n = { ...q, ...p };
-    setQ(n);
-    auto.schedule(n);
-  };
+  const edited = useEditedCopy<Quest>(initial, { url: (x) => `/api/quests/${x.id}`, fields: ['title', 'status', 'description', 'giver_id', 'location_id', 'player_visible', 'notes'] });
+  const { set, auto } = edited;
+  const q = edited.value ?? initial;
   return (
     <Card className={`space-y-2 ${highlight ? 'border-gold' : ''}`}>
       <div className="flex flex-wrap gap-2 items-center">
@@ -1017,7 +1043,7 @@ function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: ()
         >
           Players see
         </Toggle>
-        <SaveStatus state={auto.state} />
+        <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
         <button
           className="btn-ghost"
           onClick={async () => {
@@ -1053,11 +1079,11 @@ function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: ()
 
 // ------------------------------------------------------------------ sessions
 export function SessionsPage() {
-  const { data, activeCampaignId } = useActiveOverview();
+  const { data, error, reload, activeCampaignId } = useActiveOverview();
   const nav = useNavigate();
   const [preparing, setPreparing] = useState(false);
   if (!activeCampaignId) return <NeedCampaign />;
-  if (!data) return <Loading />;
+  if (!data) return error ? <LoadProblem error={error} retry={reload} what="campaign" back={{ to: '/campaigns', label: 'Campaigns' }} /> : <Loading />;
   return (
     <div className="space-y-4">
       <PageHeader
@@ -2092,23 +2118,19 @@ const ADV_FIELDS: [string, string][] = [
 export function AdventurePage() {
   const { id } = useParams();
   const advId = Number(id);
-  const { data } = useApi<Adventure>(`/api/adventures/${advId}`);
-  const [a, setA] = useState<Adventure | null>(null);
+  const { data, error, reload } = useApi<Adventure>(`/api/adventures/${advId}`);
   const [tab, setTab] = useState<'plan' | 'scenes' | 'flow'>('plan');
-  useEffect(() => {
-    if (data) setA(data);
-  }, [data]);
-  const auto = useAutosave((x: Adventure) => api.patch(`/api/adventures/${x.id}`, { title: x.title, status: x.status, arc: x.arc, data: x.data, linked_ids: x.linked_ids }));
-  if (!a) return <Loading />;
-  const set = (p: Partial<Adventure>) => {
-    const n = { ...a, ...p };
-    setA(n);
-    auto.schedule(n);
-  };
+  // Only what this window changed is sent, the plan part by part (1.1.18): two windows can each write their own part.
+  const { value: a, set, auto } = useEditedCopy<Adventure>(data, {
+    url: (x) => `/api/adventures/${x.id}`,
+    fields: ['title', 'status', 'arc', 'data', 'linked_ids'],
+    parts: ['data'],
+  });
+  if (!a) return error ? <LoadProblem error={error} retry={reload} what="adventure" back={{ to: '/campaign/adventures', label: 'Adventures' }} /> : <Loading />;
   const setData = (k: string, v: unknown) => set({ data: { ...a.data, [k]: v } as Adventure['data'] });
   return (
     <div className="space-y-4">
-      <PageHeader title={a.title} subtitle={<SaveStatus state={auto.state} error={auto.error} />} />
+      <PageHeader title={a.title} subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />} />
       <div className="grid gap-3 md:grid-cols-4">
         <Field label="Title">
           <input className="input" value={a.title} onChange={(e) => set({ title: e.target.value })} />
@@ -2224,13 +2246,9 @@ function ScenesEditor({ adventureId }: { adventureId: number }) {
 }
 
 function SceneCard({ s: init, onMove, onCopy, onDelete }: { s: Scene; onMove: (d: -1 | 1) => void; onCopy: () => void; onDelete: () => void }) {
-  const [s, setS] = useState(init);
-  const auto = useAutosave((x: Scene) => api.patch(`/api/scenes/${x.id}`, { title: x.title, kind: x.kind, body: x.body, read_aloud: x.read_aloud, linked_ids: x.linked_ids }));
-  const set = (p: Partial<Scene>) => {
-    const n = { ...s, ...p };
-    setS(n);
-    auto.schedule(n);
-  };
+  const edited = useEditedCopy<Scene>(init, { url: (x) => `/api/scenes/${x.id}`, fields: ['title', 'kind', 'body', 'read_aloud', 'linked_ids'] });
+  const { set, auto } = edited;
+  const s = edited.value ?? init;
   return (
     <Card className="space-y-2">
       <div className="flex gap-2 items-center flex-wrap">
@@ -2240,7 +2258,7 @@ function SceneCard({ s: init, onMove, onCopy, onDelete }: { s: Scene; onMove: (d
             <option key={k}>{k}</option>
           ))}
         </select>
-        <SaveStatus state={auto.state} />
+        <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
         <button className="btn-ghost" onClick={() => onMove(-1)} aria-label="Move up">
           <ArrowUp size={13} />
         </button>
