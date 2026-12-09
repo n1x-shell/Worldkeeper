@@ -129,6 +129,9 @@ export function PlanEditor({
   onUndo,
   onRedo,
   onDone,
+  kept,
+  doneLabel = 'Done',
+  beside,
   children,
 }: {
   plan: Plan;
@@ -146,6 +149,12 @@ export function PlanEditor({
   onUndo: () => void;
   onRedo: () => void;
   onDone: () => void;
+  /** Whether what is changed here is kept, said beside Done ("Saving…", "Kept", "Not kept yet"). */
+  kept?: ReactNode;
+  /** What Done says: on a battle map with no record, that leaving the tools keeps nothing. */
+  doneLabel?: string;
+  /** A button beside Done, such as the way to keep it. */
+  beside?: ReactNode;
   /** The picture the surface lies over. */
   children: ReactNode;
 }) {
@@ -615,8 +624,14 @@ export function PlanEditor({
               <RefreshCw size={14} /> Redraw the rest
             </button>
           )}
+          {kept && (
+            <span className="text-xs text-dim" role="status" data-testid="plan-edit-kept">
+              {kept}
+            </span>
+          )}
+          {beside}
           <button type="button" className="btn-primary" onClick={onDone} data-testid="plan-edit-done">
-            <Tick size={14} /> Done
+            <Tick size={14} /> {doneLabel}
           </button>
         </span>
       </div>

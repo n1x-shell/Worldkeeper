@@ -131,5 +131,16 @@ describe('the GM’s own stat blocks', () => {
     const there = (await request(gmB).get(`/api/statblocks/${warden.id}`)).body;
     expect(there).toMatchObject({ name: 'The Gate Warden', ac: 17, hpAvg: 76 });
     expect(there.own).toBeUndefined();
+    // The GM's own over it says so (the form then tells the GM that Remove brings the worldbook's back), and Remove does.
+    await request(gmB).put(`/api/statblocks/${warden.id}`).send({ kind: 'creature', base: 'Bandit Captain', changes: 'Rusted.' });
+    expect((await request(gmB).get(`/api/statblocks/${warden.id}`)).body).toMatchObject({ own: true, overWorldbook: true });
+    await request(gmB).delete(`/api/statblocks/${warden.id}`);
+    const back = (await request(gmB).get(`/api/statblocks/${warden.id}`)).body;
+    expect(back).toMatchObject({ ac: 17, hpAvg: 76 });
+    expect(back.overWorldbook).toBeUndefined();
+    // One that is only the GM's has nothing under it.
+    const own = (await request(gm).get(`/api/statblocks/${warden.id}`)).body;
+    expect(own.own).toBe(true);
+    expect(own.overWorldbook).toBeUndefined();
   });
 });

@@ -2,6 +2,38 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.16
+
+Keeping: the third release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 3). What you make is kept by a button you can see, and is no longer lost without a word. Nothing in your worlds changes.
+
+**Leaving with work not kept**
+
+- **Following a link while a map or battle map has changes not kept now asks**: Keep, then leave; Leave without keeping; or Stay. Closing or reloading the window brings the browser's own question. (The browser's Back button is not caught; for that, the work waits on the device, below.)
+
+**The world map maker**
+
+- **The keep button is at the top of the page**, with a word saying where the map stands: "Not kept yet", "Kept" or "Changed since it was kept". It reads "Keep in the Atlas" on a new map and "Keep changes in the Atlas" on one already there, with "Open it in the Atlas" beside it once kept.
+- **What the maker says back** ("That is the sea…") now appears just above the sheet, where you are working, not at the foot of a card off the screen.
+- **Changes to a kept map wait on this device** if you leave another way, and are offered back the next time you open the map: "Keep them in the Atlas" or "Throw them away".
+- **Starting another map is plain.** After keeping, "Draw a world map" starts afresh; with a drawing not yet kept you are asked whether to go on with it. "Begin with" on a kept map asks whether to start a new map or replace the kept one. A map still called "The World", or named like another map, is asked for a name of its own.
+- **After keeping, the maker says which places have no record and so no pin**, and offers to make them. Making records now asks first, saying how many and where they go.
+- The card "Another world" is now "A new world: its shape", second in the column.
+
+**The battle map maker**
+
+- **The keep button and where the battle map stands are at the top**, above the drawing: "Keep this battle map" on a place's own page, "Keep it as a record" under Atlas → Battle maps. The card at the foot is now "Export and share".
+- **A battle map not kept is offered back** when you return to it in the same window: "Keep it" or "Discard it".
+- **On a place with no battle map kept, your first change by hand keeps it**, and from then on what you change by hand saves itself. The hand tools say "Saving…" or "Kept" beside Done.
+- **On a laptop screen (1024 pixels and wider) the choices sit beside the drawing**, and "Draw another" brings the new drawing into view.
+- **"Open the map" is a button** right after "Draw the Atlas map again", with a line saying the battle map is a map in the Atlas.
+- **When a battle map has changed since its Atlas map was drawn** (by hand, or a place renamed), the page says so, with "Draw it again". Maps made before this version are not checked.
+
+**Forms**
+
+- **The stat block form, and the form for your own items and spells, ask before throwing away what you typed** on Escape, a click beside them, the X or Cancel: "Keep editing" is the answer already chosen. The template editor and your own calendar ask the same on Escape or a click beside them.
+- **Removing a stat block asks first**, and says when the worldbook's own stat block will come back.
+- **Fixed:** in the app's questions, the safe answer now has the focus as it was meant to; Enter could have chosen the other.
+
 ## 1.1.15
 
 Ways in: the second release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 2). Every maker now has more than one door, in the places a GM looks first. Nothing in your worlds changes, but **some pages have moved**: see "Moved" below.

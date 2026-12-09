@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Pencil, Plus, ScrollText, Sparkles } from 'lucide-react';
 import { api, useApi } from '../lib/api';
-import { Badge, Card, Check, Empty, ErrorBox, Field, Modal, Segmented, ask } from './ui';
+import { Badge, Card, Check, Empty, ErrorBox, Field, Modal, Segmented, ask, askDiscard } from './ui';
 import { ItemCard, type BookItem } from './ItemRules';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact'];
@@ -119,6 +119,12 @@ export function HomebrewEditor({
 
   const item: ItemData = { type: type.trim() || 'Wondrous Item', rarity, attunement: attuned ? `requires attunement${attuneBy.trim() ? ` by ${attuneBy.trim()}` : ''}` : '', value: num(value), weight: num(weight), text };
   const spell: SpellData = { level, school, classes, time, range, components, duration, ritual, text };
+  // What the form opened with: Escape, a click outside, the X and Cancel ask before throwing away a change to it.
+  const now = JSON.stringify({ name, attuneBy, value, weight, data: kind === 'item' ? item : spell });
+  const [opened] = useState(now);
+  const dirty = now !== opened;
+  const whose = name.trim() || start?.name || (kind === 'item' ? 'this item' : 'this spell');
+  const cancel = async () => (!dirty || (await askDiscard(whose))) && onClose();
   const save = async () => {
     // A name is needed: say so under the field rather than send it and show the server's words.
     if (!name.trim()) return setTried(true);
@@ -137,13 +143,15 @@ export function HomebrewEditor({
       title={start ? `Change ${start.name}` : kind === 'item' ? (entity ? `${entity.name}: its rules` : 'A new item') : 'A new spell'}
       wide
       onClose={onClose}
+      dirty={dirty}
+      discardWhat={whose}
       footer={
         <>
           {start && (
             <button
               className="btn mr-auto"
               onClick={async () => {
-                if (!(await ask({ body: `Remove ${start.name}? Sheets that have it keep its name, without its rules.`, confirmLabel: 'Remove', danger: true }))) return;
+                if (!(await ask({ title: `Remove ${start.name}?`, body: 'Sheets that have it keep its name, without its rules.', confirmLabel: 'Remove', danger: true }))) return;
                 await api.del(`/api/homebrew/${start.id}`);
                 onSaved();
               }}
@@ -151,7 +159,7 @@ export function HomebrewEditor({
               Remove
             </button>
           )}
-          <button className="btn" onClick={onClose}>
+          <button className="btn" onClick={() => void cancel()}>
             Cancel
           </button>
           <button className="btn-primary" onClick={() => void save()}>

@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { DB } from '../db/connection.js';
 import { badRequest, notFound } from '../lib/errors.js';
@@ -256,8 +256,11 @@ export interface PlanInfo {
   suggested: PlanSettings;
   /** Whether the record names its own places (in its text, or as records kept under it). */
   ownNames: boolean;
-  /** The Atlas map made from the plan, if it is still there. */
-  map: { id: number; name: string } | null;
+  /**
+   * The Atlas map made from the plan, if it is still there. `behind`: it was drawn from the plan as it was before its
+   * drawing, its choices or the names of its places last changed, so the table sees an older plan.
+   */
+  map: { id: number; name: string; behind: boolean } | null;
   /** The plans this one is joined to (v0.9.27). */
   joined: Joined;
 }
@@ -312,11 +315,40 @@ function joinedTo(db: DB, id: string, name: string, placeTypes: string[]): Joine
   return { within, under, from: from.slice(0, 40) };
 }
 
+/**
+ * What an Atlas map shows of a plan, in a few letters: its drawing and choices, and the names of its places and the
+ * records they are (the pins), but not what is written in the key, which the map does not show. Written into the name
+ * of the map's picture when it is made, so that the plan can tell later whether its map is out of date.
+ */
+export function mapPrint(s: PlanSettings): string {
+  const { key, ...rest } = s;
+  const shown = { ...rest, key: key?.map((r) => ({ name: r.name, record: r.record ?? null })) ?? null };
+  const sorted = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(sorted)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.entries(v as Record<string, unknown>)
+              .filter(([, x]) => x !== undefined)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+              .map(([k, x]) => [k, sorted(x)]),
+          )
+        : v;
+  return createHash('sha256')
+    .update(JSON.stringify(sorted(shown)))
+    .digest('hex')
+    .slice(0, 10);
+}
+/** The print a plan's map picture was made with (`map-plan-<id>-v<print>-<random>`); none for one made before 1.1.16 or put in by hand. */
+const printOf = (file: string | null) => (file ? (/-v([0-9a-f]{10})-[0-9a-f]{12}\.\w+$/.exec(file)?.[1] ?? null) : null);
+
 export function planInfo(db: DB, id: string): PlanInfo {
   const f = facts(db, id);
   const row = savedRow(db, id);
   const parsed = row ? zSettings.safeParse(parseJson(row.settings, null)) : null;
-  const map = row?.map_id ? ((db.prepare('SELECT id, name FROM maps WHERE id = ?').get(row.map_id) as { id: number; name: string } | undefined) ?? null) : null;
+  const found = row?.map_id ? (db.prepare('SELECT id, name, image_file FROM maps WHERE id = ?').get(row.map_id) as { id: number; name: string; image_file: string | null } | undefined) : undefined;
+  const print = found ? printOf(found.image_file) : null;
+  const map = found ? { id: found.id, name: found.name, behind: !!print && !!parsed?.success && print !== mapPrint(parsed.data) } : null;
   const placeTypes = types(db)
     .list.filter((t) => t.traits.place)
     .map((t) => t.key);
@@ -385,9 +417,10 @@ export function planToMap(db: DB, id: string, uploadsDir: string, image: { buffe
   const e = getEntity(db, id);
   if (!savedRow(db, id)) throw badRequest('Keep the battle map first');
   const row = savedRow(db, id)!;
+  const kept = zSettings.safeParse(parseJson(row.settings, null));
   const existing = row.map_id ? (db.prepare('SELECT id, image_file FROM maps WHERE id = ?').get(row.map_id) as { id: number; image_file: string | null } | undefined) : undefined;
   const px = image.width / o.squares;
-  const file = `map-plan-${id.replace(/[^\w-]/g, '')}-${randomBytes(6).toString('hex')}${image.ext}`;
+  const file = `map-plan-${id.replace(/[^\w-]/g, '')}${kept.success ? `-v${mapPrint(kept.data)}` : ''}-${randomBytes(6).toString('hex')}${image.ext}`;
   fs.writeFileSync(path.join(uploadsDir, file), image.buffer);
   const data = { image_file: file, kind: 'image' as const, width: image.width, height: image.height, scale_miles: (o.squares * o.feet) / 5280 };
   let mapId: number;

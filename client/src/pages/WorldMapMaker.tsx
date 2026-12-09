@@ -7,9 +7,9 @@
  * It opens on the map of Oros, drawn by the maker's own means (1.1.4), unless a map was being drawn on this device or
  * one is opened from the Atlas.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowUpLeft, FilePlus2, LayoutGrid, Map as MapIcon, Wand2, ZoomIn } from 'lucide-react';
+import { ArrowUpLeft, FilePlus2, LayoutGrid, Map as MapIcon, PenLine, Save, Wand2, ZoomIn } from 'lucide-react';
 import {
   AMOUNTS,
   LAYOUTS,
@@ -49,13 +49,52 @@ import { toPng } from '../lib/planPicture';
 import { saveFile } from '../lib/saveFile';
 import { EntityPicker } from '../components/EntityPicker';
 import { WorldMapStudio } from '../components/WorldMapStudio';
-import { Field, PageHeader, toast } from '../components/ui';
+import { Field, PageHeader, ask, askChoice, askText, toast } from '../components/ui';
+import { askToLeave, useLeaveGuard } from '../lib/leaveGuard';
 import type { Entity } from '../lib/types';
 import type { PlanSettings } from '@shared/plan/index';
 
 const KEY = 'wk.world.map';
 /** The larger maps left for a part drawn closer (1.1.7), the last left first: each as it stood, and the Atlas map it was. */
 const OVER = 'wk.world.map.over';
+
+/** A map kept in the Atlas, as changed on this device and not kept again (1.1.16): one for each map, by its number. */
+const keptKey = (id: number) => `wk.world.map.at.${id}`;
+/** The name a new map begins with, which is no name to tell it by in the Atlas. */
+const FIRST_TITLE = 'The World';
+
+/** The changes to a kept map remembered on this device, if there are any and they make sense. */
+function rememberedOf(id: number): KeptWorld | null {
+  try {
+    const raw = localStorage.getItem(keptKey(id));
+    return raw ? sound(JSON.parse(raw) as Partial<KeptWorld>) : null;
+  } catch {
+    return null;
+  }
+}
+/** The title of a drawing not kept in the Atlas, if one is remembered on this device. */
+function looseTitle(): string | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? sound(JSON.parse(raw) as Partial<KeptWorld>).title.trim() || 'the map without a title' : null;
+  } catch {
+    return null;
+  }
+}
+/** "1 region and 3 towns": the parts with no record, counted by kind. */
+function partsWord(parts: Unrecorded[]) {
+  const words = (
+    [
+      ['region', 'region', 'regions'],
+      ['town', 'town', 'towns'],
+      ['landmark', 'landmark', 'landmarks'],
+    ] as const
+  )
+    .map(([what, one, many]) => [parts.filter((p) => p.what === what).length, one, many] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : (words[0] ?? '');
+}
 
 /** What was being drawn last time on this device, if it still makes sense; otherwise the map of Oros. */
 function remembered(): KeptWorld {
@@ -128,7 +167,17 @@ export function WorldMapMaker() {
   const [kept, setKept] = useState<KeptWorld>(() => (mapId == null ? remembered() : OROS_WORLD));
   const [loaded, setLoaded] = useState(mapId == null);
   const [said, setSaid] = useState('');
-  const [made, setMade] = useState<{ id: number; name: string; pins: number; again: boolean } | null>(null);
+  /** The map just kept, and what on it has no record and so no pin. */
+  const [made, setMade] = useState<{ id: number; name: string; missing: Unrecorded[] } | null>(null);
+  /** A kept map opened with changes from this device (1.1.16): the map as it is in the Atlas, to go back to. */
+  const [offer, setOffer] = useState<KeptWorld | null>(null);
+  /** A drawing not kept is on this device (1.1.16): the page opens on a choice, to go on with it or begin another. */
+  const [choosing, setChoosing] = useState(() => (mapId == null ? looseTitle() : null));
+  const [startWith, setStartWith] = useState<'made' | 'bare' | 'oros'>();
+  /** Which map in the Atlas the map in hand is, as far as its changes on this device go. */
+  const keptAs = useRef<number | null>(mapId);
+  /** How the maker draws a map, for keeping it from the header. */
+  const drawerRef = useRef<((k: KeptWorld) => { svg: string; width: number; height: number }) | null>(null);
   const [scope, setScope] = useState('');
   // The way down (1.1.7): how many times closer a part is drawn, which sheet the page is on (a part drawn closer is a
   // new one, with nothing to undo), and what is being done.
@@ -154,8 +203,17 @@ export function WorldMapMaker() {
       .then((r) => {
         if (!live) return;
         setDirty(false);
-        if (r.kept) setKept(r.kept);
-        else setSaid('That map was not drawn here, so there is nothing of it to change. This is a new one.');
+        setOffer(null);
+        if (r.kept) {
+          // Changes made to it on this device and not kept are offered back (1.1.16).
+          keptAs.current = mapId;
+          const here = rememberedOf(mapId);
+          if (here && JSON.stringify(here) !== JSON.stringify(sound(r.kept))) {
+            setKept(here);
+            setDirty(true);
+            setOffer(r.kept);
+          } else setKept(r.kept);
+        } else setSaid('That map was not drawn here, so there is nothing of it to change. This is a new one.');
         if (!r.kept) setParams({}, { replace: true });
         setLoaded(true);
       })
@@ -181,6 +239,17 @@ export function WorldMapMaker() {
       /* not remembered on this device */
     }
   }, [kept, mapId, loaded]);
+  // A kept map's changes are remembered on this device until they are kept or thrown away (1.1.16), so that leaving the
+  // page any way at all loses nothing.
+  useEffect(() => {
+    if (mapId == null || !loaded || keptAs.current !== mapId) return;
+    try {
+      if (dirty) localStorage.setItem(keptKey(mapId), JSON.stringify(kept));
+      else localStorage.removeItem(keptKey(mapId));
+    } catch {
+      /* not remembered on this device */
+    }
+  }, [kept, dirty, mapId, loaded]);
 
   // The map of Oros says what its parts are called, not which records they are. Where this library has one record of a
   // part's name (as it does with the Oros worldbook added), the part is that record.
@@ -315,16 +384,27 @@ export function WorldMapMaker() {
     }
     return { links, made };
   };
+  /** The parts of a map with no record: whatever the page calls a record that is gone from the library is counted as having none. */
+  const unrecordedOf = (k: KeptWorld) => {
+    const there = (id: string | null | undefined) => (id && index.has(id) ? id : null);
+    return unrecorded(makeWorld(k.settings), { ...k.links, realms: k.links.realms.map(there), towns: k.links.towns.map(there), landmarks: (k.links.landmarks ?? []).map(there) });
+  };
   const recordAll = () =>
     run('records', async () => {
-      // Whatever the page calls a record that is gone from the library is counted as having none.
-      const there = (id: string | null | undefined) => (id && index.has(id) ? id : null);
-      const links: WorldLinks = { ...kept.links, realms: kept.links.realms.map(there), towns: kept.links.towns.map(there), landmarks: (kept.links.landmarks ?? []).map(there) };
-      const parts = unrecorded(makeWorld(settings), links);
+      const parts = unrecordedOf(kept);
       if (!parts.length) {
         setSaid('Every region, city and named landmark on this map is one of your records already.');
         return;
       }
+      // Asked first (1.1.16): how many, of what, and where they go.
+      const where = places.find((r) => r.id === chosen)?.name ?? 'this world';
+      const n = parts.length;
+      const sure = await ask({
+        title: n === 1 ? 'Make a record?' : `Make ${n} records?`,
+        body: `Make ${n === 1 ? 'a record' : `${n} records`} in ${where} (${partsWord(parts)}), for you only? Each is called what the map calls it.`,
+        confirmLabel: n === 1 ? 'Make it' : `Make ${n} records`,
+      });
+      if (!sure) return;
       const { made } = await record(parts);
       const count = (what: Unrecorded['what'], one: string, many: string) => {
         const n = parts.filter((p) => p.what === what).length;
@@ -333,7 +413,7 @@ export function WorldMapMaker() {
       setMade(null);
       setSaid(
         made
-          ? `${made} ${made === 1 ? 'record' : 'records'} made (${[...count('region', 'region', 'regions'), ...count('town', 'city or town', 'cities and towns'), ...count('landmark', 'landmark', 'landmarks')].join(', ')}), for you only until you show them, each with its terrain from the ground it is on.${mapId == null ? '' : dirty ? ' Draw the Atlas map again to pin them there.' : ' Their pins are on the Atlas map.'}`
+          ? `${made} ${made === 1 ? 'record' : 'records'} made (${[...count('region', 'region', 'regions'), ...count('town', 'city or town', 'cities and towns'), ...count('landmark', 'landmark', 'landmarks')].join(', ')}), for you only until you show them, each with its terrain from the ground it is on.${mapId == null ? ' Keep the map in the Atlas to pin them there.' : dirty ? ' Keep the changes in the Atlas to pin them there.' : ' Their pins are on the Atlas map.'}`
           : 'This library has no kind of record for a region or a settlement, so none were made.',
       );
     });
@@ -363,9 +443,11 @@ export function WorldMapMaker() {
     } catch {
       /* not remembered on this device: the larger map is still in the Atlas, if it was kept there */
     }
+    keptAs.current = null;
     setKept(next);
     setDirty(true);
     setMade(null);
+    setOffer(null);
     setSheet((n) => n + 1);
     if (mapId != null) setParams({}, { replace: true });
     setSaid(
@@ -373,7 +455,95 @@ export function WorldMapMaker() {
     );
   };
   const over = kept.settings.view ? left()[0] : undefined;
-  const back = () => {
+  const name = kept.title.trim() || 'this map';
+  /** What would be lost on leaving, for the question asked then. */
+  const what = mapId != null ? `the changes to “${name}”` : `“${name}” in the Atlas`;
+
+  /**
+   * Keep the map in the Atlas: a new one, or the changes to one there. A map called what another map in the Atlas is
+   * called, or still called what every new map is, is given a name of its own first. False if the GM gave none.
+   */
+  const keep = async (): Promise<boolean> => {
+    const draw = drawerRef.current;
+    if (!draw) throw new Error('The sheet is still being drawn. Try again in a moment.');
+    let k = kept;
+    const maps = await api.get<{ id: number; name: string }[]>('/api/maps');
+    for (;;) {
+      const called = k.title.trim() || 'World map';
+      const taken = maps.some((m) => m.id !== mapId && m.name.trim().toLowerCase() === called.toLowerCase());
+      if (!taken && !(mapId == null && called === FIRST_TITLE)) break;
+      const given = await askText({
+        title: 'What is it called in the Atlas?',
+        body: `${taken ? `There is a map called “${called}” in the Atlas already.` : `“${called}” is what every new map is called.`} Give this one a name of its own: it is written in the sheet’s frame too.`,
+        label: 'Its name',
+        confirmLabel: 'Keep in the Atlas',
+      });
+      if (given == null || !given.trim()) return false;
+      k = { ...k, title: given.trim().slice(0, 40) };
+      setKept(k);
+    }
+    const drawing = draw(k);
+    const form = new FormData();
+    form.append('world', JSON.stringify(k));
+    if (mapId != null) form.append('map', String(mapId));
+    const file = (k.title.trim() || 'World map').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    form.append('image', new File([await toPng(drawing.svg, drawing.width, drawing.height)], `${file}.png`, { type: 'image/png' }));
+    const r = await api.post<{ map: { id: number; name: string }; updated: boolean; pins: number }>('/api/world-maps', form);
+    keptAs.current = r.map.id;
+    // The Atlas sidebar's list of maps reads again (a map renamed and kept again keeps the same address).
+    window.dispatchEvent(new Event('wk-maps-changed'));
+    setMade({ ...r.map, missing: unrecordedOf(k) });
+    setDirty(false);
+    setOffer(null);
+    setSaid('');
+    const pins = r.pins ? `, with ${r.pins} ${r.pins === 1 ? 'pin' : 'pins'} to your records` : '';
+    toast(
+      r.updated
+        ? `The changes to “${r.map.name}” are kept in the Atlas${pins}. Pins you put there yourself are as they were.`
+        : `“${r.map.name}” is in the Atlas${pins}, for you only until you show it to the players.`,
+      'ok',
+    );
+    // From now on this page is that map: keeping it again draws it again. The drawing remembered on this device is in
+    // the Atlas now, so "Draw a world map" begins afresh (1.1.16).
+    if (mapId == null) {
+      setParams({ map: String(r.map.id) }, { replace: true });
+      try {
+        localStorage.removeItem(KEY);
+      } catch {
+        /* nothing was remembered */
+      }
+    }
+    return true;
+  };
+  /** Kept from a button or a question: a fault is told, and the GM stays. */
+  const keepAsked = async () => {
+    setBusy('atlas');
+    try {
+      return await keep();
+    } catch (e) {
+      toast((e as Error).message, 'danger');
+      return false;
+    } finally {
+      setBusy('');
+    }
+  };
+  /** Left without keeping: the copy of a kept map's changes on this device goes too, so it is not offered back. */
+  const letGo = () => {
+    try {
+      if (mapId != null) localStorage.removeItem(keptKey(mapId));
+    } catch {
+      /* nothing was remembered */
+    }
+  };
+  useLeaveGuard({ dirty, what, keep: keepAsked, leave: letGo });
+
+  const back = async () => {
+    // The page's own way back asks too: a part drawn closer and not kept is not remembered anywhere.
+    if (dirty) {
+      const choice = await askToLeave(what, true);
+      if (choice === 'stay' || (choice === 'keep' && !(await keepAsked()))) return;
+      if (choice === 'leave') letGo();
+    }
     if (over) {
       try {
         localStorage.setItem(OVER, JSON.stringify(left().slice(1)));
@@ -381,142 +551,221 @@ export function WorldMapMaker() {
         /* as above */
       }
       stay.current = over.map != null && over.map !== mapId;
+      keptAs.current = over.map;
       setKept(over.kept);
       setDirty(true);
       setMade(null);
+      setOffer(null);
       setSheet((n) => n + 1);
       setSaid('');
       setParams(over.map != null ? { map: String(over.map) } : {}, { replace: true });
     } else if (kept.under) setParams({ map: String(kept.under) }, { replace: true });
   };
-
-  const keep = (drawing: { svg: string; width: number; height: number }, file: string) => async () => {
-    setSaid('');
-    const form = new FormData();
-    form.append('world', JSON.stringify(kept));
-    if (mapId != null) form.append('map', String(mapId));
-    form.append('image', new File([await toPng(drawing.svg, drawing.width, drawing.height)], `${file}.png`, { type: 'image/png' }));
-    const r = await api.post<{ map: { id: number; name: string }; updated: boolean; pins: number }>('/api/world-maps', form);
-    setMade({ ...r.map, pins: r.pins, again: r.updated });
-    setDirty(false);
-    // From now on this page is that map: keeping it again draws it again.
-    if (mapId == null) setParams({ map: String(r.map.id) }, { replace: true });
+  /** Before a map kept in the Atlas is begun again: a new map, or the kept one's drawing replaced (1.1.16). */
+  const askBegin = async () => {
+    if (mapId == null) return true;
+    const choice = await askChoice<'stay' | 'replace' | 'new'>({
+      title: 'Begin a map',
+      body: `“${name}” is a map in the Atlas. Begin a new map, or draw this one again?`,
+      choices: [
+        { key: 'stay', label: 'Cancel' },
+        { key: 'replace', label: `Replace the drawing of “${name}”`, danger: true },
+        { key: 'new', label: `Start a new map (“${name}” stays as it is in the Atlas)`, primary: true },
+      ],
+      cancel: 'stay',
+    });
+    if (choice === 'stay') return false;
+    if (choice === 'new') {
+      // Its changes not kept, if any, stay on this device for the next time it is opened.
+      keptAs.current = null;
+      setMade(null);
+      setOffer(null);
+      setParams({}, { replace: true });
+    }
+    return true;
   };
+  /** The changes offered back are not wanted: the map as it is in the Atlas. */
+  const throwAway = () => {
+    if (!offer) return;
+    setKept(offer);
+    setOffer(null);
+    setDirty(false);
+    setSheet((n) => n + 1);
+    setSaid('Thrown away: this is the map as it is in the Atlas.');
+  };
+  const begin = (how: 'made' | 'bare' | 'oros' | null) => {
+    if (how) setStartWith(how);
+    setChoosing(null);
+  };
+  // The beginning chosen is made once, as the maker opens (its effect runs before this one), and not again when the
+  // maker is opened afresh on another sheet.
+  useEffect(() => {
+    if (startWith) setStartWith(undefined);
+  }, [startWith]);
+
+  const state = mapId == null ? 'Not kept yet' : dirty ? 'Changed since it was kept' : 'Kept';
   const note =
+    mapId != null
+      ? 'Keeping it again replaces its picture and the pins this page made. Pins, regions and routes you put on the map yourself stay.'
+      : 'In the Atlas each part that is a record has a pin that opens it, and the map can be opened here again to change.';
+  const small = 'btn h-7 px-2 py-0 text-xs';
+  // What the page says over the sheet: its last word, changes offered back, or what was kept with no pin.
+  const line: ReactNode =
     said ||
-    (made
-      ? `“${made.name}” ${made.again ? 'is drawn again in the Atlas' : 'is in the Atlas, for you only until you show it to the players'}${made.pins ? `, with ${made.pins} ${made.pins === 1 ? 'pin' : 'pins'} to your records` : ''}. Pins you put there yourself are as they were.`
-      : mapId != null
-        ? 'Drawing it again replaces its picture and the pins this page made. Pins, regions and routes you put on the map yourself stay.'
-        : 'In the Atlas each part that is a record has a pin that opens it, and the map can be opened here again to change.');
+    (offer ? (
+      <span className="inline-flex flex-wrap items-center gap-2" data-testid="world-offer">
+        You have changes to “{name}” that are not in the Atlas yet.
+        <button type="button" className={small} disabled={!!busy} onClick={() => void keepAsked()} data-testid="world-offer-keep">
+          Keep them in the Atlas
+        </button>
+        <button type="button" className={small} disabled={!!busy} onClick={throwAway} data-testid="world-offer-throw">
+          Throw them away
+        </button>
+      </span>
+    ) : made?.missing.length ? (
+      <span className="inline-flex flex-wrap items-center gap-2" data-testid="world-unpinned">
+        Kept. {partsWord(made.missing)} {made.missing.length === 1 ? 'has no record, so no pin' : 'have no record, so no pins'}.
+        <button type="button" className={small} disabled={!!busy || !chosen} onClick={() => void recordAll()} data-testid="world-unpinned-records">
+          {made.missing.length === 1 ? 'Make a record of it' : 'Make records of them'}
+        </button>
+      </span>
+    ) : null);
 
   return (
     <div className="space-y-3">
       <PageHeader
         title={mapId != null ? 'Change a world map' : 'Draw a world map'}
-        subtitle="A sheet in the manner of an old engraving. Pick anything on it to name it or make it one of your records; paint its land, add to it, or start another; then make it a map in the Atlas, where each record has its pin."
+        subtitle="A sheet in the manner of an old engraving. Pick anything on it to name it or make it one of your records; paint its land, add to it, or start another; then keep it in the Atlas, where each record has its pin."
         actions={
           <>
             {kept.settings.view && (over || kept.under) && (
-              <button type="button" className="btn" onClick={back} title="The map this one is a part of" data-testid="world-back">
+              <button type="button" className="btn" onClick={() => void back()} title="The map this one is a part of" data-testid="world-back">
                 <ArrowUpLeft size={14} /> {over?.kept.title.trim() || 'The larger map'}
               </button>
             )}
-            <Link className="btn" to={mapId != null ? `/atlas/${mapId}` : '/atlas'}>
-              <MapIcon size={14} /> {mapId != null ? 'Back to the map' : 'Manage maps'}
-            </Link>
+            {!choosing && (
+              <>
+                <span className={`self-center text-sm ${state === 'Kept' ? 'text-dim' : 'text-gold'}`} role="status" data-testid="world-state">
+                  {busy === 'atlas' ? 'Keeping it…' : state}
+                </span>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy || !loaded || !chosen}
+                  onClick={() => void recordAll()}
+                  title="Every region, city and named landmark on the map that is not yet one of your records becomes one, called what the map calls it, with its terrain from the ground it is on. You are asked first."
+                  data-testid="world-records"
+                >
+                  <FilePlus2 size={14} /> {busy === 'records' ? 'Making them…' : 'Make records of what has none'}
+                </button>
+                <button type="button" className={mapId == null || dirty ? 'btn-primary' : 'btn'} disabled={!!busy || !loaded} onClick={() => void keepAsked()} data-testid="world-atlas">
+                  <Save size={14} /> {mapId != null ? 'Keep changes in the Atlas' : 'Keep in the Atlas'}
+                </button>
+              </>
+            )}
+            {mapId != null ? (
+              <Link className="btn" to={`/atlas/${mapId}`} data-testid="world-open">
+                <MapIcon size={14} /> Open it in the Atlas
+              </Link>
+            ) : (
+              <Link className="btn" to="/atlas">
+                <MapIcon size={14} /> Manage maps
+              </Link>
+            )}
           </>
         }
       />
-      <WorldMapStudio
-        key={sheet}
-        renderDown={(of, map) => (
-          <span className="inline-flex flex-wrap items-center gap-2" data-testid="world-down">
-            {of.what === 'town' && (
+      {choosing ? (
+        <div className="panel elev-1 max-w-2xl space-y-3 p-4" data-testid="world-chooser">
+          <p className="text-sm">“{choosing}”, a map you were drawing, is on this device and not kept in the Atlas. Go on with it, or begin another: Undo brings it back until you leave the page.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary" onClick={() => begin(null)} data-testid="world-choose-loose">
+              Go on with “{choosing}”
+            </button>
+            <button type="button" className="btn" onClick={() => begin('made')} data-testid="world-choose-made">
+              <Wand2 size={14} /> A world made for you
+            </button>
+            <button type="button" className="btn" onClick={() => begin('bare')} data-testid="world-choose-bare">
+              <PenLine size={14} /> A bare land, by hand
+            </button>
+            <button type="button" className="btn" onClick={() => begin('oros')} data-testid="world-choose-oros">
+              <MapIcon size={14} /> The map of Oros
+            </button>
+          </div>
+        </div>
+      ) : (
+        <WorldMapStudio
+          key={sheet}
+          renderDown={(of, map) => (
+            <span className="inline-flex flex-wrap items-center gap-2" data-testid="world-down">
+              {of.what === 'town' && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy}
+                  onClick={() => void planOf(of.i, map)}
+                  title="A battle map of the town, laid out to suit where it stands: a harbour on a shore, walls for a chief city or among mountains, woods or fields about it. If the town is not yet one of your records it is made one."
+                  data-testid="world-plan"
+                >
+                  <LayoutGrid size={14} /> {busy === 'plan' ? 'Opening it…' : 'Its battle map'}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn"
-                disabled={!!busy}
-                onClick={() => void planOf(of.i, map)}
-                title="A battle map of the town, laid out to suit where it stands: a harbour on a shore, walls for a chief city or among mountains, woods or fields about it. If the town is not yet one of your records it is made one."
-                data-testid="world-plan"
+                onClick={() => closer(of.what === 'town' ? { town: of.i } : { region: of.slot })}
+                title={of.what === 'town' ? 'The country about this city as a sheet of its own, drawn closer' : 'This region as a sheet of its own, drawn closer'}
+                data-testid="world-closer"
               >
-                <LayoutGrid size={14} /> {busy === 'plan' ? 'Opening it…' : 'Its battle map'}
+                <ZoomIn size={14} /> Draw it closer
               </button>
-            )}
-            <button
-              type="button"
-              className="btn"
-              onClick={() => closer(of.what === 'town' ? { town: of.i } : { region: of.slot })}
-              title={of.what === 'town' ? 'The country about this city as a sheet of its own, drawn closer' : 'This region as a sheet of its own, drawn closer'}
-              data-testid="world-closer"
-            >
-              <ZoomIn size={14} /> Draw it closer
-            </button>
-            <select className="input h-8 w-28 py-1 text-sm" aria-label="How many times closer" value={times} onChange={(e) => setTimes(Number(e.target.value))} data-testid="world-closer-times">
-              {CLOSER_TIMES.map((n) => (
-                <option key={n} value={n}>
-                  {n} times
-                </option>
-              ))}
-            </select>
-          </span>
-        )}
-        kept={kept}
-        onKept={(next) => {
-          setKept(next);
-          setSaid('');
-          setDirty(true);
-        }}
-        onChanged={() => setMade(null)}
-        save={saveFile}
-        note={note}
-        renderRecordPicker={(value, onChange) => <EntityPicker value={value && index.has(value) ? value : null} onChange={onChange} placeholder="Its record, if it is one…" />}
-        recordName={(id) => index.get(id)?.name}
-        newWorldExtra={
-          places.length > 0 && (
-            <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3" data-testid="world-names">
-              <Field
-                label="Or from the records of"
-                hint="A new map: its continents become the lands, its regions the regions of the map, its settlements the cities, each in the region it is kept under where there is room."
-              >
-                <select className="input" value={chosen} onChange={(e) => setScope(e.target.value)}>
-                  {places.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <button type="button" className="btn" onClick={fill} data-testid="world-fill">
-                <Wand2 size={14} /> Make a map of its records
-              </button>
-            </div>
-          )
-        }
-        renderTakeAway={({ drawing, file, busy, run }) => (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-primary" disabled={!!busy || !loaded} onClick={() => void run('atlas', keep(drawing, file))} data-testid="world-atlas">
-              <MapIcon size={14} /> {busy === 'atlas' ? 'Making it…' : mapId != null ? 'Draw the Atlas map again' : 'Make it a map in the Atlas'}
-            </button>
-            {made && (
-              <button type="button" className="btn" onClick={() => navigate(`/atlas/${made.id}`)} data-testid="world-open">
-                <MapIcon size={14} /> Open it in the Atlas
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn"
-              disabled={!!busy || !loaded || !chosen}
-              onClick={() => void recordAll()}
-              title="Every region, city and named landmark on the map that is not yet one of your records becomes one, called what the map calls it, with its terrain from the ground it is on"
-              data-testid="world-records"
-            >
-              <FilePlus2 size={14} /> {busy === 'records' ? 'Making them…' : 'Make records of what has none'}
-            </button>
-          </div>
-        )}
-      />
+              <select className="input h-8 w-28 py-1 text-sm" aria-label="How many times closer" value={times} onChange={(e) => setTimes(Number(e.target.value))} data-testid="world-closer-times">
+                {CLOSER_TIMES.map((n) => (
+                  <option key={n} value={n}>
+                    {n} times
+                  </option>
+                ))}
+              </select>
+            </span>
+          )}
+          kept={kept}
+          onKept={(next) => {
+            setKept(next);
+            setSaid('');
+            setDirty(true);
+          }}
+          onChanged={() => setMade(null)}
+          save={saveFile}
+          note={note}
+          drawerRef={drawerRef}
+          said={line}
+          askBegin={askBegin}
+          startWith={startWith}
+          renderRecordPicker={(value, onChange) => <EntityPicker value={value && index.has(value) ? value : null} onChange={onChange} placeholder="Its record, if it is one…" />}
+          recordName={(id) => index.get(id)?.name}
+          newWorldExtra={
+            places.length > 0 && (
+              <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3" data-testid="world-names">
+                <Field
+                  label="Or from the records of"
+                  hint="A new map: its continents become the lands, its regions the regions of the map, its settlements the cities, each in the region it is kept under where there is room."
+                >
+                  <select className="input" value={chosen} onChange={(e) => setScope(e.target.value)}>
+                    {places.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button type="button" className="btn" onClick={fill} data-testid="world-fill">
+                  <Wand2 size={14} /> Make a map of its records
+                </button>
+              </div>
+            )
+          }
+        />
+      )}
     </div>
   );
 }

@@ -63,6 +63,8 @@ export interface StatBlock {
   open?: boolean;
   /** The GM's own (kept in the library), not a pack's. */
   own?: boolean;
+  /** The GM's own, over a worldbook's for the same record: removing the GM's own brings the worldbook's back. */
+  overWorldbook?: boolean;
 }
 
 const DIR = worldkeeperPath('statblocks');
@@ -112,7 +114,12 @@ export function libraryStatblock(db: DB, id: string): StatBlock | null {
 }
 
 /** A record's stat block: the GM's own first, then its setting pack's. */
-export const statblockFor = (db: DB, id: string) => libraryStatblock(db, id) ?? packBlocks(db)[id] ?? null;
+export function statblockFor(db: DB, id: string): StatBlock | null {
+  const own = libraryStatblock(db, id);
+  const pack = packBlocks(db)[id];
+  if (own) return pack ? { ...own, overWorldbook: true } : own;
+  return pack ?? null;
+}
 
 /** A short list for pickers and the tracker. */
 export function statblockIndex(db: DB) {

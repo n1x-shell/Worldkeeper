@@ -141,7 +141,7 @@ function CalendarEditor({ def, onClose, onSave }: { def: CalendarDef; onClose: (
     </Field>
   );
   return (
-    <Modal title="Your own calendar" onClose={onClose} wide>
+    <Modal title="Your own calendar" onClose={onClose} wide dirty={JSON.stringify(t) !== JSON.stringify(toText(def))} discardWhat="your calendar">
       <div className="space-y-3">
         {err && <ErrorBox error={err} />}
         <div className="grid gap-3 sm:grid-cols-2">

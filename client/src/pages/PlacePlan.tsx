@@ -12,6 +12,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, BookmarkPlus, Check as Tic
 import { api, useApi, useAutosave } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { toPng } from '../lib/planPicture';
+import { useLeaveGuard } from '../lib/leaveGuard';
 import { saveFile } from '../lib/saveFile';
 import { useRealms } from '../components/realms';
 import { Card, Check, ErrorBox, Field, Loading, PageHeader, Segmented, ask, toast } from '../components/ui';
@@ -73,7 +74,8 @@ export interface PlanInfo {
   saved: PlanSettings | null;
   suggested: PlanSettings;
   ownNames: boolean;
-  map: { id: number; name: string } | null;
+  /** `behind`: the map shows the battle map as it was before its drawing or the names of its places last changed. */
+  map: { id: number; name: string; behind?: boolean } | null;
   joined: Joined;
 }
 
@@ -120,6 +122,37 @@ interface Snap {
   drawn: PackedPlan | null;
   keyed: KeyRoom[] | null;
   usual: boolean;
+}
+
+/**
+ * A battle map as the GM has it on the page: enough to put it back as it was. One not kept is held in this window's
+ * session storage (per record, and one for the maker with no record), so that it is offered back on return (1.1.16).
+ */
+interface Held {
+  settings: PlanSettings;
+  drawn: PackedPlan | null;
+  keyed: KeyRoom[] | null;
+  usual: boolean;
+  called: string;
+  count: number;
+}
+/** The battle map a maker opens with: the record's kept one, else the one that suits it, else a dungeon made afresh. */
+const startOf = (info?: PlanInfo): Held => ({
+  settings: choices(info?.saved ?? info?.suggested ?? { ...NEW_PLAN, seed: newSeed() }),
+  drawn: info?.saved?.drawn ?? null,
+  keyed: info?.saved?.key ?? null,
+  usual: !!info?.saved?.key && (info.saved.kind === 'building' || info.saved.kind === 'ship') && info.saved.names.length === 0,
+  called: '',
+  count: info && !info.ownNames ? (info.saved ?? info.suggested).names.length || 8 : 8,
+});
+const heldKey = (info?: PlanInfo) => `wk.plan.unkept.${info?.entity.id ?? 'new'}`;
+function readHeld(info?: PlanInfo): Held | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(heldKey(info)) ?? 'null') as Held | null;
+    return v && typeof v === 'object' && v.settings && PLAN_KINDS.includes(v.settings.kind) && typeof v.called === 'string' && typeof v.count === 'number' ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 /** How the plan is shown and exported: the GM's choice, remembered on this device. */
@@ -184,9 +217,12 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   const nav = useNavigate();
   const { reloadIndex, index } = useAppState();
   const realms = useRealms();
-  const [settings, setSettings] = useState<PlanSettings>(() => choices(info?.saved ?? info?.suggested ?? { ...NEW_PLAN, seed: newSeed() }));
+  // A battle map left here unkept, in this window, is put back as it was, and offered to be kept or thrown away.
+  const [offered] = useState(() => readHeld(info));
+  const [first] = useState(() => offered ?? startOf(info));
+  const [settings, setSettings] = useState<PlanSettings>(first.settings);
   // The plan as changed by hand, once it has been: from then on it is this drawing, not made from the choices.
-  const [drawn, setDrawn] = useState<PackedPlan | null>(() => info?.saved?.drawn ?? null);
+  const [drawn, setDrawn] = useState<PackedPlan | null>(first.drawn);
   const [past, setPast] = useState<Snap[]>([]);
   const [future, setFuture] = useState<Snap[]>([]);
   const [view, setView] = useState<View>(readView);
@@ -194,10 +230,10 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   // The whole plan on the screen at once, or as wide as the page allows.
   const [whole, setWhole] = useState(true);
   // For a plan with no record, or a record that names no places: what it is called, and how many rooms.
-  const [called, setCalled] = useState('');
+  const [called, setCalled] = useState(first.called);
   // The names already suggested for this plan: the next is none of them, nor like one.
   const [suggested, setSuggested] = useState<string[]>([]);
-  const [count, setCount] = useState(() => (info && !info.ownNames ? (info.saved ?? info.suggested).names.length || 8 : 8));
+  const [count, setCount] = useState(first.count);
   const own = !!info?.ownNames;
   const name = info?.entity.name ?? called.trim();
   const building = settings.kind === 'building';
@@ -206,9 +242,9 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
 
   // The key. Until the GM changes anything in it, its places follow the record (or are made up to suit the kind of
   // place) and change with the choices above. From the first change on it is the GM's own, kept with the plan.
-  const [keyed, setKeyed] = useState<KeyRoom[] | null>(() => info?.saved?.key ?? null);
+  const [keyed, setKeyed] = useState<KeyRoom[] | null>(first.keyed);
   // A building whose rooms are still the usual ones for its use is drawn from that use, not from their names.
-  const [usual, setUsual] = useState(() => !!info?.saved?.key && (info.saved.kind === 'building' || info.saved.kind === 'ship') && info.saved.names.length === 0);
+  const [usual, setUsual] = useState(first.usual);
   // The place that is open in the key, and ringed on the plan. An address can name one to open (?room=3).
   const [params] = useSearchParams();
   // Being changed by hand. An address can open it so (?edit=1).
@@ -315,6 +351,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   const keep = async (quiet = false, what: PlanSettings = full) => {
     const next = await api.put<PlanInfo>(url, what);
     onInfo?.(next);
+    setOffer(false);
     if (!quiet) toast('The battle map is kept with the record.', 'ok');
     return next;
   };
@@ -342,6 +379,63 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyText, drawnText, choicesText, savesItself]);
 
+  // ---- Not kept yet (1.1.16) ---------------------------------------------------------------------------------------
+  // What the GM has made here, to tell whether anything has changed since the page opened (a key's places are new
+  // each time they are made up, so they are told apart by what they say, not by what they are called inside).
+  const workText = useMemo(
+    () => written({ settings: choices(settings), names: drawnFrom, rooms: rooms.map(({ id: _id, ...r }) => r), drawn, called: called.trim() }),
+    [settings, drawnFrom, rooms, drawn, called],
+  );
+  // As the page opened: taken once it has drawn itself. `null`: it opened on a battle map left unkept, changed from the start.
+  const [startText, setStartText] = useState<string | null | undefined>(offered ? null : undefined);
+  useEffect(() => {
+    if (startText === undefined) setStartText(workText);
+  }, [startText, workText]);
+  const touched = startText === null || (startText !== undefined && workText !== startText);
+  // Kept the first time it is changed by hand (planhand-1): set while that first keeping is on its way.
+  const [firstKeeping, setFirstKeeping] = useState(false);
+  const firstKept = useRef(false);
+  const unkept = saved ? changed && (!savesItself || keySaved === 'failed') : touched;
+  const [offer, setOffer] = useState(!!offered);
+  useEffect(() => {
+    try {
+      if (unkept) sessionStorage.setItem(heldKey(info), JSON.stringify({ settings, drawn, keyed, usual, called, count } satisfies Held));
+      else sessionStorage.removeItem(heldKey(info));
+    } catch {
+      /* private browsing: it is not held, and leaving still asks */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unkept, settings, drawn, keyed, usual, called, count]);
+  /** The battle map the page opened with, the unkept one thrown away. */
+  const discard = () => {
+    const s = startOf(info);
+    setSettings(s.settings);
+    setDrawn(s.drawn);
+    setKeyed(s.keyed);
+    setUsual(s.usual);
+    setCalled(s.called);
+    setCount(s.count);
+    setPast([]);
+    setFuture([]);
+    setSelected(null);
+    setOffer(false);
+    setStartText(undefined);
+  };
+  // The state of the battle map, said the same at the top of the maker and beside Done.
+  const keptWord = !info
+    ? 'Not kept yet'
+    : firstKeeping || busy === 'keep'
+      ? 'Saving…'
+      : !saved
+        ? 'Not kept yet'
+        : !changed
+          ? 'Kept'
+          : savesItself
+            ? keySaved === 'failed'
+              ? 'Not saved'
+              : 'Saving…'
+            : 'Changed since it was kept';
+
   // ---- Changed by hand ---------------------------------------------------------------------------------------------
   const remember = () => {
     // A key that was not yet the GM's own becomes so as it stood: a building's usual rooms stay drawn as the usual ones.
@@ -353,9 +447,22 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     const { plan: closed, order } = closeUp(next);
     const nextRooms = order.map((old, i) => rooms[old - 1] ?? newRoom(closed.areas[i].name, building ? storeyNamed(closed.areas[i].floor) : undefined));
     remember();
-    setDrawn(pack(closed));
+    const packed = pack(closed);
+    setDrawn(packed);
     setKeyed(nextRooms);
     setUsual(false);
+    // A record's battle map not kept yet is kept at the first change made by hand; from then on it saves itself.
+    if (info && !saved && !firstKept.current) {
+      firstKept.current = true;
+      setFirstKeeping(true);
+      keep(true, { ...settings, names: drawnNames(nextRooms, building), key: nextRooms, drawn: packed })
+        .then(() => toast('This battle map is now kept with the record; what you change by hand saves itself.', 'ok'))
+        .catch((x: Error) => {
+          firstKept.current = false;
+          toast(`The battle map could not be kept just now: ${x.message}`, 'danger');
+        })
+        .finally(() => setFirstKeeping(false));
+    }
     // A new place is opened in the key, to be named; else the one that was open stays open.
     const openId = selected != null ? rooms[selected]?.id : undefined;
     const fresh = nextRooms.findIndex((r) => !rooms.some((o) => o.id === r.id));
@@ -435,7 +542,17 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     // A new plan is drawn for the names as they are now.
     if (keyed) setKeyed(keyed.map((r) => ({ ...r, drawnAs: r.name.trim() || r.drawnAs })));
     setSelected(null);
+    setReveal((n) => n + 1);
   };
+  // The drawing, brought into view when it is drawn anew while it is off the screen.
+  const drawingRef = useRef<HTMLDivElement>(null);
+  const [reveal, setReveal] = useState(0);
+  useEffect(() => {
+    const el = drawingRef.current;
+    if (!reveal || !el) return;
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 120 || r.top > window.innerHeight - 120) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [reveal]);
   const redrawForNames = () => keyed && setKeyed(keyed.map((r) => ({ ...r, drawnAs: r.name.trim() || r.drawnAs })));
   // Set when the places have been taken from the text, so that the way back to the plan kept is offered there.
   const [tookText, setTookText] = useState(false);
@@ -611,26 +728,89 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     setWhole(false);
   };
 
-  const keepAsRecord = () =>
-    run('record', async () => {
-      const realm = realms.list.find((r) => !r.archived)?.id ?? 'world';
-      const title = called.trim() || `A ${PLAN_LABELS[settings.kind].toLowerCase()}`;
-      const section = keySection();
-      const e = await api.post<Entity>('/api/entities', {
-        name: title,
-        type: settings.kind === 'cave' ? 'dungeon' : settings.kind === 'ship' ? 'building' : settings.kind,
-        realm,
-        aliases: [],
-        source_raw: 'DM entry (The Worldkeeper)',
-        tags: [`realm/${realm}`, 'vis/gm'],
-        fields: building ? [['Used for', BUILDING_USES[settings.use].label.toLowerCase()]] : settings.kind === 'ship' ? [['Used for', 'ship']] : [],
-        body: `## Map key${section.gm ? ' (GM only)' : ''}\n\n${section.markdown}\n`,
-        notes: '',
-      });
-      await api.put(`/api/entities/${encodeURIComponent(e.id)}/plan`, withKey());
-      await reloadIndex();
-      toast(`${title} is now a record, with this battle map.`, 'ok');
-      void nav(`/e/${e.id}/plan`);
+  /** A battle map with no record kept as a new record, for the GM only; `go`: then opened there. */
+  const recordIt = async (go: boolean) => {
+    const realm = realms.list.find((r) => !r.archived)?.id ?? 'world';
+    const title = called.trim() || `A ${PLAN_LABELS[settings.kind].toLowerCase()}`;
+    const section = keySection();
+    const e = await api.post<Entity>('/api/entities', {
+      name: title,
+      type: settings.kind === 'cave' ? 'dungeon' : settings.kind === 'ship' ? 'building' : settings.kind,
+      realm,
+      aliases: [],
+      source_raw: 'DM entry (The Worldkeeper)',
+      tags: [`realm/${realm}`, 'vis/gm'],
+      fields: building ? [['Used for', BUILDING_USES[settings.use].label.toLowerCase()]] : settings.kind === 'ship' ? [['Used for', 'ship']] : [],
+      body: `## Map key${section.gm ? ' (GM only)' : ''}\n\n${section.markdown}\n`,
+      notes: '',
+    });
+    await api.put(`/api/entities/${encodeURIComponent(e.id)}/plan`, withKey());
+    try {
+      sessionStorage.removeItem(heldKey());
+    } catch {
+      /* nothing was held */
+    }
+    setStartText(workText);
+    setOffer(false);
+    await reloadIndex();
+    toast(`${title} is now a record, with this battle map.`, 'ok');
+    if (go) void nav(`/e/${e.id}/plan`);
+  };
+  const keepAsRecord = () => run('record', () => recordIt(true));
+  const keepNow = () => run('keep', () => keep().then(() => undefined));
+
+  // Leaving with a battle map not kept asks first: keep it, leave it, or stay. (It is held in this window as well.)
+  useLeaveGuard({
+    dirty: unkept,
+    what: info ? `the battle map of ${info.entity.name}` : name ? `the battle map of ${name}` : 'this battle map',
+    keep: async () => {
+      try {
+        if (info) await keep(true);
+        else await recordIt(false);
+      } catch (x) {
+        toast((x as Error).message, 'danger');
+        throw x;
+      }
+      // Kept: the page is left at once, before it would let go of what it held.
+      try {
+        sessionStorage.removeItem(heldKey(info));
+      } catch {
+        /* nothing was held */
+      }
+    },
+    // Left without keeping: what was held in this window goes too, so it is not offered back.
+    leave: () => {
+      try {
+        sessionStorage.removeItem(heldKey(info));
+      } catch {
+        /* nothing was held */
+      }
+    },
+  });
+
+  /** The players' copy put in the Atlas as a map, with a hidden pin on each numbered place; or drawn again there. */
+  const toAtlas = () =>
+    run('map', async () => {
+      if (changed) await keep(true);
+      const form = new FormData();
+      form.append(
+        'plan',
+        JSON.stringify({
+          squares: plan.w,
+          feet: plan.feet,
+          areas: plan.areas.map((a) => ({
+            n: a.n,
+            name: names[a.n - 1] ?? a.name,
+            x: a.x,
+            y: a.y,
+            ...(rooms[a.n - 1] && recordOf(rooms[a.n - 1]) ? { entity: recordOf(rooms[a.n - 1]) } : {}),
+          })),
+        }),
+      );
+      form.append('image', new File([await picture(true)], 'plan.png', { type: 'image/png' }));
+      const made = await api.post<{ map: { id: number; name: string }; updated: boolean }>(`${url}/map`, form);
+      onInfo?.(await api.get<PlanInfo>(url));
+      toast(made.updated ? 'The map in the Atlas is drawn again from this battle map.' : 'It is a map in the Atlas now: the players’ copy, with a hidden pin on each numbered place.', 'ok');
     });
 
   const writeKey = () =>
@@ -669,9 +849,9 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   const sizeWord = fitted ? 'How large it is' : 'How much room';
 
   return (
-    <div className="grid gap-4 2xl:grid-cols-[300px_minmax(0,1fr)]" data-testid="plan-maker">
-      {/* ---- What it is made from. On a narrow page this comes under the drawing; on a wide one, beside it. ---- */}
-      <div className="order-3 grid content-start gap-4 md:grid-cols-2 2xl:order-none 2xl:row-span-3 2xl:grid-cols-1">
+    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]" data-testid="plan-maker">
+      {/* ---- What it is made from. On a narrow page (under 1024 px) this comes under the drawing; on a wider one, beside it. ---- */}
+      <div className="order-3 grid content-start gap-4 md:grid-cols-2 lg:order-none lg:row-span-3 lg:grid-cols-1">
         <Card title="The place">
           <div className="space-y-3">
             {!info && (
@@ -923,9 +1103,73 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       </div>
 
       {/* ---- The drawing, with what it is of and Draw another above it, on the first screen ---- */}
-      <div className="order-1 min-w-0 space-y-2 2xl:order-none">
+      <div className="order-1 min-w-0 space-y-2 lg:order-none">
+        {/* Kept or not, and the button that keeps it: first on the page, above the drawing (1.1.16). */}
+        <div className="panel flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2" data-testid="plan-keep">
+          {info ? (
+            <button type="button" className="btn-primary" disabled={!changed || !!busy} onClick={() => void keepNow()} data-testid="plan-keep-button">
+              <Tick size={14} /> {saved ? (changed ? 'Keep this one instead' : 'Kept') : 'Keep this battle map'}
+            </button>
+          ) : (
+            <button type="button" className="btn-primary" disabled={!!busy} onClick={keepAsRecord} data-testid="plan-record">
+              <BookmarkPlus size={14} /> Keep it as a record
+            </button>
+          )}
+          {saved && changed && !sameLayout && !savesItself && (
+            <button type="button" className="btn" disabled={!!busy} onClick={backToKept}>
+              <Undo2 size={14} /> Back to the one kept
+            </button>
+          )}
+          <span className="min-w-0 flex-1 text-sm" role="status" data-testid="plan-kept-state">
+            <strong className={keptWord === 'Kept' ? 'text-ok' : keptWord === 'Saving…' ? '' : 'text-warn'}>{keptWord}</strong>
+            <span className="text-xs text-dim">
+              {' '}
+              {!info
+                ? '— a record for you only, with this battle map and its key. Nothing is kept until you keep it.'
+                : !saved
+                  ? '— nothing is kept until you keep it, the key included. A change by hand keeps it.'
+                  : !changed
+                    ? drawn
+                      ? '— with the record. What you change by hand saves itself.'
+                      : '— with the record: it will be here, the same, next time.'
+                    : savesItself
+                      ? keySaved === 'failed'
+                        ? '— it could not be saved just now. Keep it to try again.'
+                        : ''
+                      : '— what you change is not kept until you keep this one.'}
+            </span>
+          </span>
+        </div>
+        {offer && unkept && (
+          <div className="panel flex flex-wrap items-center gap-3 border-warn/60 bg-warn/10 p-3 text-sm" role="status" data-testid="plan-offered">
+            <span className="min-w-0 flex-1">This is the battle map you had not kept.</span>
+            <button type="button" className="btn-primary" disabled={!!busy} onClick={() => void (info ? keepNow() : keepAsRecord())}>
+              <Tick size={14} /> Keep it
+            </button>
+            <button type="button" className="btn" disabled={!!busy} onClick={discard}>
+              Discard it
+            </button>
+          </div>
+        )}
+        {info?.map?.behind && (
+          <div className="panel flex flex-wrap items-center gap-3 border-warn/60 bg-warn/10 p-3 text-sm" role="status" data-testid="plan-map-behind">
+            <span className="min-w-0 flex-1">The map in the Atlas shows this battle map as it was.</span>
+            <button type="button" className="btn" disabled={!!busy || tooBig} onClick={() => void toAtlas()}>
+              <RefreshCw size={14} /> Draw it again
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-end gap-2" data-testid="plan-kind-row">
-          <Select label="A battle map of a" value={settings.kind} onChange={(kind) => set({ kind })} options={kindChoices} disabled={!!drawn || editing} />
+          <Select
+            label="A battle map of a"
+            value={settings.kind}
+            onChange={(kind) => {
+              set({ kind });
+              setReveal((n) => n + 1);
+            }}
+            options={kindChoices}
+            disabled={!!drawn || editing}
+          />
           {building && <Select label="What it is for" value={settings.use} onChange={changeUse} options={Object.entries(BUILDING_USES).map(([k, v]) => [k, v.label])} />}
           <button type="button" className={drawn ? 'btn' : 'btn-primary'} onClick={() => void another()} data-testid="plan-another">
             <RefreshCw size={14} /> {drawn ? 'Start again' : 'Draw another'}
@@ -962,48 +1206,59 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             </button>
           </div>
         )}
-        {editing ? (
-          <PlanEditor
-            key={plan.kind}
-            plan={plan}
-            names={names}
-            settings={settings}
-            selected={selected}
-            onSelect={setSelected}
-            onChange={applyEdit}
-            mayRemove={mayRemove}
-            canUndo={past.length > 0}
-            canRedo={future.length > 0}
-            onUndo={undo}
-            onRedo={redo}
-            onDone={() => {
-              setEditing(false);
-              void auto.flush();
-            }}
-          >
-            {sheet}
-          </PlanEditor>
-        ) : (
-          <div className="panel elev-1 overflow-auto p-2">
-            {/* The picture, and over each number on it a button that opens that place in the key. */}
-            <div className="relative mx-auto w-fit">
+        <div ref={drawingRef} className="scroll-mt-4">
+          {editing ? (
+            <PlanEditor
+              key={plan.kind}
+              plan={plan}
+              names={names}
+              settings={settings}
+              selected={selected}
+              onSelect={setSelected}
+              onChange={applyEdit}
+              mayRemove={mayRemove}
+              canUndo={past.length > 0}
+              canRedo={future.length > 0}
+              onUndo={undo}
+              onRedo={redo}
+              onDone={() => {
+                setEditing(false);
+                void auto.flush();
+              }}
+              kept={info ? keptWord : undefined}
+              doneLabel={info ? 'Done' : 'Done (not kept yet)'}
+              beside={
+                info ? undefined : (
+                  <button type="button" className="btn" disabled={!!busy} onClick={keepAsRecord}>
+                    <BookmarkPlus size={14} /> Keep it as a record
+                  </button>
+                )
+              }
+            >
               {sheet}
-              {plan.areas.map((a) => (
-                <button
-                  key={a.n}
-                  type="button"
-                  className="absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full hover:ring-2 hover:ring-gold focus-visible:ring-2 focus-visible:ring-gold"
-                  style={{ left: `${(a.x / plan.w) * 100}%`, top: `${(a.y / plan.h) * 100}%` }}
-                  aria-label={`${a.n}. ${names[a.n - 1] ?? a.name}: open it in the key`}
-                  aria-pressed={selected === a.n - 1}
-                  title={`${a.n}. ${names[a.n - 1] ?? a.name}`}
-                  onClick={() => setSelected(selected === a.n - 1 ? null : a.n - 1)}
-                  data-testid="plan-room"
-                />
-              ))}
+            </PlanEditor>
+          ) : (
+            <div className="panel elev-1 overflow-auto p-2">
+              {/* The picture, and over each number on it a button that opens that place in the key. */}
+              <div className="relative mx-auto w-fit">
+                {sheet}
+                {plan.areas.map((a) => (
+                  <button
+                    key={a.n}
+                    type="button"
+                    className="absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full hover:ring-2 hover:ring-gold focus-visible:ring-2 focus-visible:ring-gold"
+                    style={{ left: `${(a.x / plan.w) * 100}%`, top: `${(a.y / plan.h) * 100}%` }}
+                    aria-label={`${a.n}. ${names[a.n - 1] ?? a.name}: open it in the key`}
+                    aria-pressed={selected === a.n - 1}
+                    title={`${a.n}. ${names[a.n - 1] ?? a.name}`}
+                    onClick={() => setSelected(selected === a.n - 1 ? null : a.n - 1)}
+                    data-testid="plan-room"
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-3 text-xs text-dim">
           <span>
             {plan.w} × {plan.h} squares, {plan.feet} ft to a square ({plan.w * plan.feet} × {plan.h * plan.feet} ft).
@@ -1020,7 +1275,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       </div>
 
       {/* ---- Its key: straight under the drawing, where a place chosen on it opens ---- */}
-      <div className="order-2 min-w-0 2xl:order-none 2xl:col-start-2">
+      <div className="order-2 min-w-0 lg:order-none lg:col-start-2">
         <Card title="Key" aside={`${key.length} ${key.length === 1 ? 'place' : 'places'}. Open one to say what is in it.`}>
           <PlanKey
             kind={settings.kind}
@@ -1058,36 +1313,9 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       </div>
 
       {/* ---- What to do with it ---- */}
-      <div className="order-4 min-w-0 space-y-4 2xl:order-none 2xl:col-start-2">
-        <Card title="Take it away">
+      <div className="order-4 min-w-0 space-y-4 lg:order-none lg:col-start-2">
+        <Card title="Export and share">
           <div className="space-y-3">
-            {info && (
-              <div className="flex flex-wrap items-center gap-2" data-testid="plan-keep">
-                <button type="button" className="btn-primary" disabled={!changed || !!busy} onClick={() => void run('keep', () => keep().then(() => undefined))}>
-                  <Tick size={14} /> {saved ? (changed ? 'Keep this one instead' : 'Kept') : 'Keep this battle map'}
-                </button>
-                {saved && changed && !sameLayout && !savesItself && (
-                  <button type="button" className="btn" disabled={!!busy} onClick={backToKept}>
-                    <Undo2 size={14} /> Back to the one kept
-                  </button>
-                )}
-                <span className="text-xs text-dim" role="status">
-                  {!saved
-                    ? 'Nothing is kept until you say so, the key included.'
-                    : !changed
-                      ? drawn
-                        ? 'This is the battle map kept with the record. What you change by hand is kept as you change it.'
-                        : 'This is the battle map kept with the record: it will be here, the same, next time.'
-                      : savesItself
-                        ? keySaved === 'failed'
-                          ? 'It could not be saved just now. Keep the battle map to try again.'
-                          : drawn
-                            ? 'Saving what you have changed…'
-                            : 'Saving the key…'
-                        : 'This is not the battle map kept with the record. What you change in the key is not kept until you keep this battle map.'}
-                </span>
-              </div>
-            )}
             <div className="flex flex-wrap items-end gap-2">
               <Field label="Pixels to a square">
                 <select className="input w-28" value={view.px} onChange={(e) => setView((o) => ({ ...o, px: Number(e.target.value) }))}>
@@ -1136,7 +1364,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                 </>
               )}
             </p>
-            {info ? (
+            {info && (
               <div className="flex flex-wrap gap-2 border-t border-line pt-3">
                 <button
                   type="button"
@@ -1154,55 +1382,23 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                 >
                   <ImagePlus size={14} /> Add to the record’s pictures
                 </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={!!busy || tooBig}
-                  onClick={() =>
-                    void run('map', async () => {
-                      if (changed) await keep(true);
-                      const form = new FormData();
-                      form.append(
-                        'plan',
-                        JSON.stringify({
-                          squares: plan.w,
-                          feet: plan.feet,
-                          areas: plan.areas.map((a) => ({
-                            n: a.n,
-                            name: names[a.n - 1] ?? a.name,
-                            x: a.x,
-                            y: a.y,
-                            ...(rooms[a.n - 1] && recordOf(rooms[a.n - 1]) ? { entity: recordOf(rooms[a.n - 1]) } : {}),
-                          })),
-                        }),
-                      );
-                      form.append('image', new File([await picture(true)], 'plan.png', { type: 'image/png' }));
-                      const made = await api.post<{ map: { id: number; name: string }; updated: boolean }>(`${url}/map`, form);
-                      onInfo?.(await api.get<PlanInfo>(url));
-                      toast(
-                        made.updated ? 'The map in the Atlas is drawn again from this battle map.' : 'It is a map in the Atlas now: the players’ copy, with a hidden pin on each numbered place.',
-                        'ok',
-                      );
-                    })
-                  }
-                >
+                <button type="button" className="btn" disabled={!!busy || tooBig} onClick={() => void toAtlas()}>
                   <MapIcon size={14} /> {info.map ? 'Draw the Atlas map again' : 'Make it a map in the Atlas'}
                 </button>
+                {info.map && (
+                  <Link className="btn" to={`/atlas/${info.map.id}`} data-testid="plan-open-map">
+                    <MapIcon size={14} /> Open the map
+                  </Link>
+                )}
                 <button type="button" className="btn" disabled={!!busy} onClick={writeKey}>
                   <FileText size={14} /> Write the key into the record
                 </button>
                 {info.map && (
-                  <Link className="btn-ghost" to={`/atlas/${info.map.id}`}>
-                    Open the map
-                  </Link>
+                  <p className="w-full text-xs text-dim" data-testid="plan-is-map">
+                    This battle map is a map in the Atlas, “{info.map.name}”: the players’ copy, with a hidden pin on each numbered place.
+                    {info.map.behind ? ' It shows the battle map as it was: draw it again to bring it up to date.' : ''}
+                  </p>
                 )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-                <button type="button" className="btn" disabled={!!busy} onClick={keepAsRecord} data-testid="plan-record">
-                  <BookmarkPlus size={14} /> Keep it as a record
-                </button>
-                <span className="text-xs text-dim">A record for you only, with this battle map and its key. Nothing is kept until you say so.</span>
               </div>
             )}
           </div>

@@ -7,7 +7,7 @@
  * in the bar above the sheet; drag it, or use the arrow keys, to move it. Paint, Add and Remove are the other tools.
  * Everything on the map is also listed beside it, one line each, for naming many things quickly.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import {
   Brush as BrushIcon,
   Check as Tick,
@@ -218,10 +218,22 @@ export function WorldMapStudio(props: {
   recordName?: (id: string) => string | undefined;
   /** In the app: what else there is to start a new world from (the records of a world). */
   newWorldExtra?: ReactNode;
-  /** In the app: what else can be done with the drawing (keeping it in the Atlas). */
-  renderTakeAway?: (c: { drawing: { svg: string; width: number; height: number }; file: string; busy: string; run: Run }) => ReactNode;
-  /** Something the page has to say, shown when the maker has nothing of its own to say. */
+  /**
+   * In the app (1.1.16): how the page draws a map to keep it, from the header, with the lettering and engravings the
+   * maker has; empty until they are here.
+   */
+  drawerRef?: MutableRefObject<((k: KeptWorld) => { svg: string; width: number; height: number }) | null>;
+  /** What the page has to say (1.1.16), shown over the sheet when the maker has nothing of its own to say. */
+  said?: ReactNode;
+  /** A word from the page about where the drawing goes, under the sheet's own settings. */
   note?: string;
+  /**
+   * In the app (1.1.16): asked before a map is begun again over the one in hand; false leaves it as it is. A map kept in
+   * the Atlas is not to be drawn over by a click.
+   */
+  askBegin?: () => Promise<boolean>;
+  /** In the app (1.1.16): a new world to begin on as the maker opens, chosen before it was shown. */
+  startWith?: 'made' | 'bare' | 'oros';
   /** Told when a change is made by hand, so the page can drop what it said of the map before. */
   onChanged?: () => void;
   /** In the app: what leads down from a picked city or region (1.1.7): its plan, and the country about it drawn closer. */
@@ -348,6 +360,13 @@ export function WorldMapStudio(props: {
   }, []);
   const map = useMemo(() => makeWorld(settings), [settings]);
   const drawing = useMemo(() => drawWorld(map, { title, borders, roads, px, fonts, art: art ?? undefined }), [map, title, borders, roads, px, fonts, art]);
+  // The page keeps the map from its header: it is drawn as it is here, once the lettering and engravings are in hand.
+  const drawerRef = props.drawerRef;
+  useEffect(() => {
+    if (!drawerRef) return;
+    drawerRef.current =
+      art === undefined ? null : (k) => (k === kept ? drawing : drawWorld(makeWorld(k.settings), { title: k.title, borders: k.borders, roads: k.roads, px, fonts, art: art ?? undefined }));
+  }, [drawerRef, kept, drawing, px, fonts, art]);
   // Shown from a file of its own in the browser's keeping: a sheet is a couple of megabytes, too long for an address.
   const [src, setSrc] = useState('');
   useEffect(() => {
@@ -562,6 +581,21 @@ export function WorldMapStudio(props: {
     hand({ ...kept, settings: cleared({ ...fresh, manner: settings.manner ?? 'land', seed: anySeed(), realms: 1, towns: 0 }), links: NO_LINKS });
     setSaid('A bare land. Paint its mountains and woods, then Add its cities, its landmarks and its names.');
   };
+  const oros = () => (setPicked(null), hand(OROS_WORLD));
+  /** A way of beginning again, asked about first where the page asks (a map kept in the Atlas). */
+  const begin = (fn: () => void) => () =>
+    void (async () => {
+      if (props.askBegin && !(await props.askBegin())) return;
+      fn();
+    })();
+  // A beginning chosen before the maker opened (1.1.16): the drawing it replaces is still there to Undo.
+  useEffect(() => {
+    if (props.startWith === 'made') newWorld();
+    else if (props.startWith === 'bare') bareLand();
+    else if (props.startWith === 'oros') oros();
+    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const file = (title.trim() || 'World map').replace(/[\\/:*?"<>|]+/g, ' ').trim();
   const run: Run = async (what, fn) => {
@@ -714,6 +748,78 @@ export function WorldMapStudio(props: {
           </div>
         </Card>
 
+        <Card title="A new world: its shape">
+          <div className="space-y-3">
+            {byHand && (
+              <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3" data-testid="world-by-hand">
+                <p className="text-xs text-dim">This map is worked by hand, so the choices below are held: changing them would make the land anew under what is placed.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn-primary" onClick={begin(newWorld)} data-testid="world-new">
+                    <RefreshCw size={14} /> Make a new world from the choices
+                  </button>
+                </div>
+                <p className="text-xs text-dim">That gives up this map for one the app makes, with names of its own. Undo brings this one back.</p>
+              </div>
+            )}
+            <Field label="The shape of it" hint={LAYOUT_LABELS[settings.layout].hint}>
+              <select className="input" value={settings.layout} disabled={byHand} onChange={(e) => set({ layout: e.target.value as Layout })}>
+                {LAYOUTS.map((l) => (
+                  <option key={l} value={l}>
+                    {LAYOUT_LABELS[l].label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid grid-cols-3 gap-2">
+              {amount('Sea', 'sea')}
+              {amount('Mountains', 'mountains')}
+              {amount('Woods', 'woods')}
+            </div>
+            <Field
+              label="The names it makes up"
+              hint={
+                byHand
+                  ? 'For what you add from now on: on a map worked by hand, the names already there are kept.'
+                  : 'Each to suit where the thing stands: a harbour’s name on the coast, a pass’s in the mountains. A manner tilts them all one way.'
+              }
+            >
+              <select
+                className="input"
+                value={settings.manner ?? ''}
+                onChange={(e) => {
+                  const { manner: _was, ...rest } = settings;
+                  props.onKept({ ...kept, settings: e.target.value ? { ...rest, manner: e.target.value as NameManner } : rest });
+                }}
+                data-testid="world-manner"
+              >
+                {!settings.manner && <option value="">Made of sounds, as before</option>}
+                {NAME_MANNERS.map((m) => (
+                  <option key={m} value={m}>
+                    {MANNER_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="flex flex-wrap gap-3">
+              {count('Regions', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
+              {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <button type="button" className="btn-primary" disabled={byHand} onClick={() => set({ seed: anySeed() })} data-testid="world-another">
+                <RefreshCw size={14} /> Draw another
+              </button>
+              {count('Map number', settings.seed, 1, 2147483647, (seed) => set({ seed }), 'The same number and choices always give the same map.')}
+            </div>
+            {props.newWorldExtra}
+            <div className="border-t border-line pt-3">
+              <button type="button" className="btn" onClick={begin(oros)} data-testid="world-oros">
+                Start from the map of Oros
+              </button>
+              <p className="mt-1 text-xs text-dim">The world that comes with the app, drawn here by hand: a map to learn the tools on, or to make your own from.</p>
+            </div>
+          </div>
+        </Card>
+
         <Card title="The sheet">
           <div className="space-y-3">
             <Field label="Its title" hint="Written in the frame at the top. Leave it empty for none.">
@@ -765,9 +871,8 @@ export function WorldMapStudio(props: {
                 <Download size={14} /> Drawing (SVG)
               </button>
             </div>
-            {props.renderTakeAway?.({ drawing, file, busy, run })}
-            <p className="text-xs text-dim" role="status" data-testid="world-said">
-              {said || props.note || `The picture is ${drawing.width} × ${drawing.height} pixels. What you draw here is yours to use as you like.`}
+            <p className="text-xs text-dim" data-testid="world-note">
+              {props.note || `The picture is ${drawing.width} × ${drawing.height} pixels. What you draw here is yours to use as you like.`}
             </p>
           </div>
         </Card>
@@ -827,78 +932,6 @@ export function WorldMapStudio(props: {
             </div>
           </div>
         </Card>
-
-        <Card title="Another world">
-          <div className="space-y-3">
-            {byHand && (
-              <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3" data-testid="world-by-hand">
-                <p className="text-xs text-dim">This map is worked by hand, so the choices below are held: changing them would make the land anew under what is placed.</p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn-primary" onClick={newWorld} data-testid="world-new">
-                    <RefreshCw size={14} /> Make a new world from the choices
-                  </button>
-                </div>
-                <p className="text-xs text-dim">That gives up this map for one the app makes, with names of its own. Undo brings this one back.</p>
-              </div>
-            )}
-            <Field label="The shape of it" hint={LAYOUT_LABELS[settings.layout].hint}>
-              <select className="input" value={settings.layout} disabled={byHand} onChange={(e) => set({ layout: e.target.value as Layout })}>
-                {LAYOUTS.map((l) => (
-                  <option key={l} value={l}>
-                    {LAYOUT_LABELS[l].label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div className="grid grid-cols-3 gap-2">
-              {amount('Sea', 'sea')}
-              {amount('Mountains', 'mountains')}
-              {amount('Woods', 'woods')}
-            </div>
-            <Field
-              label="The names it makes up"
-              hint={
-                byHand
-                  ? 'For what you add from now on: on a map worked by hand, the names already there are kept.'
-                  : 'Each to suit where the thing stands: a harbour’s name on the coast, a pass’s in the mountains. A manner tilts them all one way.'
-              }
-            >
-              <select
-                className="input"
-                value={settings.manner ?? ''}
-                onChange={(e) => {
-                  const { manner: _was, ...rest } = settings;
-                  props.onKept({ ...kept, settings: e.target.value ? { ...rest, manner: e.target.value as NameManner } : rest });
-                }}
-                data-testid="world-manner"
-              >
-                {!settings.manner && <option value="">Made of sounds, as before</option>}
-                {NAME_MANNERS.map((m) => (
-                  <option key={m} value={m}>
-                    {MANNER_LABELS[m]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div className="flex flex-wrap gap-3">
-              {count('Regions', settings.realms, 1, MOST_REALMS, (n) => set({ realms: n }), 'Each with its chief city.')}
-              {count('Lesser towns', settings.towns, 0, MOST_TOWNS, (n) => set({ towns: n }))}
-            </div>
-            <div className="flex flex-wrap items-end gap-2">
-              <button type="button" className="btn-primary" disabled={byHand} onClick={() => set({ seed: anySeed() })} data-testid="world-another">
-                <RefreshCw size={14} /> Draw another
-              </button>
-              {count('Map number', settings.seed, 1, 2147483647, (seed) => set({ seed }), 'The same number and choices always give the same map.')}
-            </div>
-            {props.newWorldExtra}
-            <div className="border-t border-line pt-3">
-              <button type="button" className="btn" onClick={() => (setPicked(null), hand(OROS_WORLD))} data-testid="world-oros">
-                Start from the map of Oros
-              </button>
-              <p className="mt-1 text-xs text-dim">The world that comes with the app, drawn here by hand: a map to learn the tools on, or to make your own from.</p>
-            </div>
-          </div>
-        </Card>
       </div>
 
       <div className="order-1 min-w-0 space-y-2 xl:sticky xl:top-4 xl:order-2 xl:self-start">
@@ -909,22 +942,16 @@ export function WorldMapStudio(props: {
               <button
                 type="button"
                 className="btn"
-                onClick={newWorld}
-                title="The app makes a world from the choices under Another world: its land, mountains, woods, regions and towns"
+                onClick={begin(newWorld)}
+                title="The app makes a world from the choices under A new world: its shape. Its land, mountains, woods, regions and towns"
                 data-testid="world-start-made"
               >
                 <Wand2 size={14} /> A world made for you
               </button>
-              <button type="button" className="btn" onClick={bareLand} title="A new land with nothing on it, to build up by hand" data-testid="world-start-bare">
+              <button type="button" className="btn" onClick={begin(bareLand)} title="A new land with nothing on it, to build up by hand" data-testid="world-start-bare">
                 <PenLine size={14} /> A bare land, by hand
               </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => (setPicked(null), hand(OROS_WORLD))}
-                title="The world that comes with the app, to learn on or to change"
-                data-testid="world-start-oros"
-              >
+              <button type="button" className="btn" onClick={begin(oros)} title="The world that comes with the app, to learn on or to change" data-testid="world-start-oros">
                 <MapIcon size={14} /> The map of Oros
               </button>
               <span className="text-xs text-dim">Whichever you begin with, every part of it can be changed by hand.</span>
@@ -1386,6 +1413,11 @@ export function WorldMapStudio(props: {
                 </p>
               )}
             </div>
+          </div>
+
+          {/* What the maker says back (1.1.16): over the sheet, where the GM is looking, until the next thing is done. */}
+          <div className="min-h-[1.5rem] px-1 text-sm text-ink" role="status" data-testid="world-said">
+            {said || props.said}
           </div>
 
           {/* The frame the sheet is seen in. Drawn larger, the sheet is moved about in it: by its bars, by the wheel, by

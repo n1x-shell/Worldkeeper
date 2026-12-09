@@ -284,11 +284,16 @@ export function Layout() {
   }, [activeCampaignId]);
   useEffect(() => {
     if (ws !== 'atlas') return;
-    void api
-      .get<{ id: number; name: string }[]>('/api/maps')
-      .then(setMaps)
-      .catch(() => undefined);
-    // Read again as the GM moves about the Atlas, so a map just kept, added, renamed or deleted is in the list.
+    const read = () =>
+      void api
+        .get<{ id: number; name: string }[]>('/api/maps')
+        .then(setMaps)
+        .catch(() => undefined);
+    read();
+    // Read again as the GM moves about the Atlas, so a map just kept, added, renamed or deleted is in the list, and
+    // when a page says it changed the maps without moving (the world map maker keeping a map again).
+    window.addEventListener('wk-maps-changed', read);
+    return () => window.removeEventListener('wk-maps-changed', read);
   }, [ws, loc.pathname, loc.search]);
   useEffect(() => {
     const check = () =>
