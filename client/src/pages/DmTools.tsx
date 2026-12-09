@@ -1,17 +1,19 @@
 import { CreatureLinks } from '../components/CreatureLinks';
 import { useModules } from '../lib/modules';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownWideNarrow, Award, BookOpen, ChevronLeft, ChevronRight, Dice5, Hourglass, Minus, Plus, Shield, Skull, Trash2, Users, Sword, Eye, EyeOff, Brain, Pin, X } from 'lucide-react';
 import { CONDITIONS_2024 } from '@shared/domain';
 import { addEffect, applyDamage, applyHealing, defeatedXp, effectRoundsLeft, newCombatant, nextTurn, previousTurn, rollDice, rollInitiatives, sortByInitiative, sortKeepingTurn, startTurn, type Combatant, type Counter, type DiceResult } from '@shared/play';
 import { countersFrom } from '@shared/statblock';
 import { onServerChange } from '../player/changes';
-import { api, qs, useApi, useAutosave } from '../lib/api';
+import { api, qs, useApi } from '../lib/api';
+import { useFieldSave } from '../lib/saving';
+import { sameValue } from '@shared/sameValue';
 import { useAppState } from '../lib/store';
 import type { Entity, EntitySummary, StateRow } from '../lib/types';
 import { RecentChanges } from '../components/RecentChanges';
-import { ask, askText, AutoTextarea, Badge, CanonFlags, Card, ConditionChips, DataTable, Empty, EntityLink, ErrorBox, Field, HpBar, HpStepper, Loading, PageHeader, SaveStatus, Section, Segmented, toast, Toggle } from '../components/ui';
+import { ask, askText, AutoTextarea, Badge, CanonFlags, Card, ConditionChips, DataTable, Empty, EntityLink, Field, HpBar, HpStepper, Loading, LoadProblem, PageHeader, SaveStatus, Section, Segmented, toast, Toggle } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { StatBlockById } from '../components/StatBlock';
 import { Markdown } from '../components/Markdown';
@@ -108,7 +110,7 @@ export function EncounterTracker({
   onStatus?: (s: CombatStatus | null) => void;
 }) {
   const peek = usePeek();
-  const { data, error } = useApi<Encounter>(`/api/encounters/${encounterId}`);
+  const { data, error, reload } = useApi<Encounter>(`/api/encounters/${encounterId}`);
   const [enc, setEnc] = useState<Encounter | null>(null);
   const [alert, setAlert] = useState<string | null>(null);
   const { activeCampaignId } = useAppState();
@@ -116,7 +118,31 @@ export function EncounterTracker({
   // The last roll made from a stat block (behind the screen until shown), and what the defeated were worth.
   const [lastRoll, setLastRoll] = useState<{ id?: number; label: string; total: number; detail: string; hidden: boolean } | null>(null);
   const [spoils, setSpoils] = useState<{ xp: number; to: number[] } | null>(null);
-  const auto = useAutosave((e: Encounter) => api.patch(`/api/encounters/${e.id}`, { title: e.title, notes: e.notes, round: e.round, turn_index: e.turn_index, status: e.status, combatants: e.combatants, location_id: e.location_id ?? null }), 400);
+  // Only what this window changed is sent (the combatants, one list, only when they changed), so a note typed in an
+  // older window can no longer put a running fight back to "Not started" and wipe its initiative (1.1.18, trouble-2).
+  const auto = useFieldSave<Encounter>({
+    url: (e) => `/api/encounters/${e.id}`,
+    fields: ['title', 'notes', 'round', 'turn_index', 'status', 'combatants', 'location_id'],
+    base: data,
+    adopt: (fn) => setEnc((cur) => (cur ? fn(cur) : cur)),
+    delay: 400,
+  });
+  // Something of this window's is on its way or held: the fight is not read again under it.
+  const waiting = useRef(false);
+  waiting.current = auto.state === 'dirty' || auto.state === 'saving' || auto.state === 'offline' || auto.state === 'conflict' || auto.state === 'error';
+  // Back to this window (the tracker on a second screen, or beside the Live page): read the fight again, in case it
+  // moved on elsewhere, unless this window has a change waiting.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === 'visible' && !waiting.current) void reload();
+    };
+    window.addEventListener('focus', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('focus', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [reload]);
   const [newName, setNewName] = useState('');
   const [newEntity, setNewEntity] = useState<string | null>(null);
   const [newInit, setNewInit] = useState('');
@@ -156,7 +182,7 @@ export function EncounterTracker({
   const [newCount, setNewCount] = useState('1');
   const { index } = useAppState();
   useEffect(() => {
-    if (data) setEnc(data);
+    if (data && !waiting.current) setEnc(data);
   }, [data]);
   const statusKey = enc ? `${enc.title}|${enc.round}|${enc.round > 0 ? (enc.combatants[enc.turn_index]?.name ?? '') : ''}` : '';
   useEffect(() => {
@@ -188,8 +214,7 @@ export function EncounterTracker({
     // Only when the party's sheets change: the fight's own edits go the other way (to the sheet).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [party]);
-  if (error) return <ErrorBox error={error} />;
-  if (!enc) return <Loading />;
+  if (!enc) return error ? <LoadProblem error={error} retry={reload} what="encounter" back={compact ? undefined : { to: '/tracker', label: 'All encounters' }} /> : <Loading />;
   const save = (p: Partial<Encounter>) => {
     const n = { ...enc, ...p };
     setEnc(n);
@@ -391,7 +416,7 @@ export function EncounterTracker({
           </button>
         )}
         <span className="ml-auto">
-          <SaveStatus state={auto.state} error={auto.error} />
+          <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
         </span>
       </div>
       {alert && (
@@ -1068,7 +1093,9 @@ function InfluenceMatrix({ campaignId }: { campaignId: number }) {
 
 function PlanCard({ p: init, onChange }: { p: Plan; onChange: () => void }) {
   const [p, setP] = useState(init);
-  const auto = useAutosave((x: Plan) => api.patch(`/api/faction-plans/${x.id}`, { title: x.title, goal: x.goal, deadline: x.deadline, segments: x.segments, status: x.status, attitude: x.attitude, notes: x.notes }));
+  // The plan as the server last gave it (its progress moves by Advance, not by saving).
+  const [base, setBase] = useState(init);
+  const auto = useFieldSave<Plan>({ url: (x) => `/api/faction-plans/${x.id}`, fields: ['title', 'goal', 'deadline', 'segments', 'status', 'attitude', 'notes'], base, adopt: (fn) => setP(fn) });
   const set = (q: Partial<Plan>) => {
     const n = { ...p, ...q };
     setP(n);
@@ -1078,14 +1105,17 @@ function PlanCard({ p: init, onChange }: { p: Plan; onChange: () => void }) {
     const reason = await askText({ title: delta > 0 ? 'Why does this plan advance? (recorded in campaign state)' : 'Why does it set back?' });
     if (reason === null) return;
     const r = await api.post<Plan>(`/api/faction-plans/${p.id}/advance`, { delta, reason });
-    setP(r);
+    // The plan as it now stands; with a change of this window's still on its way, only the new progress.
+    if (auto.state === 'idle' || auto.state === 'saved') setP(r);
+    else setP((cur) => ({ ...cur, progress: r.progress }));
+    setBase(r);
     onChange();
   };
   return (
     <div className="border border-line rounded-md p-3 space-y-2">
       <div className="flex gap-2 items-center">
         <input className="input font-medium" value={p.title} onChange={(e) => set({ title: e.target.value })} />
-        <SaveStatus state={auto.state} />
+        <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
       </div>
       <div className="flex items-center gap-1">
         {Array.from({ length: p.segments }, (_, i) => (
@@ -1225,33 +1255,46 @@ export function TablesPage() {
   );
 }
 
+/** A table's entries as the GM writes them: one a line, "3: …" for one three times as likely. */
+const tableText = (entries: RTable['entries']) => entries.map((e) => (e.weight > 1 ? `${e.weight}: ${e.text}` : e.text)).join('\n');
+const tableEntries = (text: string) =>
+  text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = /^(\d+):\s*(.*)$/.exec(l);
+      return m ? { weight: Number(m[1]), text: m[2] } : { weight: 1, text: l };
+    });
+
 function TableEditor({ t, result, setResult, onDelete }: { t: RTable; result: string | null; setResult: (r: string) => void; onDelete: () => void }) {
-  const [name, setName] = useState(t.name);
-  const [text, setText] = useState(t.entries.map((e) => (e.weight > 1 ? `${e.weight}: ${e.text}` : e.text)).join('\n'));
+  const [row, setRow] = useState(t);
+  const [text, setText] = useState(() => tableText(t.entries));
   const [mentioned, setMentioned] = useState<{ id: string; name: string }[]>([]);
-  const auto = useAutosave((v: { name: string; text: string }) =>
-    api.patch(`/api/random-tables/${t.id}`, {
-      name: v.name,
-      entries: v.text
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .map((l) => {
-          const m = /^(\d+):\s*(.*)$/.exec(l);
-          return m ? { weight: Number(m[1]), text: m[2] } : { weight: 1, text: l };
-        }),
-    }),
-  );
+  // Only what this window changed is sent (1.1.18): the name, or the entries.
+  const auto = useFieldSave<RTable>({ url: (v) => `/api/random-tables/${v.id}`, fields: ['name', 'entries'], base: t, adopt: (fn) => setRow(fn) });
+  // Entries another window wrote, taken in by a save's answer, are shown in the text.
+  useEffect(() => {
+    if (!sameValue(tableEntries(text), row.entries)) setText(tableText(row.entries));
+    // Only when the entries change, not as the GM types.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [row.entries]);
+  const set = (p: Partial<RTable>) => {
+    const n = { ...row, ...p };
+    setRow(n);
+    auto.schedule(n);
+  };
+  const name = row.name;
   return (
     <Card className="space-y-3">
       <div className="flex gap-2 items-center">
-        <input className="input font-display" value={name} onChange={(e) => (setName(e.target.value), auto.schedule({ name: e.target.value, text }))} />
-        <SaveStatus state={auto.state} />
+        <input className="input font-display" value={name} onChange={(e) => set({ name: e.target.value })} />
+        <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
         <button className="btn-danger" onClick={onDelete} aria-label="Delete table">
           <Trash2 size={14} />
         </button>
       </div>
-      <AutoTextarea minRows={8} value={text} onChange={(e) => (setText(e.target.value), auto.schedule({ name, text: e.target.value }))} />
+      <AutoTextarea minRows={8} value={text} onChange={(e) => (setText(e.target.value), set({ entries: tableEntries(e.target.value) }))} />
       <button
         className="btn-primary"
         onClick={async () => {
@@ -1327,10 +1370,8 @@ export function NotesPage() {
 
 function NoteEditor({ n, onDelete, onSaved }: { n: Note; onDelete: () => void; onSaved: () => void }) {
   const [x, setX] = useState(n);
-  const auto = useAutosave(async (v: Note) => {
-    await api.patch(`/api/notes/${v.id}`, { title: v.title, body: v.body, pinned: v.pinned });
-    onSaved();
-  }, 1200);
+  // Only what this window changed is sent; a note open in two windows asks before one puts back the other (1.1.18).
+  const auto = useFieldSave<Note>({ url: (v) => `/api/notes/${v.id}`, fields: ['title', 'body', 'pinned'], base: n, adopt: (fn) => setX(fn), delay: 1200, saved: onSaved });
   const set = (p: Partial<Note>) => {
     const m = { ...x, ...p };
     setX(m);
@@ -1343,7 +1384,7 @@ function NoteEditor({ n, onDelete, onSaved }: { n: Note; onDelete: () => void; o
         <Toggle checked={x.pinned} onChange={(v) => set({ pinned: v })}>
           Pin
         </Toggle>
-        <SaveStatus state={auto.state} />
+        <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
         <button className="btn-danger" onClick={async () => {
             if (await ask({ body: 'Delete note?', danger: true, confirmLabel: 'Delete' })) onDelete();
           }} aria-label="Delete note">

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Gift, ImagePlus, Plus, Trash2, Undo2 } from 'lucide-react';
-import { api, useApi, useAutosave } from '../lib/api';
+import { api, useApi } from '../lib/api';
+import { useFieldSave } from '../lib/saving';
 import { useAppState } from '../lib/store';
-import { ask, AutoTextarea, Card, Empty, ErrorBox, Loading, PageHeader, SaveStatus, Segmented } from '../components/ui';
+import { ask, AutoTextarea, Card, Empty, Loading, LoadProblem, PageHeader, SaveStatus, Segmented } from '../components/ui';
 import { Markdown } from '../components/Markdown';
 import { NeedCampaign } from './Campaign';
 import { TableClosedNotice } from '../components/TableLinks';
@@ -23,8 +24,7 @@ export function HandoutsPage() {
   const { activeCampaignId } = useAppState();
   const { data, error, reload } = useApi<Handout[]>(activeCampaignId ? `/api/handouts?campaign_id=${activeCampaignId}` : null);
   if (!activeCampaignId) return <NeedCampaign />;
-  if (error) return <ErrorBox error={error} />;
-  if (!data) return <Loading />;
+  if (!data) return error ? <LoadProblem error={error} retry={reload} what="list of handouts" /> : <Loading />;
   const create = async () => {
     await api.post('/api/handouts', { campaign_id: activeCampaignId, title: 'A new handout' });
     void reload();
@@ -64,10 +64,18 @@ export function HandoutsPage() {
 
 function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }) {
   const [h, setH] = useState(init);
+  // The handout as the server last gave it (giving it to the players, or a new picture, comes back from the server).
+  const [base, setBase] = useState(init);
   const [preview, setPreview] = useState(false);
   // Given just now: if the table is closed, say so here (jobs-1).
   const [given, setGiven] = useState(false);
-  const auto = useAutosave((x: Handout) => api.patch(`/api/handouts/${x.id}`, { title: x.title, body: x.body }));
+  // Only what this window changed is sent; a handout open in two windows asks before one puts back the other (1.1.18).
+  const auto = useFieldSave<Handout>({ url: (x) => `/api/handouts/${x.id}`, fields: ['title', 'body'], base, adopt: (fn) => setH(fn) });
+  // A new copy from the server: all of it, or with a change of this window's on its way, all but the words.
+  const took = (next: Handout) => {
+    setH((cur) => (auto.state === 'idle' || auto.state === 'saved' ? next : { ...next, title: cur.title, body: cur.body }));
+    setBase(next);
+  };
   const set = (p: Partial<Handout>) => {
     const n = { ...h, ...p };
     setH(n);
@@ -77,7 +85,7 @@ function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }
     <Card className={`space-y-2 ${h.pushed_at ? 'border-gold/50' : ''}`}>
       <div className="flex items-center gap-2">
         <input className="input font-display text-gold flex-1" value={h.title} onChange={(e) => set({ title: e.target.value })} aria-label="Title" />
-        <SaveStatus state={auto.state} error={auto.error} />
+        <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
       </div>
       {h.image_file && <img src={`/api/uploads/${h.image_file}`} alt="" className="max-h-56 rounded-md border border-line" />}
       <Segmented
@@ -117,7 +125,7 @@ function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }
               const fd = new FormData();
               fd.append('image', f);
               const r = await fetch(`/api/handouts/${h.id}/image`, { method: 'POST', body: fd });
-              if (r.ok) setH(await r.json());
+              if (r.ok) took(await r.json());
             }}
           />
         </label>
@@ -125,7 +133,7 @@ function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }
           className={`btn text-xs ${h.pushed_at ? '' : 'border-gold/60 text-gold'}`}
           onClick={async () => {
             const next = await api.post<Handout>(`/api/handouts/${h.id}/push`, { pushed: !h.pushed_at });
-            setH(next);
+            took(next);
             setGiven(!!next.pushed_at);
             onChange();
           }}
