@@ -56,6 +56,8 @@ export interface FullSheetProps {
   status?: ReactNode;
   /** Rolls from the sheet (the server rolls, the table sees): given, the sheet's numbers can be tapped to roll. */
   onRoll?: Roller;
+  /** The table can't be reached just now: Damage, Heal and the rolls are greyed until it can (trouble-8). */
+  offline?: boolean;
 }
 
 /** The attribution the SRD's licence asks for, wherever its rules text is shown. */
@@ -101,7 +103,7 @@ export function FullSheet(props: FullSheetProps) {
 
   const sheet = (
     <div className="ledger">
-      <Band value={value} set={set} put={put} readOnly={readOnly} status={props.status} portraitUrl={props.portraitUrl ?? null} onPortrait={readOnly ? undefined : props.onPortrait} />
+      <Band value={value} set={set} put={put} readOnly={readOnly} status={props.status} portraitUrl={props.portraitUrl ?? null} onPortrait={readOnly ? undefined : props.onPortrait} offline={props.offline} />
       {!readOnly && <LevelUpBanner value={value} onChange={onChange} speciesRules={speciesRules} />}
       <RollBar />
       <div className="grid gap-6 p-4 sm:p-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -117,7 +119,13 @@ export function FullSheet(props: FullSheetProps) {
       </div>
     </div>
   );
-  return props.onRoll && !readOnly ? <RollProvider onRoll={props.onRoll}>{sheet}</RollProvider> : sheet;
+  return props.onRoll && !readOnly ? (
+    <RollProvider onRoll={props.onRoll} off={props.offline}>
+      {sheet}
+    </RollProvider>
+  ) : (
+    sheet
+  );
 }
 
 /**
@@ -132,6 +140,7 @@ function Band({
   status,
   portraitUrl,
   onPortrait,
+  offline,
 }: {
   value: SheetChar;
   set: (p: Partial<SheetChar>) => void;
@@ -140,6 +149,7 @@ function Band({
   status?: ReactNode;
   portraitUrl: string | null;
   onPortrait?: (dataUrl: string | null) => Promise<void>;
+  offline?: boolean;
 }) {
   const s = value.sheet;
   const who = [value.species, value.class_name && `${value.class_name} ${value.level}`, s.subclass, s.background].filter(Boolean);
@@ -177,14 +187,14 @@ function Band({
           )}
           {status}
         </div>
-        <Glance s={s} put={put} readOnly={readOnly} />
+        <Glance s={s} put={put} readOnly={readOnly} offline={offline} />
       </div>
     </header>
   );
 }
 
 /** Hit points with damage and healing, then Armor Class, Initiative and Speed. */
-function Glance({ s, put, readOnly }: { s: Sheet; put: (p: Partial<Sheet>) => void; readOnly: boolean }) {
+function Glance({ s, put, readOnly, offline = false }: { s: Sheet; put: (p: Partial<Sheet>) => void; readOnly: boolean; offline?: boolean }) {
   const max = s.maxHp ?? 0;
   const hp = s.hp ?? max;
   const temp = s.tempHp ?? 0;
@@ -224,9 +234,14 @@ function Glance({ s, put, readOnly }: { s: Sheet; put: (p: Partial<Sheet>) => vo
         </div>
         <HpBar hp={hp} max={max} />
         {!readOnly && (
-          <div className="[&>div]:flex [&>div]:w-full [&_.btn]:min-w-0 [&_.btn]:flex-1 [&_.btn]:justify-center [&_.btn]:gap-1 [&_.btn]:px-1.5 [&_.input]:w-16 [&_.input]:shrink-0 [&_svg]:shrink-0 max-sm:[&_.btn]:min-h-10 max-sm:[&_.input]:min-h-10">
+          // Greyed while the table can't be reached (trouble-8): a fieldset disables every button and box inside it.
+          <fieldset
+            disabled={offline}
+            aria-label={offline ? 'Damage and healing, waiting for the table' : undefined}
+            className="m-0 min-w-0 border-0 p-0 disabled:opacity-50 [&>div]:flex [&>div]:w-full [&_.btn]:min-w-0 [&_.btn]:flex-1 [&_.btn]:justify-center [&_.btn]:gap-1 [&_.btn]:px-1.5 [&_.input]:w-16 [&_.input]:shrink-0 [&_svg]:shrink-0 max-sm:[&_.btn]:min-h-10 max-sm:[&_.input]:min-h-10"
+          >
             <HpStepper size="md" onDamage={damage} onHeal={heal} onTemp={(n) => put({ tempHp: n })} />
-          </div>
+          </fieldset>
         )}
         {hp === 0 && max > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">

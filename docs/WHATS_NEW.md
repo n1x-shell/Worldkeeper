@@ -2,6 +2,34 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.17
+
+The table: the fourth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 4). Letting the players in is now in plain sight, and the app says so when they cannot see what you give them. Nothing in your worlds changes.
+
+**Opening the table**
+
+- **The top bar always shows the table**: "Table closed" or "Table open". Click it to open the table, or to see the players' address and its QR code, copy the address, or close the table. On narrow windows it is an icon.
+- **Closing the table asks first**: "Players' phones stop working until you open it again."
+- **The Live page lets players in too.** Before a session, the "No live session" card says whether the table is open, with a button to open it. During a session the same table button sits beside Prep notes.
+- **Ending a session can close the table in the same step**: tick "Close the table too" in the End session dialog.
+- **The table display's "(open the table first)" is now an "Open the table" button.**
+- **Campaign's sidebar has "Players' handbook and links"** under For players, going straight to the players' handbook card.
+- The Live tab's dot now comes and goes as soon as a session starts or ends.
+
+**When the table is closed**
+
+- **Giving a handout, revealing something on the Live page, or showing players a quest or a recap while the table is closed now says so** where you pressed it: "The table is closed, so no player can see this yet", with Open the table. The notice goes once the table opens.
+
+**A character's link**
+
+- **Each character's link is in the For the GM band above their sheet**, no longer on the sheet's ninth tab. **Copy link copies the whole address**, where it copied only "/player/me/…", and says "Link copied"; **QR** shows a code to scan. "New code" stays on the GM only tab.
+- **The campaign overview lists every character's link** in a "Players' links" card under the handbook card.
+
+**On a player's phone**
+
+- **The phone says when it has lost the table**: "Lost the table. Your GM may have closed it, or your wifi dropped. Trying again…", and greys out Damage, Heal and rolls until it is back.
+- **A change it could not save is kept** ("Not saved yet. It's sent when the table is back.") **and sent when the table returns.** A roll that fails says why, where it used to say "Failed to fetch".
+
 ## 1.1.16
 
 Keeping: the third release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 3). What you make is kept by a button you can see, and is no longer lost without a word. Nothing in your worlds changes.

@@ -6,11 +6,14 @@ import { BookOpen, CalendarDays, Check, Dices, Eye, Flag, Globe2, Grid3x3, Map a
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
-import { ask, askText, AutoTextarea, Badge, Empty, EntityLink, Field, Loading, ErrorBox, Segmented } from '../components/ui';
+import { ask, askText, AutoTextarea, Badge, Empty, EntityLink, Field, Loading, ErrorBox, Segmented, toast } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { EncounterTracker, type CombatStatus } from './DmTools';
 import { TableRolls } from '../components/TableRolls';
 import { TableDisplayControl } from '../components/TableDisplayControl';
+import { TableControl, TablePlayersLine } from '../components/HandbookAddress';
+import { sayLiveChanged, setTableOpen, useTableOpen } from '../lib/table';
+import { TableClosedNotice } from '../components/TableLinks';
 import { NeedCampaign, useActiveOverview, type Quest } from './Campaign';
 import { Markdown } from '../components/Markdown';
 import { useDebug } from '../components/Dev';
@@ -98,6 +101,7 @@ export function LiveSession() {
             onClick={async () => {
               const s = planned ?? (await api.post<Session>('/api/sessions/next', { campaignId: activeCampaignId }));
               await api.post(`/api/sessions/${s.id}/start`);
+              sayLiveChanged();
               void reload();
             }}
           >
@@ -109,10 +113,33 @@ export function LiveSession() {
             </Link>
           )}
         </div>
+        <TablePlayersLine />
       </div>
     );
   }
   return <LiveView session={live} campaign={data.campaign} quests={data.quests} onEnd={() => nav(`/session/${live.id}`)} />;
+}
+
+/** The End session dialog's "Close the table too" tick; what it holds is read once the GM confirms. */
+function CloseTableToo({ onChange }: { onChange: (on: boolean) => void }) {
+  const [on, setOn] = useState(false);
+  return (
+    <label className="flex items-start gap-2 text-sm cursor-pointer">
+      <input
+        type="checkbox"
+        className="check"
+        checked={on}
+        onChange={(e) => {
+          onChange(e.target.checked);
+          setOn(e.target.checked);
+        }}
+      />
+      <span className="leading-5">
+        Close the table too
+        <span className="block text-xs text-dim">Players’ phones stop working until you open it again.</span>
+      </span>
+    </label>
+  );
 }
 
 /** The element's width, kept up to date. */
@@ -134,6 +161,7 @@ type PaneTab = 'scene' | 'map' | 'record';
 
 function LiveView({ session, campaign, quests, onEnd }: { session: Session; campaign: Campaign; quests: Quest[]; onEnd: () => void }) {
   const { activeCampaignId } = useAppState();
+  const tableOpen = useTableOpen();
   const peek = usePeek();
   const { data: log, reload: reloadLog } = useApi<LogEntry[]>(`/api/session-log?session_id=${session.id}`);
   const { data: encs, reload: reloadEncs } = useApi<{ id: number; title: string; status: string }[]>(`/api/encounters?session_id=${session.id}`);
@@ -352,14 +380,27 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
               <Pin size={14} /> Pinned <span className="num">({pinCount})</span>
             </button>
           )}
+          <TableControl size="page" />
           <Link className="btn h-10" to={`/session/${session.id}`}>
             <BookOpen size={14} /> Prep notes
           </Link>
           <button
             className="btn-danger h-10"
             onClick={async () => {
-              if (!(await ask({ title: 'End the session?', body: 'End the session? You will be taken to the recap and change review.', confirmLabel: 'End session' }))) return;
+              // With the table open, the GM may close it in the same step (unticked: players often look things up after).
+              let closeToo = false;
+              const body = tableOpen ? (
+                <div className="space-y-3">
+                  <p>End the session? You will be taken to the recap and change review.</p>
+                  <CloseTableToo onChange={(on) => (closeToo = on)} />
+                </div>
+              ) : (
+                'End the session? You will be taken to the recap and change review.'
+              );
+              if (!(await ask({ title: 'End the session?', body, confirmLabel: 'End session' }))) return;
               await api.post(`/api/sessions/${session.id}/end`);
+              sayLiveChanged();
+              if (closeToo) await setTableOpen(false).catch((x: Error) => toast(x.message, 'danger'));
               onEnd();
             }}
           >
@@ -893,6 +934,7 @@ function RevealPanel({ sessionId, campaignId, onRevealed }: { sessionId: number;
           {msg}
         </div>
       )}
+      {msg && <TableClosedNotice />}
       {e && (
         <div className="space-y-2 text-sm">
           <div className="flex items-center gap-2">

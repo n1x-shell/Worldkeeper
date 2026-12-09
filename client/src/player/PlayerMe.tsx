@@ -1,15 +1,15 @@
 import { useModules } from '../lib/modules';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, KeyRound, Printer, UserRound } from 'lucide-react';
+import { BookOpen, CircleDashed, KeyRound, Printer, UserRound, WifiOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Loading, SaveStatus } from '../components/ui/feedback';
 import { usePlayer } from './context';
-import type { PCharacterPage } from './source';
+import { LostTable, type PCharacterPage } from './source';
 import { FullSheet } from './sheet/FullSheet';
 import { NotesTab, ThinningTab, type ThinningPage } from './sheet/ThinningTab';
 import { PrintSheet } from './sheet/PrintSheet';
-import { onServerChange } from './changes';
+import { lineFailed, onServerChange, onServerLine } from './changes';
 import { applySheetDiff, noChange, sheetDiff } from '@shared/sheetDiff';
 
 const KEY = 'wk.player.me';
@@ -97,7 +97,20 @@ function MyPage({ code }: { code: string }) {
   const known = useRef<PCharacterPage | null>(null);
   const waiting = useRef(false);
   const flying = useRef(0);
-  const busy = () => waiting.current || flying.current > 0;
+  // A change that didn't reach the table (closed, or the wifi dropped): sent again as soon as the table is back.
+  const [held, setHeld] = useState(false);
+  const heldRef = useRef(false);
+  const hold = (on: boolean) => {
+    heldRef.current = on;
+    setHeld(on);
+  };
+  const busy = () => waiting.current || flying.current > 0 || heldRef.current;
+  // The page as it is now, for sending again what was held.
+  const pageRef = useRef<PCharacterPage | null | undefined>(undefined);
+  pageRef.current = page;
+  // Whether the table can be reached (trouble-8): the live connection says when it drops and when it's back.
+  const [up, setUp] = useState<boolean | null>(null);
+  const offline = up === false;
 
   useEffect(() => {
     void source.myPage!(code).then((p) => {
@@ -121,6 +134,10 @@ function MyPage({ code }: { code: string }) {
     const every = window.setInterval(look, 20000);
     return () => window.clearInterval(every);
   }, [code, source]);
+  useEffect(() => (source.changes ? onServerLine(source.changes, setUp) : undefined), [source]);
+  const lost = () => {
+    if (source.changes) lineFailed(source.changes);
+  };
 
   const save = async (next: PCharacterPage, now = false) => {
     setPage(next);
@@ -161,7 +178,12 @@ function MyPage({ code }: { code: string }) {
         );
         setStatus('Saved');
       } catch (e) {
-        setStatus((e as Error).message);
+        if (e instanceof LostTable) {
+          // Kept, not lost: it goes again when the table is back (the effect below).
+          hold(true);
+          setStatus('');
+          lost();
+        } else setStatus((e as Error).message);
       } finally {
         flying.current--;
       }
@@ -169,6 +191,14 @@ function MyPage({ code }: { code: string }) {
     if (now) await go();
     else timer.current = window.setTimeout(go, 800);
   };
+  // The table is back: what was held is sent now, on top of whatever the GM changed meanwhile.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    if (up !== true || !heldRef.current || !pageRef.current) return;
+    hold(false);
+    void saveRef.current(pageRef.current, true);
+  }, [up]);
   const loadLog = useCallback(() => source.myLog!(code), [source, code]);
   const mech = useModules();
 
@@ -194,6 +224,12 @@ function MyPage({ code }: { code: string }) {
   const thinning: ThinningPage = page;
   return (
     <div className="mx-auto max-w-6xl space-y-3">
+      {offline && (
+        <div role="alert" className="sticky top-2 z-30 flex items-start gap-2 rounded-md border border-warn/60 bg-panel px-3 py-2.5 text-sm text-ink shadow-lg print:hidden" data-testid="lost-table">
+          <WifiOff size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+          <span>Lost the table. Your GM may have closed it, or your wifi dropped. Trying again…</span>
+        </div>
+      )}
       <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 print:hidden">
         <h1 className="section-title">My Character</h1>
         {/* Their own campaign's handbook (what their group has learned), unless they're already reading it. */}
@@ -202,7 +238,13 @@ function MyPage({ code }: { code: string }) {
             <BookOpen size={14} /> My campaign’s handbook
           </Link>
         )}
-        {status && <SaveStatus state={status === 'Saving…' ? 'saving' : status === 'Saved' ? 'saved' : 'error'} error={status} />}
+        {held ? (
+          <span className="inline-flex items-center gap-1 text-xs text-warn" role="status" data-testid="held-change">
+            <CircleDashed size={13} aria-hidden /> Not saved yet. It’s sent when the table is back.
+          </span>
+        ) : (
+          status && <SaveStatus state={status === 'Saving…' ? 'saving' : status === 'Saved' ? 'saved' : 'error'} error={status} />
+        )}
         <button className="btn ml-auto max-sm:min-h-10" onClick={() => window.print()}>
           <Printer size={14} /> Print
         </button>
@@ -218,7 +260,17 @@ function MyPage({ code }: { code: string }) {
           value={{ name: page.name, species: page.species, class_name: page.class_name, level: page.level, sheet: page.sheet ?? {} }}
           onChange={(next) => void save({ ...page, name: next.name, species: next.species, class_name: next.class_name, sheet: next.sheet })}
           levelLocked
-          onRoll={source.rollMine ? (ask) => source.rollMine!(code, ask) : undefined}
+          offline={offline}
+          onRoll={
+            source.rollMine
+              ? (ask) =>
+                  source.rollMine!(code, ask).catch((e: unknown) => {
+                    // Shown in the roll bar ("Couldn't roll: can't reach the table."), and the band comes up.
+                    if (e instanceof LostTable) lost();
+                    throw e;
+                  })
+              : undefined
+          }
           storeKey="wk.player.me.tab"
           portraitUrl={page.sheet.portrait && source.imageUrl ? source.imageUrl(page.sheet.portrait) : null}
           onPortrait={

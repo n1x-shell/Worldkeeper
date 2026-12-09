@@ -44,6 +44,7 @@ import {
   NotebookPen,
   Palette,
   Printer,
+  Radio,
   Scale,
   ScrollText,
   Search,
@@ -179,7 +180,10 @@ export const WORKSPACES: Workspace[] = [
       },
       {
         title: 'For players',
-        items: [{ to: '/campaign/party-export', label: 'What the Party Knows', icon: Printer }],
+        items: [
+          { to: '/campaign?show=table', label: 'Players’ handbook and links', icon: Radio },
+          { to: '/campaign/party-export', label: 'What the Party Knows', icon: Printer },
+        ],
       },
     ],
   },

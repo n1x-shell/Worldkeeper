@@ -8,6 +8,7 @@ import { api, useApi } from '../lib/api';
 import { useModules } from '../lib/modules';
 import type { Briefing } from './Briefing';
 import { Markdown } from '../components/Markdown';
+import { TableClosedNotice } from '../components/TableLinks';
 
 /**
  * The live session's quick tools: roll the region's tables, roll and keep treasure, change standing, and give handouts.
@@ -341,6 +342,8 @@ interface Handout {
 
 function QuickHandouts({ campaignId, onLogged }: { campaignId: number; onLogged: () => void }) {
   const { data, reload } = useApi<Handout[]>(`/api/handouts?campaign_id=${campaignId}`);
+  // The handout given just now: if the table is closed, say so under it (jobs-1).
+  const [given, setGiven] = useState<number | null>(null);
   if (!data) return null;
   return (
     <ToolSection
@@ -357,18 +360,22 @@ function QuickHandouts({ campaignId, onLogged }: { campaignId: number; onLogged:
       {data.length ? (
         <ul className="text-sm space-y-1">
           {data.slice(0, 8).map((h) => (
-            <li key={h.id} className="flex items-center gap-2">
-              <span className="flex-1 truncate">{h.title}</span>
-              <button
-                className={`btn h-10 text-xs ${h.pushed_at ? '' : 'border-gold/60 text-gold'}`}
-                onClick={async () => {
-                  await api.post(`/api/handouts/${h.id}/push`, { pushed: !h.pushed_at });
-                  void reload();
-                  onLogged();
-                }}
-              >
-                {h.pushed_at ? 'Take back' : 'Give to players'}
-              </button>
+            <li key={h.id} className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="flex-1 truncate">{h.title}</span>
+                <button
+                  className={`btn h-10 text-xs ${h.pushed_at ? '' : 'border-gold/60 text-gold'}`}
+                  onClick={async () => {
+                    await api.post(`/api/handouts/${h.id}/push`, { pushed: !h.pushed_at });
+                    setGiven(h.pushed_at ? null : h.id);
+                    void reload();
+                    onLogged();
+                  }}
+                >
+                  {h.pushed_at ? 'Take back' : 'Give to players'}
+                </button>
+              </div>
+              {given === h.id && <TableClosedNotice />}
             </li>
           ))}
         </ul>

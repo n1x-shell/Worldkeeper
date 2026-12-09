@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-08 · v1.1.16_
+_Last updated: 2026-12-09 · v1.1.17_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,18 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.17: the table
+
+Step 4 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (pattern 2.3). A shared module first, then two parts in parallel (the table control; things given while closed, a character's link, players' phones), each checked in a running copy of its own, then merged and checked together. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **One table state** (`client/src/lib/table.ts`): `setTableOpen`, `closeTableAsked`, `toggleTable`, `useTableOpen` (follows the `wk:table` event), and `sayLiveChanged` / `onLiveChanged` so the shell rereads whether a session is live when one starts or ends.
+- **Controls** (`client/src/components/HandbookAddress.tsx`): `TableControl` (top bar and Live header; a popover with the address, QR, Copy, Close) replaces `TableIndicator`; `TablePlayersLine` on Live's no-session card. The handbook card has `id="players-handbook"` and scrolls into view on `/campaign?show=table` (the sidebar item, never lit because of its `?`), and follows `useTableOpen`.
+- **Notices and links** (`client/src/components/TableLinks.tsx`): `TableClosedNotice` (handouts, quick handouts, Live's reveal, a quest's "Players see", a published recap), `PlayerLinkBar` (the For the GM band) and `PlayersLinksCard` (overview). A character's address is `http://<address>:<port>/player/c/<campaign code>/me/<character code>`, from `/api/campaigns/<id>/handbook`.
+- **Phones** (`client/src/player/changes.ts`, `source.ts`, `PlayerMe.tsx`): the live connection reports up/down and retries every 3 s when the browser gives up; a request that never arrives fails in plain words; a change not saved is held and sent again when the line is back, and the GM's newer copy is not loaded over it meanwhile. Damage, Heal, Temp and rolls are disabled while the line is down (`FullSheet.tsx`, `rolls.tsx`).
+- **Tests:** 869, one skipped (7 new; new file `tableLine`). Lint, dead code and the builds pass.
+- **Decided without asking:** the top bar's words show from 1280 px (an icon below); End session's "Close the table too" is unticked by default and closes without a second question; giving while closed still gives (the notice says players cannot see it yet) rather than refusing; the handbook card stays where it was on the overview (moving it above At a glance is left to step 8, the campaign front page).
+- **Not verified:** on a Mac, in Safari, on a real phone (the phone side was seen at 390 × 844 in Chromium); the "no active campaign" panel of the table control; the quest and recap notices (typechecked).
 
 ## v1.1.16: keeping
 

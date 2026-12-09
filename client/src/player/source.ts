@@ -212,6 +212,23 @@ export interface PCharacterPage {
   sheet_at?: string;
 }
 
+/** The table couldn't be reached at all (closed, or the wifi dropped), as against the server saying no. */
+export class LostTable extends Error {
+  constructor(what: string) {
+    super(`${what}: can't reach the table.`);
+    this.name = 'LostTable';
+  }
+}
+
+/** fetch, but a request that never reached the table says so in plain words (`what`: "Not saved", "Couldn't roll"). */
+export async function reach(what: string, url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new LostTable(what);
+  }
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Request failed (${r.status})`);
@@ -243,20 +260,21 @@ export function makeApiSource(api = '/api/player'): PlayerSource {
       return r.ok ? ((await r.json()) as PCharacterPage) : null;
     },
     saveMyPage: async (code, patch) => {
-      const r = await fetch(`${api}/me/${encodeURIComponent(code)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+      const r = await reach('Not saved', `${api}/me/${encodeURIComponent(code)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
       const body = (await r.json().catch(() => ({}))) as PCharacterPage & { error?: string };
       if (!r.ok) throw new Error(body.error ?? `Couldn't save (${r.status})`);
       return body;
     },
     rollMine: async (code, ask) => {
-      const r = await fetch(`${api}/me/${encodeURIComponent(code)}/roll`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ask) });
+      const r = await reach("Couldn't roll", `${api}/me/${encodeURIComponent(code)}/roll`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ask) });
       const body = (await r.json().catch(() => ({}))) as PRoll & { error?: string };
       if (!r.ok) throw new Error(body.error ?? `Couldn't roll (${r.status})`);
       return body;
     },
     myLog: (code) => getJson(`${api}/me/${encodeURIComponent(code)}/log`),
     myPortrait: async (code, image) => {
-      const r = await fetch(
+      const r = await reach(
+        'The portrait was not saved',
         `${api}/me/${encodeURIComponent(code)}/portrait`,
         image ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) } : { method: 'DELETE' },
       );
