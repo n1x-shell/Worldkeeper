@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ReactFlow, Background, Controls, MarkerType, type Connection, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
 import { BookOpen, CalendarDays, Check, Compass, Copy, Dices, Download, Eye, FileText, Flag, Hourglass, MapPin, Play, Plus, ScrollText, Search, Shield as ShieldIcon, Sun, Swords, Trash2, Upload, UserPlus, Users, Wand2, ArrowUp, ArrowDown, Undo2, X } from 'lucide-react';
 import { api, useApi, useAutosave } from '../lib/api';
+import { useFieldSave } from '../lib/saving';
 import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
 import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, GmOnly, HpBar, KeyValue, Loading, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
@@ -1591,18 +1592,15 @@ export function SessionPage() {
   useEffect(() => {
     if (data) setS(data);
   }, [data]);
-  const auto = useAutosave((x: Session) =>
-    api.patch(`/api/sessions/${x.id}`, {
-      title: x.title,
-      played_on: x.played_on,
-      in_world_date: x.in_world_date,
-      date_year: x.date_year ?? null,
-      date_day: x.date_day ?? null,
-      prep: x.prep,
-      recap: x.recap,
-      recap_player_visible: x.recap_player_visible,
-    }),
-  );
+  // Only what this window changed is sent, the prep part by part, so a recap written in another window is never put
+  // back by a word typed here (1.1.18, trouble-1).
+  const auto = useFieldSave<Session>({
+    url: (x) => `/api/sessions/${x.id}`,
+    fields: ['title', 'played_on', 'in_world_date', 'date_year', 'date_day', 'prep', 'recap', 'recap_player_visible'],
+    parts: ['prep'],
+    base: data,
+    adopt: (fn) => setS((cur) => (cur ? fn(cur) : cur)),
+  });
   useEffect(() => {
     if (data?.status === 'completed') setTab('recap');
   }, [data?.status]);
@@ -1661,7 +1659,7 @@ export function SessionPage() {
                   <Sun size={13} aria-hidden /> <span className="text-ink/90">{s.in_world_date}</span>
                 </span>
               )}
-              <SaveStatus state={auto.state} error={auto.error} />
+              <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

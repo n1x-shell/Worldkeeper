@@ -7,6 +7,7 @@ import { logError } from './log.js';
 import { guard } from './guard.js';
 import { NewerLibraryError, UpgradeError } from './db/migrations.js';
 import { VersionConflictError } from './repo/entities.js';
+import { StaleSaveError } from './repo/crud.js';
 import { worldRoutes } from './routes/world.js';
 import { campaignRoutes } from './routes/campaign.js';
 import { moduleForRoute } from '../../shared/modules.js';
@@ -25,7 +26,10 @@ import { publishRoutes } from './routes/publish.js';
  * mode 'dm'     → full DM API + player API.
  * mode 'player' → ONLY the player API (and the static client). DM routes do not exist in this process.
  */
-export function createApp(ctx: AppContext, opts: { staticDir?: string; /** Stands in front of everything (the network listener's sign-in, server/src/remote.ts). */ gate?: express.RequestHandler } = {}) {
+export function createApp(
+  ctx: AppContext,
+  opts: { staticDir?: string; /** Stands in front of everything (the network listener's sign-in, server/src/remote.ts). */ gate?: express.RequestHandler } = {},
+) {
   const app = express();
   app.disable('x-powered-by');
   // First of all: only the app's own pages, at the app's own address, are listened to (server/src/guard.ts).
@@ -103,6 +107,7 @@ export function createApp(ctx: AppContext, opts: { staticDir?: string; /** Stand
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof VersionConflictError) return res.status(409).json({ error: err.message, current: err.current });
+    if (err instanceof StaleSaveError) return res.status(409).json({ error: err.message, current: err.current, fields: err.fields, stale: true });
     if (err instanceof ZodError) return res.status(400).json({ error: 'Invalid data', details: err.issues });
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, details: err.details });
     // Another library that can't be opened by this version (the GM stays in the one that's open).

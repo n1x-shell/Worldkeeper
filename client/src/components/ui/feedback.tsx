@@ -1,6 +1,6 @@
 /** Feedback: loading, empty, error and save states. */
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
-import { AlertTriangle, Check, CircleDashed, Loader2 } from 'lucide-react';
+import { AlertTriangle, Check, CircleDashed, CloudOff, Loader2 } from 'lucide-react';
 import type { SaveState } from '../../lib/api';
 import { isScreenFileLoadError } from './loadError';
 
@@ -55,7 +55,11 @@ export function Empty({ title, children, action, icon, compact }: { title: strin
   );
 }
 
-export function SaveStatus({ state, error }: { state: SaveState; error?: string | null }) {
+/**
+ * How a page's saving stands. With `onKeepMine`/`onTakeTheirs` (1.1.18), a save refused because another window changed
+ * the same thing shows the two ways on: save this window's version over it, or take the other one in.
+ */
+export function SaveStatus({ state, error, onKeepMine, onTakeTheirs }: { state: SaveState; error?: string | null; onKeepMine?: () => void; onTakeTheirs?: () => void }) {
   const map: Record<SaveState, [ReactNode, string, string]> = {
     // Nothing typed since the page opened: what is shown is what is stored. (Not "No changes", which read as "nothing happened".)
     idle: [<Check size={13} key="i" />, 'Saved', 'text-dim'],
@@ -63,12 +67,24 @@ export function SaveStatus({ state, error }: { state: SaveState; error?: string 
     saving: [<Loader2 size={13} className="animate-spin" key="s" />, 'Saving…', 'text-dim'],
     saved: [<Check size={13} key="ok" />, 'All changes saved', 'text-ok'],
     error: [<AlertTriangle size={13} key="e" />, `Save failed${error ? `: ${error}` : ''}`, 'text-danger'],
+    offline: [<CloudOff size={13} key="o" />, "Not saved: can't reach the app. Trying again…", 'text-warn'],
+    conflict: [<AlertTriangle size={13} key="c" />, 'Also changed in another window. Yours isn’t saved yet.', 'text-danger'],
   };
   const [icon, text, cls] = map[state];
   return (
     <span className={`inline-flex items-center gap-1 text-xs ${cls}`} role="status" aria-live="polite">
       {icon}
       {text}
+      {state === 'conflict' && onKeepMine && (
+        <button type="button" className="btn text-xs ml-1" onClick={onKeepMine} title="Save this window’s version over the other one">
+          Keep mine
+        </button>
+      )}
+      {state === 'conflict' && onTakeTheirs && (
+        <button type="button" className="btn-ghost text-xs" onClick={onTakeTheirs} title="Show the other window’s version here, and drop this window’s change">
+          Take theirs
+        </button>
+      )}
     </span>
   );
 }
