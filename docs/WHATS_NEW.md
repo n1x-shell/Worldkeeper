@@ -19,6 +19,7 @@ Saving that can be trusted: the fifth release from the review of the app's scree
 
 - **A save that can't reach the app is tried again every few seconds**, saying "Not saved: can't reach the app. Trying again…" in place of "Save failed: Failed to fetch". It goes through as soon as the app is back.
 - **Leaving a page while a change isn't saved asks first.**
+- **Typing as soon as a page opens is kept.** The first words typed into a long text, before its full editor has loaded, were lost when the editor appeared; now the editor takes them over and you carry on typing.
 - **A page that can't be loaded says why**, instead of "Loading…" for ever: "Can't reach the app." (and loads by itself once it can), or, for a session, adventure, record, fight or map that doesn't exist, "This session isn't in this library." with the way back.
 
 ## 1.1.17
