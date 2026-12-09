@@ -13,6 +13,7 @@ import { DatePicker } from '../components/DatePicker';
 import { GettingStarted } from '../components/GettingStarted';
 import { HandbookAddress } from '../components/HandbookAddress';
 import { PlayerLinkBar, PlayersLinksCard, TableClosedNotice } from '../components/TableLinks';
+import { sayLiveChanged } from '../lib/table';
 import { RecentChanges } from '../components/RecentChanges';
 import { formatDate, type CalendarDef, type WDate } from '../../../shared/calendar';
 import { EntityMultiPicker, EntityPicker } from '../components/EntityPicker';
@@ -1670,6 +1671,7 @@ export function SessionPage() {
                 onClick={async () => {
                   await auto.flush();
                   await api.post(`/api/sessions/${s.id}/start`);
+                  sayLiveChanged();
                   void nav('/campaign/live');
                 }}
               >
@@ -1829,6 +1831,7 @@ export function SessionPage() {
                 onClick={async () => {
                   await auto.flush();
                   await api.post(`/api/sessions/${s.id}/end`);
+                  sayLiveChanged();
                   void reload();
                 }}
               >

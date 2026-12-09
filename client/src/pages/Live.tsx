@@ -13,6 +13,7 @@ import { TableRolls } from '../components/TableRolls';
 import { TableDisplayControl } from '../components/TableDisplayControl';
 import { TableControl, TablePlayersLine } from '../components/HandbookAddress';
 import { sayLiveChanged, setTableOpen, useTableOpen } from '../lib/table';
+import { TableClosedNotice } from '../components/TableLinks';
 import { NeedCampaign, useActiveOverview, type Quest } from './Campaign';
 import { Markdown } from '../components/Markdown';
 import { useDebug } from '../components/Dev';
@@ -933,6 +934,7 @@ function RevealPanel({ sessionId, campaignId, onRevealed }: { sessionId: number;
           {msg}
         </div>
       )}
+      {msg && <TableClosedNotice />}
       {e && (
         <div className="space-y-2 text-sm">
           <div className="flex items-center gap-2">
