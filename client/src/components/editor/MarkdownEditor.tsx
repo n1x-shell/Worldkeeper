@@ -40,6 +40,8 @@ export interface MarkdownEditorProps {
   label?: string;
   className?: string;
   autoFocus?: boolean;
+  /** Takes over from the plain box someone was typing in while the editor loaded: focus, with the cursor where it was. */
+  takeOver?: number | null;
   /** Open in this view whatever this device last used (the GM's later choice is still remembered). */
   startMode?: EditorMode;
 }
@@ -51,7 +53,7 @@ const outlineOf = (text: string) =>
     return m ? [{ line: i + 1, depth: m[1].length, title: m[2] }] : [];
   });
 
-export function MarkdownEditor({ value, onChange, onBlur, placeholder, minRows = 3, full = false, links = true, label, className = '', autoFocus, startMode }: MarkdownEditorProps) {
+export function MarkdownEditor({ value, onChange, onBlur, placeholder, minRows = 3, full = false, links = true, label, className = '', autoFocus, takeOver, startMode }: MarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const { index, mentions } = useAppState();
@@ -88,7 +90,10 @@ export function MarkdownEditor({ value, onChange, onBlur, placeholder, minRows =
       }),
     });
     view.current = v;
-    if (autoFocus) v.focus();
+    if (takeOver != null) {
+      v.dispatch({ selection: { anchor: Math.min(takeOver, v.state.doc.length) } });
+      v.focus();
+    } else if (autoFocus) v.focus();
     return () => {
       v.destroy();
       view.current = null;

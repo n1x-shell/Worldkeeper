@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-09 · v1.1.17_
+_Last updated: 2026-12-09 · v1.1.18_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,21 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.18: saving that can be trusted
+
+Step 5 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.15; findings trouble-1 to -4, -6, -7), with the owner's decision 6: send only what changed, then refuse a save made from an older copy and offer "Keep mine" or "Take theirs". A shared core first, then two parts in parallel (campaign pages and the character sheet; fights, handouts, notes and records), each checked in a running copy of its own, then merged and checked together. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Server** (`server/src/repo/crud.ts`): the generic update takes `_was`, the values the page started from for the fields it sends. A field whose stored value differs from `_was` (and from the value sent) refuses the save: `StaleSaveError` → 409 `{ error, current, fields, stale: true }`, nothing written. A key `"prep.goals"` is merged into its JSON column, so parts of one JSON field are saved apart. Without `_was` a save behaves as before. Comparison by content: `shared/sameValue.ts`.
+- **`useAutosave`** (`client/src/lib/api.ts`): a request that never arrives is `ApiError(0, "Can't reach the app.")`; `'offline'` is retried every 3 s and on the browser's `online`; `'conflict'` (a 409 with `current`) is held for the GM (`problem`, `settle`); leaving the page in the app while a change is not saved asks (`useLeaveGuard`).
+- **`useFieldSave`** (`client/src/lib/saving.ts`): sends only the fields (or parts, `parts`) this window touched, with `_was`; takes in from each answer what another window changed in fields left alone; `keepMine` / `takeTheirs`. `useEditedCopy` in Campaign.tsx wraps it for cards fed from a list. Used by sessions, adventures (`parts: ['data']`), scenes, quests, the campaign overview, Bastions, encounters, handouts, notes, faction plans and random tables. `SaveStatus` shows the two buttons.
+- **Records** keep `expected_version`; EntityPage's save bar has Keep mine (saved with a reason of its own, so History keeps the other version as its own step) and Take theirs (clipboard first).
+- **The tracker** reads the fight again on focus when nothing of its own is waiting.
+- **Hit points** (`client/src/player/sheet/hpElsewhere.ts`): a copy from the server whose figure differs from the one this screen set in the last 20 s shows "Changed elsewhere as well: now N." for 8 s, on the GM's sheet and the phone. How HP is sent is unchanged.
+- **`LoadProblem`** (`components/ui/feedback.tsx`) on the session, adventure, sessions list, quests, overview, tracker, record, atlas map, explorer and battle map pages.
+- **Tests:** 883, one skipped (new files `staleSave`, `fieldSaveTools`, `staleSaveCampaignPages`). Lint, dead code and the builds pass.
+- **Decided without asking:** a save of the same value from both windows is let through; Keep mine on a record saves with the reason "Kept over a change made in another window", since History otherwise folds edits within 10 minutes into one step and the other version would leave no trace; the tracker re-reads on focus only, not on every change; the HP line's 20 s and 8 s; the phone asks only on closing or reloading the page (not on in-app links); the character page's extras (`/api/characters/:id/page`, not a generic route) get the retry but no Keep mine / Take theirs; the overview, sessions list and quests name "campaign" in their could-not-load block.
+- **Not verified:** on a Mac, in Safari, on a real tablet; scenes, the character page extras, faction plans, random tables and the battle map's could-not-load block were typechecked and read, not tried in a browser. Seen and left: quest and scene fields still say "DM notes" (step 21); on the adventure page text typed in the first second is lost when the full editor replaces the box (as before this release).
 
 ## v1.1.17: the table
 
