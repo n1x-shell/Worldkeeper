@@ -2,10 +2,11 @@
  * A campaign's handbook address on the table server (docs/LIBRARIES_PLAN.md §2.3): the code, the address on this
  * computer's network, a QR code to scan at the table, and a new code when the old one has gone too far.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Copy, Radio, RefreshCw } from 'lucide-react';
 import { api, useApi } from '../lib/api';
+import { toggleTable, useTableOpen } from '../lib/table';
 import { qrMatrix, qrSvgPath } from '@shared/qr';
 import { Card, Check, ask, toast } from './ui';
 
@@ -17,14 +18,6 @@ interface Handbook {
   table_open?: boolean;
   /** Whether the table answers only campaign addresses (not the plain /player). */
   addresses_only?: boolean;
-}
-
-/** Open or close the table from the GM app: the players' handbook on this computer's network. */
-export async function setTableOpen(open: boolean) {
-  const r = await api.post<{ open: boolean; port: number }>('/api/table', { open });
-  toast(r.open ? 'The table is open. Give players the address or QR code in The players’ handbook card.' : 'The table is closed', 'ok');
-  window.dispatchEvent(new CustomEvent('wk:table', { detail: r.open }));
-  return r;
 }
 
 /** A QR code, drawn as one SVG path (dark on white, whatever the theme, so phones can read it). */
@@ -56,12 +49,8 @@ export function HandbookAddress({ campaignId, title }: { campaignId: number; tit
         <button
           className={data.table_open ? 'btn-ghost text-xs ml-auto' : 'btn text-xs ml-auto'}
           onClick={async () => {
-            try {
-              const r = await setTableOpen(!data.table_open);
-              setData({ ...data, table_open: r.open });
-            } catch (x) {
-              toast((x as Error).message, 'danger');
-            }
+            const open = await toggleTable(!data.table_open);
+            if (open != null) setData({ ...data, table_open: open });
           }}
         >
           {data.table_open ? 'Close the table' : 'Open the table'}
@@ -123,20 +112,7 @@ export function HandbookAddress({ campaignId, title }: { campaignId: number; tit
 
 /** In the top bar: shown while the table is open, so it isn't left open by accident. Links to the campaign's card. */
 export function TableIndicator() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    let live = true;
-    api
-      .get<{ open: boolean }>('/api/table')
-      .then((t) => live && setOpen(t.open))
-      .catch(() => undefined);
-    const on = (e: Event) => setOpen(!!(e as CustomEvent<boolean>).detail);
-    window.addEventListener('wk:table', on);
-    return () => {
-      live = false;
-      window.removeEventListener('wk:table', on);
-    };
-  }, []);
+  const open = useTableOpen();
   if (!open) return null;
   return (
     <Link
