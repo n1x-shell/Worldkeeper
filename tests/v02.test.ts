@@ -145,7 +145,7 @@ describe('revealing during play', () => {
     expect(pe.facts).toEqual(['The town gate is barred at night.']);
     const log = sessionLog.list(ctx.db, { session_id: s.id }) as { kind: string; text: string }[];
     expect(log.map((l) => l.kind)).toEqual(['reveal', 'reveal']);
-    expect(log[0].text).toContain('record made known to players');
+    expect(log[0].text).toMatch(/^Players learned: .+, Overview$/);
     const recap = generateRecapDraft(ctx.db, s.id);
     expect(recap).toContain('## Revealed to players');
     expect(recap).toContain('The town gate is barred at night.');

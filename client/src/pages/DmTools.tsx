@@ -1253,19 +1253,53 @@ export function NpcCard({ id }: { id: string }) {
   );
 }
 
+/** The NPCs pinned on NPC Quick Reference, kept for each campaign on this device (1.1.20, live-13). */
+const npcPinsKey = (campaignId: number | null) => `wk.npc-ref.${campaignId ?? 'none'}`;
+function readNpcPins(campaignId: number | null): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(npcPinsKey(campaignId)) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function writeNpcPins(campaignId: number | null, ids: string[]) {
+  try {
+    if (ids.length) localStorage.setItem(npcPinsKey(campaignId), JSON.stringify(ids));
+    else localStorage.removeItem(npcPinsKey(campaignId));
+  } catch {
+    /* kept in the address only */
+  }
+}
+
 export function NpcRefPage() {
+  const { activeCampaignId } = useAppState();
   const [sp, setSp] = useSearchParams();
-  const pinned = (sp.get('ids') ?? '').split(',').filter(Boolean);
+  // The address's pins (?ids=, a link) come first; with none, the ones kept on this device for the campaign.
+  const fromAddress = (sp.get('ids') ?? '').split(',').filter(Boolean);
+  const [kept, setKept] = useState(() => readNpcPins(activeCampaignId));
+  const [keptFor, setKeptFor] = useState(activeCampaignId);
+  if (keptFor !== activeCampaignId) {
+    setKeptFor(activeCampaignId);
+    setKept(readNpcPins(activeCampaignId));
+  }
+  const pinned = fromAddress.length ? fromAddress : kept;
+  const setPins = (ids: string[]) => {
+    writeNpcPins(activeCampaignId, ids);
+    setKept(ids);
+    setSp(ids.length ? { ids: ids.join(',') } : {}, { replace: true });
+  };
+  const pin = (id: string) => setPins([...new Set([...pinned, id])]);
   const { data } = useApi<EntitySummary[]>('/api/entities?type=npc');
   const [q, setQ] = useState('');
   const shown = pinned.length ? pinned : (data ?? []).filter((n) => n.favorite).map((n) => n.id);
   return (
     <div className="space-y-4">
-      <PageHeader title="NPC Quick Reference" subtitle="Compact cards for play. Pin NPCs here or star them as favorites." />
+      <PageHeader title="NPC Quick Reference" subtitle="Compact cards for play. Pin NPCs here (they stay pinned for this campaign on this device) or star them as favorites." />
       <div className="flex gap-2 max-w-lg">
-        <EntityPicker value={null} types={['npc']} placeholder="Pin an NPC…" onChange={(id) => id && setSp({ ids: [...new Set([...pinned, id])].join(',') })} />
+        <EntityPicker value={null} types={['npc']} placeholder="Pin an NPC…" onChange={(id) => id && pin(id)} />
         {pinned.length > 0 && (
-          <button className="btn" onClick={() => setSp({})}>
+          <button className="btn" onClick={() => setPins([])}>
             Clear
           </button>
         )}
@@ -1285,7 +1319,7 @@ export function NpcRefPage() {
           {data
             ?.filter((n) => !q || n.name.toLowerCase().includes(q.toLowerCase()))
             .map((n) => (
-              <button key={n.id} className="text-left hover:text-gold flex items-center gap-1" onClick={() => setSp({ ids: [...new Set([...pinned, n.id])].join(',') })}>
+              <button key={n.id} className="text-left hover:text-gold flex items-center gap-1" onClick={() => pin(n.id)}>
                 <Pin size={11} className="text-dim" /> {n.name}
               </button>
             ))}
@@ -1742,6 +1776,9 @@ export function DmScreen() {
   const { activeCampaignId } = useAppState();
   const { data: notes } = useApi<Note[]>('/api/notes');
   const { data: favNpcs } = useApi<EntitySummary[]>('/api/entities?type=npc&favorite=1');
+  // The starred NPCs, then those pinned in NPC Quick Reference for this campaign on this device.
+  const pinnedNpcs = readNpcPins(activeCampaignId);
+  const npcIds = [...new Set([...(favNpcs ?? []).map((n) => n.id), ...pinnedNpcs])];
   const { data: encs } = useApi<Encounter[]>(activeCampaignId ? `/api/encounters?campaign_id=${activeCampaignId}&status=running` : null);
   const liveId = useLiveSessionId(activeCampaignId);
   const [q, setQ] = useState('');
@@ -1804,15 +1841,17 @@ export function DmScreen() {
           </Section>
         </Card>
       </div>
-      <Section title="Favorite NPCs">
-        {favNpcs?.length ? (
+      <Section title="Favorite and pinned NPCs">
+        {npcIds.length ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {favNpcs.slice(0, 8).map((n) => (
-              <NpcCard key={n.id} id={n.id} />
+            {npcIds.slice(0, 8).map((id) => (
+              <NpcCard key={id} id={id} />
             ))}
           </div>
         ) : (
-          <Empty compact title="Star NPCs to keep them on the DM screen." />
+          <Empty compact title="No favorite or pinned NPCs yet.">
+            Star an NPC on its record page (the star by its name), or pin NPCs in <Link to="/npc-ref">NPC Quick Reference</Link>.
+          </Empty>
         )}
       </Section>
     </div>

@@ -2,7 +2,7 @@ import { useRecordTypes } from '../components/recordTypes';
 import { LiveTools, ToolSection } from './LiveTools';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, CalendarDays, Check, Dices, Eye, Flag, Globe2, Grid3x3, Map as MapIcon, MapPin, MonitorPlay, Pin, Plus, ScrollText, Square, Swords } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarDays, Check, Dices, Eye, Flag, Globe2, Grid3x3, Map as MapIcon, MapPin, MonitorPlay, Pin, Plus, ScrollText, Square, Swords, Undo2 } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
@@ -22,6 +22,7 @@ import { usePeek } from '../components/peek/context';
 import { RecordPeek } from '../components/peek/RecordPeek';
 import { MapView, kindOf, type MapLayerSpot, type ViewPin } from '../components/map/MapView';
 import { pickerGroups } from '@shared/encounters';
+import { revealLine, revealWho } from '@shared/revealLog';
 
 interface LogEntry {
   id: number;
@@ -143,6 +144,44 @@ function CloseTableToo({ onChange }: { onChange: (on: boolean) => void }) {
   );
 }
 
+/**
+ * While the inspector is open on the live page and the page area has fallen under the two-column width, fold the left
+ * sidebar to its icon strip (1.1.20, live-7); unfold it when the inspector closes, unless the GM has opened it again
+ * meanwhile. Below 1280px wide the sidebar is already the icon strip.
+ */
+function useFoldSidebarForInspector(width: number) {
+  const peek = usePeek();
+  const { sidebarCollapsed, setSidebarCollapsed } = useAppState();
+  const open = !!peek?.inspectorOpen;
+  // Folded by this page (to unfold later), and opened again by the GM while the inspector stays (not to fold again).
+  const folded = useRef(false);
+  const declined = useRef(false);
+  const restore = useRef(setSidebarCollapsed);
+  useEffect(() => {
+    restore.current = setSidebarCollapsed;
+    if (!open) {
+      declined.current = false;
+      if (folded.current) {
+        folded.current = false;
+        setSidebarCollapsed(false);
+      }
+    } else if (folded.current && !sidebarCollapsed) {
+      folded.current = false;
+      declined.current = true;
+    } else if (!folded.current && !declined.current && width > 0 && width < 940 && !sidebarCollapsed && window.innerWidth >= 1280) {
+      folded.current = true;
+      setSidebarCollapsed(true);
+    }
+  }, [open, width, sidebarCollapsed, setSidebarCollapsed]);
+  // Leaving the page with the inspector open puts the sidebar back as it was.
+  useEffect(
+    () => () => {
+      if (folded.current) restore.current(false);
+    },
+    [],
+  );
+}
+
 /** The element's width, kept up to date. */
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -158,7 +197,8 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-type PaneTab = 'scene' | 'map' | 'record';
+type PaneTab = 'scene' | 'map' | 'record' | 'table';
+const PANE_TABS: PaneTab[] = ['scene', 'map', 'record', 'table'];
 
 function LiveView({ session, campaign, quests, onEnd }: { session: Session; campaign: Campaign; quests: Quest[]; onEnd: () => void }) {
   const { activeCampaignId } = useAppState();
@@ -175,9 +215,16 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
   const [encId, setEncId] = useState<number | null>(null);
   const [combat, setCombat] = useState<CombatStatus | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [tab, setTabState] = useState<PaneTab>(() => (['scene', 'map', 'record'].includes(pref.get('wk.live.pane') ?? '') ? (pref.get('wk.live.pane') as PaneTab) : 'scene'));
-  const setTab = (t: PaneTab) => (setTabState(t), pref.set('wk.live.pane', t));
+  // The pane's tab, remembered for each campaign on this device.
+  const paneKey = `wk.live.pane.${session.campaign_id}`;
+  const [tab, setTabState] = useState<PaneTab>(() => {
+    const t = pref.get(paneKey);
+    return PANE_TABS.includes(t as PaneTab) ? (t as PaneTab) : 'scene';
+  });
+  const setTab = (t: PaneTab) => (setTabState(t), pref.set(paneKey, t));
   const [recordId, setRecordId] = useState<string | null>(null);
+  // A record opened from a pin on the map: the Record tab offers the way back to it (live-7).
+  const [fromMap, setFromMap] = useState(false);
   // An encounter asked for by the address (/campaign/live?encounter=3: Run on the prep page, the encounters list, the
   // GM screen) is chosen, and one prepared with no session is taken into this one first.
   const [params, setParams] = useSearchParams();
@@ -200,8 +247,9 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
     },
     [session.id, reloadLog],
   );
-  const showRecord = (id: string) => {
+  const showRecord = (id: string, viaMap = false) => {
     setRecordId(id);
+    setFromMap(viaMap);
     setTab('record');
   };
   /** Choose an encounter; one prepared with no session joins this session first, and combat begins in the log. */
@@ -251,6 +299,7 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
   // Two panes side by side when the canvas has room for both (it shrinks when the inspector is docked); stacked otherwise.
   const [paneBox, width] = useWidth<HTMLDivElement>();
   const split = width >= 940;
+  useFoldSidebarForInspector(width);
   const [ratio, setRatioState] = useState(() => {
     const r = Number(pref.get('wk.live.split'));
     return r >= 0.4 && r <= 0.75 ? r : 0.6;
@@ -265,136 +314,145 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
   const where = session.prep.partyLocation ? plain(session.prep.partyLocation) : '';
   const pinCount = peek?.pins.length ?? 0;
 
-  const left = (
-    <div className="space-y-4 min-w-0">
-      {/* The fight */}
-      <section className="panel elev-1 p-3 sm:p-4 space-y-3" aria-label="Encounter">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="section-title flex items-center gap-2 mr-1">
-            <Swords size={15} /> Encounter
-          </h2>
-          <select className="input h-10 w-auto min-w-40 flex-1" value={encId ?? ''} onChange={(e) => void chooseEncounter(e.target.value ? Number(e.target.value) : null)} aria-label="Encounter">
-            <option value="">No encounter</option>
-            {encs?.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.title} ({e.status})
-              </option>
-            ))}
-            {groups && groups.prepared.length > 0 && (
-              <optgroup label="Prepared, not yet run">
-                {groups.prepared.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.title}
-                    {e.combatants.length ? ` (${e.combatants.length} ${e.combatants.length === 1 ? 'combatant' : 'combatants'})` : ''}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-          <button
-            className="btn h-10"
-            onClick={async () => {
-              const title = await askText({ title: 'Encounter name', initial: `Encounter ${(encs?.length ?? 0) + 1}`, confirmLabel: 'Create encounter' });
-              if (!title) return;
-              const e = await api.post<{ id: number }>('/api/encounters', { title, campaign_id: activeCampaignId, session_id: session.id });
-              await reloadEncs();
-              setEncId(e.id);
-              void addLog('combat', `Combat begins: ${title}`);
-            }}
-          >
-            <Plus size={14} /> New encounter
-          </button>
-        </div>
-        {encId ? (
-          <EncounterTracker key={encId} encounterId={encId} compact onLog={(t) => void addLog('combat', t)} onStatus={onCombatStatus} />
-        ) : (
-          <Empty compact title="No encounter running.">
-            Pick a prepared encounter above, or start a New encounter.
-          </Empty>
-        )}
-      </section>
-
-      {/* Recording */}
-      <LogEntryForm onSave={(k, t, e) => void addLog(k, t, e)} />
-      <section className="panel elev-1" aria-label="Session log">
-        <div className="flex items-center gap-2 px-4 pt-3 pb-2 border-b border-line/70">
-          <h2 className="section-title flex items-center gap-2">
-            <ScrollText size={15} /> Session log
-          </h2>
-          {log && log.length > 0 && <span className="text-xs text-dim num">{log.length} entries</span>}
-        </div>
-        {log?.length ? (
-          <ol className="max-h-104 overflow-y-auto divide-y divide-line/50 text-sm">
-            {[...log].reverse().map((l) => (
-              <li key={l.id} className="grid grid-cols-[3.25rem_4.5rem_minmax(0,1fr)] items-baseline gap-2 px-4 py-2">
-                <time className="num text-[11px] text-dim" dateTime={l.created_at}>
-                  {new Date(l.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </time>
-                <span className="text-[10px] uppercase tracking-wider text-dim truncate">{KIND_LABEL[l.kind] ?? l.kind}</span>
-                <span className="min-w-0 wrap-break-word">
-                  {l.text} {l.entity_id && <EntityLink id={l.entity_id} className="text-xs" />}
-                </span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Empty compact title="Nothing recorded yet." />
-        )}
-      </section>
-    </div>
+  const fight = (
+    <section className="panel elev-1 p-3 sm:p-4 space-y-3" aria-label="Encounter">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="section-title flex items-center gap-2 mr-1">
+          <Swords size={15} /> Encounter
+        </h2>
+        <select className="input h-10 w-auto min-w-40 flex-1" value={encId ?? ''} onChange={(e) => void chooseEncounter(e.target.value ? Number(e.target.value) : null)} aria-label="Encounter">
+          <option value="">No encounter</option>
+          {encs?.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.title} ({e.status})
+            </option>
+          ))}
+          {groups && groups.prepared.length > 0 && (
+            <optgroup label="Prepared, not yet run">
+              {groups.prepared.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.title}
+                  {e.combatants.length ? ` (${e.combatants.length} ${e.combatants.length === 1 ? 'combatant' : 'combatants'})` : ''}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        <button
+          className="btn h-10"
+          onClick={async () => {
+            const title = await askText({ title: 'Encounter name', initial: `Encounter ${(encs?.length ?? 0) + 1}`, confirmLabel: 'Create encounter' });
+            if (!title) return;
+            const e = await api.post<{ id: number }>('/api/encounters', { title, campaign_id: activeCampaignId, session_id: session.id });
+            await reloadEncs();
+            setEncId(e.id);
+            void addLog('combat', `Combat begins: ${title}`);
+          }}
+        >
+          <Plus size={14} /> New encounter
+        </button>
+      </div>
+      {encId ? (
+        <EncounterTracker key={encId} encounterId={encId} compact onLog={(t) => void addLog('combat', t)} onStatus={onCombatStatus} />
+      ) : (
+        <Empty compact title="No encounter running.">
+          Pick a prepared encounter above, or start a New encounter.
+        </Empty>
+      )}
+    </section>
   );
 
-  const right = (
-    <div className="space-y-4 min-w-0">
-      <section className="panel elev-1 flex flex-col overflow-hidden" aria-label="Beside the fight">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-3 py-2 [&_.segmented_button]:min-h-10 [&_.segmented_button]:px-4">
-          <Segmented<PaneTab>
-            label="Show"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'scene', label: 'Scene' },
-              { value: 'map', label: 'Map' },
-              { value: 'record', label: 'Record' },
-            ]}
-          />
-        </div>
-        <div className={`relative ${split ? 'h-[clamp(26rem,calc(100vh-15rem),56rem)]' : tab === 'map' ? 'h-[min(70vh,34rem)]' : 'max-h-[70vh]'} ${tab === 'map' ? '' : 'overflow-y-auto'}`}>
-          {tab === 'scene' && (
-            <ScenePane
-              session={session}
-              scenes={scenes ?? null}
-              scene={scene ?? null}
-              onScene={async (id) => {
-                setSceneId(id);
-                await api.patch(`/api/sessions/${session.id}`, { current_scene_id: id });
-                const sc = scenes?.find((s) => s.id === id);
-                if (sc) void addLog('scene', `Scene: ${sc.title}`);
-              }}
-              onRecord={showRecord}
-            />
-          )}
-          {tab === 'map' && <LiveMap />}
-          {tab === 'record' && <RecordPane id={recordId} onPick={setRecordId} suggestions={[...new Set([...(scene?.linked_ids ?? []), ...(session.prep.relevantIds ?? [])])]} />}
-        </div>
-      </section>
+  // Recording
+  const noteForm = <LogEntryForm onSave={(k, t, e) => void addLog(k, t, e)} />;
+  const sessionLog = (
+    <section className="panel elev-1" aria-label="Session log">
+      <div className="flex items-center gap-2 px-4 pt-3 pb-2 border-b border-line/70">
+        <h2 className="section-title flex items-center gap-2">
+          <ScrollText size={15} /> Session log
+        </h2>
+        {log && log.length > 0 && <span className="text-xs text-dim num">{log.length} entries</span>}
+      </div>
+      {log?.length ? (
+        <ol className="max-h-104 overflow-y-auto divide-y divide-line/50 text-sm">
+          {[...log].reverse().map((l) => (
+            <li key={l.id} className="grid grid-cols-[3.25rem_4.5rem_minmax(0,1fr)] items-baseline gap-2 px-4 py-2">
+              <time className="num text-[11px] text-dim" dateTime={l.created_at}>
+                {new Date(l.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </time>
+              <span className="text-[10px] uppercase tracking-wider text-dim truncate">{KIND_LABEL[l.kind] ?? l.kind}</span>
+              <span className="min-w-0 wrap-break-word">
+                {l.text} {l.entity_id && <EntityLink id={l.entity_id} className="text-xs" />}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <Empty compact title="Nothing recorded yet." />
+      )}
+    </section>
+  );
 
-      {/* The secondary tools, folded so the panes keep the room. */}
-      <section className="panel elev-1 overflow-hidden" aria-label="Table tools">
-        <QuestUpdates quests={quests} campaignId={activeCampaignId} onLog={addLog} />
-        <ToolSection id="reveal" title="Reveal to players" icon={<Eye size={15} />} defaultOpen>
-          <RevealPanel sessionId={session.id} campaignId={session.campaign_id} onRevealed={() => void reloadLog()} />
-        </ToolSection>
-        <WorldChange sessionId={session.id} campaignId={activeCampaignId} />
-        <ToolSection id="dice" title="Dice and the table's rolls" icon={<Dices size={15} />}>
-          <TableRolls campaignId={session.campaign_id} compact />
-        </ToolSection>
-        <ToolSection id="display" title="Table display" icon={<MonitorPlay size={15} />}>
-          <TableDisplayControl campaignId={session.campaign_id} />
-        </ToolSection>
-        {activeCampaignId && <LiveTools sessionId={session.id} campaignId={activeCampaignId} onLogged={() => void reloadLog()} />}
-      </section>
-    </div>
+  // The pane beside the fight: the scene, the map, a record, or the table tools (1.1.20, live-4, jobs-3). Only the map
+  // has a set height; the others are as tall as what they hold, up to the window, so nothing sits under an empty box.
+  const paneHeight = split ? (tab === 'map' ? 'h-[clamp(26rem,calc(100vh-15rem),56rem)]' : 'max-h-[clamp(26rem,calc(100vh-15rem),56rem)]') : tab === 'map' ? 'h-[min(70vh,34rem)]' : tab === 'table' ? '' : 'max-h-[70vh]';
+  const pane = (
+    <section className="panel elev-1 flex flex-col overflow-hidden" aria-label="Beside the fight">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line/70 px-3 py-2 [&_.segmented_button]:min-h-10 [&_.segmented_button]:px-4">
+        <Segmented<PaneTab>
+          label="Show"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'scene', label: 'Scene' },
+            { value: 'map', label: 'Map' },
+            { value: 'record', label: 'Record' },
+            { value: 'table', label: 'Table' },
+          ]}
+        />
+      </div>
+      <div className={`relative ${paneHeight} ${tab === 'map' ? '' : 'overflow-y-auto'}`}>
+        {tab === 'scene' && (
+          <ScenePane
+            session={session}
+            scenes={scenes ?? null}
+            scene={scene ?? null}
+            onScene={async (id) => {
+              setSceneId(id);
+              await api.patch(`/api/sessions/${session.id}`, { current_scene_id: id });
+              const sc = scenes?.find((s) => s.id === id);
+              if (sc) void addLog('scene', `Scene: ${sc.title}`);
+            }}
+            onRecord={showRecord}
+          />
+        )}
+        {tab === 'map' && <LiveMap onRecord={(id) => showRecord(id, true)} />}
+        {tab === 'record' && (
+          <RecordPane
+            id={recordId}
+            onPick={(id) => (setRecordId(id), setFromMap(false))}
+            suggestions={[...new Set([...(scene?.linked_ids ?? []), ...(session.prep.relevantIds ?? [])])]}
+            onBackToMap={fromMap ? () => setTab('map') : undefined}
+          />
+        )}
+        {tab === 'table' && (
+          // The table tools, folded so each keeps its room; whether each is open is remembered on this device.
+          <div aria-label="Table tools" role="group">
+            <QuestUpdates quests={quests} campaignId={activeCampaignId} onLog={addLog} />
+            <ToolSection id="reveal" title="Reveal to players" icon={<Eye size={15} />} defaultOpen>
+              <RevealPanel sessionId={session.id} campaignId={session.campaign_id} onRevealed={() => void reloadLog()} />
+            </ToolSection>
+            <WorldChange sessionId={session.id} campaignId={activeCampaignId} />
+            <ToolSection id="dice" title="Dice and the table's rolls" icon={<Dices size={15} />}>
+              <TableRolls campaignId={session.campaign_id} compact />
+            </ToolSection>
+            <ToolSection id="display" title="Table display" icon={<MonitorPlay size={15} />}>
+              <TableDisplayControl campaignId={session.campaign_id} />
+            </ToolSection>
+            {activeCampaignId && <LiveTools sessionId={session.id} campaignId={activeCampaignId} onLogged={() => void reloadLog()} />}
+          </div>
+        )}
+      </div>
+    </section>
   );
 
   return (
@@ -474,14 +532,21 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
       <div ref={paneBox}>
         {split ? (
           <div className="grid items-start" style={{ gridTemplateColumns: `minmax(0, ${ratio}fr) 1.25rem minmax(0, ${1 - ratio}fr)` }}>
-            {left}
+            <div className="space-y-4 min-w-0">
+              {fight}
+              {noteForm}
+              {sessionLog}
+            </div>
             <Divider ratio={ratio} onRatio={setRatio} box={paneBox} />
-            {right}
+            <div className="min-w-0">{pane}</div>
           </div>
         ) : (
+          // One column: the pane (and its table tools) comes before the session log, not after it.
           <div className="space-y-4">
-            {left}
-            {right}
+            {fight}
+            {noteForm}
+            {pane}
+            {sessionLog}
           </div>
         )}
       </div>
@@ -669,9 +734,14 @@ function RecordChips({ ids, onPick, label, active }: { ids: string[]; onPick: (i
 }
 
 /** Any record, read right here (the same view as split view). */
-function RecordPane({ id, onPick, suggestions }: { id: string | null; onPick: (id: string | null) => void; suggestions: string[] }) {
+function RecordPane({ id, onPick, suggestions, onBackToMap }: { id: string | null; onPick: (id: string | null) => void; suggestions: string[]; onBackToMap?: () => void }) {
   return (
     <div className="p-4 space-y-4">
+      {onBackToMap && (
+        <button className="btn h-10 text-xs" onClick={onBackToMap}>
+          <ArrowLeft size={13} /> Back to the map
+        </button>
+      )}
       <div className="[&_.input]:min-h-10">
         <EntityPicker value={null} onChange={(v) => v && onPick(v)} placeholder="Open a record…" />
       </div>
@@ -709,10 +779,9 @@ interface Exploration {
   trail: { x: number; y: number; label: string }[];
 }
 
-/** The party's map, read-only: where the party is, the campaign's layers, and a peek at any pin. */
-function LiveMap() {
+/** The party's map, read-only: where the party is, the campaign's layers; a pin clicked opens its place in the Record tab. */
+function LiveMap({ onRecord }: { onRecord: (id: string) => void }) {
   const recordTypes = useRecordTypes();
-  const peek = usePeek();
   const nav = useNavigate();
   const { data: maps, error } = useApi<MapRow[]>('/api/maps');
   const ordered = useMemo(() => [...(maps ?? [])].sort((a, b) => Number(a.parent_map_id != null) - Number(b.parent_map_id != null) || a.id - b.id), [maps]);
@@ -808,7 +877,8 @@ function LiveMap() {
             selected={selected}
             onSelect={(id) => {
               setSelected(id);
-              if (id) peek?.peek(id);
+              // In the pane's own Record tab, not the inspector: the inspector would take the room and stack the panes (live-7).
+              if (id) onRecord(id);
             }}
             onChildMap={setChosen}
             codex={null}
@@ -945,7 +1015,15 @@ interface RevealEntity {
   pack_id: string | null;
 }
 
-/** Reveal information to players without leaving live mode. Every reveal is logged to the session. */
+/** What a reveal or a take-back touched: the record itself (that it exists), a section, or a fact. */
+type Told = { record: true } | { section: string } | { fact: string };
+const toldText = (t: Told) => ('section' in t ? t.section : 'fact' in t ? t.fact : '');
+
+/**
+ * Reveal information to players without leaving live mode, and take it back (1.1.20, live-15): a revealed chip pressed
+ * again takes that section back, "Take back" beside the badge hides the record again, and each reveal's notice has
+ * Undo. Revealing is logged by the server; taking back uses the record page's own calls and is logged here.
+ */
 function RevealPanel({ sessionId, campaignId, onRevealed }: { sessionId: number; campaignId: number; onRevealed: () => void }) {
   const debug = useDebug();
   const [id, setId] = useState<string | null>(null);
@@ -959,27 +1037,91 @@ function RevealPanel({ sessionId, campaignId, onRevealed }: { sessionId: number;
   const many = (rv?.choices.length ?? 0) >= 2;
   const toCampaign = many && !everyone;
   const mine = toCampaign ? rv?.campaigns.find((c) => c.campaign_id === campaignId) : undefined;
+  const campaignTitle = rv?.choices.find((c) => c.id === campaignId)?.title ?? null;
+  const whom = toCampaign ? 'this campaign' : many ? 'everyone' : 'players';
   const [fact, setFact] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
+  // A reveal made just now: if the table is closed, say so under it (jobs-1).
+  const [revealedNow, setRevealedNow] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const reveal = async (body: Record<string, unknown>, done: string) => {
-    if (!id) return;
+  const e = data?.entity;
+  const known = !!e && (e.revealed || !!mine);
+  const after = async () => {
+    await reload();
+    await reloadReveals();
+    onRevealed();
+  };
+  const reveal = async (t: Told, again = false) => {
+    if (!id || !e) return;
+    const name = e.name;
+    const knewBefore = known;
+    const body = 'section' in t ? { section: t.section } : 'fact' in t ? { fact: t.fact } : { revealed: true };
     try {
       await api.post(`/api/entities/${encodeURIComponent(id)}/reveal`, { ...body, session_id: sessionId, ...(many ? (everyone ? { to: 'everyone' } : { to: 'campaign', campaign_id: campaignId }) : {}) });
-      setMsg(done);
       setErr(null);
-      await reload();
-      await reloadReveals();
-      onRevealed();
+      setRevealedNow(true);
+      await after();
+      if (again) return;
+      const what = 'record' in t ? `${name} is now known to ${whom}.` : 'section' in t ? `Revealed “${t.section}” to ${whom}.` : `Told ${whom}: ${t.fact}`;
+      toast(what, 'ok', {
+        label: 'Undo',
+        // Undo takes back what this reveal added: the section or fact, and the record too if it was not known before.
+        run: () =>
+          void (async () => {
+            if (!('record' in t)) await takeBack(t, true);
+            if (!knewBefore) await takeBack({ record: true }, true);
+          })(),
+      });
     } catch (x) {
       setErr((x as Error).message);
     }
   };
-  const e = data?.entity;
-  const known = !!e && (e.revealed || !!mine);
+  const takeBack = async (t: Told, quiet = false) => {
+    if (!id || !e) return;
+    const eid = encodeURIComponent(id);
+    const name = e.name;
+    // What the record had, for an Undo of taking the record back.
+    const had = toCampaign ? { sections: mine?.sections ?? [], facts: mine?.facts ?? [] } : null;
+    try {
+      if (toCampaign) {
+        const body = 'record' in t ? { hide: true } : 'section' in t ? { remove_sections: [t.section] } : { remove_facts: [t.fact] };
+        await api.post(`/api/entities/${eid}/reveals`, { campaign_id: campaignId, ...body });
+      } else {
+        // The record as it is now, so a list is filtered from what is saved rather than from what this panel last read.
+        const now = (await api.get<{ entity: RevealEntity }>(`/api/entities/${eid}`)).entity;
+        const body =
+          'record' in t
+            ? { revealed: false }
+            : 'section' in t
+              ? { revealed_sections: now.revealed_sections.filter((h) => h !== t.section) }
+              : { revealed_facts: now.revealed_facts.filter((f) => f !== t.fact) };
+        await api.patch(`/api/entities/${eid}`, { ...body, reason: 'Taken back during play' });
+      }
+      const told = 'record' in t ? [] : [toldText(t)];
+      await api.post('/api/session-log', { session_id: sessionId, kind: 'reveal', text: revealLine(revealWho(toCampaign ? campaignTitle : null, many), name, told, true), entity_id: id });
+      setErr(null);
+      setRevealedNow(false);
+      await after();
+      if (quiet) return;
+      toast('record' in t ? `${name} is hidden from ${whom} again.` : `Took “${toldText(t)}” back from ${whom}.`, undefined, {
+        label: 'Undo',
+        run: () => {
+          if ('record' in t && had) {
+            // A campaign's reveal of the record goes with its sections and facts: put them all back.
+            void api
+              .post(`/api/entities/${eid}/reveals`, { campaign_id: campaignId, revealed: true, sections: had.sections, facts: had.facts })
+              .then(() => api.post('/api/session-log', { session_id: sessionId, kind: 'reveal', text: revealLine(revealWho(campaignTitle, many), name, [...had.sections, ...had.facts]), entity_id: id }))
+              .then(after)
+              .catch((x: Error) => setErr(x.message));
+          } else void reveal(t, true);
+        },
+      });
+    } catch (x) {
+      setErr((x as Error).message);
+    }
+  };
   return (
     <div className="space-y-2 [&_.input]:min-h-10">
-      <EntityPicker value={id} onChange={(v) => (setId(v), setMsg(null), setErr(null))} placeholder="What did they learn about?" />
+      <EntityPicker value={id} onChange={(v) => (setId(v), setRevealedNow(false), setErr(null))} placeholder="What did they learn about?" />
       {many && (
         <div className="flex gap-1.5 text-xs" role="radiogroup" aria-label="Who learns this">
           <button role="radio" aria-checked={!everyone} className={`chip min-h-8 px-2.5 ${!everyone ? 'border-gold text-gold' : 'border-line text-dim'}`} onClick={() => setEveryone(false)}>
@@ -991,18 +1133,18 @@ function RevealPanel({ sessionId, campaignId, onRevealed }: { sessionId: number;
         </div>
       )}
       {err && <div className="text-xs text-danger">{err}</div>}
-      {msg && (
-        <div className="text-xs text-ok" role="status">
-          {msg}
-        </div>
-      )}
-      {msg && <TableClosedNotice />}
+      {revealedNow && <TableClosedNotice />}
       {e && (
         <div className="space-y-2 text-sm">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge tone={known ? 'ok' : 'dim'}>{e.revealed ? (many ? 'Known to everyone' : 'Known to players') : mine ? 'Known to this campaign' : toCampaign ? 'Unknown to this campaign' : 'Unknown to players'}</Badge>
+            {(toCampaign ? !!mine : e.revealed) && (
+              <button className="btn-ghost h-10 text-xs" onClick={() => void takeBack({ record: true })} title={`Hide ${e.name} from ${whom} again`}>
+                <Undo2 size={12} /> Take back
+              </button>
+            )}
             {(toCampaign ? !known : !e.revealed) && (
-              <button className="btn h-10 text-xs ml-auto" onClick={() => reveal({ revealed: true }, `${e.name} is now known to ${toCampaign ? 'this campaign' : many ? 'everyone' : 'players'}.`)}>
+              <button className="btn h-10 text-xs ml-auto" onClick={() => void reveal({ record: true })}>
                 Reveal that it exists
               </button>
             )}
@@ -1012,14 +1154,16 @@ function RevealPanel({ sessionId, campaignId, onRevealed }: { sessionId: number;
             {data.sections
               .filter((s) => s.heading && (debug || !cleanerFor(e.pack_id).editorial(s.heading)))
               .map((s) => {
-                const shown = (e.revealed && e.revealed_sections.includes(s.heading)) || !!mine?.sections.includes(s.heading);
+                // Shown by the reveal this panel makes (to everyone, or to this campaign), so it can be taken back here.
+                const shown = toCampaign ? !!mine?.sections.includes(s.heading) : e.revealed && e.revealed_sections.includes(s.heading);
                 return (
                   <button
                     key={s.heading}
-                    disabled={s.secret || shown}
-                    title={s.secret ? 'GM-only sections cannot be published; write a fact instead' : shown ? 'Already revealed' : 'Reveal this section'}
-                    className={`chip min-h-8 px-2.5 ${shown ? 'border-ok/60 text-ok' : s.secret ? 'border-line text-dim opacity-50' : 'border-line text-ink hover:border-gold'}`}
-                    onClick={() => reveal({ section: s.heading }, `Revealed “${s.heading}”.`)}
+                    disabled={s.secret && !shown}
+                    aria-pressed={shown}
+                    title={s.secret ? 'GM-only sections cannot be published; write a fact instead' : shown ? 'Revealed. Click to take back' : 'Reveal this section'}
+                    className={`chip min-h-8 px-2.5 ${shown ? 'border-ok/60 text-ok hover:border-danger/60 hover:text-danger' : s.secret ? 'border-line text-dim opacity-50' : 'border-line text-ink hover:border-gold'}`}
+                    onClick={() => void (shown ? takeBack({ section: s.heading }) : reveal({ section: s.heading }))}
                   >
                     {shown ? '✓ ' : ''}
                     {s.heading}
@@ -1028,12 +1172,18 @@ function RevealPanel({ sessionId, campaignId, onRevealed }: { sessionId: number;
               })}
           </div>
           <div className="flex gap-1.5">
-            <input className="input" value={fact} onChange={(ev) => setFact(ev.target.value)} placeholder="A fact they learned, in your words" onKeyDown={(ev) => ev.key === 'Enter' && fact.trim() && (reveal({ fact: fact.trim() }, 'Fact revealed.'), setFact(''))} />
+            <input
+              className="input"
+              value={fact}
+              onChange={(ev) => setFact(ev.target.value)}
+              placeholder="A fact they learned, in your words"
+              onKeyDown={(ev) => ev.key === 'Enter' && fact.trim() && (void reveal({ fact: fact.trim() }), setFact(''))}
+            />
             <button
               className="btn-primary h-10"
               disabled={!fact.trim()}
               onClick={() => {
-                void reveal({ fact: fact.trim() }, 'Fact revealed.');
+                void reveal({ fact: fact.trim() });
                 setFact('');
               }}
             >

@@ -138,7 +138,8 @@ describe('reveals per campaign', () => {
     setActiveCampaign(ctx.db, b);
     expect((await request(player).get('/api/player/entities/SET-0002')).body.facts).toEqual(['The well is poisoned.']);
     const log = ctx.db.prepare(`SELECT text FROM session_log WHERE session_id = ? AND kind = 'reveal'`).all(s.id) as { text: string }[];
-    expect(log[0].text).toMatch(/^Revealed to Table B: record made known to them; section “A first look”/);
+    expect(log[0].text).toBe('Players of Table B learned: Ashford, A first look');
+    expect(log[1].text).toBe('Players of Table B learned: Ashford, The well is poisoned.');
     // Everyone, when the GM says so.
     await request(gm).post('/api/entities/SET-0003/reveal').send({ revealed: true, to: 'everyone', session_id: s.id });
     expect(

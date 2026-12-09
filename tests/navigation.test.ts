@@ -20,9 +20,11 @@ const SETTING = [
 const all = [...WORKSPACES.flatMap((w) => w.groups.flatMap((g) => withRealms(g, [...SETTING]).items)), ...LIBRARY.items].map((i) => i.to);
 
 describe('navigation', () => {
-  it('keeps every old link, once', () => {
+  it('keeps every old link, once (NPC Quick Reference is in Characters and in Live on purpose)', () => {
     for (const to of OLD) expect(all, to).toContain(to);
-    expect(new Set(all).size).toBe(all.length);
+    const twice = ['/npc-ref'];
+    expect(all.filter((to) => to === '/npc-ref')).toHaveLength(2);
+    expect(new Set(all).size).toBe(all.length - twice.length);
   });
   it('has the five workspaces in order', () => {
     expect(WORKSPACES.map((w) => w.label)).toEqual(['Codex', 'Campaign', 'Characters', 'Atlas', 'Live']);
@@ -60,10 +62,18 @@ describe('navigation', () => {
     expect(workspaceFor(path)).toBe(ws);
   });
 
+  it('keeps a page listed in two workspaces in the one the GM came from (1.1.20, live-13)', () => {
+    expect(workspaceFor('/npc-ref', 'live')).toBe('live');
+    expect(workspaceFor('/npc-ref', 'characters')).toBe('characters');
+    expect(workspaceFor('/npc-ref', 'codex')).toBe('characters');
+    expect(workspaceFor('/dm', 'characters')).toBe('live');
+  });
+
   it('puts the reference books and the makers where a GM looks (1.1.15)', () => {
     const labels = (id: WorkspaceId) => Object.fromEntries(WORKSPACES.find((w) => w.id === id)!.groups.map((g) => [g.title, g.items.map((i) => i.label)]));
     expect(labels('characters')).toEqual({ Party: ['Party and Characters', 'Make a Character'], Reference: ['NPC Quick Reference'] });
     expect(labels('live').Reference).toContain('Creatures and Items');
+    expect(labels('live').Reference).toContain('NPC Quick Reference');
     expect(labels('live')['Make it up']).toEqual(['Names', 'People and Shops', 'Random Tables']);
     expect(labels('atlas')).toEqual({ 'Make a map': ['Draw a world map', 'Add a map picture', 'Battle maps'], Manage: ['Manage maps'] });
   });
