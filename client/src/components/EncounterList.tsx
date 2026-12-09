@@ -10,7 +10,7 @@ import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { useLiveSessionId } from '../lib/encounters';
 import { encounterHref, encounterWhere, listedEncounters, type EncounterLike } from '@shared/encounters';
-import { ask, askText, Card, DataTable, Empty, Loading, LoadProblem, PageHeader, toast } from './ui';
+import { askText, Card, DataTable, Empty, Loading, LoadProblem, PageHeader, toast } from './ui';
 
 interface Row extends EncounterLike {
   round: number;
@@ -42,16 +42,26 @@ export function EncounterList({ from }: { from: 'campaign' | 'live' }) {
       toast(`Couldn't make the encounter: ${(x as Error).message}`, 'danger');
     }
   };
+  // Deleted at once, with Undo on the notice: the encounter comes back as it was (under a new number).
   const remove = async (e: Row) => {
-    const who = e.combatants.length ? ` and its ${e.combatants.length} ${e.combatants.length === 1 ? 'combatant' : 'combatants'}` : '';
-    if (!(await ask({ body: `Delete "${e.title}"${who}? This cannot be undone.`, danger: true, confirmLabel: 'Delete' }))) return;
     try {
+      const full = await api.get<Row & Record<string, unknown>>(`/api/encounters/${e.id}`);
       await api.del(`/api/encounters/${e.id}`);
-      toast(`Deleted ${e.title}.`, 'ok');
+      void reload();
+      toast(`Deleted ${e.title}.`, 'ok', {
+        label: 'Undo',
+        run: () => {
+          const { id: _id, updated_at: _u, created_at: _c, ...rest } = full;
+          void api
+            .post('/api/encounters', rest)
+            .then(() => reload())
+            .catch((x: Error) => toast(`Couldn't bring ${e.title} back: ${x.message}`, 'danger'));
+        },
+      });
     } catch (x) {
       toast(`Couldn't delete ${e.title}: ${(x as Error).message}`, 'danger');
+      void reload();
     }
-    void reload();
   };
 
   return (

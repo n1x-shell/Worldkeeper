@@ -236,12 +236,17 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
     // Once, when the list has come.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, !groups]);
-  // The tracker's fight started or ended: the picker's "(running)" and "(finished)" are read again.
-  const combatOn = combat != null;
-  useEffect(() => {
-    const t = setTimeout(() => void reloadEncs(), 800);
-    return () => clearTimeout(t);
-  }, [combatOn, reloadEncs]);
+  // The tracker reports each start, end and undo; its save goes after a moment, so the list is read a little later.
+  const statusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(statusTimer.current), []);
+  const onCombatStatus = useCallback(
+    (s: CombatStatus | null) => {
+      setCombat(s);
+      clearTimeout(statusTimer.current);
+      statusTimer.current = setTimeout(() => void reloadEncs(), 800);
+    },
+    [reloadEncs],
+  );
 
   // Two panes side by side when the canvas has room for both (it shrinks when the inspector is docked); stacked otherwise.
   const [paneBox, width] = useWidth<HTMLDivElement>();
@@ -301,7 +306,7 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
           </button>
         </div>
         {encId ? (
-          <EncounterTracker key={encId} encounterId={encId} compact onLog={(t) => void addLog('combat', t)} onStatus={setCombat} />
+          <EncounterTracker key={encId} encounterId={encId} compact onLog={(t) => void addLog('combat', t)} onStatus={onCombatStatus} />
         ) : (
           <Empty compact title="No encounter running.">
             Pick a prepared encounter above, or start a New encounter.

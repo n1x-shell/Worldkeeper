@@ -6,6 +6,7 @@ import { Badge, RealmBadge, TypeBadge, CanonBadge, useOverlay } from './ui';
 import { useAppState } from '../lib/store';
 import { findInHelp } from '../lib/helpDocs';
 import { goToMatches } from '../../../shared/goTo';
+import { conditionAnchor, conditionMatches } from '../../../shared/conditions';
 import { goToEntries } from './goToEntries';
 import { DEBUG_ONLY, NEEDS_PACK, type Item } from './navigation';
 import { usePacks } from '../lib/packs';
@@ -105,7 +106,9 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
     [debug, mods, packs, realms.list],
   );
   const goTo = useMemo(() => goToMatches(pages, q), [pages, q]);
-  const total = goTo.length + hits.length;
+  // The fifteen conditions, by name ("prone"), with what each does (shared/conditions.ts; 1.1.19, live-5).
+  const conds = useMemo(() => conditionMatches(q), [q]);
+  const total = goTo.length + conds.length + hits.length;
   // Esc closes it from anywhere inside, Tab stays inside, and the focus goes back to where it was.
   const box = useOverlay(onClose);
   useEffect(() => {
@@ -125,6 +128,10 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
   }, [q, debug]);
   const go = (h: Hit) => {
     void nav(hitPath(h));
+    onClose();
+  };
+  const goCondition = (name: string) => {
+    void nav(`/conditions#${conditionAnchor(name)}`);
     onClose();
   };
   const goPage = (p: (typeof goTo)[number]) => {
@@ -156,7 +163,8 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
                 // The panel closes and the focus goes back to the Search button: unhandled, this same key press would press it and open an empty search again.
                 e.preventDefault();
                 if (goTo[hi]) goPage(goTo[hi]);
-                else if (hits[hi - goTo.length]) go(hits[hi - goTo.length]);
+                else if (conds[hi - goTo.length]) goCondition(conds[hi - goTo.length].name);
+                else if (hits[hi - goTo.length - conds.length]) go(hits[hi - goTo.length - conds.length]);
                 else if (q.trim()) {
                   void nav(`/search?q=${encodeURIComponent(q)}`);
                   onClose();
@@ -192,13 +200,37 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
               </button>
             </li>
           ))}
-          {goTo.length > 0 && hits.length > 0 && (
+          {conds.length > 0 && (
+            <li className="px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-dim" aria-hidden="true">
+              Conditions
+            </li>
+          )}
+          {conds.map((c, j) => {
+            const i = goTo.length + j;
+            return (
+              <li key={`condition:${c.name}`}>
+                <button
+                  onMouseEnter={() => setHi(i)}
+                  onClick={() => goCondition(c.name)}
+                  className={`w-full text-left px-4 py-2.5 border-b border-line/50 ${i === hi ? 'bg-raised' : ''}`}
+                  data-testid="search-condition"
+                >
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-medium text-ink">{c.name}</span>
+                    <Badge>Condition</Badge>
+                  </div>
+                  <div className="text-xs text-dim mt-0.5">{c.short}</div>
+                </button>
+              </li>
+            );
+          })}
+          {goTo.length + conds.length > 0 && hits.length > 0 && (
             <li className="px-4 pt-2 pb-1 text-[11px] uppercase tracking-wide text-dim" aria-hidden="true">
               In your library
             </li>
           )}
           {hits.map((h, j) => {
-            const i = goTo.length + j;
+            const i = goTo.length + conds.length + j;
             return (
               <li key={h.kind + h.ref}>
                 <button onMouseEnter={() => setHi(i)} onClick={() => go(h)} className={`w-full text-left px-4 py-2.5 border-b border-line/50 ${i === hi ? 'bg-raised' : ''}`}>
@@ -222,7 +254,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
               </li>
             );
           })}
-          {q && !hits.length && !goTo.length && <li className="p-4 text-sm text-dim">No matches. Press Enter for the full search page.</li>}
+          {q && !hits.length && !goTo.length && !conds.length && <li className="p-4 text-sm text-dim">No matches. Press Enter for the full search page.</li>}
         </ul>
       </div>
     </div>
