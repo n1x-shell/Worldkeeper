@@ -1,6 +1,7 @@
 /** Feedback: loading, empty, error and save states. */
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, Check, CircleDashed, CloudOff, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { SaveState } from '../../lib/api';
 import { isScreenFileLoadError } from './loadError';
 
@@ -51,6 +52,45 @@ export function Empty({ title, children, action, icon, compact }: { title: strin
       <p className={compact ? 'text-sm text-dim italic' : 'font-display text-gold'}>{title}</p>
       {children && <div className={`text-dim ${compact ? 'mt-1 text-xs' : 'mt-2 text-sm'}`}>{children}</div>}
       {action && <div className="mt-4 flex justify-center gap-2">{action}</div>}
+    </div>
+  );
+}
+
+/**
+ * A page whose thing could not be loaded (1.1.18; UX review 2.15, trouble-6), in place of "Loading…" for ever. Missing
+ * ("This session isn't in this library.", with the way back and no Try again, which could never work), out of reach
+ * ("Can't reach the app.", tried again by itself every few seconds), or refused for another reason.
+ *
+ *   if (!s) return error ? <LoadProblem error={error} retry={reload} what="session" back={{ to: '/campaign/sessions', label: 'Sessions' }} /> : <Loading />;
+ */
+export function LoadProblem({ error, retry, what, back }: { error: Error; retry: () => void; what: string; back?: { to: string; label: string } }) {
+  const status = (error as { status?: number }).status;
+  const missing = status === 404;
+  const away = status === 0 || status === 502 || status === 503 || status === 504;
+  useEffect(() => {
+    if (!away) return;
+    const t = setInterval(retry, 3000);
+    return () => clearInterval(t);
+  }, [away, retry]);
+  const title = missing ? `This ${what} isn’t in this library.` : away ? 'Can’t reach the app.' : `Couldn’t load this ${what}.`;
+  const body = missing ? 'It may have been deleted, or the link is from another library.' : away ? 'It may have been closed or restarted. Trying again…' : error.message;
+  return (
+    <div className="panel p-8 text-center" role="alert" data-testid="load-problem">
+      <div className="flex justify-center text-gold/60 mb-2">{away ? <CloudOff size={20} /> : <AlertTriangle size={20} />}</div>
+      <p className="font-display text-gold">{title}</p>
+      <p className="mt-2 text-sm text-dim">{body}</p>
+      <div className="mt-4 flex justify-center gap-2">
+        {!missing && (
+          <button type="button" className="btn-primary" onClick={retry}>
+            Try again
+          </button>
+        )}
+        {back && (
+          <Link to={back.to} className={missing ? 'btn-primary' : 'btn'}>
+            {back.label}
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

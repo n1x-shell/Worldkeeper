@@ -9,7 +9,7 @@ import { api, useApi, useAutosave } from '../lib/api';
 import { useFieldSave } from '../lib/saving';
 import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
-import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, GmOnly, HpBar, KeyValue, Loading, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
+import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, GmOnly, HpBar, KeyValue, Loading, LoadProblem, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
 import { DatePicker } from '../components/DatePicker';
 import { GettingStarted } from '../components/GettingStarted';
 import { HandbookAddress } from '../components/HandbookAddress';
@@ -1574,7 +1574,7 @@ type LogRow = { id: number; kind: string; text: string; entity_id: string | null
 
 export function SessionPage() {
   const { id } = useParams();
-  const { data, reload } = useApi<Session>(`/api/sessions/${id}`);
+  const { data, error, reload } = useApi<Session>(`/api/sessions/${id}`);
   const { data: log, reload: reloadLog } = useApi<LogRow[]>(`/api/session-log?session_id=${id}`);
   const { data: changes, reload: reloadChanges } = useApi<StateRow[]>(`/api/campaign-state?session_id=${id}`);
   const { data: advs } = useApi<Adventure[]>(data ? `/api/adventures?campaign_id=${data.campaign_id}` : null);
@@ -1604,7 +1604,7 @@ export function SessionPage() {
   useEffect(() => {
     if (data?.status === 'completed') setTab('recap');
   }, [data?.status]);
-  if (!s) return <Loading />;
+  if (!s) return error ? <LoadProblem error={error} retry={reload} what="session" back={{ to: '/campaign/sessions', label: 'Sessions' }} /> : <Loading />;
   const set = (p: Partial<Session>) => {
     const n = { ...s, ...p };
     setS(n);
