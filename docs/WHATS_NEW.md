@@ -2,6 +2,17 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.20
+
+The live page: the seventh release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 7). The tools you use at the table are now in view, and a slip can be taken back. Nothing in your worlds changes.
+
+- **A Table tab** beside Scene, Map and Record holds Quest updates, Reveal to players, Dice, Table display, Who's nearby, Treasure, Handouts and the rest, one click away instead of below the fold. The pane is only as tall as what it shows, and remembers the tab you chose.
+- **Clicking a pin on the live map** shows that place in the Record tab, with "Back to the map", instead of throwing the map to the bottom of the page. When the side panel opens (a pinned stat block), the sidebar folds to its icons so the page keeps its two columns.
+- **Handouts**: each one has **Show on screen** beside **Give to players**, and the one on the second screen is marked. Every handout is listed, not the first eight.
+- **A reveal can be taken back** on the live page: press a revealed section again, or "Take back" beside "Known to players". Each reveal is followed by a notice with **Undo**. The session log says "Players learned of Millbrook".
+- **A map on the second screen that shows mostly dark says why**: "Players have found 0 of 60 places on this map, so most of it shows dark", with a link to mark places found, and a tick box to show the whole map without fog. Whose turn it is on the screen is no longer cut short.
+- **NPC Quick Reference keeps its pins** when you leave the page, and is in the Live sidebar too. The GM screen shows pinned NPCs beside starred ones.
+
 ## 1.1.19
 
 The fight: the sixth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 6). Running a fight takes less scrolling and fewer clicks, and a fight prepared ahead can be run where the session is. Nothing in your worlds changes.

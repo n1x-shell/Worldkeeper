@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-09 · v1.1.19_
+_Last updated: 2026-12-09 · v1.1.20_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,20 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.20: the live page
+
+Step 7 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.4, the live page; findings live-4, jobs-3, live-7, live-10, live-15, live-11, live-13). One part, made and checked in a running copy, then checked again: reveal, Undo, reveal, "Take back" on the live page, reading the record's `revealed` in the library database after each. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **The pane** (`client/src/pages/Live.tsx`): Scene | Map | Record | Table; the Table tab holds the ten table tools (same components and folding); only the Map tab has a fixed height, the rest are as tall as their content up to the old maximum, then scroll inside. One column: fight, note form, pane, log. The tab is remembered per campaign on the device (`wk.live.pane.<campaignId>`).
+- **No lost layout**: a pin clicked on the live map opens in the Record tab with "Back to the map"; `useFoldSidebarForInspector` folds the sidebar to its icons while the inspector is open and the page area would be under 940 px (windows of 1280 px and up), and unfolds it after.
+- **Handouts** (`LiveTools.tsx`, `TableDisplayControl.tsx`, shared hook `useDisplay`): "Show on screen" beside "Give to players", an "On screen" mark, every handout listed, reloaded when the display changes; "Show:" before the display's controls.
+- **Reveals**: a revealed chip pressed again takes it back; "Take back" by "Known to players"; a notice with Undo after every reveal and take-back (same server calls as the record page's player-view tab). Log lines written and read in `shared/revealLog.ts` ("Players learned of Millbrook", "Players learned: Millbrook, A first look", "Players no longer know …"); the recap draft reads old and new lines and leaves out what was taken back. `isRevealed` in `server/src/repo/reveals.ts` removed (unused).
+- **The map on the second screen** (`server/src/repo/tableDisplay.ts`, `client/src/player/TableDisplay.tsx`): a map display can carry `nofog`; `GET /api/campaigns/:id/display` also gives places found on the map shown; under a quarter found, the control says so with "Mark places found"; the turn heading wraps.
+- **NPC Quick Reference** (`DmTools.tsx`): pins kept per campaign on the device, `?ids=` still wins; in the Live sidebar under Reference too; `workspaceFor` takes the workspace the GM came from, so a page in two workspaces keeps its sidebar.
+- **Tests:** `tests/revealLog.test.ts`; additions to `tableDisplay`, `navigation`, `campaignReveals`, `v02`. 903 passed, 1 skipped.
+- **Decided without asking:** with two or more campaigns the log says "Players of <campaign> learned …" or "All players learned …"; the recap leaves out what was taken back; "places" on a map counts every pin that stands for a record, and the dark-map note shows under a quarter found and only while a session is live; "no fog" belongs to the map shown (picking another map keeps it, the title card or a handout resets it); the GM screen's "Favorite NPCs" is "Favorite and pinned NPCs" and shows pinned ones too; the pane caps its height in two columns; a reveal's confirmation is the notice with Undo, not a green line in the panel.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the empty Handouts state and Handouts opening by default on a first visit (typechecked); reveals in a library with two campaigns in the browser (the server side has tests); leaving the page with the inspector open restoring the sidebar.
 
 ## v1.1.19: the fight
 
