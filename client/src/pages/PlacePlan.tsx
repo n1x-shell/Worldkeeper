@@ -15,7 +15,7 @@ import { toPng } from '../lib/planPicture';
 import { useLeaveGuard } from '../lib/leaveGuard';
 import { saveFile } from '../lib/saveFile';
 import { useRealms } from '../components/realms';
-import { Card, Check, ErrorBox, Field, Loading, PageHeader, Segmented, ask, toast } from '../components/ui';
+import { Card, Check, Field, Loading, LoadProblem, PageHeader, Segmented, ask, toast } from '../components/ui';
 import {
   BUILDING_USES,
   DRAW_DEFAULTS,
@@ -1444,8 +1444,7 @@ export function PlacePlanPage() {
   const { id = '' } = useParams();
   const { data, error, reload, setData } = useApi<PlanInfo>(`/api/entities/${encodeURIComponent(id)}/plan`);
   const { index } = useAppState();
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  if (!data) return <Loading />;
+  if (!data) return error ? <LoadProblem error={error} retry={reload} what="battle map" back={{ to: '/atlas/battle-map', label: 'Battle maps' }} /> : <Loading />;
   // The plans joined to this one, at the head of the page: the one it is in or reached from, and each way on from it.
   const ups = new Map<string, { to: string; name: string }>();
   if (data.joined.within) ups.set(data.joined.within.id, { to: planOf(data.joined.within.id, data.joined.within.n), name: data.joined.within.name });
