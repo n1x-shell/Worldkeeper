@@ -58,6 +58,8 @@ export interface FullSheetProps {
   onRoll?: Roller;
   /** The table can't be reached just now: Damage, Heal and the rolls are greyed until it can (trouble-8). */
   offline?: boolean;
+  /** A line under the hit point bar for a few seconds: "Changed elsewhere as well: now 10." (trouble-7). */
+  hpNote?: string | null;
 }
 
 /** The attribution the SRD's licence asks for, wherever its rules text is shown. */
@@ -103,7 +105,7 @@ export function FullSheet(props: FullSheetProps) {
 
   const sheet = (
     <div className="ledger">
-      <Band value={value} set={set} put={put} readOnly={readOnly} status={props.status} portraitUrl={props.portraitUrl ?? null} onPortrait={readOnly ? undefined : props.onPortrait} offline={props.offline} />
+      <Band value={value} set={set} put={put} readOnly={readOnly} status={props.status} portraitUrl={props.portraitUrl ?? null} onPortrait={readOnly ? undefined : props.onPortrait} offline={props.offline} hpNote={props.hpNote} />
       {!readOnly && <LevelUpBanner value={value} onChange={onChange} speciesRules={speciesRules} />}
       <RollBar />
       <div className="grid gap-6 p-4 sm:p-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -141,6 +143,7 @@ function Band({
   portraitUrl,
   onPortrait,
   offline,
+  hpNote,
 }: {
   value: SheetChar;
   set: (p: Partial<SheetChar>) => void;
@@ -150,6 +153,7 @@ function Band({
   portraitUrl: string | null;
   onPortrait?: (dataUrl: string | null) => Promise<void>;
   offline?: boolean;
+  hpNote?: string | null;
 }) {
   const s = value.sheet;
   const who = [value.species, value.class_name && `${value.class_name} ${value.level}`, s.subclass, s.background].filter(Boolean);
@@ -187,14 +191,14 @@ function Band({
           )}
           {status}
         </div>
-        <Glance s={s} put={put} readOnly={readOnly} offline={offline} />
+        <Glance s={s} put={put} readOnly={readOnly} offline={offline} hpNote={hpNote} />
       </div>
     </header>
   );
 }
 
 /** Hit points with damage and healing, then Armor Class, Initiative and Speed. */
-function Glance({ s, put, readOnly, offline = false }: { s: Sheet; put: (p: Partial<Sheet>) => void; readOnly: boolean; offline?: boolean }) {
+function Glance({ s, put, readOnly, offline = false, hpNote }: { s: Sheet; put: (p: Partial<Sheet>) => void; readOnly: boolean; offline?: boolean; hpNote?: string | null }) {
   const max = s.maxHp ?? 0;
   const hp = s.hp ?? max;
   const temp = s.tempHp ?? 0;
@@ -233,6 +237,10 @@ function Glance({ s, put, readOnly, offline = false }: { s: Sheet; put: (p: Part
           </span>
         </div>
         <HpBar hp={hp} max={max} />
+        {/* Another screen set the hit points too, in the same moment (trouble-7): say so, for a few seconds. */}
+        <p role="status" aria-live="polite" className="text-xs text-warn empty:hidden" data-testid="hp-elsewhere">
+          {hpNote ?? ''}
+        </p>
         {!readOnly && (
           // Greyed while the table can't be reached (trouble-8): a fieldset disables every button and box inside it.
           <fieldset
