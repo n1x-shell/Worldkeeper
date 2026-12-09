@@ -10,7 +10,8 @@ import { usePacks } from '../lib/packs';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, NavigationType, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { LibraryMenuSection } from './Libraries';
-import { TableIndicator } from './HandbookAddress';
+import { TableControl } from './HandbookAddress';
+import { onLiveChanged } from '../lib/table';
 import { UpdateIndicator } from './Updates';
 import { helpFor } from '@shared/help';
 import { WhatsNewNote } from './Help';
@@ -303,7 +304,12 @@ export function Layout() {
         .catch(() => undefined);
     check();
     const t = setInterval(check, 30000);
-    return () => clearInterval(t);
+    // A session started or ended on this page: look again now, not at the next page change.
+    const stop = onLiveChanged(check);
+    return () => {
+      clearInterval(t);
+      stop();
+    };
   }, [loc.pathname]);
 
   // The app opens on the active campaign's overview when there is one (the app mark still goes to the dashboard).
@@ -522,7 +528,7 @@ export function Layout() {
                 </>
               )}
             </Dropdown>
-            <TableIndicator />
+            <TableControl />
             <UpdateIndicator />
             <NavLink to={helpPath(loc.pathname)} className="btn-ghost" title="Help for this screen (?)" aria-label="Help for this screen" data-testid="help-here">
               <CircleHelp size={16} />
