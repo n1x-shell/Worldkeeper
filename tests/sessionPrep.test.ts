@@ -116,7 +116,8 @@ describe('deleting an adventure (campaign-6)', () => {
     const sc = scenes.create(ctx.db, { adventure_id: a.id, title: 'The mill at night' }) as { id: number };
     const s = createNextSession(ctx.db, c.id) as S;
     sessions.update(ctx.db, s.id, { current_scene_id: sc.id, prep: { ...s.prep, adventureIds: [a.id, keep.id], goals: 'Find the miller' } });
-    await request(app).delete(`/api/adventures/${a.id}`).expect(200);
+    const res = await request(app).delete(`/api/adventures/${a.id}`).expect(200);
+    expect(res.body.backup).toMatch(/pre-delete-adventure/);
     expect(scenes.list(ctx.db, { adventure_id: a.id })).toEqual([]);
     const after = sessions.get(ctx.db, s.id) as S;
     expect(after.prep.adventureIds).toEqual([keep.id]);
@@ -135,12 +136,11 @@ describe('how far prep has got (campaign-7)', () => {
     expect(prepProgress(ready)).toEqual({ done: 4, total: 4 });
   });
 
-  it('writes a day in words, and leaves words as they are', () => {
+  it('writes a day short, and leaves words as they are', () => {
     const now = new Date(2026, 11, 1);
-    expect(formatDay('2026-12-11', 'short', now)).toBe('Fri 11 Dec');
-    expect(formatDay('2026-12-11', 'long', now)).toBe('Friday 11 December');
-    expect(formatDay('2027-01-08', 'short', now)).toBe('Fri 8 Jan 2027');
-    expect(formatDay('Friday', 'short', now)).toBe('Friday');
-    expect(formatDay('2026-02-30', 'short', now)).toBe('2026-02-30');
+    expect(formatDay('2026-12-11', now)).toBe('Fri 11 Dec');
+    expect(formatDay('2027-01-08', now)).toBe('Fri 8 Jan 2027');
+    expect(formatDay('Friday', now)).toBe('Friday');
+    expect(formatDay('2026-02-30', now)).toBe('2026-02-30');
   });
 });

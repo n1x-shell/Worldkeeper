@@ -38,15 +38,14 @@ export function prepProgress(items: PrepItem[]): { done: number; total: number }
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * A real-world day (YYYY-MM-DD) in words: "Fri 11 Dec" (short) or "Friday 11 December" (long), with the year only when
- * it is not this year. Anything that is not such a day comes back as written.
+ * A real-world day (YYYY-MM-DD) short, for a table or a header line: "Fri 11 Dec", with the year only when it is not
+ * this year. Anything that is not such a day comes back as written. (In full words: plannedDayWords, shared/sessions.)
  */
-export function formatDay(iso: string, style: 'short' | 'long' = 'short', today: Date = new Date()): string {
+export function formatDay(iso: string, today: Date = new Date()): string {
   const m = ISO_DAY.exec(iso.trim());
   if (!m) return iso;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  if (Number.isNaN(d.getTime()) || d.getMonth() !== Number(m[2]) - 1) return iso;
-  const long = style === 'long';
-  const words = d.toLocaleDateString('en-GB', { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short' }).replace(',', '');
+  if (d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return iso;
+  const words = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   return d.getFullYear() === today.getFullYear() ? words : `${words} ${d.getFullYear()}`;
 }

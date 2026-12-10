@@ -154,7 +154,8 @@ function partyLevel(chars: Overview['characters'] | undefined) {
 export function Dashboard() {
   const wk = usePacks().has('worldkeeper');
   const realms = useRealms();
-  const { appName, debug } = useAppState();
+  const { debug } = useAppState();
+  const world = realms.get('world');
   const mech = useModules();
   const { data, error, loading, reload } = useApi<Dash>('/api/dashboard');
   // A fresh library opens on Start your world (docs/OWN_WORLD_PLAN.md §2.6).
@@ -218,7 +219,9 @@ export function Dashboard() {
         <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
           <div className="min-w-0 flex-1 basis-88">
             <div className="section-title">World Dashboard</div>
-            <h1 className="mt-1.5 text-3xl sm:text-4xl text-ink leading-tight">{appName}</h1>
+            {/* The world's own name and line, not the app's (1.1.21, firstrun-14): the app's name is in the top bar. */}
+            <h1 className="mt-1.5 text-3xl sm:text-4xl text-ink leading-tight">{world.name}</h1>
+            {world.description.trim() && <p className="mt-1 max-w-[60ch] text-[15px] text-ink/85 line-clamp-2">{world.description.trim()}</p>}
             <div className="mt-2 h-0.5 w-28 bg-linear-to-r from-gold to-transparent" aria-hidden />
             <p className="mt-3 flex items-start gap-2 text-sm text-dim">
               <CalendarDays size={15} className="text-gold/80 shrink-0 mt-0.5" aria-hidden />
@@ -297,7 +300,7 @@ export function Dashboard() {
                     <span className="text-dim">None planned</span>
                   )}
                 </Fact>
-                <Fact label="Latest session">
+                <Fact label="Last played">
                   {a.lastSession ? (
                     <Link className="text-arcane hover:text-gold" to={`/session/${a.lastSession.id}`} title={a.lastSession.title}>
                       <span className="num">#{a.lastSession.number}</span> {a.lastSession.title}

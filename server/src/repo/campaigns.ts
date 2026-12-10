@@ -225,6 +225,40 @@ export function copyScene(db: DB, sceneId: number, targetAdventureId: number) {
   return scenes.create(db, { ...rest, adventure_id: targetAdventureId, title: `${s.title}` });
 }
 
+/**
+ * Run a library adventure in a campaign (1.1.21, UX review campaign-1, firstrun-2): a copy of it, its scenes and the
+ * links between them, for the campaign, so the one in the library stays for any other campaign. The copy remembers where
+ * it came from (`data.from_library`); asked again for the same campaign, the copy already made is the answer.
+ */
+export function copyAdventure(db: DB, adventureId: number, campaignId: number) {
+  const src = adventures.get(db, adventureId) as unknown as { id: number; title: string; status: string; arc: string; source_hook_id: string | null; data: Record<string, unknown>; linked_ids: string[] };
+  campaigns.get(db, campaignId);
+  const made = db.prepare(`SELECT id FROM adventures WHERE campaign_id = ? AND json_extract(data, '$.from_library') = ?`).get(campaignId, adventureId) as { id: number } | undefined;
+  if (made) return adventures.get(db, made.id);
+  return db.transaction(() => {
+    const copy = adventures.create(db, {
+      campaign_id: campaignId,
+      title: src.title,
+      status: src.status === 'running' || src.status === 'completed' ? 'ready' : src.status,
+      arc: src.arc,
+      source_hook_id: src.source_hook_id,
+      data: { ...src.data, from_library: src.id },
+      linked_ids: src.linked_ids,
+    }) as unknown as { id: number };
+    const ids = new Map<number, number>();
+    for (const sc of scenes.list(db, { adventure_id: src.id }) as unknown as ({ id: number } & Record<string, unknown>)[]) {
+      const { id, adventure_id: _a, ...rest } = sc;
+      ids.set(id, (scenes.create(db, { ...rest, adventure_id: copy.id }) as unknown as { id: number }).id);
+    }
+    for (const l of sceneLinks.list(db, { adventure_id: src.id }) as unknown as { from_scene: number; to_scene: number; label: string }[]) {
+      const from = ids.get(l.from_scene);
+      const to = ids.get(l.to_scene);
+      if (from && to) sceneLinks.create(db, { adventure_id: copy.id, from_scene: from, to_scene: to, label: l.label });
+    }
+    return adventures.get(db, copy.id);
+  })();
+}
+
 /** Create an adventure workspace from a source hook record without inventing content. */
 export function adventureFromHook(db: DB, hookId: string, campaignId: number | null) {
   const hook = getEntity(db, hookId);
@@ -729,6 +763,35 @@ export function campaignOverview(db: DB, id: number) {
     state: listCampaignState(db, { campaign_id: id }),
     encounters: encounters.list(db, { campaign_id: id }),
   };
+}
+
+/**
+ * Delete a campaign and everything that is its own (1.1.21, UX review campaign-6): its characters, sessions and their
+ * logs, quests, adventures and their scenes, encounters, notes, handouts, treasure, changes to the world, and its undo
+ * steps. The world's records are not touched (a campaign never changes them directly). The tables that point at a
+ * campaign without a foreign key (or, for adventures, keep the row with no campaign) are cleared here; the rest go by
+ * their ON DELETE CASCADE. Search forgets what it had of them.
+ */
+export function deleteCampaign(db: DB, id: number) {
+  campaigns.get(db, id);
+  const wasActive = getActiveCampaignId(db) === id;
+  db.transaction(() => {
+    const ids = (sql: string) => (db.prepare(sql).all(id) as { id: number }[]).map((r) => r.id);
+    const gone: [string, number[]][] = [
+      ['session', ids('SELECT id FROM sessions WHERE campaign_id = ?')],
+      ['quest', ids('SELECT id FROM quests WHERE campaign_id = ?')],
+      ['adventure', ids('SELECT id FROM adventures WHERE campaign_id = ?')],
+      ['note', ids('SELECT id FROM notes WHERE campaign_id = ?')],
+    ];
+    for (const p of db.prepare('SELECT entity_id FROM profiles WHERE campaign_id = ?').all(id) as { entity_id: string }[]) removeAux(db, 'profile', `${p.entity_id}:${id}`);
+    for (const [kind, list] of gone) for (const ref of list) removeAux(db, kind, ref);
+    // Adventures would otherwise stay with no campaign, as if they were the library's own.
+    db.prepare('DELETE FROM adventures WHERE campaign_id = ?').run(id);
+    for (const t of ['notes', 'proposals', 'profiles', 'rumour_heard', 'secret_progress', 'clue_found', 'undo_actions']) db.prepare(`DELETE FROM ${t} WHERE campaign_id = ?`).run(id);
+    db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
+    // The active campaign gone: the one worked on most lately becomes active, else none.
+    if (wasActive) setActiveCampaign(db, (db.prepare('SELECT id FROM campaigns ORDER BY updated_at DESC LIMIT 1').get() as { id: number } | undefined)?.id ?? null);
+  })();
 }
 
 export function getActiveCampaignId(db: DB): number | null {

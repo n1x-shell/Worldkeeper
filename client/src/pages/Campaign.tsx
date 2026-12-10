@@ -20,6 +20,7 @@ import { RecentChanges } from '../components/RecentChanges';
 import { EncounterList } from '../components/EncounterList';
 import { useLiveSessionId } from '../lib/encounters';
 import { encounterHref, listedEncounters, pickerGroups } from '@shared/encounters';
+import { lastPlayed, nextSession, plannedDayWords, sessionName } from '@shared/sessions';
 import { formatDate, type CalendarDef, type WDate } from '../../../shared/calendar';
 import { EntityMultiPicker, EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
@@ -248,9 +249,125 @@ export function CampaignsPage() {
 }
 
 // ------------------------------------------------------------------ active campaign overview
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The top of the campaign's front page (1.1.21, UX review 2.6, campaign-4, nav-9, jobs-11): the next session (the live
+ * one, else the lowest-numbered planned one; shared/sessions.ts), its planned day, how much of its prep is written,
+ * and the ways on: its prep, and the live page.
+ */
+function NextSessionBand({ campaignId, sessions, encounters }: { campaignId: number; sessions: Session[]; encounters: Overview['encounters'] }) {
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const next = nextSession(sessions);
+  const last = lastPlayed(sessions);
+  const live = next?.status === 'live';
+  const run = async (f: () => Promise<void>) => {
+    // Locked until the answer: a second press in a slow moment would start or make a second one.
+    setBusy(true);
+    try {
+      await f();
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lastLine = last && (
+    <span>
+      Last played:{' '}
+      <Link to={`/session/${last.id}`} className="text-arcane hover:text-gold">
+        {sessionName(last)}
+      </Link>
+    </span>
+  );
+  if (!next)
+    return (
+      <section aria-label="Next session" className="title-band gilt-corners elev-1 px-5 py-5 sm:px-7">
+        <div className="section-title">Next session</div>
+        <h2 className="mt-1 text-2xl text-ink leading-tight">No session planned</h2>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-dim">{lastLine ?? <span>Nothing has been played yet.</span>}</div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            className="btn-primary"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                const s = await api.post<Session>('/api/sessions/next', { campaignId });
+                void nav(`/session/${s.id}`);
+              })
+            }
+          >
+            <Plus size={14} /> {busy ? 'Preparing…' : sessions.length ? 'Prepare the next session' : 'Prepare the first session'}
+          </button>
+        </div>
+      </section>
+    );
+  const day = plannedDayWords(next.planned_for);
+  // Counted as the session page counts it: a date, an adventure in play, an encounter, the goals (campaign-7).
+  const checklist = prepChecklist(next, encounters);
+  const ready = prepProgress(checklist);
+  return (
+    <section aria-label="Next session" className="title-band gilt-corners elev-1 px-5 py-5 sm:px-7">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <div className="section-title flex items-center gap-2">
+            {live && <span className="h-1.5 w-1.5 rounded-full bg-danger motion-safe:animate-pulse" aria-hidden />}
+            {live ? 'Live now' : 'Next session'}
+          </div>
+          <h2 className="mt-1 text-2xl text-ink leading-tight">
+            <Link to={`/session/${next.id}`} className="hover:text-gold">
+              Session <span className="num">{next.number}</span>
+              {next.title.trim() && <> · {next.title.trim()}</>}
+            </Link>
+          </h2>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-dim">
+            {day && (
+              <span className="flex items-center gap-1 text-ink/90">
+                <CalendarDays size={13} aria-hidden /> {day}
+              </span>
+            )}
+            <span className="flex items-center gap-1" title={checklist.map((c) => c.label).join(' · ')}>
+              <ScrollText size={13} aria-hidden /> prep <span className="num text-ink/90">{ready.done}</span> of <span className="num">{ready.total}</span> ready
+              <span className="sr-only">: {checklist.map((c) => c.label).join(', ')}</span>
+            </span>
+            {lastLine}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/session/${next.id}`} className={live ? 'btn' : 'btn-primary'}>
+            <FileText size={14} /> Open prep
+          </Link>
+          {live ? (
+            <Link to="/campaign/live" className="btn-primary">
+              <Play size={14} /> Back to the live session
+            </Link>
+          ) : (
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api.post(`/api/sessions/${next.id}/start`);
+                  sayLiveChanged();
+                  void nav('/campaign/live');
+                })
+              }
+            >
+              <Play size={14} /> Start live session
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function ActiveCampaign() {
   const realms = useRealms();
   const { data, error, reload, activeCampaignId } = useActiveOverview();
+  const { reloadMeta } = useAppState();
+  const nav = useNavigate();
   // Only what this window changed is sent (1.1.18): notes typed in an older window no longer put back a title or a
   // premise changed in another.
   const { value: c, set, auto } = useEditedCopy<Campaign>(data?.campaign, {
@@ -260,25 +377,73 @@ export function ActiveCampaign() {
   if (!activeCampaignId) return <NeedCampaign />;
   if (!data || !c) return error ? <LoadProblem error={error} retry={reload} what="campaign" back={{ to: '/campaigns', label: 'Campaigns' }} /> : <Loading />;
   const worlds = realms.list.filter((r) => r.kind === 'world' && (!r.archived || r.id === c.world_id));
+  const remove = async () => {
+    const counted = [
+      [data.sessions.length, 'session'],
+      [data.characters.length, 'character'],
+      [data.quests.length, 'quest'],
+      [data.adventures.length, 'adventure'],
+      [listedEncounters(data.encounters).length, 'encounter'],
+    ] as const;
+    const parts = counted.filter(([n]) => n > 0).map(([n, w]) => plural(n, w));
+    const goes = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+    const one = parts.length === 1 && counted.some(([n]) => n === 1);
+    const sure = await ask({
+      title: `Delete the campaign “${c.title}”?`,
+      body: (
+        <div className="space-y-2">
+          <p>
+            {goes ? `Its ${goes} ${one ? 'goes' : 'go'} with it, with everything recorded in it` : 'Everything recorded in it goes with it'} (session logs, handouts, treasure, notes, changes to the world), for good. Its
+            players’ handbook and character links stop working.
+          </p>
+          <p>The world’s own records are not touched. A backup of the whole library is made first, so it can be brought back from Backups.</p>
+        </div>
+      ),
+      confirmLabel: 'Delete the campaign',
+      danger: true,
+    });
+    if (!sure) return;
+    try {
+      await auto.flush();
+      await api.del(`/api/campaigns/${c.id}`);
+      await reloadMeta();
+      flash(`Deleted the campaign “${c.title}”. A backup from just before is in Backups.`, 'ok', { label: 'Backups', run: () => void nav('/backups') });
+      void nav('/campaigns');
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+    }
+  };
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={c.title}
-        subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />}
-        actions={
-          <>
-            <Link to="/campaign/live" className="btn-primary">
-              <Play size={14} /> Live session
-            </Link>
-            <Link to="/campaign/sessions" className="btn">
-              Sessions ({data.sessions.length})
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title={c.title} subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />} />
+      <NextSessionBand campaignId={c.id} sessions={data.sessions} encounters={data.encounters} />
       {/* The first-run checklist, here too: the app opens on the campaign once there is one. */}
       <GettingStarted />
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+      {/* The players' handbook, under the band where it reads as part of getting the table ready; beside it the
+          counts and each player's own link. */}
+      <div className="grid gap-4 md:grid-cols-2 items-start">
+        <HandbookAddress campaignId={c.id} title={c.title} />
+        <div className="space-y-4">
+          <Card title="At a glance" featured>
+            <KeyValue
+              items={[
+                [<Link key="s" to="/campaign/sessions" className="hover:text-gold">Sessions</Link>, data.sessions.length],
+                [<Link key="c" to="/campaign/party" className="hover:text-gold">Characters</Link>, data.characters.length],
+                [<Link key="q" to="/campaign/quests" className="hover:text-gold">Open quests</Link>, data.quests.filter((q) => ['open', 'active'].includes(q.status)).length],
+                [<Link key="a" to="/campaign/adventures" className="hover:text-gold">Adventures</Link>, data.adventures.length],
+                [<Link key="e" to="/campaign/encounters" className="hover:text-gold">Encounters</Link>, listedEncounters(data.encounters).length],
+                [<Link key="p" to="/agendas" className="hover:text-gold">Faction plans</Link>, data.plans.length],
+              ]}
+            />
+          </Card>
+          <PlayersLinksCard campaignId={c.id} characters={data.characters.filter((x) => x.kind !== 'dead' && x.kind !== 'retired')} />
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1fr_380px] items-start">
+        <section aria-labelledby="campaign-details" className="space-y-2">
+          <h2 id="campaign-details" className="title-rule text-lg">
+            Campaign details
+          </h2>
         <Card className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Title">
@@ -329,21 +494,17 @@ export function ActiveCampaign() {
           <Field label="Campaign notes">
             <AutoTextarea minRows={4} value={c.notes} onChange={(e) => set({ notes: e.target.value })} />
           </Field>
+          <div className="flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+            <a className="btn-ghost text-xs" href={`/api/export/campaign/${c.id}`}>
+              <Download size={13} /> Export this campaign
+            </a>
+            <button className="btn-ghost text-xs text-danger ml-auto" onClick={remove}>
+              <Trash2 size={13} /> Delete this campaign…
+            </button>
+          </div>
         </Card>
+        </section>
         <div className="space-y-3">
-          <Card title="At a glance" featured>
-            <KeyValue
-              items={[
-                [<Link key="c" to="/campaign/party" className="hover:text-gold">Characters</Link>, data.characters.length],
-                [<Link key="q" to="/campaign/quests" className="hover:text-gold">Open quests</Link>, data.quests.filter((q) => ['open', 'active'].includes(q.status)).length],
-                [<Link key="a" to="/campaign/adventures" className="hover:text-gold">Adventures</Link>, data.adventures.length],
-                [<Link key="e" to="/campaign/encounters" className="hover:text-gold">Encounters</Link>, listedEncounters(data.encounters).length],
-                [<Link key="p" to="/agendas" className="hover:text-gold">Faction plans</Link>, data.plans.length],
-              ]}
-            />
-          </Card>
-          <HandbookAddress campaignId={c.id} title={c.title} />
-          <PlayersLinksCard campaignId={c.id} characters={data.characters.filter((x) => x.kind !== 'dead' && x.kind !== 'retired')} />
           <StateTable rows={data.state} onChange={reload} campaignId={c.id} />
         </div>
       </div>
@@ -2184,81 +2345,190 @@ export function EncountersPage() {
 }
 
 // ------------------------------------------------------------------ adventures
-export function AdventuresPage({ byArc = false }: { byArc?: boolean }) {
+/** Adventures by story arc, in the order first met ("No arc" last). */
+function byArcGroups(list: Adventure[]): [string, Adventure[]][] {
+  const g = new Map<string, Adventure[]>();
+  for (const a of list) g.set(a.arc.trim() || 'No arc', [...(g.get(a.arc.trim() || 'No arc') ?? []), a]);
+  return [...g.entries()].sort(([x], [y]) => Number(x === 'No arc') - Number(y === 'No arc'));
+}
+
+/** The library adventure a campaign's adventure was copied from (1.1.21: "Run in this campaign"), if any. */
+const copiedFrom = (a: Adventure) => (typeof (a.data as { from_library?: unknown }).from_library === 'number' ? (a.data as unknown as { from_library: number }).from_library : null);
+
+const GROUP_KEY = 'wk.adventures.byArc';
+function readGroupByArc(): boolean | null {
+  try {
+    const v = localStorage.getItem(GROUP_KEY);
+    return v == null ? null : v === '1';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The campaign's adventures, and the library's ready ones that belong to no campaign, each to run in this campaign as a
+ * copy (1.1.21, UX review campaign-1, firstrun-2). Story Arcs was this page again; it is now a switch here (campaign-9).
+ */
+export function AdventuresPage() {
   const { activeCampaignId } = useAppState();
-  const { data } = useApi<Adventure[]>(activeCampaignId ? `/api/adventures?campaign_id=${activeCampaignId}` : "/api/adventures");
+  const { data } = useApi<Adventure[]>(activeCampaignId ? `/api/adventures?campaign_id=${activeCampaignId}` : '/api/adventures');
+  const { data: library } = useApi<Adventure[]>(activeCampaignId ? '/api/adventures?campaign_id=null' : null);
+  const [params, setParams] = useSearchParams();
   const [title, setTitle] = useState('');
   const [hook, setHook] = useState<string | null>(null);
+  const [copying, setCopying] = useState<number | null>(null);
+  // Grouped by arc: as the GM last chose, else on once any adventure has an arc. /campaign/arcs turns it on.
+  const [chosen, setChosen] = useState<boolean | null>(readGroupByArc);
   const nav = useNavigate();
-  const groups = useMemo(() => {
-    const g = new Map<string, Adventure[]>();
-    for (const a of data ?? []) g.set(a.arc || 'No arc', [...(g.get(a.arc || 'No arc') ?? []), a]);
-    return [...g.entries()];
-  }, [data]);
+  const asked = params.get('group') === 'arc';
+  useEffect(() => {
+    if (!asked) return;
+    setChosen(true);
+    setParams((p) => {
+      p.delete('group');
+      return p;
+    }, { replace: true });
+  }, [asked, setParams]);
+  const byArc = chosen ?? (data ?? []).some((a) => a.arc.trim());
+  const setByArc = (v: boolean) => {
+    setChosen(v);
+    try {
+      localStorage.setItem(GROUP_KEY, v ? '1' : '0');
+    } catch {
+      /* a preference only */
+    }
+  };
+  const ready = useMemo(() => [...(library ?? [])].sort((a, b) => a.id - b.id), [library]);
+  const copies = new Map((data ?? []).flatMap((a) => (copiedFrom(a) != null ? [[copiedFrom(a)!, a] as const] : [])));
+  const fromHook = hook ? ready.filter((a) => a.source_hook_id === hook) : [];
+  const runHere = async (a: Adventure) => {
+    if (!activeCampaignId) return;
+    setCopying(a.id);
+    try {
+      const copy = await api.post<Adventure>(`/api/adventures/${a.id}/copy`, { campaignId: activeCampaignId });
+      void nav(`/adventure/${copy.id}`);
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+      setCopying(null);
+    }
+  };
+  const card = (a: Adventure, foot?: React.ReactNode) => (
+    <Card key={a.id} className="h-full hover:border-gold/60 flex flex-col">
+      <Link to={`/adventure/${a.id}`} className="font-display text-gold hover:underline">
+        {a.title}
+      </Link>
+      <div className="text-xs text-dim">
+        {a.status} {a.arc && `· ${a.arc}`}
+      </div>
+      <p className="text-sm line-clamp-2 mt-1 flex-1">{a.data.premise}</p>
+      {foot && <div className="mt-2 flex flex-wrap items-center gap-2">{foot}</div>}
+    </Card>
+  );
+  const grid = (list: Adventure[], foot?: (a: Adventure) => React.ReactNode) => <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 mb-4">{list.map((a) => card(a, foot?.(a)))}</div>;
+  const runButton = (a: Adventure) => {
+    const copy = copies.get(a.id);
+    return copy ? (
+      <>
+        <Badge tone="ok">In this campaign</Badge>
+        <Link to={`/adventure/${copy.id}`} className="btn text-xs">
+          Open
+        </Link>
+      </>
+    ) : (
+      <button className="btn-primary text-xs" disabled={copying != null} onClick={() => runHere(a)}>
+        <Play size={13} /> {copying === a.id ? 'Copying…' : 'Run in this campaign'}
+      </button>
+    );
+  };
   return (
     <div className="space-y-4">
-      <PageHeader title={byArc ? 'Story Arcs' : 'Adventures'} subtitle={byArc ? 'Adventures grouped by story arc.' : undefined} note={byArc ? undefined : 'Starting from a source hook links it; no content is invented.'} />
-      <Card className="grid gap-2 md:grid-cols-[1fr_auto_1fr_auto] items-end">
-        <Field label="Blank adventure">
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" />
-        </Field>
-        <button
-          className="btn-primary"
-          disabled={!title.trim()}
-          onClick={async () => {
-            const a = await api.post<Adventure>('/api/adventures', { title, campaign_id: activeCampaignId });
-            void nav(`/adventure/${a.id}`);
-          }}
-        >
-          <Plus size={14} /> Create
-        </button>
-        <Field label="…or start from a source hook">
-          <EntityPicker value={hook} types={['adventure_hook']} onChange={setHook} />
-        </Field>
-        <button
-          className="btn"
-          disabled={!hook}
-          onClick={async () => {
-            const a = await api.post<Adventure>('/api/adventures/from-hook', { hookId: hook, campaignId: activeCampaignId });
-            void nav(`/adventure/${a.id}`);
-          }}
-        >
-          From hook
-        </button>
+      <PageHeader
+        title="Adventures"
+        note="Starting from a source hook links it; no content is invented."
+        actions={
+          <Toggle checked={byArc} onChange={setByArc}>
+            Group by arc
+          </Toggle>
+        }
+      />
+      <Card className="space-y-2">
+        <div className="grid gap-2 md:grid-cols-[1fr_auto_1fr_auto] items-end">
+          <Field label="Blank adventure">
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" />
+          </Field>
+          <button
+            className="btn-primary"
+            disabled={!title.trim()}
+            onClick={async () => {
+              const a = await api.post<Adventure>('/api/adventures', { title, campaign_id: activeCampaignId });
+              void nav(`/adventure/${a.id}`);
+            }}
+          >
+            <Plus size={14} /> Create
+          </button>
+          <Field label="…or start from an adventure hook in your world">
+            <EntityPicker value={hook} types={['adventure_hook']} onChange={setHook} />
+          </Field>
+          <button
+            className="btn"
+            disabled={!hook}
+            onClick={async () => {
+              const a = await api.post<Adventure>('/api/adventures/from-hook', { hookId: hook, campaignId: activeCampaignId });
+              void nav(`/adventure/${a.id}`);
+            }}
+          >
+            {fromHook.length ? 'Blank from hook' : 'From hook'}
+          </button>
+        </div>
+        {fromHook.length > 0 && (
+          <div className="rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-sm space-y-1.5">
+            <div>The library already has {fromHook.length === 1 ? 'a ready-made adventure' : `${fromHook.length} ready-made adventures`} from this hook:</div>
+            {fromHook.map((a) => (
+              <div key={a.id} className="flex flex-wrap items-center gap-2">
+                <Link to={`/adventure/${a.id}`} className="text-arcane hover:text-gold">
+                  {a.title}
+                </Link>
+                {runButton(a)}
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
       {!data ? (
         <Loading />
+      ) : !data.length ? (
+        <Empty title={activeCampaignId ? 'No adventures in this campaign yet' : 'No adventures yet'}>
+          {ready.length ? `${plural(ready.length, 'ready-made one')} ${ready.length === 1 ? 'is' : 'are'} in your library below. Run one in this campaign, or give a blank one a title above.` : 'Give a blank adventure a title above, or start from an adventure hook.'}
+        </Empty>
+      ) : byArc ? (
+        byArcGroups(data).map(([arc, list]) => (
+          <Section key={arc} title={arc}>
+            {grid(list)}
+          </Section>
+        ))
       ) : (
-        groups.map(([arc, list]) => {
-          const grid = (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 mb-4">
-              {list.map((a) => (
-                <Link key={a.id} to={`/adventure/${a.id}`} className="block">
-                  <Card className="h-full hover:border-gold/60">
-                    <div className="font-display text-gold">{a.title}</div>
-                    <div className="text-xs text-dim">
-                      {a.status} {a.arc && `· ${a.arc}`}
-                    </div>
-                    <p className="text-sm line-clamp-2 mt-1">{a.data.premise}</p>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-          );
-          return byArc ? (
-            <Section key={arc} title={arc}>
-              {grid}
-            </Section>
-          ) : (
-            <div key={arc}>{grid}</div>
-          );
-        })
+        grid(data)
       )}
-      {data && !data.length && <Empty title="No adventures yet">Give a blank adventure a title above, or start from a source hook.</Empty>}
+      {activeCampaignId != null && ready.length > 0 && (
+        <section aria-labelledby="library-adventures" className="space-y-3 border-t border-line/70 pt-4">
+          <div>
+            <h2 id="library-adventures" className="title-rule text-lg">
+              Ready to run, from your library <span className="num text-dim text-base">({ready.length})</span>
+            </h2>
+            <p className="text-sm text-dim mt-1">Adventures that belong to no campaign. Running one here makes this campaign its own copy, scenes and all; the one in the library stays for any other campaign.</p>
+          </div>
+          {byArc
+            ? byArcGroups(ready).map(([arc, list]) => (
+                <Section key={arc} title={arc}>
+                  {grid(list, runButton)}
+                </Section>
+              ))
+            : grid(ready, runButton)}
+        </section>
+      )}
     </div>
   );
 }
-export const ArcsPage = () => <AdventuresPage byArc />;
 
 interface Scene {
   id: number;
@@ -2294,6 +2564,93 @@ const ADV_FIELDS: [string, string][] = [
   ['scaling', 'Scaling by level'],
 ];
 
+/** The arcs already in use, for the adventure's "Story arc" box (1.1.21, campaign-9): an arc is picked, not retyped. */
+function ArcChoices() {
+  const { data } = useApi<Adventure[]>('/api/adventures');
+  const arcs = [...new Set((data ?? []).map((x) => x.arc.trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+  return (
+    <datalist id="adventure-arcs">
+      {arcs.map((x) => (
+        <option key={x} value={x} />
+      ))}
+    </datalist>
+  );
+}
+
+/**
+ * The way back from an adventure (1.1.21, campaign-3): its campaign and the Adventures list, and the next session's
+ * prep when that session has it in play.
+ */
+function AdventureUp({ a }: { a: Adventure }) {
+  const { data } = useActiveOverview();
+  const mine = data && a.campaign_id === data.campaign.id;
+  const next = mine ? nextSession(data.sessions) : null;
+  const inPlay = next && (next.prep.adventureIds ?? []).includes(a.id);
+  return (
+    <>
+      <nav aria-label="Where this adventure is" className="flex flex-wrap items-center gap-2">
+        {mine ? (
+          <Link to="/campaign" className="hover:text-gold">
+            {data.campaign.title}
+          </Link>
+        ) : (
+          <span>Your library</span>
+        )}
+        <span aria-hidden>›</span>
+        <Link to="/campaign/adventures" className="hover:text-gold">
+          Adventures
+        </Link>
+      </nav>
+      {inPlay && (
+        <Link to={`/session/${next.id}`} className="text-arcane hover:text-gold normal-case tracking-normal">
+          ‹ Back to Session {next.number} prep
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** On a library adventure (one in no campaign): run it in the active campaign, as a copy (campaign-1, firstrun-2). */
+function LibraryStrip({ a }: { a: Adventure }) {
+  const { data } = useActiveOverview();
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  if (a.campaign_id != null || !data) return null;
+  const copy = data.adventures.find((x) => copiedFrom(x) === a.id);
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-sm">
+      {copy ? (
+        <>
+          <span>{data.campaign.title} runs its own copy of this adventure.</span>
+          <Link to={`/adventure/${copy.id}`} className="btn text-xs">
+            Open its copy
+          </Link>
+        </>
+      ) : (
+        <>
+          <span>Not in {data.campaign.title} yet. This one stays in your library; running it makes the campaign its own copy.</span>
+          <button
+            className="btn-primary text-xs"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const c = await api.post<Adventure>(`/api/adventures/${a.id}/copy`, { campaignId: data.campaign.id });
+                void nav(`/adventure/${c.id}`);
+              } catch (x) {
+                flash((x as Error).message, 'danger');
+                setBusy(false);
+              }
+            }}
+          >
+            <Play size={13} /> {busy ? 'Copying…' : 'Run in this campaign'}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function AdventurePage() {
   const { id } = useParams();
   const advId = Number(id);
@@ -2311,6 +2668,7 @@ export function AdventurePage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        up={<AdventureUp a={a} />}
         title={a.title}
         subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />}
         actions={
@@ -2319,7 +2677,7 @@ export function AdventurePage() {
             onClick={async () => {
               // Named, with what goes with it (campaign-6).
               const n = (await api.get<Scene[]>(`/api/scenes?adventure_id=${a.id}`).catch(() => [])).length;
-              const body = `${n ? `Its ${n} scene${n === 1 ? '' : 's'} and the flow between them go with it. ` : ''}Sessions that have it in play let it go; what was recorded in play stays.`;
+              const body = `${n ? `Its ${n} scene${n === 1 ? '' : 's'} and the flow between them go with it. ` : ''}Sessions that have it in play let it go; what was recorded in play stays. A backup is made first, under Library, Backups.`;
               if (!(await ask({ title: `Delete the adventure “${a.title}”?`, body, danger: true, confirmLabel: 'Delete adventure' }))) return;
               await auto.flush();
               try {
@@ -2335,6 +2693,7 @@ export function AdventurePage() {
           </button>
         }
       />
+      <LibraryStrip a={a} />
       <div className="grid gap-3 md:grid-cols-4">
         <Field label="Title">
           <input className="input" value={a.title} onChange={(e) => set({ title: e.target.value })} />
@@ -2346,8 +2705,9 @@ export function AdventurePage() {
             ))}
           </select>
         </Field>
-        <Field label="Story arc">
-          <input className="input" value={a.arc} onChange={(e) => set({ arc: e.target.value })} />
+        <Field label="Story arc" hint="Pick one already in use, so one arc is never two.">
+          <input className="input" list="adventure-arcs" value={a.arc} onChange={(e) => set({ arc: e.target.value })} />
+          <ArcChoices />
         </Field>
         <Field label="Source hook">{a.source_hook_id ? <EntityLink id={a.source_hook_id} /> : <span className="text-dim text-sm">none</span>}</Field>
       </div>
