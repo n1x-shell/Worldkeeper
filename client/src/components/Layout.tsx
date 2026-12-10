@@ -44,7 +44,8 @@ import { useAppState } from '../lib/store';
 import { api } from '../lib/api';
 import { SearchPalette } from './SearchPalette';
 import { SidebarSlotContext } from './sidebarSlot';
-import { DEBUG_ONLY, FULL_BLEED, LIBRARY, NEEDS_PACK, WORKSPACES, activeItem, matches, withRealms, workspaceFor, type Group, type Item } from './navigation';
+import { DEBUG_ONLY, FULL_BLEED, LIBRARY, NEEDS_PACK, WORKSPACES, activeItem, matches, withNextSession, withRealms, workspaceFor, type Group, type Item } from './navigation';
+import { nextSession, type SessionLike } from '@shared/sessions';
 import { useRealms } from './realms';
 import { ConfirmHost, Empty, PageAnnouncer, SkipLink, ToastHost, toast } from './ui';
 import { PeekProvider } from './peek/PeekProvider';
@@ -280,6 +281,8 @@ export function Layout() {
   const [campaigns, setCampaigns] = useState<{ id: number; title: string }[]>([]);
   const [maps, setMaps] = useState<{ id: number; name: string }[]>([]);
   const [live, setLive] = useState(false);
+  // The active campaign's sessions, for "Next session" under Overview (1.1.21, campaign-3).
+  const [sessions, setSessions] = useState<{ campaignId: number; list: SessionLike[] } | null>(null);
   useEffect(() => {
     void api
       .get<{ id: number; title: string }[]>('/api/campaigns')
@@ -299,6 +302,17 @@ export function Layout() {
     window.addEventListener('wk-maps-changed', read);
     return () => window.removeEventListener('wk-maps-changed', read);
   }, [ws, loc.pathname, loc.search]);
+  useEffect(() => {
+    if (ws !== 'campaign' || activeCampaignId == null) return;
+    // Read again on each page, so a session prepared, renamed, started or played is named rightly.
+    const read = () =>
+      void api
+        .get<SessionLike[]>(`/api/sessions?campaign_id=${activeCampaignId}`)
+        .then((list) => setSessions({ campaignId: activeCampaignId, list }))
+        .catch(() => undefined);
+    read();
+    return onLiveChanged(read);
+  }, [ws, activeCampaignId, loc.pathname]);
   useEffect(() => {
     const check = () =>
       void api
@@ -355,10 +369,11 @@ export function Layout() {
   const current = WORKSPACES.find((w) => w.id === ws);
   const groups: Group[] = useMemo(() => {
     if (ws === 'library') return [LIBRARY];
-    const gs = (current?.groups ?? []).map((g) => withRealms(g, realms.list));
+    const next = ws === 'campaign' && sessions && sessions.campaignId === activeCampaignId ? nextSession(sessions.list) : null;
+    const gs = (current?.groups ?? []).map((g) => withNextSession(withRealms(g, realms.list), next));
     if (ws !== 'atlas' || !maps.length) return gs;
     return [{ title: 'Maps', items: maps.map((m) => ({ to: `/atlas/explore/${m.id}`, label: m.name, icon: MapPinned })) }, ...gs];
-  }, [ws, current, maps, realms]);
+  }, [ws, current, maps, realms, sessions, activeCampaignId]);
 
   const link = (it: Item, compact: boolean, lit: string | undefined) =>
     it.external ? (
@@ -379,7 +394,8 @@ export function Layout() {
       <Link
         key={it.to}
         to={it.to}
-        title={compact ? labelOf(it) : undefined}
+        // The whole name on hover, also for one cut short (the next session's title).
+        title={compact || labelOf(it).length > 28 ? labelOf(it) : undefined}
         aria-current={it.to === lit ? 'page' : undefined}
         className={`flex items-center gap-2.5 mx-2 px-2 py-1.5 rounded-md text-[13px] transition-colors ${compact ? 'justify-center' : ''} ${it.to === lit ? 'bg-gold/10 text-gold font-medium' : 'text-ink/80 hover:bg-raised hover:text-ink'}`}
         style={!compact && it.depth ? { paddingLeft: 8 + it.depth * 16 } : undefined}

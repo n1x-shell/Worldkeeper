@@ -1,6 +1,7 @@
 import { useRealms } from '../components/realms';
 import { useModules } from '../lib/modules';
 import { briefingFill, type Briefing } from './Briefing';
+import { formatDay, prepChecklist, prepProgress } from '@shared/sessionPrep';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ReactFlow, Background, Controls, MarkerType, type Connection, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
@@ -19,6 +20,7 @@ import { RecentChanges } from '../components/RecentChanges';
 import { EncounterList } from '../components/EncounterList';
 import { useLiveSessionId } from '../lib/encounters';
 import { encounterHref, listedEncounters, pickerGroups } from '@shared/encounters';
+import { lastPlayed, nextSession, plannedDayWords, sessionName } from '@shared/sessions';
 import { formatDate, type CalendarDef, type WDate } from '../../../shared/calendar';
 import { EntityMultiPicker, EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
@@ -247,9 +249,125 @@ export function CampaignsPage() {
 }
 
 // ------------------------------------------------------------------ active campaign overview
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The top of the campaign's front page (1.1.21, UX review 2.6, campaign-4, nav-9, jobs-11): the next session (the live
+ * one, else the lowest-numbered planned one; shared/sessions.ts), its planned day, how much of its prep is written,
+ * and the ways on: its prep, and the live page.
+ */
+function NextSessionBand({ campaignId, sessions, encounters }: { campaignId: number; sessions: Session[]; encounters: Overview['encounters'] }) {
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const next = nextSession(sessions);
+  const last = lastPlayed(sessions);
+  const live = next?.status === 'live';
+  const run = async (f: () => Promise<void>) => {
+    // Locked until the answer: a second press in a slow moment would start or make a second one.
+    setBusy(true);
+    try {
+      await f();
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lastLine = last && (
+    <span>
+      Last played:{' '}
+      <Link to={`/session/${last.id}`} className="text-arcane hover:text-gold">
+        {sessionName(last)}
+      </Link>
+    </span>
+  );
+  if (!next)
+    return (
+      <section aria-label="Next session" className="title-band gilt-corners elev-1 px-5 py-5 sm:px-7">
+        <div className="section-title">Next session</div>
+        <h2 className="mt-1 text-2xl text-ink leading-tight">No session planned</h2>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-dim">{lastLine ?? <span>Nothing has been played yet.</span>}</div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            className="btn-primary"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                const s = await api.post<Session>('/api/sessions/next', { campaignId });
+                void nav(`/session/${s.id}`);
+              })
+            }
+          >
+            <Plus size={14} /> {busy ? 'Preparing…' : sessions.length ? 'Prepare the next session' : 'Prepare the first session'}
+          </button>
+        </div>
+      </section>
+    );
+  const day = plannedDayWords(next.planned_for);
+  // Counted as the session page counts it: a date, an adventure in play, an encounter, the goals (campaign-7).
+  const checklist = prepChecklist(next, encounters);
+  const ready = prepProgress(checklist);
+  return (
+    <section aria-label="Next session" className="title-band gilt-corners elev-1 px-5 py-5 sm:px-7">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <div className="section-title flex items-center gap-2">
+            {live && <span className="h-1.5 w-1.5 rounded-full bg-danger motion-safe:animate-pulse" aria-hidden />}
+            {live ? 'Live now' : 'Next session'}
+          </div>
+          <h2 className="mt-1 text-2xl text-ink leading-tight">
+            <Link to={`/session/${next.id}`} className="hover:text-gold">
+              Session <span className="num">{next.number}</span>
+              {next.title.trim() && <> · {next.title.trim()}</>}
+            </Link>
+          </h2>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-dim">
+            {day && (
+              <span className="flex items-center gap-1 text-ink/90">
+                <CalendarDays size={13} aria-hidden /> {day}
+              </span>
+            )}
+            <span className="flex items-center gap-1" title={checklist.map((c) => c.label).join(' · ')}>
+              <ScrollText size={13} aria-hidden /> prep <span className="num text-ink/90">{ready.done}</span> of <span className="num">{ready.total}</span> ready
+              <span className="sr-only">: {checklist.map((c) => c.label).join(', ')}</span>
+            </span>
+            {lastLine}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/session/${next.id}`} className={live ? 'btn' : 'btn-primary'}>
+            <FileText size={14} /> Open prep
+          </Link>
+          {live ? (
+            <Link to="/campaign/live" className="btn-primary">
+              <Play size={14} /> Back to the live session
+            </Link>
+          ) : (
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api.post(`/api/sessions/${next.id}/start`);
+                  sayLiveChanged();
+                  void nav('/campaign/live');
+                })
+              }
+            >
+              <Play size={14} /> Start live session
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function ActiveCampaign() {
   const realms = useRealms();
   const { data, error, reload, activeCampaignId } = useActiveOverview();
+  const { reloadMeta } = useAppState();
+  const nav = useNavigate();
   // Only what this window changed is sent (1.1.18): notes typed in an older window no longer put back a title or a
   // premise changed in another.
   const { value: c, set, auto } = useEditedCopy<Campaign>(data?.campaign, {
@@ -259,25 +377,73 @@ export function ActiveCampaign() {
   if (!activeCampaignId) return <NeedCampaign />;
   if (!data || !c) return error ? <LoadProblem error={error} retry={reload} what="campaign" back={{ to: '/campaigns', label: 'Campaigns' }} /> : <Loading />;
   const worlds = realms.list.filter((r) => r.kind === 'world' && (!r.archived || r.id === c.world_id));
+  const remove = async () => {
+    const counted = [
+      [data.sessions.length, 'session'],
+      [data.characters.length, 'character'],
+      [data.quests.length, 'quest'],
+      [data.adventures.length, 'adventure'],
+      [listedEncounters(data.encounters).length, 'encounter'],
+    ] as const;
+    const parts = counted.filter(([n]) => n > 0).map(([n, w]) => plural(n, w));
+    const goes = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+    const one = parts.length === 1 && counted.some(([n]) => n === 1);
+    const sure = await ask({
+      title: `Delete the campaign “${c.title}”?`,
+      body: (
+        <div className="space-y-2">
+          <p>
+            {goes ? `Its ${goes} ${one ? 'goes' : 'go'} with it, with everything recorded in it` : 'Everything recorded in it goes with it'} (session logs, handouts, treasure, notes, changes to the world), for good. Its
+            players’ handbook and character links stop working.
+          </p>
+          <p>The world’s own records are not touched. A backup of the whole library is made first, so it can be brought back from Backups.</p>
+        </div>
+      ),
+      confirmLabel: 'Delete the campaign',
+      danger: true,
+    });
+    if (!sure) return;
+    try {
+      await auto.flush();
+      await api.del(`/api/campaigns/${c.id}`);
+      await reloadMeta();
+      flash(`Deleted the campaign “${c.title}”. A backup from just before is in Backups.`, 'ok', { label: 'Backups', run: () => void nav('/backups') });
+      void nav('/campaigns');
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+    }
+  };
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={c.title}
-        subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />}
-        actions={
-          <>
-            <Link to="/campaign/live" className="btn-primary">
-              <Play size={14} /> Live session
-            </Link>
-            <Link to="/campaign/sessions" className="btn">
-              Sessions ({data.sessions.length})
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title={c.title} subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />} />
+      <NextSessionBand campaignId={c.id} sessions={data.sessions} encounters={data.encounters} />
       {/* The first-run checklist, here too: the app opens on the campaign once there is one. */}
       <GettingStarted />
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+      {/* The players' handbook, under the band where it reads as part of getting the table ready; beside it the
+          counts and each player's own link. */}
+      <div className="grid gap-4 md:grid-cols-2 items-start">
+        <HandbookAddress campaignId={c.id} title={c.title} />
+        <div className="space-y-4">
+          <Card title="At a glance" featured>
+            <KeyValue
+              items={[
+                [<Link key="s" to="/campaign/sessions" className="hover:text-gold">Sessions</Link>, data.sessions.length],
+                [<Link key="c" to="/campaign/party" className="hover:text-gold">Characters</Link>, data.characters.length],
+                [<Link key="q" to="/campaign/quests" className="hover:text-gold">Open quests</Link>, data.quests.filter((q) => ['open', 'active'].includes(q.status)).length],
+                [<Link key="a" to="/campaign/adventures" className="hover:text-gold">Adventures</Link>, data.adventures.length],
+                [<Link key="e" to="/campaign/encounters" className="hover:text-gold">Encounters</Link>, listedEncounters(data.encounters).length],
+                [<Link key="p" to="/agendas" className="hover:text-gold">Faction plans</Link>, data.plans.length],
+              ]}
+            />
+          </Card>
+          <PlayersLinksCard campaignId={c.id} characters={data.characters.filter((x) => x.kind !== 'dead' && x.kind !== 'retired')} />
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1fr_380px] items-start">
+        <section aria-labelledby="campaign-details" className="space-y-2">
+          <h2 id="campaign-details" className="title-rule text-lg">
+            Campaign details
+          </h2>
         <Card className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Title">
@@ -328,21 +494,17 @@ export function ActiveCampaign() {
           <Field label="Campaign notes">
             <AutoTextarea minRows={4} value={c.notes} onChange={(e) => set({ notes: e.target.value })} />
           </Field>
+          <div className="flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+            <a className="btn-ghost text-xs" href={`/api/export/campaign/${c.id}`}>
+              <Download size={13} /> Export this campaign
+            </a>
+            <button className="btn-ghost text-xs text-danger ml-auto" onClick={remove}>
+              <Trash2 size={13} /> Delete this campaign…
+            </button>
+          </div>
         </Card>
+        </section>
         <div className="space-y-3">
-          <Card title="At a glance" featured>
-            <KeyValue
-              items={[
-                [<Link key="c" to="/campaign/party" className="hover:text-gold">Characters</Link>, data.characters.length],
-                [<Link key="q" to="/campaign/quests" className="hover:text-gold">Open quests</Link>, data.quests.filter((q) => ['open', 'active'].includes(q.status)).length],
-                [<Link key="a" to="/campaign/adventures" className="hover:text-gold">Adventures</Link>, data.adventures.length],
-                [<Link key="e" to="/campaign/encounters" className="hover:text-gold">Encounters</Link>, listedEncounters(data.encounters).length],
-                [<Link key="p" to="/agendas" className="hover:text-gold">Faction plans</Link>, data.plans.length],
-              ]}
-            />
-          </Card>
-          <HandbookAddress campaignId={c.id} title={c.title} />
-          <PlayersLinksCard campaignId={c.id} characters={data.characters.filter((x) => x.kind !== 'dead' && x.kind !== 'retired')} />
           <StateTable rows={data.state} onChange={reload} campaignId={c.id} />
         </div>
       </div>
@@ -1087,29 +1249,41 @@ export function SessionsPage() {
   const [preparing, setPreparing] = useState(false);
   if (!activeCampaignId) return <NeedCampaign />;
   if (!data) return error ? <LoadProblem error={error} retry={reload} what="campaign" back={{ to: '/campaigns', label: 'Campaigns' }} /> : <Loading />;
+  // The session planned next (the lowest-numbered not yet played): its prep is what "next session" opens (after-10).
+  const planned = data.sessions.filter((x) => x.status === 'planned').sort((x, y) => x.number - y.number)[0] ?? null;
+  const nextNumber = Math.max(0, ...data.sessions.map((x) => x.number)) + 1;
+  const addSession = async () => {
+    if (planned && !(await ask({ title: 'Add another session?', body: `Session ${planned.number}${planned.title ? `, “${planned.title}”,` : ''} is planned and not played yet. Add Session ${nextNumber} as well?`, confirmLabel: `Add Session ${nextNumber}` }))) return;
+    // Locked until the answer: a second press in a slow moment made a second session.
+    setPreparing(true);
+    try {
+      const s = await api.post<Session>('/api/sessions/next', { campaignId: activeCampaignId });
+      void nav(`/session/${s.id}`);
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+    } finally {
+      setPreparing(false);
+    }
+  };
   return (
     <div className="space-y-4">
       <PageHeader
         title="Sessions"
         actions={
-          <button
-            className="btn-primary"
-            disabled={preparing}
-            onClick={async () => {
-              // Locked until the answer: a second press in a slow moment made a second session.
-              setPreparing(true);
-              try {
-                const s = await api.post<Session>('/api/sessions/next', { campaignId: activeCampaignId });
-                void nav(`/session/${s.id}`);
-              } catch (x) {
-                flash((x as Error).message, 'danger');
-              } finally {
-                setPreparing(false);
-              }
-            }}
-          >
-            <Plus size={14} /> {preparing ? 'Preparing…' : 'Prepare next session'}
-          </button>
+          planned ? (
+            <>
+              <button className="btn-ghost" disabled={preparing} onClick={() => void addSession()}>
+                <Plus size={14} /> {preparing ? 'Adding…' : 'Add another session'}
+              </button>
+              <Link to={`/session/${planned.id}`} className="btn-primary">
+                <ScrollText size={14} /> Open session {planned.number}'s prep
+              </Link>
+            </>
+          ) : (
+            <button className="btn-primary" disabled={preparing} onClick={() => void addSession()}>
+              <Plus size={14} /> {preparing ? 'Adding…' : data.sessions.length ? 'Prepare the next session' : 'Prepare the first session'}
+            </button>
+          )
         }
       />
       <Card flush>
@@ -1121,9 +1295,27 @@ export function SessionsPage() {
           columns={[
             { key: 'number', label: '#', num: true, align: 'left', sortable: true },
             { key: 'title', label: 'Title', sortable: true, render: (s) => s.title || <span className="text-dim">Untitled</span> },
-            { key: 'status', label: 'Status', sortable: true },
-            { key: 'played_on', label: 'Played', sortable: true },
+            { key: 'status', label: 'Status', sortable: true, render: (s) => <Badge tone={SESSION_TONE[s.status] ?? 'dim'}>{SESSION_LABEL[s.status] ?? s.status}</Badge> },
+            { key: 'date', label: 'Date', sortable: true, sortValue: (s) => sessionDay(s) ?? '', render: (s) => <SessionDay s={s} /> },
             { key: 'in_world_date', label: 'In-world' },
+            {
+              key: 'del',
+              label: <span className="sr-only">Delete</span>,
+              align: 'right',
+              render: (s) =>
+                s.status === 'planned' ? (
+                  <button
+                    className="btn-ghost hover:text-danger"
+                    aria-label={`Delete session ${s.number}`}
+                    onClick={async (ev) => {
+                      ev.stopPropagation();
+                      if (await deleteSession(s)) void reload();
+                    }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                ) : null,
+            },
           ]}
         />
       </Card>
@@ -1131,19 +1323,59 @@ export function SessionsPage() {
   );
 }
 
-const PREP_FIELDS: [string, string][] = [
-  ['goals', 'Goals and stakes'],
-  ['scenes', 'Planned scenes'],
-  ['recap', 'Previous session recap'],
-  ['partyLocation', 'Current party location'],
-  ['npcNotes', 'NPC notes'],
-  ['readAloud', 'Read-aloud descriptions'],
-  ['clues', 'Clues'],
-  ['encounters', 'Encounter references'],
-  ['treasure', 'Treasure'],
-  ['consequences', 'Possible consequences'],
-  ['questions', 'Open questions'],
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The real-world day of a session: the day it is planned for until it is played, then the day it was played on. */
+function sessionDay(s: Session): string | null {
+  if (s.status === 'planned') return s.planned_for || null;
+  return s.played_on || null;
+}
+function SessionDay({ s }: { s: Session }) {
+  const day = sessionDay(s);
+  if (!day) return s.status === 'planned' && s.played_on ? <span className="text-dim">{s.played_on}</span> : <span className="text-dim">—</span>;
+  return (
+    <span className="whitespace-nowrap">
+      {s.status === 'planned' && <span className="text-dim">for </span>}
+      <span className="num">{formatDay(day)}</span>
+    </span>
+  );
+}
+
+/** Ask, then delete a session (campaign-6). The server refuses one with a recorded log, and says why. */
+async function deleteSession(s: Session): Promise<boolean> {
+  const name = `Session ${s.number}${s.title ? `, “${s.title}”` : ''}`;
+  if (!(await ask({ title: `Delete ${name}?`, body: 'Its prep and notes go with it. Encounters prepared for it stay in the campaign, ready for another session.', danger: true, confirmLabel: 'Delete session' }))) return false;
+  try {
+    await api.del(`/api/sessions/${s.id}`);
+    flash(`${name} deleted.`, 'ok');
+    return true;
+  } catch (x) {
+    flash((x as Error).message, 'danger');
+    return false;
+  }
+}
+
+/**
+ * The session's own prep boxes (campaign-7). Four stand on their own at the top; the others are notes on the cards
+ * of "From the world" (each card with its note), so the party's place, its people, the clues, the encounters, the
+ * scenes and the treasure are each in one place. The keys are the ones the prep was always saved under.
+ */
+const FREE_PREP: [string, string, string][] = [
+  ['goals', 'Goals and stakes', 'What this session is for, and what is at stake.'],
+  ['recap', 'Last time', 'What happened in the last session, to remind the table.'],
+  ['readAloud', 'Read-aloud descriptions', 'Boxed text to read out.'],
+  ['questions', 'Open questions', 'What you have not decided yet.'],
 ];
+const PREP_LABEL: Record<string, string> = {
+  ...Object.fromEntries(FREE_PREP.map(([k, l]) => [k, l])),
+  partyLocation: 'Notes on the place',
+  npcNotes: 'NPC notes',
+  clues: 'Your clues',
+  encounters: 'Encounter notes',
+  consequences: 'Possible consequences',
+  scenes: 'Planned scenes',
+  treasure: 'Treasure notes',
+  relevantIds: 'the people and places for live mode',
+};
 
 const QUEST_ORDER: Record<string, number> = { active: 0, open: 1, rumoured: 2 };
 const SESSION_TONE: Record<string, Tone> = { planned: 'arcane', live: 'danger', completed: 'ok' };
@@ -1160,7 +1392,7 @@ function Capped<T>({ items, n, render, className = 'space-y-1.5' }: { items: T[]
 }
 
 /** One card on the prep board: a title with its count, the list, and a quiet link to the full page. */
-function BoardCard({ title, icon, count, more, className = '', children }: { title: string; icon: React.ReactNode; count?: number; more?: React.ReactNode; className?: string; children: React.ReactNode }) {
+function BoardCard({ title, icon, count, more, note, className = '', children }: { title: string; icon: React.ReactNode; count?: number; more?: React.ReactNode; note?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
     <Card
       className={`flex min-w-0 flex-col text-sm ${className}`}
@@ -1173,6 +1405,7 @@ function BoardCard({ title, icon, count, more, className = '', children }: { tit
       }
     >
       <div className="flex-1">{children}</div>
+      {note && <div className="mt-3 border-t border-line/60 pt-2">{note}</div>}
       {more && <div className="mt-3 border-t border-line/60 pt-2 text-xs">{more}</div>}
     </Card>
   );
@@ -1206,7 +1439,7 @@ function EncounterRow({ e, to, action }: { e: Overview['encounters'][number]; to
 }
 
 /** The session prep page's Encounters card: this session's fights, a box to prepare one for it, and the campaign's prepared ones to take in (1.1.19, campaign-2, jobs-10). */
-function SessionEncounters({ s, overview, reload }: { s: Session; overview: Overview | null; reload: () => void }) {
+function SessionEncounters({ s, overview, reload, note }: { s: Session; overview: Overview | null; reload: () => void; note?: React.ReactNode }) {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const liveId = useLiveSessionId(s.campaign_id);
@@ -1242,6 +1475,7 @@ function SessionEncounters({ s, overview, reload }: { s: Session; overview: Over
       title="Encounters"
       icon={<Swords size={15} />}
       count={mine.length}
+      note={note}
       more={
         <Link to="/campaign/encounters" className="text-arcane hover:text-gold">
           All encounters
@@ -1344,6 +1578,12 @@ function AdventureInPlay({ a, current, onRemove }: { a: Adventure; current: numb
 
 function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Session; b: Briefing | null; overview: Overview | null; reloadOverview: () => void; advs: Adventure[] | null; setPrep: (k: string, v: unknown) => void }) {
   const { index } = useAppState();
+  // The GM's note on a card: the prep box it belongs with, written where its subject is (campaign-7).
+  const note = (k: string) => (
+    <Field label={PREP_LABEL[k]}>
+      <AutoTextarea minRows={2} value={s.prep[k] ?? ''} onChange={(e) => setPrep(k, e.target.value)} />
+    </Field>
+  );
   const sk = (n = 3) => (
     <div className="space-y-2">
       {Array.from({ length: n }, (_, i) => (
@@ -1370,6 +1610,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
     <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
       <BoardCard
         title="Where the party is"
+        note={note('partyLocation')}
         icon={<MapPin size={15} />}
         more={
           <Link to={`/atlas/explore${b?.location?.id ? `?place=${encodeURIComponent(b.location.id)}` : ''}`} className="text-arcane hover:text-gold">
@@ -1414,6 +1655,54 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
           <Empty compact title="Unknown.">Move the party on the map, or set the campaign's starting place.</Empty>
         )}
       </BoardCard>
+
+      <BoardCard
+        title="Adventures in play"
+        note={note('scenes')}
+        icon={<BookOpen size={15} />}
+        count={inPlay.length}
+        className="xl:col-span-2"
+        more={
+          notInPlay.length > 0 && (
+            <label className="flex items-center gap-2">
+              <span className="text-dim whitespace-nowrap">Put in play</span>
+              <select
+                className="input w-auto! max-w-full py-1! text-xs"
+                value=""
+                aria-label="Put an adventure in play"
+                onChange={(e) => e.target.value && setPrep('adventureIds', [...(s.prep.adventureIds ?? []), Number(e.target.value)])}
+              >
+                <option value="">Choose an adventure…</option>
+                {notInPlay.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title} ({a.status})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        }
+      >
+        {!advs ? (
+          sk()
+        ) : inPlay.length ? (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {inPlay.map((a) => (
+              <AdventureInPlay key={a.id} a={a} current={s.current_scene_id} onRemove={() => setPrep('adventureIds', (s.prep.adventureIds ?? []).filter((x) => x !== a.id))} />
+            ))}
+          </ul>
+        ) : advs.length ? (
+          <Empty compact title="No adventure in play yet.">Choose one below; its scenes show here and in live mode.</Empty>
+        ) : (
+          <Empty compact title="No adventures in this campaign yet.">
+            <Link to="/campaign/adventures" className="text-arcane underline">
+              Adventures
+            </Link>
+          </Empty>
+        )}
+      </BoardCard>
+
+      <SessionEncounters s={s} overview={overview} reload={reloadOverview} note={note('encounters')} />
 
       <BoardCard
         title="Quests in play"
@@ -1464,6 +1753,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
 
       <BoardCard
         title="Likely NPCs"
+        note={note('npcNotes')}
         icon={<Users size={15} />}
         count={people.length}
         more={
@@ -1496,6 +1786,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
 
       <BoardCard
         title="Clues to find"
+        note={note('clues')}
         icon={<Search size={15} />}
         count={b?.clues.length}
         more={
@@ -1531,16 +1822,20 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
         )}
       </BoardCard>
 
-      <SessionEncounters s={s} overview={overview} reload={reloadOverview} />
-
       <BoardCard
         title="Moving soon"
+        note={note('consequences')}
         icon={<Hourglass size={15} />}
         count={b ? moving : undefined}
         more={
-          <Link to="/agendas" className="text-arcane hover:text-gold">
-            Faction Agendas
-          </Link>
+          <span className="flex flex-wrap gap-x-4">
+            <Link to="/campaign/calendar" className="text-arcane hover:text-gold">
+              Calendar
+            </Link>
+            <Link to="/agendas" className="text-arcane hover:text-gold">
+              Faction plans
+            </Link>
+          </span>
         }
       >
         {!b ? (
@@ -1580,52 +1875,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
         )}
       </BoardCard>
 
-      <BoardCard
-        title="Adventures in play"
-        icon={<BookOpen size={15} />}
-        count={inPlay.length}
-        className="xl:col-span-2"
-        more={
-          notInPlay.length > 0 && (
-            <label className="flex items-center gap-2">
-              <span className="text-dim whitespace-nowrap">Put in play</span>
-              <select
-                className="input w-auto! max-w-full py-1! text-xs"
-                value=""
-                aria-label="Put an adventure in play"
-                onChange={(e) => e.target.value && setPrep('adventureIds', [...(s.prep.adventureIds ?? []), Number(e.target.value)])}
-              >
-                <option value="">Choose an adventure…</option>
-                {notInPlay.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.title} ({a.status})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )
-        }
-      >
-        {!advs ? (
-          sk()
-        ) : inPlay.length ? (
-          <ul className="grid gap-3 md:grid-cols-2">
-            {inPlay.map((a) => (
-              <AdventureInPlay key={a.id} a={a} current={s.current_scene_id} onRemove={() => setPrep('adventureIds', (s.prep.adventureIds ?? []).filter((x) => x !== a.id))} />
-            ))}
-          </ul>
-        ) : advs.length ? (
-          <Empty compact title="No adventure in play yet.">Choose one below; its scenes show here and in live mode.</Empty>
-        ) : (
-          <Empty compact title="No adventures in this campaign yet.">
-            <Link to="/campaign/adventures" className="text-arcane underline">
-              Adventures
-            </Link>
-          </Empty>
-        )}
-      </BoardCard>
-
-      <BoardCard title="Tables for here" icon={<Dices size={15} />} count={b ? b.tables.length + (b.treasure ? 1 : 0) : undefined}>
+      <BoardCard title="Tables and treasure" icon={<Dices size={15} />} note={note('treasure')} count={b ? b.tables.length + (b.treasure ? 1 : 0) : undefined}>
         {!b ? (
           sk(2)
         ) : b.tables.length || b.treasure ? (
@@ -1642,7 +1892,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
                 ? [
                     <li key="treasure">
                       <Link to="/campaign/treasure" className="text-arcane hover:text-gold">
-                        Treasure: {b.treasure.label}, levels {b.treasure.tier}
+                        Roll treasure for levels {b.treasure.tier}
                       </Link>
                     </li>,
                   ]
@@ -1685,7 +1935,7 @@ export function SessionPage() {
   // back by a word typed here (1.1.18, trouble-1).
   const auto = useFieldSave<Session>({
     url: (x) => `/api/sessions/${x.id}`,
-    fields: ['title', 'played_on', 'in_world_date', 'date_year', 'date_day', 'prep', 'recap', 'recap_player_visible'],
+    fields: ['title', 'status', 'played_on', 'planned_for', 'in_world_date', 'date_year', 'date_day', 'prep', 'recap', 'recap_player_visible'],
     parts: ['prep'],
     base: data,
     adopt: (fn) => setS((cur) => (cur ? fn(cur) : cur)),
@@ -1702,20 +1952,26 @@ export function SessionPage() {
   const setPrep = (k: string, v: unknown) => set({ prep: { ...s.prep, [k]: v } as Session['prep'] });
   const proposed = (changes ?? []).filter((c) => c.status === 'proposed');
   const fillFromWorld = (b: Briefing) => {
-    // Only fields that are still empty: nothing you've written is changed.
+    // Only boxes that are still empty: nothing you've written is changed.
     const fill = briefingFill(b);
     const prep = { ...s.prep } as Record<string, unknown>;
-    let n = 0;
+    const done: string[] = [];
     for (const [k, v] of Object.entries(fill)) {
       const cur = prep[k];
       if (Array.isArray(cur) ? cur.length : typeof cur === 'string' && cur.trim()) continue;
       prep[k] = v;
-      n++;
+      done.push(k);
     }
     set({ prep: prep as Session['prep'] });
-    toast(n ? `Filled ${n} empty field${n === 1 ? '' : 's'}.` : 'Every field already has something in it.');
+    // Say what was written, by the boxes' names (jobs-18): the checklist above counts other things.
+    const names = done.map((k) => (k === 'relevantIds' ? PREP_LABEL[k] : `“${PREP_LABEL[k] ?? k}”`));
+    toast(names.length ? `Filled ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}.` : 'Nothing to fill: the boxes the world can fill already have something in them.');
   };
-  const filled = PREP_FIELDS.filter(([k]) => (s.prep[k] ?? '').trim()).length;
+  const checklist = prepChecklist(s, overview?.encounters ?? []);
+  const ready = prepProgress(checklist);
+  const planned = s.status === 'planned';
+  // Last time, brought forward: a session planned before the last one was played has no recap yet (after-10).
+  const behind = planned && !(s.prep.recap ?? '').trim() && briefing?.previous?.recap ? briefing.previous : null;
   return (
     <div className="space-y-5">
       {node}
@@ -1741,7 +1997,18 @@ export function SessionPage() {
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
               <Badge tone={SESSION_TONE[s.status] ?? 'dim'}>{SESSION_LABEL[s.status] ?? s.status}</Badge>
               <span className="flex items-center gap-1">
-                <CalendarDays size={13} aria-hidden /> {s.played_on ? <span className="num text-ink/90">{s.played_on}</span> : 'Not played yet'}
+                <CalendarDays size={13} aria-hidden />{' '}
+                {planned ? (
+                  s.planned_for ? (
+                    <span className="text-ink/90">Planned for {formatDay(s.planned_for)}</span>
+                  ) : (
+                    'No day planned yet'
+                  )
+                ) : s.played_on ? (
+                  <span className="text-ink/90">Played {formatDay(s.played_on)}</span>
+                ) : (
+                  'Day played not noted'
+                )}
               </span>
               {s.in_world_date && (
                 <span className="flex items-center gap-1">
@@ -1769,16 +2036,60 @@ export function SessionPage() {
                 <Play size={14} /> Return to live mode
               </Link>
             )}
+            {s.status !== 'live' && log && !log.length && (
+              <button
+                className="btn-ghost hover:text-danger"
+                onClick={async () => {
+                  await auto.flush();
+                  if (await deleteSession(s)) void nav('/campaign/sessions');
+                }}
+              >
+                <Trash2 size={14} /> Delete session
+              </button>
+            )}
           </div>
         </div>
-        <div className="grid gap-3 border-t border-line/70 pt-3 sm:grid-cols-[2fr_1fr_1fr]">
+        <div className="grid gap-3 border-t border-line/70 pt-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
           <Field label="Title">
             <input className="input" value={s.title} onChange={(e) => set({ title: e.target.value })} />
           </Field>
-          <Field label="Played on">
-            <input className="input num" value={s.played_on} onChange={(e) => set({ played_on: e.target.value })} placeholder="YYYY-MM-DD" />
-          </Field>
+          {planned ? (
+            // Until it is played, the day it is planned for (campaign-5); a day written before as words stays shown.
+            <Field label="Planned for">
+              <input className="input num" type="date" value={s.planned_for ?? ''} onChange={(e) => set({ planned_for: e.target.value || null })} />
+              {s.played_on && (
+                <span className="mt-1 flex items-center gap-2 text-xs text-dim">
+                  Written before: “{s.played_on}”
+                  <button type="button" className="text-arcane hover:text-gold" onClick={() => set({ played_on: '' })}>
+                    Clear
+                  </button>
+                </span>
+              )}
+            </Field>
+          ) : (
+            <Field label="Played on">
+              <input className="input num" type={!s.played_on || ISO_DAY.test(s.played_on) ? 'date' : 'text'} value={s.played_on} onChange={(e) => set({ played_on: e.target.value })} />
+            </Field>
+          )}
           <SessionDate campaignId={s.campaign_id} session={s} onChange={set} />
+          {s.status !== 'live' && (
+            // A session run on paper before the app can be marked played, and one marked by mistake put back (campaign-6).
+            <Field label="Status">
+              <select
+                className="input"
+                value={s.status}
+                onChange={(e) => {
+                  const status = e.target.value as Session['status'];
+                  // Played on the day it was planned for, if that day has come; otherwise the day is left for the GM.
+                  const planned = s.planned_for && s.planned_for <= new Date().toISOString().slice(0, 10) ? s.planned_for : '';
+                  set(status === 'completed' ? { status, played_on: s.played_on || planned } : { status });
+                }}
+              >
+                <option value="planned">Planned</option>
+                <option value="completed">Played</option>
+              </select>
+            </Field>
+          )}
         </div>
         {overview && (s.status === 'live' || s.status === 'completed') && <Attendance sessionId={s.id} chars={overview.characters} />}
       </header>
@@ -1794,31 +2105,58 @@ export function SessionPage() {
       />
       {tab === 'prep' && (
         <div className="space-y-4">
+          {behind && (
+            <div className="flex flex-wrap items-center gap-3 rounded-md border border-gold/40 bg-gold/5 px-4 py-3 text-sm">
+              <span className="flex-1">
+                Session <span className="num">{behind.number}</span>
+                {behind.title ? `, “${behind.title}”,` : ''} was played since this one was planned.
+              </span>
+              <button type="button" className="btn text-xs" onClick={() => setPrep('recap', behind.recap)}>
+                Bring in its recap
+              </button>
+            </div>
+          )}
           <Card
             featured
             icon={<ScrollText size={16} className="text-gold" />}
             title="Your prep"
             aside={
-              <span className="hidden sm:inline">
-                <span className="num">{filled}</span> of <span className="num">{PREP_FIELDS.length}</span> written
+              <span className="hidden sm:inline" data-testid="prep-checklist">
+                {checklist.map((c, i) => (
+                  <span key={c.key} className={c.done ? 'text-ink/90' : 'text-dim'}>
+                    {i > 0 && <span className="text-dim"> · </span>}
+                    {c.done ? <Check size={12} className="mr-0.5 inline text-ok" aria-label="done" /> : null}
+                    {c.label}
+                  </span>
+                ))}
                 {briefing && (
-                  <>
+                  <span className="text-dim">
                     {' '}
                     · party level <span className="num">{briefing.level}</span>
-                  </>
+                  </span>
                 )}
+                <span className="sr-only">
+                  {' '}
+                  ({ready.done} of {ready.total} ready)
+                </span>
               </span>
             }
             actions={
-              <button type="button" className="btn text-xs" disabled={!briefing} onClick={() => briefing && fillFromWorld(briefing)} title="Copies what the world knows into prep fields that are still empty. Nothing you've written is changed.">
-                <Wand2 size={13} /> Fill the empty prep fields
+              <button
+                type="button"
+                className="btn text-xs"
+                disabled={!briefing}
+                onClick={() => briefing && fillFromWorld(briefing)}
+                title="Writes, into boxes still empty: the last session's recap, the questions of the mysteries still open, and the people and places for live mode. Nothing you've written is changed."
+              >
+                <Wand2 size={13} /> Fill empty boxes from the world
               </button>
             }
           >
-            <div className="grid gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
-              {PREP_FIELDS.map(([k, label]) => (
+            <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
+              {FREE_PREP.map(([k, label, hint]) => (
                 <Field key={k} label={label}>
-                  <AutoTextarea minRows={2} value={s.prep[k] ?? ''} onChange={(e) => setPrep(k, e.target.value)} />
+                  <AutoTextarea minRows={2} value={s.prep[k] ?? ''} onChange={(e) => setPrep(k, e.target.value)} placeholder={hint} />
                 </Field>
               ))}
             </div>
@@ -1828,7 +2166,7 @@ export function SessionPage() {
           </Card>
           <div className="flex items-center gap-3">
             <h2 className="section-title flex items-center gap-2">
-              <Compass size={15} className="text-gold" /> From the world
+              <Compass size={15} className="text-gold" /> From the world, with your notes
             </h2>
             <span className="h-px flex-1 bg-linear-to-r from-gold/50 to-transparent" aria-hidden />
             <span className="text-xs text-dim hidden sm:inline">Built from the campaign as it stands now</span>
@@ -2007,81 +2345,190 @@ export function EncountersPage() {
 }
 
 // ------------------------------------------------------------------ adventures
-export function AdventuresPage({ byArc = false }: { byArc?: boolean }) {
+/** Adventures by story arc, in the order first met ("No arc" last). */
+function byArcGroups(list: Adventure[]): [string, Adventure[]][] {
+  const g = new Map<string, Adventure[]>();
+  for (const a of list) g.set(a.arc.trim() || 'No arc', [...(g.get(a.arc.trim() || 'No arc') ?? []), a]);
+  return [...g.entries()].sort(([x], [y]) => Number(x === 'No arc') - Number(y === 'No arc'));
+}
+
+/** The library adventure a campaign's adventure was copied from (1.1.21: "Run in this campaign"), if any. */
+const copiedFrom = (a: Adventure) => (typeof (a.data as { from_library?: unknown }).from_library === 'number' ? (a.data as unknown as { from_library: number }).from_library : null);
+
+const GROUP_KEY = 'wk.adventures.byArc';
+function readGroupByArc(): boolean | null {
+  try {
+    const v = localStorage.getItem(GROUP_KEY);
+    return v == null ? null : v === '1';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The campaign's adventures, and the library's ready ones that belong to no campaign, each to run in this campaign as a
+ * copy (1.1.21, UX review campaign-1, firstrun-2). Story Arcs was this page again; it is now a switch here (campaign-9).
+ */
+export function AdventuresPage() {
   const { activeCampaignId } = useAppState();
-  const { data } = useApi<Adventure[]>(activeCampaignId ? `/api/adventures?campaign_id=${activeCampaignId}` : "/api/adventures");
+  const { data } = useApi<Adventure[]>(activeCampaignId ? `/api/adventures?campaign_id=${activeCampaignId}` : '/api/adventures');
+  const { data: library } = useApi<Adventure[]>(activeCampaignId ? '/api/adventures?campaign_id=null' : null);
+  const [params, setParams] = useSearchParams();
   const [title, setTitle] = useState('');
   const [hook, setHook] = useState<string | null>(null);
+  const [copying, setCopying] = useState<number | null>(null);
+  // Grouped by arc: as the GM last chose, else on once any adventure has an arc. /campaign/arcs turns it on.
+  const [chosen, setChosen] = useState<boolean | null>(readGroupByArc);
   const nav = useNavigate();
-  const groups = useMemo(() => {
-    const g = new Map<string, Adventure[]>();
-    for (const a of data ?? []) g.set(a.arc || 'No arc', [...(g.get(a.arc || 'No arc') ?? []), a]);
-    return [...g.entries()];
-  }, [data]);
+  const asked = params.get('group') === 'arc';
+  useEffect(() => {
+    if (!asked) return;
+    setChosen(true);
+    setParams((p) => {
+      p.delete('group');
+      return p;
+    }, { replace: true });
+  }, [asked, setParams]);
+  const byArc = chosen ?? (data ?? []).some((a) => a.arc.trim());
+  const setByArc = (v: boolean) => {
+    setChosen(v);
+    try {
+      localStorage.setItem(GROUP_KEY, v ? '1' : '0');
+    } catch {
+      /* a preference only */
+    }
+  };
+  const ready = useMemo(() => [...(library ?? [])].sort((a, b) => a.id - b.id), [library]);
+  const copies = new Map((data ?? []).flatMap((a) => (copiedFrom(a) != null ? [[copiedFrom(a)!, a] as const] : [])));
+  const fromHook = hook ? ready.filter((a) => a.source_hook_id === hook) : [];
+  const runHere = async (a: Adventure) => {
+    if (!activeCampaignId) return;
+    setCopying(a.id);
+    try {
+      const copy = await api.post<Adventure>(`/api/adventures/${a.id}/copy`, { campaignId: activeCampaignId });
+      void nav(`/adventure/${copy.id}`);
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+      setCopying(null);
+    }
+  };
+  const card = (a: Adventure, foot?: React.ReactNode) => (
+    <Card key={a.id} className="h-full hover:border-gold/60 flex flex-col">
+      <Link to={`/adventure/${a.id}`} className="font-display text-gold hover:underline">
+        {a.title}
+      </Link>
+      <div className="text-xs text-dim">
+        {a.status} {a.arc && `· ${a.arc}`}
+      </div>
+      <p className="text-sm line-clamp-2 mt-1 flex-1">{a.data.premise}</p>
+      {foot && <div className="mt-2 flex flex-wrap items-center gap-2">{foot}</div>}
+    </Card>
+  );
+  const grid = (list: Adventure[], foot?: (a: Adventure) => React.ReactNode) => <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 mb-4">{list.map((a) => card(a, foot?.(a)))}</div>;
+  const runButton = (a: Adventure) => {
+    const copy = copies.get(a.id);
+    return copy ? (
+      <>
+        <Badge tone="ok">In this campaign</Badge>
+        <Link to={`/adventure/${copy.id}`} className="btn text-xs">
+          Open
+        </Link>
+      </>
+    ) : (
+      <button className="btn-primary text-xs" disabled={copying != null} onClick={() => runHere(a)}>
+        <Play size={13} /> {copying === a.id ? 'Copying…' : 'Run in this campaign'}
+      </button>
+    );
+  };
   return (
     <div className="space-y-4">
-      <PageHeader title={byArc ? 'Story Arcs' : 'Adventures'} subtitle={byArc ? 'Adventures grouped by story arc.' : undefined} note={byArc ? undefined : 'Starting from a source hook links it; no content is invented.'} />
-      <Card className="grid gap-2 md:grid-cols-[1fr_auto_1fr_auto] items-end">
-        <Field label="Blank adventure">
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" />
-        </Field>
-        <button
-          className="btn-primary"
-          disabled={!title.trim()}
-          onClick={async () => {
-            const a = await api.post<Adventure>('/api/adventures', { title, campaign_id: activeCampaignId });
-            void nav(`/adventure/${a.id}`);
-          }}
-        >
-          <Plus size={14} /> Create
-        </button>
-        <Field label="…or start from a source hook">
-          <EntityPicker value={hook} types={['adventure_hook']} onChange={setHook} />
-        </Field>
-        <button
-          className="btn"
-          disabled={!hook}
-          onClick={async () => {
-            const a = await api.post<Adventure>('/api/adventures/from-hook', { hookId: hook, campaignId: activeCampaignId });
-            void nav(`/adventure/${a.id}`);
-          }}
-        >
-          From hook
-        </button>
+      <PageHeader
+        title="Adventures"
+        note="Starting from a source hook links it; no content is invented."
+        actions={
+          <Toggle checked={byArc} onChange={setByArc}>
+            Group by arc
+          </Toggle>
+        }
+      />
+      <Card className="space-y-2">
+        <div className="grid gap-2 md:grid-cols-[1fr_auto_1fr_auto] items-end">
+          <Field label="Blank adventure">
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" />
+          </Field>
+          <button
+            className="btn-primary"
+            disabled={!title.trim()}
+            onClick={async () => {
+              const a = await api.post<Adventure>('/api/adventures', { title, campaign_id: activeCampaignId });
+              void nav(`/adventure/${a.id}`);
+            }}
+          >
+            <Plus size={14} /> Create
+          </button>
+          <Field label="…or start from an adventure hook in your world">
+            <EntityPicker value={hook} types={['adventure_hook']} onChange={setHook} />
+          </Field>
+          <button
+            className="btn"
+            disabled={!hook}
+            onClick={async () => {
+              const a = await api.post<Adventure>('/api/adventures/from-hook', { hookId: hook, campaignId: activeCampaignId });
+              void nav(`/adventure/${a.id}`);
+            }}
+          >
+            {fromHook.length ? 'Blank from hook' : 'From hook'}
+          </button>
+        </div>
+        {fromHook.length > 0 && (
+          <div className="rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-sm space-y-1.5">
+            <div>The library already has {fromHook.length === 1 ? 'a ready-made adventure' : `${fromHook.length} ready-made adventures`} from this hook:</div>
+            {fromHook.map((a) => (
+              <div key={a.id} className="flex flex-wrap items-center gap-2">
+                <Link to={`/adventure/${a.id}`} className="text-arcane hover:text-gold">
+                  {a.title}
+                </Link>
+                {runButton(a)}
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
       {!data ? (
         <Loading />
+      ) : !data.length ? (
+        <Empty title={activeCampaignId ? 'No adventures in this campaign yet' : 'No adventures yet'}>
+          {ready.length ? `${plural(ready.length, 'ready-made one')} ${ready.length === 1 ? 'is' : 'are'} in your library below. Run one in this campaign, or give a blank one a title above.` : 'Give a blank adventure a title above, or start from an adventure hook.'}
+        </Empty>
+      ) : byArc ? (
+        byArcGroups(data).map(([arc, list]) => (
+          <Section key={arc} title={arc}>
+            {grid(list)}
+          </Section>
+        ))
       ) : (
-        groups.map(([arc, list]) => {
-          const grid = (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 mb-4">
-              {list.map((a) => (
-                <Link key={a.id} to={`/adventure/${a.id}`} className="block">
-                  <Card className="h-full hover:border-gold/60">
-                    <div className="font-display text-gold">{a.title}</div>
-                    <div className="text-xs text-dim">
-                      {a.status} {a.arc && `· ${a.arc}`}
-                    </div>
-                    <p className="text-sm line-clamp-2 mt-1">{a.data.premise}</p>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-          );
-          return byArc ? (
-            <Section key={arc} title={arc}>
-              {grid}
-            </Section>
-          ) : (
-            <div key={arc}>{grid}</div>
-          );
-        })
+        grid(data)
       )}
-      {data && !data.length && <Empty title="No adventures yet">Give a blank adventure a title above, or start from a source hook.</Empty>}
+      {activeCampaignId != null && ready.length > 0 && (
+        <section aria-labelledby="library-adventures" className="space-y-3 border-t border-line/70 pt-4">
+          <div>
+            <h2 id="library-adventures" className="title-rule text-lg">
+              Ready to run, from your library <span className="num text-dim text-base">({ready.length})</span>
+            </h2>
+            <p className="text-sm text-dim mt-1">Adventures that belong to no campaign. Running one here makes this campaign its own copy, scenes and all; the one in the library stays for any other campaign.</p>
+          </div>
+          {byArc
+            ? byArcGroups(ready).map(([arc, list]) => (
+                <Section key={arc} title={arc}>
+                  {grid(list, runButton)}
+                </Section>
+              ))
+            : grid(ready, runButton)}
+        </section>
+      )}
     </div>
   );
 }
-export const ArcsPage = () => <AdventuresPage byArc />;
 
 interface Scene {
   id: number;
@@ -2117,10 +2564,98 @@ const ADV_FIELDS: [string, string][] = [
   ['scaling', 'Scaling by level'],
 ];
 
+/** The arcs already in use, for the adventure's "Story arc" box (1.1.21, campaign-9): an arc is picked, not retyped. */
+function ArcChoices() {
+  const { data } = useApi<Adventure[]>('/api/adventures');
+  const arcs = [...new Set((data ?? []).map((x) => x.arc.trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+  return (
+    <datalist id="adventure-arcs">
+      {arcs.map((x) => (
+        <option key={x} value={x} />
+      ))}
+    </datalist>
+  );
+}
+
+/**
+ * The way back from an adventure (1.1.21, campaign-3): its campaign and the Adventures list, and the next session's
+ * prep when that session has it in play.
+ */
+function AdventureUp({ a }: { a: Adventure }) {
+  const { data } = useActiveOverview();
+  const mine = data && a.campaign_id === data.campaign.id;
+  const next = mine ? nextSession(data.sessions) : null;
+  const inPlay = next && (next.prep.adventureIds ?? []).includes(a.id);
+  return (
+    <>
+      <nav aria-label="Where this adventure is" className="flex flex-wrap items-center gap-2">
+        {mine ? (
+          <Link to="/campaign" className="hover:text-gold">
+            {data.campaign.title}
+          </Link>
+        ) : (
+          <span>Your library</span>
+        )}
+        <span aria-hidden>›</span>
+        <Link to="/campaign/adventures" className="hover:text-gold">
+          Adventures
+        </Link>
+      </nav>
+      {inPlay && (
+        <Link to={`/session/${next.id}`} className="text-arcane hover:text-gold normal-case tracking-normal">
+          ‹ Back to Session {next.number} prep
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** On a library adventure (one in no campaign): run it in the active campaign, as a copy (campaign-1, firstrun-2). */
+function LibraryStrip({ a }: { a: Adventure }) {
+  const { data } = useActiveOverview();
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  if (a.campaign_id != null || !data) return null;
+  const copy = data.adventures.find((x) => copiedFrom(x) === a.id);
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-sm">
+      {copy ? (
+        <>
+          <span>{data.campaign.title} runs its own copy of this adventure.</span>
+          <Link to={`/adventure/${copy.id}`} className="btn text-xs">
+            Open its copy
+          </Link>
+        </>
+      ) : (
+        <>
+          <span>Not in {data.campaign.title} yet. This one stays in your library; running it makes the campaign its own copy.</span>
+          <button
+            className="btn-primary text-xs"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const c = await api.post<Adventure>(`/api/adventures/${a.id}/copy`, { campaignId: data.campaign.id });
+                void nav(`/adventure/${c.id}`);
+              } catch (x) {
+                flash((x as Error).message, 'danger');
+                setBusy(false);
+              }
+            }}
+          >
+            <Play size={13} /> {busy ? 'Copying…' : 'Run in this campaign'}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function AdventurePage() {
   const { id } = useParams();
   const advId = Number(id);
   const { data, error, reload } = useApi<Adventure>(`/api/adventures/${advId}`);
+  const nav = useNavigate();
   const [tab, setTab] = useState<'plan' | 'scenes' | 'flow'>('plan');
   // Only what this window changed is sent, the plan part by part (1.1.18): two windows can each write their own part.
   const { value: a, set, auto } = useEditedCopy<Adventure>(data, {
@@ -2132,7 +2667,33 @@ export function AdventurePage() {
   const setData = (k: string, v: unknown) => set({ data: { ...a.data, [k]: v } as Adventure['data'] });
   return (
     <div className="space-y-4">
-      <PageHeader title={a.title} subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />} />
+      <PageHeader
+        up={<AdventureUp a={a} />}
+        title={a.title}
+        subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />}
+        actions={
+          <button
+            className="btn-ghost hover:text-danger"
+            onClick={async () => {
+              // Named, with what goes with it (campaign-6).
+              const n = (await api.get<Scene[]>(`/api/scenes?adventure_id=${a.id}`).catch(() => [])).length;
+              const body = `${n ? `Its ${n} scene${n === 1 ? '' : 's'} and the flow between them go with it. ` : ''}Sessions that have it in play let it go; what was recorded in play stays. A backup is made first, under Library, Backups.`;
+              if (!(await ask({ title: `Delete the adventure “${a.title}”?`, body, danger: true, confirmLabel: 'Delete adventure' }))) return;
+              await auto.flush();
+              try {
+                await api.del(`/api/adventures/${a.id}`);
+                flash(`“${a.title}” deleted.`, 'ok');
+                void nav('/campaign/adventures');
+              } catch (x) {
+                flash((x as Error).message, 'danger');
+              }
+            }}
+          >
+            <Trash2 size={14} /> Delete adventure
+          </button>
+        }
+      />
+      <LibraryStrip a={a} />
       <div className="grid gap-3 md:grid-cols-4">
         <Field label="Title">
           <input className="input" value={a.title} onChange={(e) => set({ title: e.target.value })} />
@@ -2144,8 +2705,9 @@ export function AdventurePage() {
             ))}
           </select>
         </Field>
-        <Field label="Story arc">
-          <input className="input" value={a.arc} onChange={(e) => set({ arc: e.target.value })} />
+        <Field label="Story arc" hint="Pick one already in use, so one arc is never two.">
+          <input className="input" list="adventure-arcs" value={a.arc} onChange={(e) => set({ arc: e.target.value })} />
+          <ArcChoices />
         </Field>
         <Field label="Source hook">{a.source_hook_id ? <EntityLink id={a.source_hook_id} /> : <span className="text-dim text-sm">none</span>}</Field>
       </div>
@@ -2292,6 +2854,8 @@ function SceneCard({ s: init, onMove, onCopy, onDelete }: { s: Scene; onMove: (d
 function SceneFlow({ adventureId }: { adventureId: number }) {
   const { data: scenes, reload } = useApi<Scene[]>(`/api/scenes?adventure_id=${adventureId}`);
   const { data: links, reload: reloadLinks } = useApi<SceneLink[]>(`/api/scene-links?adventure_id=${adventureId}`);
+  // Drawn in the app's theme, light on the parchment (campaign-16), as the record graph is.
+  const { theme } = useAppState();
   const [nodes, setNodes] = useState<Node[]>([]);
   useEffect(() => {
     if (scenes)
@@ -2308,8 +2872,26 @@ function SceneFlow({ adventureId }: { adventureId: number }) {
   const onNodesChange = useCallback((ch: NodeChangeset) => setNodes((n) => ch.applyTo(n)), []);
   return (
     <div className="space-y-2">
-      <p className="text-sm text-dim">Drag scenes to arrange them. Drag from one scene's edge to another to connect them; click a connection to remove it.</p>
-      <Card flush className="h-[65vh]">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-1 text-sm text-dim">Drag scenes to arrange them. Drag from one scene's edge to another to connect them; click a connection to remove it.</p>
+        <button
+          className="btn text-xs"
+          onClick={async () => {
+            const title = await askText({ title: 'A new scene', label: 'Title', confirmLabel: 'Add scene' });
+            if (!title?.trim()) return;
+            const n = scenes?.length ?? 0;
+            await api.post('/api/scenes', { adventure_id: adventureId, title: title.trim(), sort_order: n, x: (n % 4) * 220, y: Math.floor(n / 4) * 120 });
+            void reload();
+          }}
+        >
+          <Plus size={13} /> Add scene
+        </button>
+        <button className="btn-ghost text-xs" onClick={() => (void reload(), void reloadLinks())}>
+          Refresh
+        </button>
+      </div>
+      {/* No taller than the window below the header, so the page never needs scrolling to reach the diagram's foot. */}
+      <Card flush className="h-[min(65vh,calc(100vh-24rem))] min-h-72">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -2326,15 +2908,12 @@ function SceneFlow({ adventureId }: { adventureId: number }) {
             void reloadLinks();
           }}
           fitView
-          forceColorMode="dark"
+          forceColorMode={theme}
         >
           <Background gap={20} color="rgb(var(--line))" />
           <Controls />
         </ReactFlow>
       </Card>
-      <button className="btn" onClick={() => (void reload(), void reloadLinks())}>
-        Refresh
-      </button>
     </div>
   );
 }

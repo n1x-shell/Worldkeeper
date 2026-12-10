@@ -105,6 +105,7 @@ function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }
       ) : (
         <AutoTextarea
           full
+          views={false}
           minRows={6}
           aria-label="Handout text"
           value={h.body}

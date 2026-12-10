@@ -9,6 +9,9 @@ import { useAppState } from '../lib/store';
 import { Badge, Card, Empty, EntityLink, ErrorBox, GmOnly, Loading, PageHeader, Segmented, Toggle } from '../components/ui';
 import { Markdown } from '../components/Markdown';
 import { WebDiagram } from '../player/WebAndOmens';
+import { StanceMatrix } from './Rumours';
+import { INFLUENCE_LEVELS } from '@shared/profiles';
+import { FactionPagesNote } from '../components/FactionPagesNote';
 
 interface ReturnData {
   /** The clock's name and its jump, from the setting pack. */
@@ -145,6 +148,8 @@ export function FactionWebPage() {
   const { data, error, setData } = useApi<{ groups: Group[]; ties: Tie[] }>(`/api/faction-web${activeCampaignId ? `?campaign_id=${activeCampaignId}` : ''}`);
   const [picked, setRealm] = useState('');
   const [focus, setFocus] = useState<string | null>(null);
+  // The diagram, or the grids of how factions feel about each other and their influence by region (campaign-11).
+  const [view, setView] = useState<'diagram' | 'grid'>('diagram');
   const realmOf = useMemo(() => new Map((data?.groups ?? []).map((g) => [g.id, g.realm])), [data]);
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
@@ -159,49 +164,123 @@ export function FactionWebPage() {
   return (
     <div className="space-y-4 max-w-5xl">
       <PageHeader title="Faction Web" subtitle="Every alliance and enmity in the library. Players see the public ones, and any you reveal." />
+      <FactionPagesNote here="web" />
       <p className="text-sm text-dim">
         Ties come from the factions' links (allied with, opposes): change them on each faction's page. Players see it under <Link to="/player/factions-web">Faction Web</Link>.
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented size="sm" label="Realm" value={realm} onChange={(k) => (setRealm(k), setFocus(null))} options={realmsHere.map((r) => ({ value: r.id, label: r.name }))} />
-        {focus && (
-          <button className="btn-ghost text-xs" onClick={() => setFocus(null)}>
-            Show all
-          </button>
-        )}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <Card flush className="p-2">
-          <WebDiagram ties={ties.map((t) => ({ ...t, dashed: !t.public && !t.revealed }))} onPick={setFocus} />
-          <p className="text-xs text-dim px-2">Gold: allies. Red: enemies. Dashed: players don't know yet. Click a faction to see only its ties.</p>
-        </Card>
-        <ul className="space-y-1 text-sm">
-          {ties.map((t) => (
-            <li key={`${t.a}-${t.b}`}>
-              <Card flush className="px-3 py-2 flex items-center gap-2">
-                <span className={`w-2 h-2 rounded-full shrink-0 ${t.kind === 'opposed' ? 'bg-danger' : 'bg-gold'}`} />
-                <span className="flex-1">
-                  <EntityLink id={t.a} /> {t.kind === 'opposed' ? 'vs' : 'with'} <EntityLink id={t.b} />
-                </span>
-                {t.public ? (
-                  <Badge>public</Badge>
-                ) : (
-                  <span title={activeCampaignId ? '' : 'Choose a campaign first'}>
-                    <Toggle className="text-xs" checked={t.revealed} disabled={!activeCampaignId} onChange={(on) => void reveal(t, on)}>
-                      Revealed
-                    </Toggle>
-                  </span>
-                )}
-              </Card>
-            </li>
-          ))}
-          {!ties.length && (
-            <li>
-              <Empty compact title="No ties here." />
-            </li>
-          )}
-        </ul>
-      </div>
+      <Segmented
+        label="Faction Web view"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'diagram', label: 'Diagram' },
+          { value: 'grid', label: 'Grid' },
+        ]}
+      />
+      {view === 'grid' ? (
+        <>
+          <StanceMatrix />
+          {activeCampaignId ? <InfluenceMatrix campaignId={activeCampaignId} /> : null}
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented size="sm" label="Realm" value={realm} onChange={(k) => (setRealm(k), setFocus(null))} options={realmsHere.map((r) => ({ value: r.id, label: r.name }))} />
+            {focus && (
+              <button className="btn-ghost text-xs" onClick={() => setFocus(null)}>
+                Show all
+              </button>
+            )}
+          </div>
+          <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+            <Card flush className="p-2">
+              <WebDiagram ties={ties.map((t) => ({ ...t, dashed: !t.public && !t.revealed }))} onPick={setFocus} />
+              <p className="text-xs text-dim px-2">Gold: allies. Red: enemies. Dashed: players don't know yet. Click a faction to see only its ties.</p>
+            </Card>
+            <ul className="space-y-1 text-sm">
+              {ties.map((t) => (
+                <li key={`${t.a}-${t.b}`}>
+                  <Card flush className="px-3 py-2 flex items-center gap-2">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${t.kind === 'opposed' ? 'bg-danger' : 'bg-gold'}`} />
+                    <span className="flex-1">
+                      <EntityLink id={t.a} /> {t.kind === 'opposed' ? 'vs' : 'with'} <EntityLink id={t.b} />
+                    </span>
+                    {t.public ? (
+                      <Badge>public</Badge>
+                    ) : (
+                      <span title={activeCampaignId ? '' : 'Choose a campaign first'}>
+                        <Toggle className="text-xs" checked={t.revealed} disabled={!activeCampaignId} onChange={(on) => void reveal(t, on)}>
+                          Revealed
+                        </Toggle>
+                      </span>
+                    )}
+                  </Card>
+                </li>
+              ))}
+              {!ties.length && (
+                <li>
+                  <Empty compact title="No ties here." />
+                </li>
+              )}
+            </ul>
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+/** Competing influence by region, from each faction's campaign profile (Influence by region). */
+function InfluenceMatrix({ campaignId }: { campaignId: number }) {
+  const { data } = useApi<{ faction_id: string; faction_name: string; region: string; level: string; note: string }[]>(`/api/profiles/influence?campaign=${campaignId}`);
+  if (!data) return null;
+  const regions = [...new Set(data.map((d) => d.region).filter(Boolean))];
+  const factions = [...new Map(data.map((d) => [d.faction_id, d.faction_name])).entries()];
+  const strength = (l: string) => Math.max(0, INFLUENCE_LEVELS.indexOf(l as (typeof INFLUENCE_LEVELS)[number]));
+  return (
+    <Card title="Influence by region">
+      <p className="text-xs text-dim mb-2">Set on each faction's profile. Regions where several factions are strong are marked as conflicts.</p>
+      {!regions.length ? (
+        <Empty compact title="No influence recorded yet." />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="table data-table">
+            <thead>
+              <tr>
+                <th>Region</th>
+                {factions.map(([id, name]) => (
+                  <th key={id}>
+                    <EntityLink id={id}>{name}</EntityLink>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {regions.map((r) => {
+                const cells = factions.map(([id]) => data.find((d) => d.faction_id === id && d.region === r));
+                const contested = cells.filter((c) => c && (strength(c.level) >= 3 || c.level === 'Contested')).length > 1;
+                return (
+                  <tr key={r} className={contested ? 'bg-danger/10' : ''}>
+                    <td>
+                      <EntityLink id={r} />{' '}
+                      {contested && (
+                        <Badge tone="danger" className="ml-1">
+                          conflict
+                        </Badge>
+                      )}
+                    </td>
+                    {cells.map((c, i) => (
+                      <td key={i} title={c?.note}>
+                        {c ? c.level : <span className="text-dim">—</span>}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   );
 }

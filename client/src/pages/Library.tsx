@@ -954,6 +954,8 @@ function backupWhy(file: string): string {
     [/-pre-import/, 'Made before records were added from files'],
     [/-pre-merge/, 'Made before two records were merged'],
     [/-pre-replace/, 'Made before a find-and-replace'],
+    [/-pre-delete-campaign/, 'Made before a campaign was deleted'],
+    [/-pre-delete-adventure/, 'Made before an adventure was deleted'],
     [/-pre-restore/, 'Made before a backup was restored'],
     [/-pre-install/, 'Made before a worldbook was added'],
     [/-daily/, 'Made automatically, once a day'],

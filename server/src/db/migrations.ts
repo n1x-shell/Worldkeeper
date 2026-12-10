@@ -1248,6 +1248,15 @@ CREATE TABLE world_maps (
 );
 `,
   },
+  {
+    version: 40,
+    name: 'the day a session is planned for',
+    // The real-world day a session not yet played is planned for (YYYY-MM-DD), apart from the day it was played on.
+    sql: `ALTER TABLE sessions ADD COLUMN planned_for TEXT;`,
+    // Before this, a session not yet played could only be given a day as "Played on": a date written there is the
+    // day it is planned for. Words ("Friday") stay where they are, shown as written.
+    onUpgrade: `UPDATE sessions SET planned_for = played_on, played_on = '' WHERE status = 'planned' AND played_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';`,
+  },
 ];
 
 export const LATEST_SCHEMA = () => MIGRATIONS[MIGRATIONS.length - 1].version;

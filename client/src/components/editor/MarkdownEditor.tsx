@@ -44,6 +44,8 @@ export interface MarkdownEditorProps {
   takeOver?: number | null;
   /** Open in this view whatever this device last used (the GM's later choice is still remembered). */
   startMode?: EditorMode;
+  /** Offer Write / Split / Preview (default on). Off where the page has its own preview, so there is one switch. */
+  views?: boolean;
 }
 
 /** The headings of a text, for the outline. */
@@ -53,12 +55,26 @@ const outlineOf = (text: string) =>
     return m ? [{ line: i + 1, depth: m[1].length, title: m[2] }] : [];
   });
 
-export function MarkdownEditor({ value, onChange, onBlur, placeholder, minRows = 3, full = false, links = true, label, className = '', autoFocus, takeOver, startMode }: MarkdownEditorProps) {
+export function MarkdownEditor({
+  value,
+  onChange,
+  onBlur,
+  placeholder,
+  minRows = 3,
+  full = false,
+  links = true,
+  label,
+  className = '',
+  autoFocus,
+  takeOver,
+  startMode,
+  views = true,
+}: MarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const { index, mentions } = useAppState();
   const recordTypes = useRecordTypes();
-  const [mode, setModeState] = useState<EditorMode>(() => (full ? (startMode ?? readMode()) : 'write'));
+  const [mode, setModeState] = useState<EditorMode>(() => (full && views ? (startMode ?? readMode()) : 'write'));
   const [fullscreen, setFullscreen] = useState(false);
   const [showOutline, setShowOutline] = useState(true);
 
@@ -174,25 +190,27 @@ export function MarkdownEditor({ value, onChange, onBlur, placeholder, minRows =
             </button>
           ))}
         <span className="ml-auto flex items-center gap-1">
-          <span className="inline-flex rounded-md border border-line overflow-hidden" role="group" aria-label="View">
-            {(
-              [
-                ['write', 'Write', <PenLine key="w" size={13} />],
-                ['split', 'Split', <Columns2 key="s" size={13} />],
-                ['preview', 'Preview', <Eye key="p" size={13} />],
-              ] as [EditorMode, string, React.ReactNode][]
-            ).map(([m, l, icon]) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                className={`px-2 h-8 text-xs inline-flex items-center gap-1 ${mode === m ? 'bg-gold/10 text-gold' : 'text-dim hover:text-ink'}`}
-                onClick={() => setMode(m)}
-              >
-                {icon} {l}
-              </button>
-            ))}
-          </span>
+          {views && (
+            <span className="inline-flex rounded-md border border-line overflow-hidden" role="group" aria-label="View">
+              {(
+                [
+                  ['write', 'Write', <PenLine key="w" size={13} />],
+                  ['split', 'Split', <Columns2 key="s" size={13} />],
+                  ['preview', 'Preview', <Eye key="p" size={13} />],
+                ] as [EditorMode, string, React.ReactNode][]
+              ).map(([m, l, icon]) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  className={`px-2 h-8 text-xs inline-flex items-center gap-1 ${mode === m ? 'bg-gold/10 text-gold' : 'text-dim hover:text-ink'}`}
+                  onClick={() => setMode(m)}
+                >
+                  {icon} {l}
+                </button>
+              ))}
+            </span>
+          )}
           {outline.length > 2 && (
             <button
               type="button"

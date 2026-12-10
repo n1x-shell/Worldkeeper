@@ -50,7 +50,6 @@ const VaultsPage = page(() => import('./pages/Special'), 'VaultsPage');
 const ActiveCampaign = page(() => import('./pages/Campaign'), 'ActiveCampaign');
 const AdventurePage = page(() => import('./pages/Campaign'), 'AdventurePage');
 const AdventuresPage = page(() => import('./pages/Campaign'), 'AdventuresPage');
-const ArcsPage = page(() => import('./pages/Campaign'), 'ArcsPage');
 const CampaignsPage = page(() => import('./pages/Campaign'), 'CampaignsPage');
 const EncountersPage = page(() => import('./pages/Campaign'), 'EncountersPage');
 const JournalPage = page(() => import('./pages/Campaign'), 'JournalPage');
@@ -410,14 +409,8 @@ export function App() {
               </Page>
             }
           />
-          <Route
-            path="campaign/arcs"
-            element={
-              <Page>
-                <ArcsPage />
-              </Page>
-            }
-          />
+          {/* Story Arcs was the Adventures page again (1.1.21, campaign-9): it opens Adventures, grouped by arc. */}
+          <Route path="campaign/arcs" element={<Navigate to="/campaign/adventures?group=arc" replace />} />
           <Route
             path="campaign/quests"
             element={

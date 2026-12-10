@@ -18,8 +18,12 @@ import {
   campaigns,
   characters,
   sheetPatchSchema,
+  copyAdventure,
   copyScene,
+  deleteCampaign,
   createNextSession,
+  deleteAdventure,
+  deleteSession,
   decideState,
   encounters,
   quickEncounter,
@@ -85,6 +89,7 @@ import { handbookCode, renewHandbookCode } from '../repo/handbookCodes.js';
 import { tableStatus } from '../table.js';
 import { recentActions, undoAction, undoable } from '../repo/undo.js';
 import { addressesOnly } from './player.js';
+import { createBackup } from '../backup/backup.js';
 
 /** Where players reach the table server: this computer's network addresses, the port, and whether it's open. */
 function tableAddress(ctx: AppContext) {
@@ -122,6 +127,20 @@ export function campaignRoutes(ctx: AppContext) {
   r.get(
     '/campaigns/:id/overview',
     h((req) => campaignOverview(ctx.db, intParam(req.params.id))),
+  );
+  // Deleting a campaign (1.1.21, campaign-6) takes everything that is its own with it: a backup is made first, so it
+  // can be brought back from Backups. Registered before the CRUD's own delete, which would leave half of it behind.
+  r.delete(
+    '/campaigns/:id',
+    h((req) => {
+      const id = intParam(req.params.id);
+      campaigns.get(ctx.db, id);
+      const backup = createBackup(ctx.db, ctx.paths, 'pre-delete-campaign');
+      for (const { id: c } of ctx.db.prepare("SELECT id FROM characters WHERE campaign_id = ? AND json_extract(sheet, '$.portrait') IS NOT NULL").all(id) as { id: number }[])
+        removePortrait(ctx.db, ctx.paths.uploadsDir, c);
+      deleteCampaign(ctx.db, id);
+      return { ok: true, backup: backup.file, active: getActiveCampaignId(ctx.db) };
+    }),
   );
   mountCrud(r, ctx, '/campaigns', campaigns);
   // Character pages: memories, true name and Thinning. The GM sees and edits all of it, and can renew the private code.
@@ -238,6 +257,22 @@ export function campaignRoutes(ctx: AppContext) {
   r.post(
     '/adventures/from-hook',
     h((req) => adventureFromHook(ctx.db, String(req.body?.hookId), req.body?.campaignId ?? null)),
+  );
+  // A library adventure run in a campaign: a copy for it (1.1.21, campaign-1, firstrun-2).
+  r.post(
+    '/adventures/:id/copy',
+    h((req) => copyAdventure(ctx.db, intParam(req.params.id), intParam(req.body?.campaignId, 'campaignId'))),
+  );
+  // Before the plain delete below: the sessions that had it in play let it go. Its plan and scenes can be long work,
+  // so a backup is made first (without the pictures, which it doesn't touch), as for a campaign.
+  r.delete(
+    '/adventures/:id',
+    h((req) => {
+      const id = intParam(req.params.id);
+      adventures.get(ctx.db, id);
+      const backup = createBackup(ctx.db, ctx.paths, 'pre-delete-adventure', { uploads: false });
+      return { ...deleteAdventure(ctx.db, id), backup: backup.file };
+    }),
   );
   mountCrud(r, ctx, '/adventures', adventures, ['campaign_id', 'status']);
   r.post(
@@ -387,13 +422,20 @@ export function campaignRoutes(ctx: AppContext) {
     '/sessions/:id/start',
     h((req) => {
       const id = intParam(req.params.id);
-      const s = sessions.get(ctx.db, id) as { played_on: string };
-      return sessions.update(ctx.db, id, { status: 'live', played_on: s.played_on || new Date().toISOString().slice(0, 10) });
+      const s = sessions.get(ctx.db, id) as { played_on: string; status: string };
+      // Played today when it starts for the first time; a session opened again keeps the day it was played.
+      const today = new Date().toISOString().slice(0, 10);
+      return sessions.update(ctx.db, id, { status: 'live', played_on: s.status === 'planned' || !s.played_on ? today : s.played_on });
     }),
   );
   r.post(
     '/sessions/:id/end',
     h((req) => sessions.update(ctx.db, intParam(req.params.id), { status: 'completed' })),
+  );
+  // Before the plain delete below: a session with a log is refused, and what was prepared for it stays.
+  r.delete(
+    '/sessions/:id',
+    h((req) => deleteSession(ctx.db, intParam(req.params.id))),
   );
   mountCrud(r, ctx, '/sessions', sessions, ['campaign_id', 'status']);
   mountCrud(r, ctx, '/session-log', sessionLog, ['session_id', 'kind']);
