@@ -5,6 +5,7 @@ import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markd
 import remarkGfm from 'remark-gfm';
 import { BookOpen, Map as MapIcon, Radio, X } from 'lucide-react';
 import { usePlayer, usePlayerIndex } from './context';
+import { mapStart } from './mapStart';
 import { usePlayerData, type PEntity, type PMap } from './source';
 import { MapView, kindOf } from '../components/map/MapView';
 import { Badge, RealmBadge } from '../components/ui/badges';
@@ -106,6 +107,7 @@ export function MapExplorer() {
   );
   const pinned = useMemo(() => new Set(pins.map((p) => p.entity_id).filter((x): x is string => !!x)), [pins]);
   const exploration = useMemo(() => (m?.exploration ? { discovered: new Set(m.exploration.discovered), trail: m.exploration.trail } : null), [m]);
+  const start = useMemo(() => (m ? mapStart(m) : null), [m]);
 
   if (!maps) return <Loading label="Unrolling the maps…" />;
   if (!m)
@@ -144,6 +146,7 @@ export function MapExplorer() {
         onChildMap={(x) => nav(`${base}/maps/${x}`)}
         codex={selected ? <Codex id={selected} fallback={byId.get(selected)} onClose={() => select(null)} onPlace={select} pinned={pinned} /> : null}
         exploration={exploration}
+        start={start}
         fog="hide"
         notesKey="player"
       />

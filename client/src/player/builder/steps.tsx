@@ -141,7 +141,12 @@ export function AbilitiesStep({ b, set, feats, nav }: { b: Build; set: SetB; fea
   const left = POINT_BUY_BUDGET - spent;
   const assigned = placedScores(b);
   return (
-    <StepCard {...nav} title="Ability scores" note="Choose how to set your scores, then where your background's increases go.">
+    <StepCard
+      {...nav}
+      title="Ability scores"
+      note="Choose how to set your scores, then where your background's increases go."
+      counts={b.method === 'standard' || b.method === 'roll' ? <Count n={assigned} of={6} label="placed" /> : undefined}
+    >
       <Group title="How to set them">
         <div className="max-w-full overflow-x-auto [&_button]:min-h-10 sm:[&_button]:min-h-0">
           <Segmented label="How to set scores" value={b.method} onChange={choose} options={METHODS.map((m) => ({ value: m.value, label: m.label, title: m.what }))} />
@@ -341,6 +346,14 @@ export function SkillsStep({ b, set, bgSkills, nav }: { b: Build; set: SetB; bgS
     <StepCard
       {...nav}
       title="Skills and languages"
+      counts={
+        <>
+          {info && <Count n={b.classSkills.length} of={n} label="skills" />}
+          {exp > 0 && <Count n={b.expertise.length} of={exp} label="Expertise" />}
+          <Count n={b.languages.length} of={2} label="languages" />
+          {mastery > 0 && <Count n={b.masteries.length} of={mastery} label="masteries" />}
+        </>
+      }
       note={info ? `Your background gives ${bgSkills.join(' and ') || 'two skills'}. Choose ${n} more from the ${info.name} list.` : 'Choose a class first: it says which skills you can pick.'}
     >
       <Group title="Skills" count={info ? <Count n={b.classSkills.length} of={n} /> : undefined}>
@@ -490,7 +503,7 @@ function SpellList({ b, set, srd, nav }: { b: Build; set: SetB; srd: SrdSpell[] 
           ? `The ${info.name} isn't in the SRD: add your spells on your sheet from your book.`
           : `A level ${b.level} ${info.name} knows ${counts.cantrips} cantrips and prepares ${counts.prepared} spells, of level ${maxLevel} or lower.`
       }
-      aside={
+      counts={
         !info.outsideSrd && (
           <>
             <Count n={chosen(true)} of={counts.cantrips} label="cantrips" />
@@ -525,15 +538,24 @@ function SpellList({ b, set, srd, nav }: { b: Build; set: SetB; srd: SrdSpell[] 
                     return (
                       <li key={x.name} className={`rounded-md border transition-colors ${on ? 'border-gold/60 bg-gold/10' : 'border-line bg-raised/50'} ${open ? 'sm:col-span-2' : ''}`}>
                         <div className="flex min-h-10 items-center gap-1 pl-1.5 pr-1">
-                          <button className="diamond h-8 w-8" role="checkbox" aria-checked={on} aria-label={`Choose ${x.name}`} onClick={() => flip(x)} />
-                          <button className="flex flex-1 min-w-0 items-center gap-2 py-1.5 text-left text-sm" onClick={() => setPeek(open ? null : x.name)} aria-expanded={open}>
-                            <span className="flex-1 min-w-0 truncate">{x.name}</span>
+                          {/* The diamond and the name together choose the spell; the chevron opens its text. */}
+                          <button className="flex flex-1 min-w-0 items-center gap-2 py-1.5 text-left text-sm" role="checkbox" aria-checked={on} onClick={() => flip(x)}>
+                            <span className="diamond h-8 w-8 shrink-0" aria-hidden aria-checked={on} />
+                            <span className="flex-1 min-w-0 leading-snug wrap-break-word">{x.name}</span>
                             <span className="shrink-0 text-[11px] text-dim">
                               {x.school}
                               {x.concentration ? ' · C' : ''}
                               {x.ritual ? ' · R' : ''}
                             </span>
-                            <ChevronDown size={14} className={`shrink-0 text-dim transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+                          </button>
+                          <button
+                            className="btn-ghost h-8 w-8 shrink-0 justify-center p-0"
+                            onClick={() => setPeek(open ? null : x.name)}
+                            aria-expanded={open}
+                            aria-label={`Read ${x.name}`}
+                            title="Read the spell"
+                          >
+                            <ChevronDown size={14} className={`text-dim transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
                           </button>
                         </div>
                         {open && (

@@ -184,7 +184,8 @@ export function HpStepper({
   const pad = size === 'sm' ? 'px-1.5 py-0.5' : '';
   const word = (sm: string, md: string) => (size === 'md' ? md : words !== undefined ? <span className={words}>{sm}</span> : null);
   return (
-    <div className="inline-flex items-center gap-1">
+    // Wraps rather than clips when its box is narrow (players-10).
+    <div className="inline-flex flex-wrap items-center gap-1">
       <input
         ref={box}
         className={`input num text-center ${size === 'sm' ? 'w-14 py-0.5' : 'w-20'}`}

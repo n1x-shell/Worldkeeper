@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import L from 'leaflet';
 import { CircleMarker, ImageOverlay, MapContainer, Marker, Polygon, Polyline, Popup, Rectangle, SVGOverlay, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { PACES, formatMiles, niceMiles, pathMiles, travelDays, type Pace } from '../../../../shared/travel';
-import { ArrowLeft, Eye, EyeOff, Layers, NotebookPen, Plus, Ruler, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Layers, LocateFixed, NotebookPen, Plus, Ruler, Trash2, Undo2, X } from 'lucide-react';
 import { groupByDistance } from './grouping';
 import { Check, Segmented } from '../ui/inputs';
 
@@ -164,8 +164,22 @@ interface Note {
   text: string;
 }
 
-/** Opens with the map covering the window, keeps it there, and reports how far the reader has zoomed in past that. */
-function Viewport({ bounds, onZoom, focus }: { bounds: L.LatLngBoundsExpression; onZoom: (rel: number) => void; focus: { at: [number, number]; n: number } | null }) {
+/**
+ * Opens with the map covering the window, keeps it there, and reports how far the reader has zoomed in past that. With
+ * `start` it opens centred there (the party, or the places the reader knows) instead of the map's middle, which on an
+ * upright phone is a fifth of a wide map (players-8).
+ */
+function Viewport({
+  bounds,
+  onZoom,
+  focus,
+  start,
+}: {
+  bounds: L.LatLngBoundsExpression;
+  onZoom: (rel: number) => void;
+  focus: { at: [number, number]; n: number; plain?: boolean } | null;
+  start?: [number, number] | null;
+}) {
   const map = useMap();
   const fit = useRef(0);
   useEffect(() => {
@@ -180,7 +194,12 @@ function Viewport({ bounds, onZoom, focus }: { bounds: L.LatLngBoundsExpression;
     // Leaflet's own options object, set once the map exists.
     // oxlint-disable-next-line react/immutability
     map.options.maxBoundsViscosity = 1;
-    map.setView(b.getCenter(), cover(), { animate: false });
+    // The view is set before the least zoom: raising the least zoom first starts an animated zoom to the map's middle,
+    // which lands after this and would undo the opening centre.
+    map.setView(start && b.contains(start) ? start : b.getCenter(), map.getBoundsZoom(b, true), { animate: false });
+    cover();
+    // Kept inside the map at the edges: the bounds pull a centre near one back in.
+    map.panInsideBounds(b, { animate: false });
     onZoom(0);
     const r = () => {
       map.invalidateSize();
@@ -195,7 +214,7 @@ function Viewport({ bounds, onZoom, focus }: { bounds: L.LatLngBoundsExpression;
     if (!focus) return;
     const z = Math.min(Math.max(map.getZoom(), fit.current + 1), map.getMaxZoom());
     // With the codex open beside it on a wide screen, centre the place in the space left of the panel.
-    const shift = window.innerWidth >= 640 ? 220 : 0;
+    const shift = !focus.plain && window.innerWidth >= 640 ? 220 : 0;
     const target = map.unproject(map.project(focus.at, z).add([shift, 0]), z);
     map.flyTo(target, z, { duration: 0.6 });
   }, [focus, map]);
@@ -398,6 +417,8 @@ export interface MapViewProps {
   showOutlines?: boolean;
   /** Fill the page's main view (the GM app, beside its sidebar and under its top bar) instead of the whole window. */
   contained?: boolean;
+  /** Where the map opens, as [x, y] on it (the handbook: the party, or the places the player knows). The middle without. */
+  start?: [number, number] | null;
   /** GM: the campaign on the map (quests, adventure places, people, encounters), and how to open what they link to. */
   layers?: MapLayerSpot[] | null;
   onOpenLink?: (href: string) => void;
@@ -434,6 +455,8 @@ export function MapView(p: MapViewProps) {
   const [focus, setFocus] = useState<{
     at: [number, number];
     n: number;
+    /** Not moved aside for the codex (finding the party, with no place open). */
+    plain?: boolean;
   } | null>(null);
   const [hoverRegion, setHoverRegion] = useState<string | null>(null);
   // Campaign layers switched off (people is off to start: there are a lot of them).
@@ -523,6 +546,8 @@ export function MapView(p: MapViewProps) {
   // Find a place: the pins this reader can see, by name.
   const found = query.trim().length > 1 ? p.pins.filter((pin) => (fogMode === 'dim' || known(pin)) && pin.label.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8) : [];
   const party = ex && ex.trail.length ? ex.trail[ex.trail.length - 1] : null;
+  // The players' map has a button to find the party under the fog (players-8).
+  const findParty = fogMode === 'hide' ? party : null;
   // Fog clears around discovered places and everywhere the party has been.
   const clear = ex ? [...p.pins.filter((x) => x.kind !== 'region' && x.entity_id && ex.discovered.has(x.entity_id)), ...ex.trail] : [];
   const toggle = (k: string) => {
@@ -747,7 +772,7 @@ export function MapView(p: MapViewProps) {
         style={{ position: 'absolute', inset: 0, background: '#0b0b10' }}
         attributionControl={false}
       >
-        <Viewport bounds={bounds} onZoom={setRel} focus={focus} />
+        <Viewport bounds={bounds} onZoom={setRel} focus={focus} start={p.start ? [p.start[1], p.start[0]] : null} />
         <MapGrab onMap={setLmap} onZoom={setZoom} />
         <Clicks onClick={mapClick} />
         {m.imageUrl ? <ImageOverlay url={m.imageUrl} bounds={bounds} /> : <Rectangle bounds={bounds} pathOptions={{ color: '#c9a24a', weight: 1, fillOpacity: 0.3 }} />}
@@ -1016,24 +1041,38 @@ export function MapView(p: MapViewProps) {
         </div>
       )}
 
-      {/* Top bar: back, the legend, the maps (in the GM app's sidebar instead, while it is open). */}
-      {!inSidebar && (
+      {/* Top bar: back, the legend, the maps (in the GM app's sidebar instead, while it is open), and finding the party. */}
+      {(!inSidebar || findParty) && (
         <div className="absolute top-3 left-3 right-3 z-1000 flex items-center gap-2 pointer-events-none">
-          {!p.contained && (
+          {!p.contained && !inSidebar && (
             <Link to={p.back.href} className="wk-map-btn pointer-events-auto" title={`Back to ${p.back.label}`}>
               <ArrowLeft size={16} /> <span className="hidden sm:inline">{p.back.label}</span>
             </Link>
           )}
-          <button type="button" className={`wk-map-btn pointer-events-auto ${legend ? 'text-gold' : ''}`} onClick={() => (setLegend(!legend), writePref('wk.map.legend', legend ? '0' : '1'))}>
-            <Layers size={16} /> <span className="hidden sm:inline">Legend</span>
-          </button>
-          <div className="flex gap-1.5 pointer-events-auto ml-auto">
-            {p.maps.map((x) => (
-              <Link key={x.id} to={p.mapHref(x.id)} className={`wk-map-btn ${x.id === m.id ? 'text-gold border-gold/60' : ''}`}>
-                {x.name}
-              </Link>
-            ))}
-          </div>
+          {!inSidebar && (
+            <button type="button" className={`wk-map-btn pointer-events-auto ${legend ? 'text-gold' : ''}`} onClick={() => (setLegend(!legend), writePref('wk.map.legend', legend ? '0' : '1'))}>
+              <Layers size={16} /> <span className="hidden sm:inline">Legend</span>
+            </button>
+          )}
+          {findParty && (
+            <button
+              type="button"
+              className="wk-map-btn pointer-events-auto"
+              onClick={() => setFocus({ at: [findParty.y, findParty.x], n: Date.now(), plain: true })}
+              title="Centre the map on the party"
+            >
+              <LocateFixed size={16} /> <span className="hidden sm:inline">Find the party</span>
+            </button>
+          )}
+          {!inSidebar && (
+            <div className="flex gap-1.5 pointer-events-auto ml-auto">
+              {p.maps.map((x) => (
+                <Link key={x.id} to={p.mapHref(x.id)} className={`wk-map-btn ${x.id === m.id ? 'text-gold border-gold/60' : ''}`}>
+                  {x.name}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {/* Beside the open codex in a narrow view, only prompts (placing, a note) show; the live notice waits. */}

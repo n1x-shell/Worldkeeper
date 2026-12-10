@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronDown, Compass, Dices, Gift, Shield, Swords, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { usePlayer, usePlayerIndex } from './context';
+import { useMyName, usePlayer, usePlayerIndex } from './context';
 import type { PRoll } from './source';
 import { PlayerPageTitle } from './PlayerPages';
 import { CalendarView, TodayCard } from '../components/CalendarView';
@@ -22,34 +22,6 @@ const read = (k: string) => {
     return null;
   }
 };
-
-/** The name of this device's own character (from its remembered page code), to find "you" in the turn order. */
-function useMyName() {
-  const { source } = usePlayer();
-  const [name, setName] = useState<string | null>(null);
-  // Counted up when this device opens a character's page, so the name is looked up again.
-  const [opened, setOpened] = useState(0);
-  useEffect(() => {
-    const on = () => setOpened((n) => n + 1);
-    window.addEventListener('wk-player-me', on);
-    return () => window.removeEventListener('wk-player-me', on);
-  }, []);
-  useEffect(() => {
-    const code = read('wk.player.me');
-    if (!code || !source.myPage) return;
-    let live = true;
-    source
-      .myPage(code)
-      .then((p) => live && setName(p?.name ?? null))
-      .catch(() => {
-        /* the turn order still shows, just without "you" */
-      });
-    return () => {
-      live = false;
-    };
-  }, [source, opened]);
-  return name;
-}
 
 /** How long a roll stays on the players' screens. */
 const ROLL_SHOWN_MS = 10 * 60 * 1000;

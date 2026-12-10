@@ -144,4 +144,31 @@ describe('map exploration', () => {
     });
     expect(seen().sort()).toEqual(['Secret Den', 'Test Town']);
   });
+
+  it('shows players a route only when they can see the places at both its ends, and under fog only once both are discovered', () => {
+    const { ctx, mapId, campaignId } = setup();
+    markers.create(ctx.db, { map_id: mapId, entity_id: null, label: 'Hidden Ford', x: 30, y: 30, hidden: true });
+    const route = (label: string, points: [number, number][]) => shapes.create(ctx.db, { map_id: mapId, kind: 'route', label, color: '#ffffff', points, hidden: false });
+    route('Town to Keep', [
+      [10, 10],
+      [50, 20],
+      [80, 81],
+    ]);
+    route('Town to the ford', [
+      [10, 10],
+      [31, 29],
+    ]);
+    route('Town to the edge', [
+      [11, 10],
+      [95, 5],
+    ]);
+    const seen = () => playerMaps(ctx.db)[0].shapes.map((s) => s.label);
+    expect(seen()).toEqual(['Town to Keep', 'Town to the edge']);
+    // In a live session the fog hides what the party hasn't found: Far Keep is not discovered yet.
+    const s = sessions.create(ctx.db, { campaign_id: campaignId, number: 1, title: 'One' }) as { id: number };
+    sessions.update(ctx.db, s.id, { status: 'live' });
+    expect(seen()).toEqual(['Town to the edge']);
+    travel(ctx.db, campaignId, mapId, { entity_id: 'SET-002' });
+    expect(seen()).toEqual(['Town to Keep', 'Town to the edge']);
+  });
 });

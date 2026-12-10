@@ -80,7 +80,8 @@ describe('the handbook navigation', () => {
       ['/omens', 'campaign'],
       ['/player/me/ABCD2345', 'character'],
       ['/builder', 'character'],
-      ['/print', 'character'],
+      ['/print', 'world'],
+      ['/player/c/ABCD2345/print', 'world'],
       ['/player/timeline', 'campaign'],
       // A campaign's own handbook address.
       ['/player/c/ABCD2345', 'world'],

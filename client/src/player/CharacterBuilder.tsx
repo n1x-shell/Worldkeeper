@@ -201,7 +201,8 @@ export function CharacterBuilder() {
 
   return (
     <div className="space-y-5 print:space-y-0">
-      <header className="title-band elev-1 print:hidden px-4! py-4! sm:px-6! sm:py-5!">
+      {/* On a phone the big band shows on the first step only, so later steps start with the step itself (characters-11). */}
+      <header className={`title-band elev-1 print:hidden px-4! py-4! sm:px-6! sm:py-5! ${step > 0 ? 'max-sm:hidden' : ''}`}>
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div className="min-w-0 flex-1 basis-72">
             <div className="section-title">My Character</div>

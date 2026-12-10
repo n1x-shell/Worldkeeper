@@ -40,7 +40,7 @@ export function PlayerApp({ source = apiSource, base = '/player' }: { source?: P
     void source.info().then((i) => {
       setHandbookTypes(i.types);
       setInfo(i);
-      document.title = `${i.appName} · ${i.campaign ? `${i.campaign.title} · Handbook` : 'Player Handbook'}`;
+      document.title = i.campaign ? `${i.campaign.title} · Handbook` : `${i.appName} · Player Handbook`;
     });
   }, [source]);
   return (
