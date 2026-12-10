@@ -108,11 +108,6 @@ export const WORKSPACES: Workspace[] = [
         ],
       },
       {
-        // Filled from the library's realms (withRealms), nested, then the page to manage them.
-        title: REALMS_GROUP,
-        items: [{ to: '/realms', label: 'Manage worlds & realms', icon: Settings2 }],
-      },
-      {
         title: 'Records',
         items: [
           { to: '/browse/all', label: 'All Lore', icon: Library, also: /^\/(e|new)(\/|$)/ },
@@ -131,6 +126,12 @@ export const WORKSPACES: Workspace[] = [
           { to: '/mysteries', label: 'Mysteries and Secrets', icon: Eye },
           { to: '/graph', label: 'Relationships', icon: Network },
         ],
+      },
+      {
+        // Last (1.1.23, codex-5 / layout-9): the realm tree is the group that grows, so the record lists come first.
+        // Filled from the library's realms (withRealms), nested, then the page to manage them.
+        title: REALMS_GROUP,
+        items: [{ to: '/realms', label: 'Manage worlds & realms', icon: Settings2 }],
       },
     ],
   },

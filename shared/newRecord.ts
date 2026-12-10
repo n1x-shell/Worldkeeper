@@ -74,11 +74,44 @@ export function addHere(parentType: string, offered: (type: string) => boolean):
   return (ADD_HERE[parentType] ?? []).filter((a) => offered(a.type));
 }
 
+/** A fact that says where the record is (Home, Region...): the record's "Inside" says the same, so it fills it. */
+export const isWhereFact = (name: string) => /^(home|region|location|where|found in|lives in)$/i.test(name);
+
 /** Facts a contextual "Add … here" fills from the parent: where an NPC lives, which region a settlement is in. */
 export function factsFromParent(template: Pick<TemplateSpec, 'facts'>, parentName: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const f of template.facts) if (/^(home|region|location|where|found in|lives in)$/i.test(f.name)) out[f.name] = parentName;
+  for (const f of template.facts) if (isWhereFact(f.name)) out[f.name] = parentName;
   return out;
+}
+
+/**
+ * The facts after "Inside" changes from `before` to `after` (names; '' for none) (1.1.23, codex-9): each where-fact
+ * the GM has not typed (empty, or still the old Inside's name) follows Inside; what they typed is kept.
+ */
+export function factsForInside(template: { facts: { name: string }[] }, facts: Record<string, string>, before: string, after: string): Record<string, string> {
+  const out = { ...facts };
+  for (const f of template.facts) {
+    if (!isWhereFact(f.name)) continue;
+    const v = (out[f.name] ?? '').trim();
+    if (!v || v === before.trim()) {
+      if (after) out[f.name] = after;
+      else delete out[f.name];
+    }
+  }
+  return out;
+}
+
+/**
+ * Records with a name like the one being typed, for "Already in your library" (1.1.23, codex-8): the one with exactly
+ * that name first, then names that start with it, then the rest in the order given.
+ */
+export function rankSimilar<T extends { name: string }>(typed: string, list: T[]): T[] {
+  const n = typed.trim().toLowerCase();
+  const rank = (e: T) => (e.name.trim().toLowerCase() === n ? 0 : e.name.trim().toLowerCase().startsWith(n) ? 1 : 2);
+  return list
+    .map((e, i) => [e, i] as const)
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+    .map(([e]) => e);
 }
 
 // ---------------------------------------------------------------- comments

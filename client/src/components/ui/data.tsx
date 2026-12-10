@@ -36,6 +36,8 @@ export function DataTable<T>({
   rowKey,
   empty = 'Nothing here yet.',
   initialSort,
+  sort: sortProp,
+  onSort,
   onRowClick,
   rowClassName,
   caption,
@@ -47,6 +49,9 @@ export function DataTable<T>({
   rowKey: (row: T, i: number) => string | number;
   empty?: ReactNode;
   initialSort?: { key: string; dir?: 'asc' | 'desc' };
+  /** The sort, when the page keeps it (in the address, say); `null` is the rows' own order. With it, give `onSort`. */
+  sort?: { key: string; dir: 'asc' | 'desc' } | null;
+  onSort?: (sort: { key: string; dir: 'asc' | 'desc' } | null) => void;
   onRowClick?: (row: T) => void;
   rowClassName?: (row: T) => string;
   caption?: string;
@@ -54,7 +59,9 @@ export function DataTable<T>({
   /** Scroll inside the table past this height (the header stays put). */
   maxHeight?: number | string;
 }) {
-  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(initialSort ? { key: initialSort.key, dir: initialSort.dir ?? 'asc' } : null);
+  const [ownSort, setOwnSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(initialSort ? { key: initialSort.key, dir: initialSort.dir ?? 'asc' } : null);
+  const sort = sortProp !== undefined ? sortProp : ownSort;
+  const setSort = (s: { key: string; dir: 'asc' | 'desc' } | null) => (setOwnSort(s), onSort?.(s));
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const col = columns.find((c) => c.key === sort.key);
