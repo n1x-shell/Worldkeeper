@@ -4,7 +4,8 @@ import { badRequest } from '../lib/errors.js';
 import { getEntity, updateEntity } from './entities.js';
 import { splitSections } from '../import/parseMarkdown.js';
 import { activeCampaignId, isSecretHeading } from '../player/projection.js';
-import { defaultRevealTarget, isRevealed, revealCampaigns, revealToCampaign } from './reveals.js';
+import { defaultRevealTarget, revealCampaigns, revealToCampaign } from './reveals.js';
+import { revealLine, revealWho } from '../../../shared/revealLog.js';
 
 export const revealSchema = z.object({
   /** Make the record known to players (default true when revealing anything). */
@@ -39,45 +40,33 @@ export function revealDuringPlay(db: DB, id: string, input: unknown) {
     const sessionCampaign = d.session_id ? ((db.prepare('SELECT campaign_id FROM sessions WHERE id = ?').get(d.session_id) as { campaign_id: number }).campaign_id ?? null) : null;
     const target = d.to === 'everyone' ? null : d.to === 'campaign' ? (d.campaign_id ?? sessionCampaign ?? activeCampaignId(db)) : (d.campaign_id ?? defaultRevealTarget(db, sessionCampaign));
     if (d.to === 'campaign' && target == null) throw badRequest('Choose the campaign that learns this');
-    const log = (who: string, notes: string[]) => {
-      if (d.session_id) db.prepare(`INSERT INTO session_log (session_id, kind, text, entity_id) VALUES (?, 'reveal', ?, ?)`).run(d.session_id, `Revealed to ${who}: ${notes.join('; ')}`, id);
+    const told = [...(d.section ? [d.section] : []), ...(d.fact ? [d.fact] : [])];
+    const many = revealCampaigns(db).length >= 2;
+    // "Players learned of Millbrook", "Players learned: Millbrook, A first look" (shared/revealLog.ts; the recap reads them).
+    const log = (campaignTitle: string | null, what: string[], hidden = false) => {
+      if (d.session_id)
+        db.prepare(`INSERT INTO session_log (session_id, kind, text, entity_id) VALUES (?, 'reveal', ?, ?)`).run(d.session_id, revealLine(revealWho(campaignTitle, many), e.name, what, hidden), id);
     };
     if (target != null) {
       const title = (db.prepare('SELECT title FROM campaigns WHERE id = ?').get(target) as { title: string } | undefined)?.title;
       if (!title) throw badRequest('Unknown campaign');
-      const notes: string[] = [];
       if (d.revealed === false) {
         revealToCampaign(db, target, id, { hide: true });
-        notes.push('record hidden from them');
+        log(title, [], true);
       } else {
-        const knew = isRevealed(db, id, target);
         revealToCampaign(db, target, id, { sections: d.section ? [d.section] : [], facts: d.fact ? [d.fact] : [] });
-        if (!knew) notes.push('record made known to them');
-        if (d.section) notes.push(`section “${d.section}”`);
-        if (d.fact) notes.push(`fact: ${d.fact}`);
+        log(title, told);
       }
-      log(title, notes);
       return getEntity(db, id);
     }
     const patch: { revealed?: boolean; revealed_sections?: string[]; revealed_facts?: string[]; reason: string } = { reason: 'Revealed during play' };
-    const notes: string[] = [];
-    if (d.revealed !== undefined) {
-      patch.revealed = d.revealed;
-      notes.push(d.revealed ? 'record made known to players' : 'record hidden from players');
-    } else if (!e.revealed) {
-      patch.revealed = true;
-      notes.push('record made known to players');
-    }
-    if (d.section) {
-      if (!e.revealed_sections.includes(d.section)) patch.revealed_sections = [...e.revealed_sections, d.section];
-      notes.push(`section “${d.section}”`);
-    }
-    if (d.fact) {
-      patch.revealed_facts = [...e.revealed_facts, d.fact];
-      notes.push(`fact: ${d.fact}`);
-    }
+    if (d.revealed !== undefined) patch.revealed = d.revealed;
+    else if (!e.revealed) patch.revealed = true;
+    if (d.section && !e.revealed_sections.includes(d.section)) patch.revealed_sections = [...e.revealed_sections, d.section];
+    if (d.fact) patch.revealed_facts = [...e.revealed_facts, d.fact];
     const updated = updateEntity(db, id, patch, 'reveal');
-    log(revealCampaigns(db).length < 2 ? 'players' : 'everyone', notes);
+    if (d.revealed === false) log(null, [], true);
+    else log(null, told);
     return updated;
   });
   return tx();

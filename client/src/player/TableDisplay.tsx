@@ -80,7 +80,7 @@ export function TableDisplay() {
             {d?.kind === 'title' && d.date && <div className="text-[clamp(1.1rem,2.2vw,2.2rem)] text-dim">{d.date}</div>}
           </div>
         ) : d.kind === 'map' ? (
-          map ? <DisplayMap m={map} imageUrl={map.image_file ? source.imageUrl(map.image_file) : null} /> : null
+          map ? <DisplayMap m={map} imageUrl={map.image_file ? source.imageUrl(map.image_file) : null} noFog={!!d.nofog} /> : null
         ) : d.kind === 'picture' ? (
           <figure className="flex h-full flex-col">
             <img src={source.imageUrl(d.file)} alt={d.caption || d.title} className="min-h-0 w-full flex-1 object-contain" />
@@ -124,7 +124,7 @@ function TurnOrder({ fight }: { fight: Fight }) {
         <div className="flex items-center gap-2 text-sm font-medium uppercase tracking-[0.14em] text-dim">
           <Swords size={16} className="text-gold" /> <span className="num">Round {fight.round || 1}</span>
         </div>
-        <div className="mt-1 truncate font-display text-[clamp(1.5rem,2.4vw,2.6rem)] leading-tight text-gold">{current ? `${current.name}’s turn` : 'Combat'}</div>
+        <div className="mt-1 line-clamp-2 wrap-break-word font-display text-[clamp(1.5rem,2.4vw,2.6rem)] leading-tight text-gold">{current ? `${current.name}’s turn` : 'Combat'}</div>
       </header>
       <ol className="min-h-0 flex-1 overflow-hidden py-2">
         {fight.order.map((c, i) => (
@@ -167,17 +167,19 @@ function Rolls({ rolls, grow }: { rolls: PRoll[]; grow: boolean }) {
 
 /**
  * A map as the players know it, whole on the screen: its pins by name, the party's trail and where it is now, and
- * darkness over what it hasn't found (while a session is running, as on the players' own maps).
+ * darkness over what it hasn't found (while a session is running, as on the players' own maps), unless the GM chose
+ * to show the whole map (`noFog`).
  */
-function DisplayMap({ m, imageUrl }: { m: PMap; imageUrl: string | null }) {
+function DisplayMap({ m, imageUrl, noFog }: { m: PMap; imageUrl: string | null; noFog: boolean }) {
   const id = `wk-display-${useId().replace(/[^\w-]/g, '')}`;
   const ex = m.exploration ?? null;
-  const found = ex ? new Set(ex.discovered) : null;
+  const fogged = !!ex && !noFog;
+  const found = fogged ? new Set(ex.discovered) : null;
   // A pin with no record is a label; a record's pin shows once the party has found it.
   const pins = m.markers.filter((p) => !found || !p.entity_id || found.has(p.entity_id));
   const trail = ex?.trail ?? [];
   const party = trail.length ? trail[trail.length - 1] : null;
-  const clear = ex ? [...m.markers.filter((p) => p.entity_id && found!.has(p.entity_id)), ...trail] : [];
+  const clear = fogged ? [...m.markers.filter((p) => p.entity_id && found!.has(p.entity_id)), ...trail] : [];
   const big = Math.max(m.width, m.height);
   const r = big * 0.07;
   // Sizes follow the map, so they read the same on any screen. A map's own y runs up from its bottom edge.
@@ -187,7 +189,7 @@ function DisplayMap({ m, imageUrl }: { m: PMap; imageUrl: string | null }) {
   return (
     <svg viewBox={`0 0 ${m.width} ${m.height}`} preserveAspectRatio="xMidYMid meet" className="h-full w-full" role="img" aria-label={m.name}>
       {imageUrl ? <image href={imageUrl} x={0} y={0} width={m.width} height={m.height} /> : <rect width={m.width} height={m.height} fill="rgb(var(--raised))" />}
-      {ex && (
+      {fogged && (
         <>
           <defs>
             <filter id={`${id}-blur`} filterUnits="userSpaceOnUse" x={-r} y={-r} width={m.width + 2 * r} height={m.height + 2 * r}>

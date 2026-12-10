@@ -257,6 +257,8 @@ export const WORKSPACES: Workspace[] = [
           { to: '/rules', label: 'Rules Reference', icon: Gavel },
           { to: '/quick-reference', label: 'Quick Reference', icon: ScrollText },
           { to: '/books', label: 'Creatures and Items', icon: LibraryBig },
+          // Also under Characters (1.1.20, live-13): the cast pinned for tonight, a click from the live page.
+          { to: '/npc-ref', label: 'NPC Quick Reference', icon: UserSquare2 },
         ],
       },
       {
@@ -330,11 +332,14 @@ export function activeItem(path: string, items: Item[]): string | undefined {
   return best?.to;
 }
 
-/** Which workspace a path belongs to ('library' for the Library menu's pages). */
-export function workspaceFor(path: string): WorkspaceId | 'library' {
+/**
+ * Which workspace a path belongs to ('library' for the Library menu's pages). A page listed in two workspaces (NPC Quick
+ * Reference) stays in `prefer`, the workspace the GM came from, when that is one of them; else the first.
+ */
+export function workspaceFor(path: string, prefer?: WorkspaceId | 'library'): WorkspaceId | 'library' {
   let best: { ws: WorkspaceId | 'library'; len: number } | null = null;
   const consider = (ws: WorkspaceId | 'library', to: string) => {
-    if (matches(path, to) && (!best || to.length > best.len)) best = { ws, len: to.length };
+    if (matches(path, to) && (!best || to.length > best.len || (to.length === best.len && ws === prefer))) best = { ws, len: to.length };
   };
   for (const w of WORKSPACES) for (const g of w.groups) for (const it of g.items) if (!it.external && !it.to.includes('?')) consider(w.id, it.to);
   for (const it of LIBRARY.items) consider('library', it.to);

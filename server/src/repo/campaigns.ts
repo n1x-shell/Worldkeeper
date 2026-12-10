@@ -9,6 +9,7 @@ import { acceptAsBaseline, getEntity, updateEntity } from './entities.js';
 import { loadMentionIndex } from './mentions.js';
 import { REALM_KEY_RE } from '../../../shared/realms.js';
 import { QUICK_ENCOUNTER_TITLE } from '../../../shared/encounters.js';
+import { readRevealLine } from '../../../shared/revealLog.js';
 
 // ---------- Campaigns ----------
 export const campaigns = makeCrud({
@@ -320,8 +321,6 @@ export const sessionLog = makeCrud({
 /** Lines of the log the tracker and the app wrote for the GM's bookkeeping, not for a recap. */
 const ROAD_ROLL = /^On the road to .+, day \d+ \(/;
 const COMBAT_BOOKKEEPING = /^(Combat begins: .+|Round \d+ begins in .+\.|.+ ended after \d+ round\(s\)\.)$/;
-const RECORD_SHOWN = /^record (made known to|hidden from) /;
-
 /**
  * Build an editable recap draft strictly from what was recorded. Nothing is invented. The draft is text the players
  * may read once the GM publishes it, so what is for the GM alone stays out of it: the world changes still to review,
@@ -345,6 +344,7 @@ export function recapDraft(db: DB, sessionId: number): { draft: string; entries:
   ];
   const bucket: Record<string, number> = { scene: 0, note: 1, npc: 2, location: 3, quest: 4, combat: 5, loot: 6, treasure: 6, reveal: 7 };
   const forGm: string[] = [];
+  const told: { entity: string | null; told: string[] }[] = [];
   let roadRolls = 0;
   const rounds = new Map<string, number>();
   for (const l of log) {
@@ -359,16 +359,25 @@ export function recapDraft(db: DB, sessionId: number): { draft: string; entries:
       continue;
     }
     if (l.kind === 'reveal') {
-      // "Revealed to players: record made known to players; fact: ..." keeps only what was told.
-      const told = (/^Revealed to [^:]+: ([\s\S]*)$/.exec(l.text)?.[1] ?? l.text)
-        .split('; ')
-        .filter((n) => !RECORD_SHOWN.test(n))
-        .map((n) => n.replace(/^fact: /, ''));
-      if (told.length) sections[7][1].push(`- ${told.join('; ')}${name(l.entity_id)}`);
+      // "Players learned: Millbrook, A first look" keeps only what was told; a line taken back after takes it out again.
+      const r = readRevealLine(l.text, l.entity_id ? (mentions.byId.get(l.entity_id)?.name ?? null) : null);
+      if (!r) told.push({ entity: l.entity_id, told: [l.text] });
+      else if (r.takenBack) {
+        for (let i = told.length - 1; i >= 0; i--) {
+          const t = told[i];
+          if (t.entity !== l.entity_id) continue;
+          if (r.recordOnly) told.splice(i, 1);
+          else {
+            t.told = t.told.filter((x) => !r.told.includes(x));
+            if (!t.told.length) told.splice(i, 1);
+          }
+        }
+      } else if (r.told.length) told.push({ entity: l.entity_id, told: r.told });
       continue;
     }
     sections[bucket[l.kind] ?? 1][1].push(`- ${l.text}${name(l.entity_id)}`);
   }
+  for (const t of told) sections[7][1].push(`- ${t.told.join('; ')}${name(t.entity)}`);
   if (roadRolls) forGm.push(`${roadRolls} encounter roll${roadRolls === 1 ? '' : 's'} on the road, left out: add the ones that were played.`);
   const encs = db.prepare('SELECT title, round, status, combatants FROM encounters WHERE session_id = ?').all(sessionId) as {
     title: string;

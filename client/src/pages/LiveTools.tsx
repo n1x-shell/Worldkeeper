@@ -1,14 +1,15 @@
 import { EncounterIdeas } from '../components/EncounterIdeas';
 import { CreatureLinks } from '../components/CreatureLinks';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, Coins, Dices, Flag, Gift, Minus, Plus, ScrollText, Shuffle, UserRound } from 'lucide-react';
+import { ChevronDown, Coins, Dices, Flag, Gift, MonitorPlay, Minus, Plus, ScrollText, Shuffle, UserRound } from 'lucide-react';
 import { askText, Badge, Empty, EntityLink } from '../components/ui';
 import { api, useApi } from '../lib/api';
 import { useModules } from '../lib/modules';
 import type { Briefing } from './Briefing';
 import { Markdown } from '../components/Markdown';
 import { TableClosedNotice } from '../components/TableLinks';
+import { sayDisplayChanged, showOnDisplay, useDisplay } from '../components/TableDisplayControl';
 
 /**
  * The live session's quick tools: roll the region's tables, roll and keep treasure, change standing, and give handouts.
@@ -340,16 +341,26 @@ interface Handout {
   pushed_at: string | null;
 }
 
+/**
+ * The campaign's handouts: give one to the players' phones, or show it on the screen at the table (which gives it as
+ * well), with the one on the screen marked. Read again whenever the display changes, so "given" is never stale.
+ */
 function QuickHandouts({ campaignId, onLogged }: { campaignId: number; onLogged: () => void }) {
   const { data, reload } = useApi<Handout[]>(`/api/handouts?campaign_id=${campaignId}`);
+  const { data: display } = useDisplay(campaignId);
+  useEffect(() => {
+    if (display) void reload();
+  }, [display, reload]);
   // The handout given just now: if the table is closed, say so under it (jobs-1).
   const [given, setGiven] = useState<number | null>(null);
   if (!data) return null;
+  const onScreen = display?.display.kind === 'handout' ? display.display.handout_id : null;
   return (
     <ToolSection
       id="handouts"
       icon={<Gift size={15} />}
       title="Handouts"
+      defaultOpen={data.length > 0}
       aside={data.length ? `${data.filter((h) => h.pushed_at).length} of ${data.length} given` : undefined}
       actions={
         <Link to="/campaign/handouts" className="inline-flex h-10 items-center px-1 text-xs text-arcane hover:underline">
@@ -359,16 +370,37 @@ function QuickHandouts({ campaignId, onLogged }: { campaignId: number; onLogged:
     >
       {data.length ? (
         <ul className="text-sm space-y-1">
-          {data.slice(0, 8).map((h) => (
+          {data.map((h) => (
             <li key={h.id} className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="flex-1 truncate">{h.title}</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="min-w-24 flex-1 truncate" title={h.title}>
+                  {h.title}
+                </span>
+                {onScreen === h.id ? (
+                  <Badge tone="gold" icon={<MonitorPlay size={11} />} title="This handout is on the screen at the table">
+                    On screen
+                  </Badge>
+                ) : (
+                  <button
+                    className="btn h-10 text-xs"
+                    title={h.pushed_at ? 'Put it on the screen at the table' : 'Put it on the screen at the table (this gives it to the players too)'}
+                    onClick={async () => {
+                      if (!(await showOnDisplay(campaignId, { kind: 'handout', handout_id: h.id }, h.title))) return;
+                      if (!h.pushed_at) setGiven(h.id);
+                      onLogged();
+                    }}
+                  >
+                    <MonitorPlay size={12} /> Show on screen
+                  </button>
+                )}
                 <button
                   className={`btn h-10 text-xs ${h.pushed_at ? '' : 'border-gold/60 text-gold'}`}
                   onClick={async () => {
                     await api.post(`/api/handouts/${h.id}/push`, { pushed: !h.pushed_at });
                     setGiven(h.pushed_at ? null : h.id);
                     void reload();
+                    // A handout taken back leaves the screen too: the display's own list reads it again.
+                    sayDisplayChanged();
                     onLogged();
                   }}
                 >
@@ -380,7 +412,15 @@ function QuickHandouts({ campaignId, onLogged }: { campaignId: number; onLogged:
           ))}
         </ul>
       ) : (
-        <Empty compact title="No handouts written yet." />
+        <Empty
+          compact
+          title="No handouts written yet."
+          action={
+            <Link className="btn h-10 text-xs" to="/campaign/handouts">
+              <Plus size={12} /> Write one
+            </Link>
+          }
+        />
       )}
     </ToolSection>
   );

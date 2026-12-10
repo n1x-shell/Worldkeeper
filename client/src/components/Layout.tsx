@@ -233,7 +233,10 @@ export function Layout() {
   const offModule = mods.loaded ? moduleForPage(loc.pathname) : undefined;
   const pageOff = offModule && !mods.has(offModule.key) ? offModule : null;
   const nav = useNavigate();
-  const ws = workspaceFor(loc.pathname);
+  // A page in two workspaces keeps the one the GM came from (the previous render's), so its sidebar does not change under them.
+  const [lastWs, setLastWs] = useState<ReturnType<typeof workspaceFor> | undefined>(undefined);
+  const ws = workspaceFor(loc.pathname, lastWs);
+  if (ws !== lastWs) setLastWs(ws);
   // Below 1280px the sidebar is the icon rail unless the GM opens it (for this visit).
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1279px)').matches);
   const [openNarrow, setOpenNarrow] = useState(false);

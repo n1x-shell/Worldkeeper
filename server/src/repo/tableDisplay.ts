@@ -9,10 +9,12 @@ import { badRequest, notFound } from '../lib/errors.js';
 import { parseJson } from '../lib/json.js';
 import { playerEntity, playerMaps } from '../player/projection.js';
 import { pushHandout } from './handouts.js';
+import { discoveredOn, inPlay } from './exploration.js';
 
 const displaySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('title') }),
-  z.object({ kind: z.literal('map'), map_id: z.number().int() }),
+  /** `nofog`: the whole map, without the darkness over what the party hasn't found (1.1.20, live-11). */
+  z.object({ kind: z.literal('map'), map_id: z.number().int(), nofog: z.boolean().optional() }),
   z.object({ kind: z.literal('handout'), handout_id: z.number().int() }),
   /** One of a record's pictures (entity_images.id). */
   z.object({ kind: z.literal('picture'), image_id: z.number().int() }),
@@ -55,11 +57,23 @@ export function setDisplay(db: DB, campaignId: number, body: unknown): Display {
   return d;
 }
 
-/** What the GM can choose from: the maps players see, the campaign's handouts, and what is on the display now. */
+/**
+ * How much of a map the party has found: the places on it (its pins that stand for a record, as the Atlas marks them
+ * found) and how many are discovered. `dark`: whether the display darkens what isn't found, which it does only while the campaign is in play.
+ */
+export function mapFound(db: DB, campaignId: number, mapId: number) {
+  const places = (db.prepare('SELECT DISTINCT entity_id FROM map_markers WHERE map_id = ? AND entity_id IS NOT NULL').all(mapId) as { entity_id: string }[]).map((r) => r.entity_id);
+  const found = new Set(discoveredOn(db, campaignId, mapId));
+  return { places: places.length, found: places.filter((id) => found.has(id)).length, dark: inPlay(db, campaignId) != null };
+}
+
+/** What the GM can choose from: the maps players see, the campaign's handouts, and what is on the display now (with how much of its map is found). */
 export function displayOptions(db: DB, campaignId: number) {
   if (!db.prepare('SELECT 1 FROM campaigns WHERE id = ?').get(campaignId)) throw notFound('Campaign');
+  const display = getDisplay(db, campaignId);
   return {
-    display: getDisplay(db, campaignId),
+    display,
+    found: display.kind === 'map' ? mapFound(db, campaignId, display.map_id) : null,
     maps: playerMaps(db, campaignId).map((m) => ({ id: m.id, name: m.name })),
     handouts: db.prepare('SELECT id, title, pushed_at FROM handouts WHERE campaign_id = ? ORDER BY pushed_at IS NULL, pushed_at DESC, id DESC').all(campaignId) as {
       id: number;
@@ -71,7 +85,7 @@ export function displayOptions(db: DB, campaignId: number) {
 
 export type PlayerDisplay =
   | { kind: 'title'; title: string; date: string }
-  | { kind: 'map'; map_id: number; title: string }
+  | { kind: 'map'; map_id: number; title: string; nofog: boolean }
   | { kind: 'handout'; title: string; body: string; image_file: string | null }
   | { kind: 'picture'; title: string; caption: string; file: string };
 
@@ -86,7 +100,7 @@ export function playerDisplay(db: DB, campaignId: number | null): PlayerDisplay 
   const d = getDisplay(db, campaignId);
   if (d.kind === 'map') {
     const m = playerMaps(db, campaignId).find((x) => x.id === d.map_id);
-    return m ? { kind: 'map', map_id: m.id, title: m.name } : title;
+    return m ? { kind: 'map', map_id: m.id, title: m.name, nofog: !!d.nofog } : title;
   }
   if (d.kind === 'handout') {
     const h = db.prepare('SELECT title, body, image_file FROM handouts WHERE id = ? AND campaign_id = ? AND pushed_at IS NOT NULL').get(d.handout_id, campaignId) as

@@ -132,7 +132,7 @@ export interface PLive {
 /** What the table display shows (the GM's choice, as players may see it). */
 export type PDisplay =
   | { kind: 'title'; title: string; date: string }
-  | { kind: 'map'; map_id: number; title: string }
+  | { kind: 'map'; map_id: number; title: string; nofog?: boolean }
   | { kind: 'handout'; title: string; body: string; image_file: string | null }
   | { kind: 'picture'; title: string; caption: string; file: string };
 /** A roll in the table's log. */

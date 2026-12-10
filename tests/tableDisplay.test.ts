@@ -60,9 +60,40 @@ describe('the table display', () => {
     await request(gm).patch(`/api/maps/${map.id}`).send({ player_visible: true });
     expect((await request(gm).get(`/api/campaigns/${camp.id}/display`)).body.maps).toEqual([{ id: map.id, name: 'The Vale' }]);
     expect((await put({ kind: 'map', map_id: map.id })).status).toBe(200);
-    expect(await shown()).toEqual({ kind: 'map', map_id: map.id, title: 'The Vale' });
+    expect(await shown()).toEqual({ kind: 'map', map_id: map.id, title: 'The Vale', nofog: false });
     await request(gm).patch(`/api/maps/${map.id}`).send({ player_visible: false });
     expect((await shown()).kind).toBe('title');
+  });
+
+  it('says how much of the map on the screen is found, and can show it whole (1.1.20, live-11)', async () => {
+    const { gm, camp, shown, put } = await table();
+    const map = (await request(gm).post('/api/maps').send({ name: 'The Vale' })).body as { id: number };
+    await request(gm).patch(`/api/maps/${map.id}`).send({ player_visible: true });
+    const places: string[] = [];
+    for (const name of ['Ashby', 'Brook', 'Cray', 'Dunmore', 'Elm']) {
+      const e = (await request(gm).post('/api/entities').send({ name, type: 'settlement', realm: 'world', body: '' })).body as { id: string };
+      places.push(e.id);
+      expect((await request(gm).post('/api/markers').send({ map_id: map.id, entity_id: e.id, label: name, x: 10, y: 10, hidden: false })).status).toBe(200);
+    }
+    // A label with no record is not a place to find; a pin players can't see yet is (the GM marks it found in the Atlas).
+    await request(gm).post('/api/markers').send({ map_id: map.id, label: 'Here be wolves', x: 5, y: 5, hidden: false });
+    const hiddenPlace = (await request(gm).post('/api/entities').send({ name: 'Hollow', type: 'settlement', realm: 'world', body: '' })).body as { id: string };
+    await request(gm).post('/api/markers').send({ map_id: map.id, entity_id: hiddenPlace.id, label: 'Hollow', x: 6, y: 6 });
+    await put({ kind: 'map', map_id: map.id });
+    const options = async () => (await request(gm).get(`/api/campaigns/${camp.id}/display`)).body as { found: { places: number; found: number; dark: boolean } | null };
+    // No session running: the display shows no darkness.
+    expect((await options()).found).toEqual({ places: 6, found: 0, dark: false });
+    const s = (await request(gm).post('/api/sessions/next').send({ campaignId: camp.id })).body as { id: number };
+    await request(gm).post(`/api/sessions/${s.id}/start`);
+    await request(gm).post('/api/exploration/discover').send({ campaign_id: camp.id, map_id: map.id, entity_id: places[0] });
+    expect((await options()).found).toEqual({ places: 6, found: 1, dark: true });
+    // The whole map, no fog: kept with the map, and sent to the display.
+    expect((await put({ kind: 'map', map_id: map.id, nofog: true })).status).toBe(200);
+    expect(await shown()).toEqual({ kind: 'map', map_id: map.id, title: 'The Vale', nofog: true });
+    expect((await request(gm).get(`/api/campaigns/${camp.id}/display`)).body.display).toEqual({ kind: 'map', map_id: map.id, nofog: true });
+    // Nothing about a map when something else is on the screen.
+    await put({ kind: 'title' });
+    expect((await options()).found).toBeNull();
   });
 
   it('shows a record’s picture only if it is for players, on a record they know', async () => {

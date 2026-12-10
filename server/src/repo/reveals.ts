@@ -22,8 +22,6 @@ export function revealedIds(db: DB, scope: RevealScope): Set<string> {
   return new Set((db.prepare(`SELECT id FROM entities WHERE archived = 0 AND ${REVEALED_IN_SCOPE}`).all(scope) as { id: string }[]).map((r) => r.id));
 }
 
-export const isRevealed = (db: DB, id: string, scope: RevealScope) => !!db.prepare(`SELECT 1 FROM entities WHERE id = ? AND archived = 0 AND ${REVEALED_IN_SCOPE}`).get(id, scope);
-
 interface RevealCols {
   id: string;
   revealed: number;
