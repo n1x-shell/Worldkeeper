@@ -2,6 +2,26 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.21
+
+The campaign's front page and session prep: the eighth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 8). The app now opens on what comes next. Nothing in your worlds is lost; a session can now be given a planned date, and an older library's dates are kept.
+
+**The front page**
+
+- **The campaign opens on its next session**: "Session 2 · What the Hum Wants", the day it is planned for, how ready its prep is, **Open prep** and **Start live session** (or "Back to the live session" while one runs). The campaign's own details are below, under "Campaign details".
+- **The sidebar has "Next session"** under Overview, and its groups now follow what the pages do: Campaign, Prepare, The world moves, For players. "Story Arcs" is gone: Adventures can be grouped by arc instead.
+- **An adventure's page leads back** to the campaign, and to the session it is in play for.
+- **The worldbook's ready adventures** are on Adventures, under "Ready to run, from your library", each with **Run in this campaign** (a copy for this campaign; another campaign can run it too).
+- **The World Dashboard is headed with your world's name.**
+
+**Sessions and their prep**
+
+- **A session can be planned for a day**: "Planned for" on its page, shown on the front page and in the Sessions list. "Played on" takes over once it has been played.
+- **"Prepare next session" opens the one already planned** instead of making another blank one; adding one more asks first. A new session's "Last time" comes from the last session played.
+- **A session, an adventure and a campaign can be deleted**, each with a question that names it. A session can be deleted until something has been logged in it; an adventure or a campaign is backed up first.
+- **The prep page is shorter**: four boxes at the top (Goals and stakes, Last time, Read-aloud, Open questions), and each other note inside the card it belongs to. A short checklist says how ready it is: a date, an adventure in play, encounters, goals. "Fill empty boxes from the world" no longer writes filler, and says what it filled.
+- **Smaller things**: Faction Agendas holds the plans; how factions feel about each other and their influence moved to Faction Web. "Moving soon" leads to the Calendar and Faction plans. An adventure's flow diagram is in the page's colours with its buttons in view. A handout has one Write switch.
+
 ## 1.1.20
 
 The live page: the seventh release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 7). The tools you use at the table are now in view, and a slip can be taken back. Nothing in your worlds changes.

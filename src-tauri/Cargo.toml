@@ -1,6 +1,6 @@
 [package]
 name = "worldkeeper"
-version = "1.1.20"
+version = "1.1.21"
 description = "The Worldkeeper: local-first world encyclopedia and D&D campaign manager"
 edition = "2021"
 publish = false
