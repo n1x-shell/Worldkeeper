@@ -56,6 +56,7 @@ import { Markdown } from '../components/Markdown';
 import { EntityPicker } from '../components/EntityPicker';
 import { useInspectorPanel } from '../components/peek/panel';
 import { ProfilePanel } from './Profile';
+import { glanceFacts, ownTags, savedFields, withOwnTags } from '../lib/recordPage';
 import { profileKindFor } from '@shared/profiles';
 
 interface Detail {
@@ -146,7 +147,8 @@ export function EntityPage() {
 
   // Outside debug mode, a pack's fields its source left undefined are not facts about the world, so they are not shown.
   const clean = cleanerFor(e.pack_id);
-  const fieldMap = debug || clean === AS_WRITTEN ? e.fields : e.fields.filter(([, v]) => !/^\s*UNDEFINED\b/i.test(v)).map(([k, v]) => [k, clean.text(v)] as [string, string]);
+  // A fact with no value is not shown either (a town made from a template has seven bare labels until they're filled).
+  const fieldMap = debug ? e.fields : glanceFacts(clean === AS_WRITTEN ? e.fields : e.fields.filter(([, v]) => !/^\s*UNDEFINED\b/i.test(v)).map(([k, v]) => [k, clean.text(v)] as [string, string]));
   const profileKind = profileKindFor(e.type);
   const details = <RecordDetails data={data} revisions={revisions.data} inInspector={inspector.inInspector} onTab={setTab} />;
   const battleMap = planInfo?.place ? { label: planInfo.saved ? 'Battle map' : 'Draw a battle map', to: `/e/${encodeURIComponent(e.id)}/plan` } : null;
@@ -205,12 +207,16 @@ export function EntityPage() {
               <TypeBadge type={e.type} />
               <RealmBadge realm={e.realm} />
               <CanonFlags status={e.canon_status} flags={e.canon_flags} />
-              {(e.revealed || !data.knownTo?.length) && <VisibilityBadge revealed={e.revealed} />}
-              {!e.revealed && data.knownTo && data.knownTo.length > 0 && (
-                <Badge tone="arcane" title="Campaigns that learned of this record">
-                  Known to {data.knownTo.map((c) => c.title).join(', ')}
-                </Badge>
-              )}
+              {/* Who sees it, and the way to change that: it opens "Reveal to players" (codex-11, jobs-12). */}
+              <button type="button" className="rounded-full focus-visible:outline-2 focus-visible:outline-gold hover:brightness-125" onClick={() => setTab('player')} title="Reveal to players: choose what they see" data-testid="record-visibility">
+                {e.revealed || !data.knownTo?.length ? (
+                  <VisibilityBadge revealed={e.revealed} />
+                ) : (
+                  <Badge tone="arcane" title="Campaigns that learned of this record">
+                    Known to {data.knownTo.map((c) => c.title).join(', ')}
+                  </Badge>
+                )}
+              </button>
               {e.modified_since_import && (
                 <Link to="/review" title="Open Canon Review">
                   <Badge tone="warn" icon={<AlertTriangle size={11} />}>
@@ -305,7 +311,7 @@ export function EntityPage() {
           ...(profileKind ? [{ id: 'profile' as Tab, label: profileKind === 'npc' ? 'NPC profile' : 'Faction profile' }] : []),
           { id: 'edit', label: 'Edit' },
           { id: 'relationships', label: `Relationships (${data.relationships.length})` },
-          { id: 'player', label: 'Player view' },
+          { id: 'player', label: 'Reveal to players' },
           { id: 'campaign', label: `Campaign (${data.campaignState.length})` },
           { id: 'history', label: 'History' },
         ]}
@@ -512,7 +518,29 @@ function RecordTab({
     layout === 'three' ? toc.map((s) => s.anchor).concat(withNotes ? ['dm-notes'] : []) : [],
   );
   const cols = layout === 'three' ? 'grid-cols-[168px_minmax(0,1fr)_300px]' : layout === 'two' ? 'grid-cols-[minmax(0,1fr)_300px]' : 'grid-cols-1';
-  const glance = <AtAGlance entity={e} debug={debug} fieldMap={fieldMap} wide={layout === 'one'} />;
+  const tags = debug ? e.tags : ownTags(e.tags);
+  // No box at all with nothing in it (codex-3, firstrun-16).
+  const glance = (fieldMap.length > 0 || tags.length > 0 || debug) && <AtAGlance entity={e} debug={debug} fieldMap={fieldMap} tags={tags} wide={layout === 'one'} />;
+  // What is needed at the table comes first (codex-3, homebrew-6): a creature's or a person's stat block, a place's
+  // battle map, an item's rules. In one column it comes straight after At a glance, before the text.
+  const fights = e.type === 'creature' || e.type === 'npc';
+  const item = e.type === 'item' || e.type === 'artifact';
+  // The "Stat block" fact the new-record form asks a creature for: the panel offers to start a real one from it (homebrew-7).
+  const note = e.fields.find(([k, v]) => k.trim().toLowerCase() === 'stat block' && v.trim() && !/^\s*UNDEFINED\b/i.test(v))?.[1];
+  const statBlock = <StatBlockPanel entityId={e.id} name={e.name} fights={fights} asked={askedBlock} onClosed={onBlockClosed} note={note} />;
+  const lead = place ? (
+    <>
+      <PlanPanel entityId={e.id} name={e.name} info={planInfo} />
+      {statBlock}
+    </>
+  ) : item ? (
+    <>
+      <ItemRulesPanel entityId={e.id} name={e.name} />
+      {statBlock}
+    </>
+  ) : (
+    statBlock
+  );
   return (
     <div ref={ref} className={`grid gap-4 xl:gap-6 ${cols}`}>
       {layout === 'three' && (
@@ -526,54 +554,56 @@ function RecordTab({
             ))}
             {withNotes && (
               <TocLink anchor="dm-notes" active={active === 'dm-notes'} secret>
-                DM notes
+                GM notes
               </TocLink>
             )}
           </ul>
         </nav>
       )}
-      {layout === 'one' && (fieldMap.length > 0 || debug) && glance}
-      <article className="panel elev-1 min-w-0 self-start px-5 py-6 sm:px-8 sm:py-8" aria-label="Lore">
-        <div className="mx-auto max-w-[72ch]">
-          {sections.length === 0 && (
-            <Empty
-              compact
-              title="Nothing written yet."
-              action={
-                <button className="btn" onClick={onEdit}>
-                  <Pencil size={14} /> Write the description
-                </button>
-              }
-            />
-          )}
-          {sections.map((s, i) => {
-            const md = <Markdown text={s.heading ? `## ${s.heading}\n\n${s.content}` : s.content} className={`prose-lore ${i === 0 && !s.heading ? 'text-[18px] [&>p:first-child]:mt-0' : ''} [&>h2:first-child]:mt-0`} />;
-            return (
-              <section key={s.anchor || i} id={s.anchor || undefined} className={`scroll-mt-4 ${i > 0 ? 'mt-6' : ''}`}>
-                {s.secret ? <GmOnly label={gmLabel()}>{md}</GmOnly> : md}
+      {layout === 'one' && glance}
+      {layout === 'one' && <div className="min-w-0 space-y-4 empty:hidden">{lead}</div>}
+      <div className="min-w-0 self-start space-y-4">
+        <article className="panel elev-1 min-w-0 px-5 py-6 sm:px-8 sm:py-8" aria-label="Lore">
+          <div className="mx-auto max-w-[72ch]">
+            {sections.length === 0 && (
+              <Empty
+                compact
+                title="Nothing written yet."
+                action={
+                  <button className="btn" onClick={onEdit}>
+                    <Pencil size={14} /> Write the description
+                  </button>
+                }
+              />
+            )}
+            {sections.map((s, i) => {
+              const md = <Markdown text={s.heading ? `## ${s.heading}\n\n${s.content}` : s.content} className={`prose-lore ${i === 0 && !s.heading ? 'text-[18px] [&>p:first-child]:mt-0' : ''} [&>h2:first-child]:mt-0`} />;
+              return (
+                <section key={s.anchor || i} id={s.anchor || undefined} className={`scroll-mt-4 ${i > 0 ? 'mt-6' : ''}`}>
+                  {s.secret ? <GmOnly label={gmLabel()}>{md}</GmOnly> : md}
+                </section>
+              );
+            })}
+            {withNotes && (
+              <section id="dm-notes" className="scroll-mt-4 mt-8">
+                <GmOnly label={gmLabel('GM notes')}>
+                  <Markdown text={e.notes} />
+                </GmOnly>
               </section>
-            );
-          })}
-          {withNotes && (
-            <section id="dm-notes" className="scroll-mt-4 mt-8">
-              <GmOnly label={gmLabel('DM notes')}>
-                <Markdown text={e.notes} />
-              </GmOnly>
-            </section>
-          )}
-        </div>
-      </article>
-      <aside className="space-y-4 min-w-0" aria-label="Record facts">
-        <RecordPictures entityId={e.id} name={e.name} />
-        {layout !== 'one' && glance}
-        {place && <PlanPanel entityId={e.id} name={e.name} info={planInfo} />}
-        <StatBlockPanel entityId={e.id} name={e.name} fights={e.type === 'creature' || e.type === 'npc'} asked={askedBlock} onClosed={onBlockClosed} />
-        {details && <section className="panel elev-1 p-4" aria-label="Record details">{details}</section>}
-        {(e.type === 'item' || e.type === 'artifact') && <ItemRulesPanel entityId={e.id} name={e.name} />}
-        <TreasurePanel entityId={e.id} type={e.type} />
+            )}
+          </div>
+        </article>
+        {/* Under the text, folded with their counts: in the 300px side column they ran screens past it (codex-4). */}
         <PartyTiesPanel entityId={e.id} />
         <SecretsPanel entityId={e.id} />
         <RumoursPanel entityId={e.id} />
+      </div>
+      <aside className="space-y-4 min-w-0" aria-label="Record facts">
+        {layout !== 'one' && lead}
+        {layout !== 'one' && glance}
+        <RecordPictures entityId={e.id} name={e.name} />
+        {details && <section className="panel elev-1 p-4" aria-label="Record details">{details}</section>}
+        <TreasurePanel entityId={e.id} type={e.type} />
       </aside>
     </div>
   );
@@ -621,7 +651,7 @@ function useActiveSection(anchors: string[]) {
   return active;
 }
 
-function AtAGlance({ entity: e, debug, fieldMap, wide }: { entity: Entity; debug: boolean; fieldMap: [string, string][]; wide: boolean }) {
+function AtAGlance({ entity: e, debug, fieldMap, tags, wide }: { entity: Entity; debug: boolean; fieldMap: [string, string][]; tags: string[]; wide: boolean }) {
   const recordTypes = useRecordTypes();
   const realms = useRealms();
   const facts: [string, string][] = [
@@ -632,19 +662,18 @@ function AtAGlance({ entity: e, debug, fieldMap, wide }: { entity: Entity; debug
   return (
     <section className="parchment px-4 py-3.5 text-sm" aria-label="At a glance">
       <h2 className="font-display text-[11px] tracking-[0.2em] uppercase opacity-70 mb-2">At a glance</h2>
-      {facts.length ? (
+      {facts.length > 0 && (
         <dl className={`grid gap-x-6 gap-y-2.5 ${wide ? 'sm:grid-cols-2' : ''}`}>
           {facts.map(([k, v], i) => (
             <Fact key={`${k}-${i}`} k={k} v={v} />
           ))}
         </dl>
-      ) : (
-        <p className="font-serif text-[15px] opacity-70">No further details recorded.</p>
       )}
-      {debug && e.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1 pt-3">
-          {e.tags.map((t) => (
-            <Link key={t} to={`/search?tag=${encodeURIComponent(t)}`} className="chip border-parchink/30 text-parchink/80">
+      {/* The GM's own tags (codex-15), each finding the other records that carry it; changed in Edit. */}
+      {tags.length > 0 && (
+        <div className={`flex flex-wrap items-center gap-1 ${facts.length ? 'pt-3' : ''}`} aria-label="Tags" data-testid="record-tags">
+          {tags.map((t) => (
+            <Link key={t} to={`/search?tag=${encodeURIComponent(t)}`} className="chip border-parchink/30 text-parchink/80" title={`Other records tagged “${t}”`}>
               {t}
             </Link>
           ))}
@@ -891,7 +920,8 @@ export function EntityEditor({ entity, onSaved, onDone }: { entity: Entity; onSa
           canon_flags: d.canon_flags,
           source_raw: d.source_raw,
           tags: d.tags,
-          fields: d.fields,
+          // A fact row with no name yet is not saved (it stays in the form while it's typed).
+          fields: savedFields(d.fields),
           body: d.body,
           notes: d.notes,
           reason: keptOver.current ? (reason.trim() ? `${reason.trim()} (kept over a change made in another window)` : 'Kept over a change made in another window') : reason,
@@ -983,6 +1013,32 @@ export function EntityEditor({ entity, onSaved, onDone }: { entity: Entity; onSa
           </button>
         </div>
       </div>
+      {/* The text first: nearly every edit is to it (codex-10). The filing fields come last. */}
+      <Card title="Description">
+        <AutoTextarea full minRows={16} aria-label="Description" value={draft.body} onChange={(e) => update({ body: e.target.value })} onBlur={() => void auto.flush()} />
+        <p className="text-xs text-dim mt-1.5">Type @ to link another record. Sections headed “GM only” or “Secret” are never shown to players.</p>
+      </Card>
+      <GmOnly label={gmLabel('Never shown to players')}>
+        <Field label="GM notes">
+          <AutoTextarea minRows={4} aria-label="GM notes" value={draft.notes} onChange={(e) => update({ notes: e.target.value })} onBlur={() => void auto.flush()} />
+        </Field>
+      </GmOnly>
+      <Card title="At a glance" aside="Short facts shown beside the lore">
+        <div className="space-y-1.5">
+          {draft.fields.map(([k, v], i) => (
+            <div key={i} className="flex flex-wrap gap-2 sm:flex-nowrap">
+              <input className="input sm:w-48" placeholder="Fact, e.g. Population" value={k} onChange={(e) => update({ fields: draft.fields.map((f, j) => (j === i ? [e.target.value, f[1]] : f)) })} aria-label="Fact" />
+              <input className="input flex-1 min-w-0" placeholder="Value" value={v} onChange={(e) => update({ fields: draft.fields.map((f, j) => (j === i ? [f[0], e.target.value] : f)) })} aria-label="Value" />
+              <button className="btn-ghost" onClick={() => update({ fields: draft.fields.filter((_, j) => j !== i) })} aria-label="Remove this fact">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+          <button className="btn-ghost" onClick={() => update({ fields: [...draft.fields, ['', '']] })}>
+            <Plus size={14} /> Add a fact
+          </button>
+        </div>
+      </Card>
       <Card title="Identity">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Field label="Name">
@@ -1044,43 +1100,40 @@ export function EntityEditor({ entity, onSaved, onDone }: { entity: Entity; onSa
             </div>
           </div>
         </div>
-        {debug && (
-          <div className="grid gap-3 md:grid-cols-2 mt-3">
+        <div className="grid gap-3 md:grid-cols-2 mt-3">
+          {/* Tags for everyone (codex-15); the app's own (realm, category, status, who sees it) are kept as they are. */}
+          <Field label="Tags" hint="Separated by commas, e.g. visited, haunted. Each finds the other records that carry it.">
+            <TagsInput tags={draft.tags} debug={debug} onChange={(tags) => update({ tags })} />
+          </Field>
+          {debug && (
             <Field label="Source references">
               <input className="input" value={draft.source_raw ?? ''} onChange={(e) => update({ source_raw: e.target.value })} placeholder="e.g. My notes, session 3; or a book and page" />
             </Field>
-            <Field label="Tags (comma separated)">
-              <input className="input" value={draft.tags.join(', ')} onChange={(e) => update({ tags: e.target.value.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean) })} />
-            </Field>
-          </div>
-        )}
-      </Card>
-      <Card title="At a glance" aside="Short facts shown beside the lore">
-        <div className="space-y-1.5">
-          {draft.fields.map(([k, v], i) => (
-            <div key={i} className="flex flex-wrap gap-2 sm:flex-nowrap">
-              <input className="input sm:w-48" value={k} onChange={(e) => update({ fields: draft.fields.map((f, j) => (j === i ? [e.target.value, f[1]] : f)) })} aria-label="Field name" />
-              <input className="input flex-1 min-w-0" value={v} onChange={(e) => update({ fields: draft.fields.map((f, j) => (j === i ? [f[0], e.target.value] : f)) })} aria-label="Field value" />
-              <button className="btn-ghost" onClick={() => update({ fields: draft.fields.filter((_, j) => j !== i) })} aria-label="Remove field">
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
-          <button className="btn-ghost" onClick={() => update({ fields: [...draft.fields, ['New field', 'UNDEFINED']] })}>
-            <Plus size={14} /> Add field
-          </button>
+          )}
         </div>
       </Card>
-      <Card title="Description">
-        <AutoTextarea full minRows={16} aria-label="Description" value={draft.body} onChange={(e) => update({ body: e.target.value })} onBlur={() => void auto.flush()} />
-        <p className="text-xs text-dim mt-1.5">Type @ to link another record. Sections headed “GM only” or “Secret” are never shown to players.</p>
-      </Card>
-      <GmOnly label={gmLabel('Never shown to players')}>
-        <Field label="DM notes">
-          <AutoTextarea minRows={4} aria-label="DM notes" value={draft.notes} onChange={(e) => update({ notes: e.target.value })} onBlur={() => void auto.flush()} />
-        </Field>
-      </GmOnly>
     </div>
+  );
+}
+
+/** The record's own tags as text ("visited, haunted"); what's typed is kept as typed until it leaves the box. */
+function TagsInput({ tags, debug, onChange }: { tags: string[]; debug: boolean; onChange: (tags: string[]) => void }) {
+  const shown = (debug ? tags : ownTags(tags)).join(', ');
+  const [text, setText] = useState(shown);
+  const [focused, setFocused] = useState(false);
+  return (
+    <input
+      className="input"
+      value={focused ? text : shown}
+      onFocus={() => (setText(shown), setFocused(true))}
+      onBlur={() => setFocused(false)}
+      onChange={(ev) => {
+        setText(ev.target.value);
+        onChange(debug ? withOwnTags([], ev.target.value) : withOwnTags(tags, ev.target.value));
+      }}
+      placeholder="visited, haunted"
+      aria-label="Tags"
+    />
   );
 }
 
@@ -1241,7 +1294,7 @@ function RelationshipsTab({ entityId, rels, onChange }: { entityId: string; rels
   );
 }
 
-// ------------------------------------------------------------------ Player view
+// ------------------------------------------------------------------ Reveal to players
 /** Lore on the parchment card stays dark-on-paper in both themes. */
 const ON_PAPER = '[&_h2]:text-parchink! [&_h2]:border-parchink/20! [&_strong]:text-parchink! [&_a]:text-parchlink! [&_blockquote]:text-parchink/80! [&_table]:border-parchink/25! [&_th]:border-parchink/25! [&_td]:border-parchink/25! [&_th]:bg-parchink/10! [&_th]:text-parchink!';
 /** A record's reveals for the GM: to everyone, and to each campaign (docs/LIBRARIES_PLAN.md §2.2). */

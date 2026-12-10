@@ -5,7 +5,7 @@ import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api, qs, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { usePacks } from '../lib/packs';
-import { Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, PageHeader, Segmented, toast } from '../components/ui';
+import { Card, Check, Empty, EntityLink, ErrorBox, Field, Folded, Loading, PageHeader, Segmented, toast } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
 
@@ -213,9 +213,11 @@ export function RumoursPanel({ entityId }: { entityId: string }) {
   const { activeCampaignId } = useAppState();
   const { data, reload } = useApi<Rumour[]>(`/api/rumours${qs({ entity: entityId, campaign_id: activeCampaignId ?? undefined })}`);
   if (!data?.length) return null;
+  // Under the record's text, folded, with the count (codex-4).
   return (
-    <Card
+    <Folded
       title="Rumours"
+      count={data.length}
       actions={
         <Link to="/rumours" className="text-xs text-arcane">
           All rumours
@@ -225,7 +227,7 @@ export function RumoursPanel({ entityId }: { entityId: string }) {
       {data.map((r) => (
         <RumourRow key={`${r.id}-${r.truth}-${r.heard}`} r={r} campaignId={activeCampaignId} onChange={reload} showSource={r.source_id !== entityId} />
       ))}
-    </Card>
+    </Folded>
   );
 }
 

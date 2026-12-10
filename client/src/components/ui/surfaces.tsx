@@ -47,6 +47,28 @@ export function Card({
   );
 }
 
+/**
+ * A folded panel: its title and count show, the rest opens on a click (a record's secrets and rumours under its text).
+ * `actions` sit at the right of the title row.
+ */
+export function Folded({ title, count, actions, children }: { title: ReactNode; count?: number; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <details className="panel elev-1 group">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="text-dim transition-transform group-open:rotate-90">
+          ▸
+        </span>
+        <h2 className="section-title">
+          {title}
+          {count != null && <span className="num text-dim"> ({count})</span>}
+        </h2>
+        {actions && <span className="ml-auto flex items-center gap-1.5 text-xs">{actions}</span>}
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
 /** A titled block inside a card or page, without a frame of its own. */
 export function Section({ title, actions, className = '', children }: { title: ReactNode; actions?: ReactNode; className?: string; children?: ReactNode }) {
   return (

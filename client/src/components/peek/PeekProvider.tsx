@@ -118,6 +118,14 @@ export function PeekProvider({ live, children }: { live: boolean; children: Reac
     },
     [pins.length, inspected.length, panelTitle],
   );
+  // Read when a page that opened the inspector by itself is left (the counts then, not when it opened).
+  const busy = useRef(false);
+  useEffect(() => {
+    busy.current = inspected.length > 0 || pins.length > 0;
+  }, [inspected.length, pins.length]);
+  const closeAutoOpened = useCallback(() => {
+    if (!busy.current) setOpen(false);
+  }, []);
   const pinAndShow = useCallback(
     (x: Pin) => {
       pin(x);
@@ -138,6 +146,7 @@ export function PeekProvider({ live, children }: { live: boolean; children: Reac
       beside,
       inspectorOpen,
       setInspectorOpen,
+      closeAutoOpened,
       inspected,
       back,
       tab,
@@ -153,7 +162,7 @@ export function PeekProvider({ live, children }: { live: boolean; children: Reac
       load,
       cached,
     }),
-    [peek, openBeside, closeBeside, beside, inspectorOpen, setInspectorOpen, inspected, back, tab, panel, docked, pins, pinAndShow, unpin, load, cached],
+    [peek, openBeside, closeBeside, beside, inspectorOpen, setInspectorOpen, closeAutoOpened, inspected, back, tab, panel, docked, pins, pinAndShow, unpin, load, cached],
   );
   return (
     <PeekContext.Provider value={value}>

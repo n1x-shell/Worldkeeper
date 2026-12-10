@@ -5,7 +5,7 @@ import { api, qs, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { usePacks } from '../lib/packs';
 import type { EntitySummary } from '../lib/types';
-import { AutoTextarea, Card, Check, Empty, EntityLink, ErrorBox, Field, GmOnly, Loading, PageHeader, Segmented, toast } from '../components/ui';
+import { AutoTextarea, Card, Check, Empty, EntityLink, ErrorBox, Field, Folded, GmOnly, Loading, PageHeader, Segmented, toast } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
 import { EntityTable } from './EntityList';
@@ -325,9 +325,11 @@ export function SecretsPanel({ entityId }: { entityId: string }) {
   const { activeCampaignId } = useAppState();
   const { data, reload } = useApi<Mystery[]>(`/api/mysteries${qs({ entity: entityId, campaign_id: activeCampaignId ?? undefined })}`);
   if (!data?.length) return null;
+  // Under the record's text, folded, with the count (codex-4): in the side column they ran screens past the text.
   return (
-    <Card
+    <Folded
       title="Secrets"
+      count={data.reduce((n, m) => n + m.secrets.length, 0)}
       actions={
         <Link to="/mysteries" className="text-xs text-arcane">
           All mysteries
@@ -344,6 +346,6 @@ export function SecretsPanel({ entityId }: { entityId: string }) {
           </div>
         ))}
       </GmOnly>
-    </Card>
+    </Folded>
   );
 }

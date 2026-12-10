@@ -63,10 +63,10 @@ export function RecordPictures({ entityId, name }: { entityId: string; name: str
     return (
       <div data-testid="record-pictures">
         {picker}
-        {/* A picture-shaped frame where the record's picture will be: click it, or drop pictures on it. */}
+        {/* One small line, not an empty frame before what's needed at the table (codex-3): click it, or drop pictures on it. */}
         <button
           type="button"
-          className={`flex h-44 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed text-dim transition-colors hover:border-gold hover:text-ink ${over ? 'border-gold bg-gold/10 text-ink' : 'border-line bg-raised/40'}`}
+          className={`flex w-full items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-sm text-dim transition-colors hover:border-gold hover:text-ink ${over ? 'border-gold bg-gold/10 text-ink' : 'border-line'}`}
           disabled={busy}
           onClick={() => input.current?.click()}
           onDragOver={(e) => {
@@ -80,9 +80,9 @@ export function RecordPictures({ entityId, name }: { entityId: string; name: str
             void add(e.dataTransfer.files);
           }}
         >
-          <ImagePlus size={28} strokeWidth={1.5} />
-          <span className="text-sm">{busy ? 'Adding…' : 'Add a picture'}</span>
-          {!busy && <span className="text-xs">Click, or drop one here</span>}
+          <ImagePlus size={15} />
+          <span>{busy ? 'Adding…' : 'Add a picture'}</span>
+          {!busy && <span className="ml-auto text-xs">or drop one here</span>}
           {/* Which record it is for, for someone who can't see where the frame sits. */}
           <span className="sr-only">(for {name})</span>
         </button>

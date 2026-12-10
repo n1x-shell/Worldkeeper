@@ -37,6 +37,8 @@ export interface PeekApi {
   beside: string | null;
   inspectorOpen: boolean;
   setInspectorOpen: (open: boolean) => void;
+  /** Close the inspector a page opened by itself, when the page is left and nothing is peeked or pinned (not remembered as the GM's choice). */
+  closeAutoOpened: () => void;
   /** What the inspector shows: the peeked records (newest last), or the pinned stat blocks. */
   inspected: string[];
   back: () => void;

@@ -4,6 +4,7 @@ import { useApi } from '../lib/api';
 import { Card, Empty, GmOnly } from './ui';
 import { StatBlockEditor } from './StatBlockEditor';
 import { rollsIn } from '@shared/statblock';
+import { statBlockFromNote } from '../lib/recordPage';
 
 interface Entry {
   name: string;
@@ -245,11 +246,12 @@ export function StatBlock({ s, onRoll }: { s: StatBlockData; onRoll?: BlockRolle
         <div className="grid grid-cols-6 text-center border border-line rounded-sm">
           {['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'].map((k, i) => {
             const v = s.ab![i];
-            const shown = typeof v === 'number' ? `${v} (${sg(mod(v))})` : '—';
+            // The score, with its modifier under it (small and dim), so a narrow column doesn't wrap it by accident.
+            const shown = typeof v === 'number' ? <>{v}<span className="block text-[11px] leading-tight text-dim">{sg(mod(v))}</span></> : '—';
             return (
               <div key={k} className="py-1">
                 <div className="text-[10px] uppercase tracking-wider text-dim">{k}</div>
-                <div className="num">
+                <div className="num leading-tight">
                   {typeof v === 'number' && onRoll ? (
                     <button type="button" className="rounded-sm px-1 underline decoration-gold/60 decoration-dotted underline-offset-4 hover:bg-gold/15" onClick={() => onRoll(`${k} check`, `1d20${mod(v) > 0 ? `+${mod(v)}` : mod(v) < 0 ? mod(v) : ''}`, true)} title={`Roll a ${k} check`}>
                       {shown}
@@ -305,14 +307,20 @@ export function StatBlockById({ id, onRoll }: { id: string; onRoll?: BlockRoller
 /**
  * On a record's page (GM): its stat block, and a way to give it one or change it (kept in the library). A creature
  * or a person always has the panel; any other record has it once it has a stat block, or when one is asked for.
+ * `note` is the record's "Stat block" fact, written on the new-record form: with no stat block yet, the panel offers
+ * to start one from it (homebrew-7).
  */
-export function StatBlockPanel({ entityId, name, fights, asked, onClosed }: { entityId: string; name: string; fights: boolean; asked: boolean; onClosed: () => void }) {
+export function StatBlockPanel({ entityId, name, fights, asked, onClosed, note }: { entityId: string; name: string; fights: boolean; asked: boolean; onClosed: () => void; note?: string }) {
   const { data, reload } = useApi<(StatBlockData & { own?: boolean; overWorldbook?: boolean }) | null>(`/api/statblocks/${encodeURIComponent(entityId)}`);
   const [editing, setEditing] = useState(false);
-  if (data === undefined) return null;
+  const [fromNote, setFromNote] = useState(false);
   const has = !!data && !!data.name;
+  const word = !has && note?.trim() ? (note.trim().split(/[\s,;(]+/)[0] ?? '') : '';
+  const { data: books } = useApi<{ name: string }[]>(data !== undefined && word ? `/api/books/creatures?q=${encodeURIComponent(word)}&limit=200` : null);
+  if (data === undefined) return null;
+  const seed = !has && note?.trim() && books ? statBlockFromNote(note, books.map((b) => b.name)) : undefined;
   const open = editing || asked;
-  const close = () => (setEditing(false), onClosed());
+  const close = () => (setEditing(false), setFromNote(false), onClosed());
   const editor = open && (
     <StatBlockEditor
       entityId={entityId}
@@ -321,6 +329,7 @@ export function StatBlockPanel({ entityId, name, fights, asked, onClosed }: { en
       mine={has && !!data.own}
       overWorldbook={has && !!data.overWorldbook}
       hazardFirst={!fights}
+      seed={fromNote ? seed : undefined}
       onClose={close}
       onSaved={() => {
         close();
@@ -330,19 +339,27 @@ export function StatBlockPanel({ entityId, name, fights, asked, onClosed }: { en
   );
   if (!has && !fights) return editor || null;
   return (
-    <Card
-      title={has && data.kind === 'hazard' ? 'Hazard' : 'Stat block'}
-      icon={<Swords size={15} className="text-gold" />}
-      actions={
-        <span className="flex items-center gap-2 text-xs text-dim">
-          GM only
-          <button className="btn-ghost text-xs py-0.5" onClick={() => setEditing(true)} title={has && !data.own ? 'Yours is used instead of the worldbook’s; remove yours to have the worldbook’s back' : undefined}>
-            {!has ? 'Give it a stat block' : data.own ? 'Change' : 'Write your own'}
+    <Card title={has && data.kind === 'hazard' ? 'Hazard' : 'Stat block'} icon={<Swords size={15} className="text-gold" />} aside="GM only">
+      {/* On a line of its own: in the 300px side column, beside the title, it wrapped onto two lines. */}
+      <div className="-mt-1 mb-2">
+        <button className="btn-ghost text-xs py-0.5 px-1.5!" onClick={() => (setFromNote(false), setEditing(true))} title={has && !data.own ? 'Yours is used instead of the worldbook’s; remove yours to have the worldbook’s back' : undefined}>
+          {!has ? 'Give it a stat block' : data.own ? 'Change' : 'Write your own'}
+        </button>
+      </div>
+      {has ? (
+        <StatBlock s={data} />
+      ) : seed ? (
+        <div className="space-y-2 text-sm" data-testid="statblock-from-note">
+          <p className="text-dim">
+            None yet, only a note: <span className="text-ink">“{note?.trim()}”</span>. A note gives the tracker no hit points or Armor Class.
+          </p>
+          <button className="btn" onClick={() => (setFromNote(true), setEditing(true))}>
+            {seed.base ? `Use ${seed.base} from your books` : 'Start from this note'}
           </button>
-        </span>
-      }
-    >
-      {has ? <StatBlock s={data} /> : <p className="text-sm text-dim">None yet. Use a stat block from the SRD or your books and say what's different, or write its own.</p>}
+        </div>
+      ) : (
+        <p className="text-sm text-dim">None yet. Use a stat block from the SRD or your books and say what's different, or write its own.</p>
+      )}
       {editor}
     </Card>
   );

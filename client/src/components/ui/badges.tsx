@@ -79,8 +79,8 @@ export function VisibilityBadge({ revealed }: { revealed: boolean }) {
       Revealed
     </Badge>
   ) : (
-    <Badge icon={<EyeOff size={11} />} title="DM only">
-      DM only
+    <Badge icon={<EyeOff size={11} />} title="Hidden from players">
+      GM only
     </Badge>
   );
 }

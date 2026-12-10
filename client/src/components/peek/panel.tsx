@@ -1,8 +1,9 @@
 /**
  * A page's own panel in the inspector (docs/DESIGN_OVERHAUL.md §4.4): e.g. the record page's links, mentions and
  * revisions. While the inspector is docked beside the page, the panel shows there (as "This page"); otherwise the
- * page shows it inline. On wide screens (1440px and up) the inspector opens by itself on such pages, unless the GM
- * closed it there before.
+ * page shows it inline. On windows wide enough that the page keeps its two columns beside it (AUTO_OPEN_WIDTH and up),
+ * the inspector opens by itself on such pages, unless the GM closed it there before; leaving the page closes it again
+ * when nothing was peeked or pinned meanwhile (1.1.23, codex-1).
  *
  *   const inspector = useInspectorPanel('Record details');
  *   ...
@@ -13,6 +14,12 @@ import { createPortal } from 'react-dom';
 import { usePeek } from './context';
 
 const AUTO = 'wk.inspector.auto';
+/**
+ * The narrowest window the inspector opens by itself in. A record needs 840px for its side column; with the sidebar
+ * open and the inspector docked (360px), that is a window of about 1500px. Below it the record would fall to one
+ * column, with its stat block, battle map and pictures under all the text (at 1440, the commonest laptop width).
+ */
+export const AUTO_OPEN_WIDTH = 1500;
 export const autoOpenOff = () => {
   try {
     return localStorage.getItem(AUTO) === 'off';
@@ -39,10 +46,13 @@ export function useInspectorPanel(title: string | null) {
   // Open on wide screens, showing this page's panel.
   const open = p?.setInspectorOpen;
   const setTab = p?.setTab;
+  const closeAuto = p?.closeAutoOpened;
   useEffect(() => {
-    if (!title || !open || !setTab || autoOpenOff() || !window.matchMedia?.('(min-width: 1440px)').matches) return;
+    if (!title || !open || !setTab || autoOpenOff() || !window.matchMedia?.(`(min-width: ${AUTO_OPEN_WIDTH}px)`).matches) return;
     open(true);
     setTab('page');
+    // Leaving the page: an inspector it opened by itself, with nothing peeked or pinned since, closes again.
+    return () => closeAuto?.();
     // Only when the page first shows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title]);
