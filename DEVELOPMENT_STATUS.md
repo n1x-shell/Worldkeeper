@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-10 · v1.1.23_
+_Last updated: 2026-12-10 · v1.1.24_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,20 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.24: the handbook on a phone
+
+Step 11 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.8 beyond its faults, mended in 1.1.14; findings players-7, players-8, players-9, players-10, players-11, players-12, players-13, players-15, characters-11). One part, made and checked by a helper at 390, 820, 1024 and 1440 wide with nothing revealed and with six records and three pins revealed, then checked again: the campaign's handbook at phone size with nothing revealed (campaign name, three buttons, tab title) and its map. What changed for players is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Home** (players-7, players-13): on a campaign address the heading is the campaign's name under "Player Handbook"; the title card offers "Open <name>" (a remembered character) or "Enter my character code", and "Make a character" (only that in the published handbook). The phone menu has My Character first and the campaign's name in its header. Tab: "<page> · <campaign> · Handbook". `PageAnnouncer` (`feedback.tsx`) no longer repeats a heading the app name starts with. The hook for this device's character name moved from `LivePlay.tsx` to `context.tsx`, and resets when no code is remembered.
+- **Map start** (players-8): `MapView` takes `start`; `MapExplorer` passes the party's position, else the middle of the pins the player can see (`client/src/player/mapStart.ts`). The view is set before the least zoom (its animation used to undo the start). "Find the party" on the players' map only.
+- **Nothing revealed** (players-9, players-15): `projection.ts` sends a route only when both ends are places the player can see (an end within 1% of the map's size of a pin; an end on no pin does not count against it; in a live session both ends discovered). The empty home has buttons; realm cards drop the filler line; an empty map reads "Nothing marked yet".
+- **Sheet** (players-10): hit points have their own row up to 1024 px in `FullSheet.tsx`; `HpStepper` wraps.
+- **Builder** (players-11, characters-11): Back / Next in a bar at the foot of every step with the step's counters; the title band on phones only on step 1; a fade at the step strip's right edge; a spell's name chooses it, the chevron opens its text.
+- **Print** (players-12): "Print the handbook" at the end of World (`/print` is a World page); "Print my sheet" on the sheet.
+- **Tests:** `tests/mapStart.test.ts`, a route test in `tests/exploration.test.ts`, `/print` in `tests/playerBundle.test.ts`. 952 passed, 1 skipped.
+- **Decided without asking:** with nothing revealed the painted map still shows (its names and dotted lines are part of the picture; hiding it is the map's "Visible in player view" switch), only the data routes go; on a phone the starting level is changed on step 1 only; the spell counters moved from the heading into the foot bar; "Find the party" is on the players' map only; the finished sheet in the builder being small on a phone (characters-11) is left.
+- **Not verified:** on a real phone or tablet, Safari, dark mode; the published static handbook's home (typechecked).
 
 ## v1.1.23: the record page
 
