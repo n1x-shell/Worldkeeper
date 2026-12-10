@@ -3,7 +3,7 @@
  * home in a workspace or the Library menu, and every route belongs to the right workspace.
  */
 import { describe, expect, it } from 'vitest';
-import { LIBRARY, WORKSPACES, activeItem, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
+import { LIBRARY, WORKSPACES, activeItem, withNextSession, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
 
 // The 66 links of the sidebar before the overhaul (v0.3.7), plus the style guide added then.
 const OLD =
@@ -21,7 +21,9 @@ const all = [...WORKSPACES.flatMap((w) => w.groups.flatMap((g) => withRealms(g, 
 
 describe('navigation', () => {
   it('keeps every old link, once (NPC Quick Reference is in Characters and in Live on purpose)', () => {
-    for (const to of OLD) expect(all, to).toContain(to);
+    // Story Arcs was the Adventures page again (1.1.21, campaign-9): its address opens Adventures, grouped by arc.
+    for (const to of OLD.filter((x) => x !== '/campaign/arcs')) expect(all, to).toContain(to);
+    expect(all).not.toContain('/campaign/arcs');
     const twice = ['/npc-ref'];
     expect(all.filter((to) => to === '/npc-ref')).toHaveLength(2);
     expect(new Set(all).size).toBe(all.length - twice.length);
@@ -77,6 +79,34 @@ describe('navigation', () => {
     expect(labels('live')['Make it up']).toEqual(['Names', 'People and Shops', 'Random Tables']);
     expect(labels('atlas')).toEqual({ 'Make a map': ['Draw a world map', 'Add a map picture', 'Battle maps'], Manage: ['Manage maps'] });
   });
+
+  it('groups the Campaign sidebar by what the pages do (1.1.21, campaign-8)', () => {
+    const labels = Object.fromEntries(WORKSPACES.find((w) => w.id === 'campaign')!.groups.map((g) => [g.title, g.items.map((i) => i.label)]));
+    expect(labels).toEqual({
+      Campaign: ['Overview', 'Sessions', 'Session Journal', 'Calendar', 'All Campaigns'],
+      Prepare: ['Adventures', 'Encounters', 'Quests', 'Handouts', 'Treasure', 'Rumours'],
+      'The world moves': ['Faction Agendas', 'Faction Standing', 'Faction Web', 'State of the World', 'The Return', 'World Events', 'Bastions and Downtime'],
+      'For players': ['Players’ handbook and links', 'What the Party Knows'],
+    });
+  });
+
+  it('puts the next session under Overview, to its prep (1.1.21, campaign-3)', () => {
+    const g = WORKSPACES.find((w) => w.id === 'campaign')!.groups[0];
+    const with2 = withNextSession(g, { id: 7, number: 2, title: 'What the Hum Wants' });
+    expect(with2.items.slice(0, 3).map((i) => [i.label, i.to])).toEqual([
+      ['Overview', '/campaign'],
+      ['Next session: 2 · What the Hum Wants', '/session/7'],
+      ['Sessions', '/campaign/sessions'],
+    ]);
+    expect(withNextSession(g, { id: 8, number: 3, title: '' }).items[1].label).toBe('Next session: 3');
+    expect(withNextSession(g, null)).toBe(g);
+    const other = WORKSPACES.find((w) => w.id === 'campaign')!.groups[1];
+    expect(withNextSession(other, { id: 7, number: 2, title: 'x' })).toBe(other);
+    // On its page the next session is lit, not Sessions; another session still lights Sessions.
+    const items = WORKSPACES.find((w) => w.id === 'campaign')!.groups.flatMap((x) => withNextSession(x, { id: 7, number: 2, title: 'x' }).items);
+    expect(activeItem('/session/7', items)).toBe('/session/7');
+    expect(activeItem('/session/6', items)).toBe('/campaign/sessions');
+  });
 });
 
 describe('the lit sidebar item', () => {
@@ -86,6 +116,7 @@ describe('the lit sidebar item', () => {
     ['campaign', '/campaign/sessions', '/campaign/sessions'],
     ['campaign', '/session/2', '/campaign/sessions'],
     ['campaign', '/adventure/4', '/campaign/adventures'],
+    ['campaign', '/campaign/arcs', '/campaign/adventures'],
     ['live', '/tracker', '/tracker'],
     ['live', '/tracker/12', '/tracker'],
     ['live', '/tracker/quick', '/tracker/quick'],

@@ -63,7 +63,6 @@ import {
   UserPlus,
   UserSquare2,
   Users,
-  Waypoints,
   type LucideIcon,
 } from 'lucide-react';
 import type { RealmIcon } from '../../../shared/realms';
@@ -71,6 +70,8 @@ import { REALM_ICON_COMPONENTS } from './realmIcons';
 
 /** The sidebar group that lists the library's worlds, continents and planes. */
 export const REALMS_GROUP = 'Worlds & Realms';
+/** The Campaign workspace's first group, where the next session is listed under Overview. */
+export const CAMPAIGN_GROUP = 'Campaign';
 
 export type Item = {
   to: string;
@@ -140,41 +141,39 @@ export const WORKSPACES: Workspace[] = [
     home: '/campaign',
     groups: [
       {
-        title: 'Campaign',
+        // Grouped by what the pages do (1.1.21, UX review campaign-8): the campaign and its sessions; what is prepared
+        // for a session; what moves in the world between sessions; what goes to the players. The next session is put
+        // under Overview by the shell (withNextSession).
+        title: CAMPAIGN_GROUP,
         items: [
           { to: '/campaign', label: 'Overview', icon: Compass },
-          { to: '/campaigns', label: 'All Campaigns', icon: BookMarked },
           { to: '/campaign/sessions', label: 'Sessions', icon: BookOpen, also: /^\/session\// },
           { to: '/campaign/journal', label: 'Session Journal', icon: Feather },
           { to: '/campaign/calendar', label: 'Calendar', icon: CalendarDays },
+          { to: '/campaigns', label: 'All Campaigns', icon: BookMarked },
         ],
       },
       {
-        title: 'Story',
+        title: 'Prepare',
         items: [
-          { to: '/campaign/adventures', label: 'Adventures', icon: MapPinned, also: /^\/adventure\// },
-          { to: '/campaign/arcs', label: 'Story Arcs', icon: Waypoints },
+          // Story Arcs was this page again (campaign-9): /campaign/arcs now opens it, grouped by arc.
+          { to: '/campaign/adventures', label: 'Adventures', icon: MapPinned, also: /^\/(adventure\/|campaign\/arcs$)/ },
+          { to: '/campaign/encounters', label: 'Encounters', icon: Swords },
           { to: '/campaign/quests', label: 'Quests', icon: ListChecks },
           { to: '/campaign/handouts', label: 'Handouts', icon: Gift },
-        ],
-      },
-      {
-        title: 'Prep',
-        items: [
-          { to: '/campaign/encounters', label: 'Encounters', icon: Swords },
-          { to: '/agendas', label: 'Faction Agendas', icon: Flag },
+          { to: '/campaign/treasure', label: 'Treasure', icon: Gem },
           { to: '/rumours', label: 'Rumours', icon: MessageCircleQuestion },
-          { to: '/world-events', label: 'World Events', icon: Sparkles },
         ],
       },
       {
-        title: 'World state',
+        title: 'The world moves',
         items: [
+          { to: '/agendas', label: 'Faction Agendas', icon: Flag },
           { to: '/campaign/standing', label: 'Faction Standing', icon: Scale },
           { to: '/campaign/faction-web', label: 'Faction Web', icon: Network },
           { to: '/campaign/regions', label: 'State of the World', icon: Globe2 },
           { to: '/campaign/return', label: 'The Return', icon: Eclipse },
-          { to: '/campaign/treasure', label: 'Treasure', icon: Gem },
+          { to: '/world-events', label: 'World Events', icon: Sparkles },
           { to: '/campaign/bastions', label: 'Bastions and Downtime', icon: Castle },
         ],
       },
@@ -363,4 +362,15 @@ export function withRealms(g: Group, realms: { id: string; name: string; icon: R
   };
   const items = realms.filter((r) => !r.archived).map((r) => ({ to: `/realm/${r.id}`, label: r.name, icon: REALM_ICON_COMPONENTS[r.icon] ?? Compass, depth: depth(r) }));
   return { ...g, items: [...items, ...g.items] };
+}
+
+/**
+ * The Campaign group with the next session under Overview (1.1.21, campaign-3): "Next session: 2 · What the Hum Wants",
+ * to its prep. `next` is the session `nextSession` (shared/sessions.ts) names, or null for none.
+ */
+export function withNextSession(g: Group, next: { id: number; number: number; title: string } | null): Group {
+  if (g.title !== CAMPAIGN_GROUP || !next) return g;
+  const item: Item = { to: `/session/${next.id}`, label: `Next session: ${next.number}${next.title.trim() ? ` · ${next.title.trim()}` : ''}`, icon: NotebookPen };
+  const at = g.items.findIndex((i) => i.to === '/campaign') + 1;
+  return { ...g, items: [...g.items.slice(0, at), item, ...g.items.slice(at)] };
 }

@@ -43,6 +43,7 @@ import { bulkEdit, deleteTag, findInRecords, mergeRecords, renameTag, replaceInR
 import { createBackup } from '../backup/backup.js';
 import { nameSources, namesFrom, npcIdeas, shopFor, shopPlaces } from '../repo/generators.js';
 import { SHOP_KINDS } from '../../../shared/generators.js';
+import { lastPlayed, nextSession, type SessionLike } from '../../../shared/sessions.js';
 import { types as typeRegistry } from '../repo/recordTypes.js';
 
 export function worldRoutes(ctx: AppContext) {
@@ -505,12 +506,15 @@ export function worldRoutes(ctx: AppContext) {
       const byRealm = db.prepare(`SELECT realm, COUNT(*) n FROM entities WHERE type NOT IN ('redirect','index','register') AND archived = 0 GROUP BY realm`).all();
       const byType = db.prepare(`SELECT type, COUNT(*) n FROM entities WHERE archived = 0 GROUP BY type ORDER BY n DESC`).all();
       const activeId = getActiveCampaignId(db);
+      // The same rule as the campaign's front page and sidebar (shared/sessions.ts): the live session, else the next
+      // planned one; and the last one played.
+      const ss = activeId ? (db.prepare('SELECT id, number, title, status FROM sessions WHERE campaign_id = ?').all(activeId) as SessionLike[]) : [];
       const active = activeId
         ? {
             campaign: db.prepare('SELECT * FROM campaigns WHERE id = ?').get(activeId),
-            lastSession: db.prepare(`SELECT * FROM sessions WHERE campaign_id = ? ORDER BY number DESC LIMIT 1`).get(activeId) ?? null,
-            liveSession: db.prepare(`SELECT * FROM sessions WHERE campaign_id = ? AND status = 'live' ORDER BY number DESC LIMIT 1`).get(activeId) ?? null,
-            nextSession: db.prepare(`SELECT * FROM sessions WHERE campaign_id = ? AND status = 'planned' ORDER BY number ASC LIMIT 1`).get(activeId) ?? null,
+            lastSession: lastPlayed(ss),
+            liveSession: ss.find((s) => s.status === 'live') ?? null,
+            nextSession: nextSession(ss.filter((s) => s.status !== 'live')),
             openQuests: db.prepare(`SELECT id, title, status FROM quests WHERE campaign_id = ? AND status IN ('open','active') ORDER BY updated_at DESC LIMIT 8`).all(activeId),
             plans: db
               .prepare(
