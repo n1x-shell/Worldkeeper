@@ -218,7 +218,7 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
       />
       {def.note && debug && <p className="text-sm text-dim mb-3">{def.note}</p>}
       <div className="flex flex-wrap gap-2 mb-4">
- <input className="input max-w-xs" placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter" />
+ <input className="input max-w-xs" placeholder="Filter by name or tag…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter" />
         {!fixedRealm && (
           <select className="input w-auto" value={realm} onChange={(e) => setRealm(e.target.value)} aria-label="Realm">
             <option value="">All realms</option>
