@@ -292,10 +292,16 @@ function GiveAward({
   );
 }
 
-/** On a session's page: who was there. Unticked until the GM says; saved at once. */
-export function Attendance({ sessionId, chars }: { sessionId: number; chars: Char[] }) {
+/**
+ * On a session's page: who was there. Unticked until the GM says ("not taken yet"); saved at once. `onPresent` hears
+ * what stands, for the "After the session" card (after-4).
+ */
+export function Attendance({ sessionId, chars, legend = true, onPresent }: { sessionId: number; chars: Char[]; legend?: boolean; onPresent?: (present: number[] | null) => void }) {
   const { data, setData } = useApi<{ present: number[] | null }>(`/api/sessions/${sessionId}/attendance`);
   const party = chars.filter((c) => c.kind === 'pc' || c.kind === 'companion');
+  useEffect(() => {
+    if (data) onPresent?.(data.present);
+  }, [data, onPresent]);
   if (!data || !party.length) return null;
   const present = data.present;
   const save = async (ids: number[]) => {
@@ -304,7 +310,7 @@ export function Attendance({ sessionId, chars }: { sessionId: number; chars: Cha
   };
   return (
     <fieldset className="text-sm" data-testid="attendance">
-      <legend className="label">Who was there</legend>
+      <legend className={legend ? 'label' : 'sr-only'}>Who was there</legend>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {party.map((c) => (
           <Check key={c.id} checked={!!present?.includes(c.id)} label={`${c.name} was there`} onChange={(on) => void save(on ? [...(present ?? []), c.id] : (present ?? []).filter((x) => x !== c.id))}>
@@ -312,9 +318,12 @@ export function Attendance({ sessionId, chars }: { sessionId: number; chars: Cha
           </Check>
         ))}
         {present === null ? (
-          <button className="btn-ghost text-xs" onClick={() => void save(party.filter((c) => c.kind === 'pc').map((c) => c.id))}>
-            Everyone
-          </button>
+          <>
+            <span className="text-xs text-dim">not taken yet</span>
+            <button className="btn text-xs" onClick={() => void save(party.filter((c) => c.kind === 'pc').map((c) => c.id))}>
+              Everyone was there
+            </button>
+          </>
         ) : (
           <span className="text-xs text-dim">
             {present.length} of {party.length}

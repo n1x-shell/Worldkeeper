@@ -2,6 +2,20 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.22
+
+After the session: the ninth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 9). The jobs that follow a session are now in one place. Nothing in your worlds changes.
+
+- **Ending a session takes you to its page**, which opens with "After the session": who was there, the in-world date, the recap, changes to review, experience or levels, treasure, the campaign's date and the next session, each with how it stands and the way to it, and how many are done. It folds, and starts folded once everything is done. Who was there is ticked in the card, or "Everyone was there".
+- **The main button is "Open session N's prep"**; reopening a played session is a quieter "Reopen to add to the log", and asks first. A played session's title is one line, with "Edit details".
+- **Ending a session gives it the campaign's in-world date** when it had none.
+- **Publishing a recap says what it does**: "Published to players", where they read it (their handbook, under Session Recaps), that edits reach them as you type, and whether the table is open. Publishing the untouched draft asks first, and publishing has Undo.
+- **The recap is written at full width** on smaller windows, with the players' view beside it on wide ones.
+- **A journey is one line in the log** ("15 days on the road from Coldwater to Ashvale…") instead of a line per day; the result can still log a single day.
+- **Experience awarded during play is in the session's log**, and can be taken back. In a milestone campaign the tracker says what a fight was worth without offering to award it.
+- **Passing a week or more on the Calendar** asks what happened and keeps it as a GM-only event; after a move, a notice says that faction plans, bastions and downtime do not move by themselves, with links to them.
+- **Smaller things**: the Review tab says where changes come from; Loot and Quest lines in the log link to Treasure and Quests; the log's kinds use the live page's names; "Last time" on the prep page holds about eight lines and scrolls; notices with links stay ten seconds.
+
 ## 1.1.21
 
 The campaign's front page and session prep: the eighth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 8). The app now opens on what comes next. Nothing in your worlds is lost; a session can now be given a planned date, and an older library's dates are kept.

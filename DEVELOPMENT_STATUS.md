@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-10 · v1.1.21_
+_Last updated: 2026-12-10 · v1.1.22_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,20 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.22: after the session
+
+Step 9 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.7; findings after-2, after-3, after-4, after-5, after-7, after-9, after-11, after-12, after-13, after-14). One part, made and checked in a running copy by a helper, then checked again: a session started, two notes logged, ended, landing on /session/1 with the card reading "3 of 5 done" and "Open session 2's prep". What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **The card** (`AfterTheSession` in Campaign.tsx; the rows' state in `shared/afterSession.ts`): above the tabs of a played session; rows for attendance, in-world date, recap, changes to review, experience (XP campaigns: this session's awards with Take back) or levels (milestones), treasure, campaign date, next session. Folded state remembered per session on the device; folded at first once all is done.
+- **Ending** fills the session's in-world date from the campaign's when empty; the End session question says where it leads. Reopen is a quiet button with a question. The played header is one line with "Edit details".
+- **Recap**: `GET /api/sessions/:id/recap-draft` reads the log as it stands (world changes, experience and levels; road rolls left out). The publish switch says what publishing does and whether the table is open; publishing the untouched draft asks; Undo on the notice. MarkdownEditor and AutoTextarea have an `outline` prop; the editor is full width under 1280 px.
+- **Log**: a journey during a live session is one Travel line; an `award` log kind for XP given in play (taken out by Take back; a fight not filed under a session awards to the live one). Recorded log badges use Live's names; Loot and Quest rows link to Treasure and Quests.
+- **Calendar**: a move of 7 days or more with no session live asks "What happened in these N days?" and keeps the answer as a GM-only event on the day reached; a notice after the move links to Faction plans, Bastions and Downtime.
+- **Shared Toast**: a notice that carries a link stays 10 s.
+- **Tests:** `tests/afterTheSession.test.ts`, additions to `tests/journey.test.ts`. 933 passed, 1 skipped.
+- **Decided without asking:** the card sits above the tabs and folds, remembered per session; attendance is ticked in the card itself; experience given in play is a new log kind (`award`); a time-passing reason is kept only when no session is live, the move is forward and a reason was typed; notices with links stay 10 s (all of them, not just this page's); "Last time" (after-11) got the smallest fix, a height cap with scrolling; the Recorded log badges were renamed (part of after-8).
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the tracker's milestone wording, the journey dialog's "Log this one", the published line when the table is open, and "Prepare next session" with none planned (typechecked).
 
 ## v1.1.21: the campaign's front page and session prep
 

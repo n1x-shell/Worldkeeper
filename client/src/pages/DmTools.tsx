@@ -322,6 +322,12 @@ export function EncounterTracker({
   // The last roll made from a stat block (behind the screen until shown), and what the defeated were worth.
   const [lastRoll, setLastRoll] = useState<{ id?: number; label: string; total: number; detail: string; hidden: boolean } | null>(null);
   const [spoils, setSpoils] = useState<{ xp: number; to: number[] } | null>(null);
+  // How the campaign advances: a milestone campaign is told what the fight was worth, not offered to award it (after-9).
+  const spoilsCampaign = data?.campaign_id ?? activeCampaignId;
+  const { data: advancing } = useApi<{ advancement?: 'milestone' | 'xp' }>(spoilsCampaign ? `/api/campaigns/${spoilsCampaign}` : null);
+  const byMilestones = (advancing?.advancement ?? 'milestone') === 'milestone';
+  // A fight not filed under a session still counts in the one being played: its award goes there, and in its log.
+  const liveSession = useLiveSessionId(spoilsCampaign);
   // Only what this window changed is sent (the combatants, one list, only when they changed), so a note typed in an
   // older window can no longer put a running fight back to "Not started" and wipe its initiative (1.1.18, trouble-2).
   const auto = useFieldSave<Encounter>({
@@ -618,7 +624,7 @@ export function EncounterTracker({
   const awardSpoils = async () => {
     if (!spoils || !campaignId) return;
     try {
-      await api.post(`/api/campaigns/${campaignId}/awards`, { kind: 'xp', total: spoils.xp, character_ids: spoils.to, session_id: enc.session_id ?? null, reason: enc.title });
+      await api.post(`/api/campaigns/${campaignId}/awards`, { kind: 'xp', total: spoils.xp, character_ids: spoils.to, session_id: enc.session_id ?? liveSession ?? null, reason: enc.title });
       toast(`${Math.floor(spoils.xp / spoils.to.length).toLocaleString()} XP each to ${spoils.to.length} of the party`, 'ok');
       setSpoils(null);
     } catch (x) {
@@ -731,10 +737,16 @@ export function EncounterTracker({
           <Award size={14} className="shrink-0 text-gold" />
           <span>
             The defeated were worth <b className="num">{spoils.xp.toLocaleString()} XP</b>
-            {spoils.to.length > 0 && <> ({Math.floor(spoils.xp / spoils.to.length).toLocaleString()} each for {spoils.to.length} of the party)</>}.
+            {byMilestones ? (
+              '. This campaign levels by milestones.'
+            ) : (
+              <>
+                {spoils.to.length > 0 && <> ({Math.floor(spoils.xp / spoils.to.length).toLocaleString()} each for {spoils.to.length} of the party)</>}.
+              </>
+            )}
           </span>
           <span className="ml-auto flex gap-1">
-            {campaignId && spoils.to.length > 0 && (
+            {campaignId && !byMilestones && spoils.to.length > 0 && (
               <button className="btn-primary text-xs" onClick={() => void awardSpoils()}>
                 Award it
               </button>

@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { tempContext } from './helpers';
 import { buildPlan, commitPlan } from '../server/src/import/importer';
 import type { SourceFile } from '../server/src/import/scan';
-import { campaigns, characters, randomTables } from '../server/src/repo/campaigns';
+import { campaigns, characters, randomTables, sessions } from '../server/src/repo/campaigns';
 import { maps, markers, shapes } from '../server/src/repo/maps';
 import { campaignDate } from '../server/src/repo/calendar';
-import { journey, partyLevel, regionAt } from '../server/src/repo/journey';
+import { journey, journeyLine, partyLevel, regionAt } from '../server/src/repo/journey';
 import { encounterTableFor } from '../server/src/repo/tables';
 import { formatMiles, milesBetween, niceMiles, pathMiles, travelDays } from '../shared/travel';
 
@@ -107,5 +107,26 @@ describe('travel to here', () => {
     expect(r.days).toBe(5);
     expect(r.rolls).toEqual([]);
     expect(campaignDate(db, cid).day).toBe(before);
+  });
+
+  it('writes one Travel line in a live session’s log, and leaves the day-by-day rolls out of it (after-14)', () => {
+    const { db, mapId, cid } = setup();
+    journey(db, { campaign_id: cid, map_id: mapId, to: { entity_id: 'SET-001' } });
+    const s = sessions.create(db, { campaign_id: cid, number: 1, status: 'live' }) as { id: number };
+    const r = journey(db, { campaign_id: cid, map_id: mapId, to: { entity_id: 'SET-002' }, pace: 'slow', advance: true, roll: true }, () => 0);
+    expect(r.session_id).toBe(s.id);
+    expect(r.rolls).toHaveLength(3);
+    const log = db.prepare('SELECT kind, text, entity_id FROM session_log WHERE session_id = ?').all(s.id) as { kind: string; text: string; entity_id: string | null }[];
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatchObject({ kind: 'travel', entity_id: 'SET-002' });
+    expect(log[0].text).toMatch(/^3 days on the road from Start Town to Far Town \(48 miles\)\. It is now /);
+  });
+
+  it('words a journey line with or without days, a start and a date', () => {
+    expect(journeyLine({ days: 15, from: 'Coldwater', to: 'Ashvale', miles: 351, date: 'Spring Dawn 15' })).toBe(
+      '15 days on the road from Coldwater to Ashvale (351 miles). It is now Spring Dawn 15.',
+    );
+    expect(journeyLine({ days: 1, from: null, to: 'Camp', miles: null, date: null })).toBe('1 day on the road to Camp.');
+    expect(journeyLine({ days: 0, from: 'A', to: 'B', miles: null, date: null })).toBe('The party travelled from A to B.');
   });
 });

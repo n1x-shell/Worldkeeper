@@ -49,7 +49,7 @@ const KINDS: [string, string][] = [
   ['combat', 'Combat'],
   ['scene', 'Scene'],
 ];
-const KIND_LABEL: Record<string, string> = { ...Object.fromEntries(KINDS), roll: 'Roll', reveal: 'Reveal' };
+const KIND_LABEL: Record<string, string> = { ...Object.fromEntries(KINDS), roll: 'Roll', reveal: 'Reveal', travel: 'Travel', treasure: 'Treasure', award: 'Experience', standing: 'Standing', handout: 'Handout' };
 
 /** Small device-only preferences (which pane, where the divider is). */
 const pref = {
@@ -511,11 +511,11 @@ function LiveView({ session, campaign, quests, onEnd }: { session: Session; camp
               let closeToo = false;
               const body = tableOpen ? (
                 <div className="space-y-3">
-                  <p>End the session? You will be taken to the recap and change review.</p>
+                  <p>End the session? You will be taken to the session’s page, where the jobs that follow are listed.</p>
                   <CloseTableToo onChange={(on) => (closeToo = on)} />
                 </div>
               ) : (
-                'End the session? You will be taken to the recap and change review.'
+                'End the session? You will be taken to the session’s page, where the jobs that follow are listed.'
               );
               if (!(await ask({ title: 'End the session?', body, confirmLabel: 'End session' }))) return;
               await api.post(`/api/sessions/${session.id}/end`);
@@ -612,6 +612,12 @@ function LogEntryForm({ onSave }: { onSave: (kind: string, text: string, entity:
           <Segmented size="sm" label="Kind of entry" value={kind} onChange={setKind} options={KINDS.map(([value, label]) => ({ value, label }))} />
         </div>
       </div>
+      {/* The kinds are labels on a note: a Quest or Loot entry feeds neither the quests nor the party's treasure (after-7). */}
+      {(kind === 'quest' || kind === 'loot') && (
+        <p className="text-xs text-dim">
+          {kind === 'quest' ? 'Saved as a note. To track it as a quest, use New quest under Table.' : "Saved as a note. To add it to the party's treasure, use Treasure under Table."}
+        </p>
+      )}
       <AutoTextarea
         aria-label="Log entry"
         minRows={2}

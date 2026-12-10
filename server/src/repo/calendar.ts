@@ -44,20 +44,37 @@ export const calendarEvents: typeof eventsCrud = {
 
 export const campaignDate = (db: DB, campaignId: number): WDate => campaignDates(db, campaignId).date;
 
-/** Set the campaign's date, or move it on by some days. Notes it in the live session's log. */
-export function setCampaignDate(db: DB, campaignId: number, opts: { date?: WDate; days?: number; reason?: string }) {
+/**
+ * Set the campaign's date, or move it on by some days. A live session gets a line in its log (unless `log` is false:
+ * a journey writes its own); with none live, the reason given is kept as a GM-only event on the day reached
+ * (after-12), so it is not lost. `kept` says where the reason went.
+ */
+export function setCampaignDate(db: DB, campaignId: number, opts: { date?: WDate; days?: number; reason?: string; log?: boolean }) {
   const def = campaignCalendar(db, campaignId);
   const from = campaignDate(db, campaignId);
   const to = opts.date ?? addDays(def, from, opts.days ?? 0);
   const text = writeCampaignDate(db, campaignId, 'date', to);
   db.prepare(`UPDATE campaigns SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`).run(campaignId);
   const live = db.prepare(`SELECT id FROM sessions WHERE campaign_id = ? AND status = 'live' ORDER BY number DESC LIMIT 1`).get(campaignId) as { id: number } | undefined;
-  if (live && (opts.days ?? 0) !== 0)
-    db.prepare(`INSERT INTO session_log (session_id, kind, text) VALUES (?, 'note', ?)`).run(
-      live.id,
-      `${opts.days} day${opts.days === 1 ? '' : 's'} pass${opts.reason ? ` (${opts.reason})` : ''}. It is now ${text}.`,
-    );
-  return { date: to, text };
+  const days = opts.days ?? 0;
+  const reason = typeof opts.reason === 'string' ? opts.reason.trim() : '';
+  let kept: 'log' | 'calendar' | null = null;
+  if (opts.log === false) return { date: to, text, kept };
+  if (live && days !== 0) {
+    db.prepare(`INSERT INTO session_log (session_id, kind, text) VALUES (?, 'note', ?)`).run(live.id, `${days} day${days === 1 ? '' : 's'} pass${reason ? ` (${reason})` : ''}. It is now ${text}.`);
+    kept = reason ? 'log' : null;
+  } else if (!live && reason && days > 0) {
+    calendarEvents.create(db, {
+      campaign_id: campaignId,
+      year: to.year,
+      day: to.day,
+      title: reason.slice(0, 300),
+      notes: `${days} day${days === 1 ? '' : 's'} passed, to ${text}.`,
+      player_visible: false,
+    });
+    kept = 'calendar';
+  }
+  return { date: to, text, kept };
 }
 
 interface EventRow {

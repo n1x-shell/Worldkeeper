@@ -1,7 +1,8 @@
 /**
  * Travel to here (GM map view): the distance from where the party is, the days on the road at a 2024 pace, and the
  * choice to move the campaign's calendar on and roll the region's encounter table once a day. After the trip it
- * shows each day's roll.
+ * shows each day's roll; the journey is one line in a live session's log, and a roll goes there only when the GM logs
+ * it as played (after-14).
  */
 import { useMemo, useState } from 'react';
 import { Flag } from 'lucide-react';
@@ -25,6 +26,8 @@ interface Result {
   region: { id: string; name: string | null } | null;
   table: { id: number; name: string } | null;
   rolls: { day: number; result: string; creatures: { id: string; name: string }[] }[];
+  /** The live session the journey was logged in, if one is running. */
+  session_id: number | null;
 }
 
 export function JourneyDialog({
@@ -53,6 +56,16 @@ export function JourneyDialog({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [logged, setLogged] = useState<number[]>([]);
+  const logRoll = async (r: Result['rolls'][number]) => {
+    if (!result?.session_id) return;
+    try {
+      await api.post('/api/session-log', { session_id: result.session_id, kind: 'note', text: `Day ${r.day} on the road to ${label || 'a new place'}: ${r.result}` });
+      setLogged((l) => [...l, r.day]);
+    } catch (x) {
+      setErr((x as Error).message);
+    }
+  };
 
   const go = async () => {
     setBusy(true);
@@ -90,10 +103,21 @@ export function JourneyDialog({
           </p>
           {result.table && result.rolls.length > 0 && (
             <Section title={result.table.name}>
+              <p className="text-xs text-dim mb-2">{result.session_id ? 'Rolled for you, not logged. Log the ones that were played.' : 'Rolled for you. No session is live, so nothing was logged.'}</p>
               <ol className="space-y-2">
                 {result.rolls.map((r) => (
                   <li key={r.day} className="rounded-sm border border-line px-2 py-1">
-                    <div className="text-xs text-dim mb-0.5">Day {r.day}</div>
+                    <div className="mb-0.5 flex items-center gap-2 text-xs text-dim">
+                      <span className="flex-1">Day {r.day}</span>
+                      {result.session_id != null &&
+                        (logged.includes(r.day) ? (
+                          <span className="text-ok">Logged</span>
+                        ) : (
+                          <button type="button" className="btn-ghost text-xs" onClick={() => void logRoll(r)}>
+                            Log this one
+                          </button>
+                        ))}
+                    </div>
                     <Markdown text={r.result} />
                     {r.creatures.length > 0 && <CreatureLinks creatures={r.creatures} label="From your books" />}
                   </li>
@@ -102,6 +126,7 @@ export function JourneyDialog({
               {result.days > result.rolls.length && <p className="text-xs text-dim mt-1">Only the first {result.rolls.length} days were rolled.</p>}
             </Section>
           )}
+          {err && <p className="text-danger text-xs">{err}</p>}
           <div className="flex justify-end">
             <button className="btn-primary" onClick={onClose}>
               Done

@@ -60,6 +60,7 @@ import {
 } from '../repo/mysteries.js';
 import { TRUTHS, createRumour, deleteRumour, listRumours, readPlayerText, setHeard, syncRumours, updateRumour, type Truth } from '../repo/rumours.js';
 import { rollDice } from '../../../shared/play.js';
+import { formatDate } from '../../../shared/calendar.js';
 import { nearbyPeople, sessionBriefing } from '../repo/briefing.js';
 import { partyExport } from '../player/partyExport.js';
 import { allRegionStates } from '../repo/regionState.js';
@@ -414,6 +415,11 @@ export function campaignRoutes(ctx: AppContext) {
     '/sessions/:id/nearby',
     h((req) => nearbyPeople(ctx.db, intParam(req.params.id))),
   );
+  // What a draft would leave out for the GM alone, read without making one (the "For you, not published" card).
+  r.get(
+    '/sessions/:id/recap-draft',
+    h((req) => recapDraft(ctx.db, intParam(req.params.id))),
+  );
   r.post(
     '/sessions/:id/recap-draft',
     h((req) => recapDraft(ctx.db, intParam(req.params.id))),
@@ -430,7 +436,14 @@ export function campaignRoutes(ctx: AppContext) {
   );
   r.post(
     '/sessions/:id/end',
-    h((req) => sessions.update(ctx.db, intParam(req.params.id), { status: 'completed' })),
+    h((req) => {
+      const id = intParam(req.params.id);
+      const s = sessions.get(ctx.db, id) as { campaign_id: number; in_world_date: string; date_year: number | null };
+      // A session with no in-world date of its own takes the campaign's as it stands at the end (after-4).
+      if (s.in_world_date.trim() || s.date_year != null) return sessions.update(ctx.db, id, { status: 'completed' });
+      const now = campaignDates(ctx.db, s.campaign_id).date;
+      return sessions.update(ctx.db, id, { status: 'completed', date_year: now.year, date_day: now.day, in_world_date: formatDate(campaignCalendar(ctx.db, s.campaign_id), now) });
+    }),
   );
   // Before the plain delete below: a session with a log is refused, and what was prepared for it stays.
   r.delete(
@@ -863,7 +876,13 @@ export function campaignRoutes(ctx: AppContext) {
   );
   r.post(
     '/calendar/date',
-    h((req) => setCampaignDate(ctx.db, standingCampaign(req.body?.campaign_id), { date: req.body?.date, days: req.body?.days == null ? undefined : Number(req.body.days), reason: req.body?.reason })),
+    h((req) =>
+      setCampaignDate(ctx.db, standingCampaign(req.body?.campaign_id), {
+        date: req.body?.date,
+        days: req.body?.days == null ? undefined : Number(req.body.days),
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+      }),
+    ),
   );
   // Bastions and downtime.
   mountCrud(r, ctx, '/bastions', bastions, ['campaign_id']);

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { CalendarDays, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
-import { askText, Card, Check, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Toggle } from '../components/ui';
+import { askText, Card, Check, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Toggle, toast } from '../components/ui';
+import { Link } from 'react-router-dom';
 import { CalendarView, TodayCard } from '../components/CalendarView';
 import { NeedCampaign } from './Campaign';
 import { dayName, formatDate, formatYear, yearDays, type CalendarDef, type WDate } from '../../../shared/calendar';
@@ -33,16 +34,43 @@ export function CalendarPage() {
   const { activeCampaignId } = useAppState();
   const { data, error, reload } = useApi<{ def: CalendarDef; date: WDate; coming: Coming[] }>(activeCampaignId ? `/api/calendar?campaign_id=${activeCampaignId}&days=30` : null);
   const { data: events, reload: reloadEvents } = useApi<Ev[]>(activeCampaignId ? `/api/calendar-events?campaign_id=${activeCampaignId}` : null);
+  const { data: live } = useApi<unknown[]>(activeCampaignId ? `/api/sessions?campaign_id=${activeCampaignId}&status=live` : null);
   const [adding, setAdding] = useState<number | null>(null);
   const [setting, setSetting] = useState(false);
   if (!activeCampaignId) return <NeedCampaign />;
   if (error) return <ErrorBox error={error} />;
   if (!data || !events) return <Loading />;
   const move = async (days: number) => {
-    const reason = days >= 7 ? await askText({ title: 'Why does the time pass? (for the session log; optional)', confirmLabel: 'Pass the time' }) : '';
+    // With a session live the reason goes in its log; with none it is kept on the calendar, on the day reached (after-12).
+    const during = !!live?.length;
+    const reason =
+      days >= 7
+        ? await askText({
+            title: during ? 'Why does the time pass? (for the session log; optional)' : `What happened in these ${days} days? (kept on the calendar; optional)`,
+            confirmLabel: 'Pass the time',
+          })
+        : '';
     if (reason === null) return;
-    await api.post('/api/calendar/date', { campaign_id: activeCampaignId, days, reason });
+    const r = await api.post<{ text: string; kept: 'log' | 'calendar' | null }>('/api/calendar/date', { campaign_id: activeCampaignId, days, reason });
     void reload();
+    if (r.kept === 'calendar') void reloadEvents();
+    // Say what the move did, and what it did not: nothing else moves with the date by itself.
+    if (Math.abs(days) < 7) toast(`It is now ${r.text}.`, 'ok');
+    else
+      toast(
+        <span>
+          It is now {r.text}.{r.kept === 'calendar' ? ' What happened is kept on that day.' : ''} Faction plans, bastions and downtime do not advance by themselves:{' '}
+          <Link className="underline hover:text-gold" to="/agendas">
+            Faction Agendas
+          </Link>
+          ,{' '}
+          <Link className="underline hover:text-gold" to="/campaign/bastions">
+            Bastions and Downtime
+          </Link>
+          .
+        </span>,
+        'ok',
+      );
   };
   const refresh = () => (reload(), reloadEvents());
   return (

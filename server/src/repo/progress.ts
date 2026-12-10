@@ -41,6 +41,13 @@ const saveSheet = (db: DB, id: number, sheet: Record<string, unknown>, level?: n
     .prepare(`UPDATE characters SET sheet = ?, level = COALESCE(?, level), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`)
     .run(JSON.stringify(sheet), level ?? null, id);
 
+/** One award in words, as the session log and the GM's card show it. */
+export function awardLine(kind: string, amount: number, names: string[], reason: string) {
+  const who = names.length ? names.join(', ') : 'characters since removed';
+  const why = reason.trim() ? ` (${reason.trim()})` : '';
+  return kind === 'xp' ? `Experience: ${amount.toLocaleString('en-GB')} XP each to ${who}${why}` : `A level: ${who}${why}`;
+}
+
 /**
  * Give experience, or a level, to some of a campaign's characters. A level given marks the sheet with the level it was
  * built to, so the sheet offers what the new level gives. Each change is in the character's own log, as the GM's.
@@ -66,6 +73,11 @@ export function giveAward(db: DB, campaignId: number, body: unknown): Award[] {
           : saveSheet(db, id, { ...c.sheet, builtLevel: typeof c.sheet.builtLevel === 'number' ? Math.min(c.sheet.builtLevel, c.level) : c.level }, c.level + 1),
       );
       row.run(campaignId, b.session_id ?? null, id, b.kind, each, b.reason, batch);
+    }
+    // Given during play: a line in the session's log, so the GM sees it with the rest of the night (after-9).
+    if (b.session_id != null && (db.prepare('SELECT status FROM sessions WHERE id = ?').get(b.session_id) as { status: string } | undefined)?.status === 'live') {
+      const names = (db.prepare('SELECT c.name FROM progress_awards a JOIN characters c ON c.id = a.character_id WHERE a.batch = ? ORDER BY a.id').all(batch) as { name: string }[]).map((r) => r.name);
+      if (names.length) db.prepare(`INSERT INTO session_log (session_id, kind, text) VALUES (?, 'award', ?)`).run(b.session_id, awardLine(b.kind, each, names, b.reason));
     }
   })();
   return listAwards(db, campaignId);
@@ -101,7 +113,17 @@ export function removeAward(db: DB, campaignId: number, batch: string): Award[] 
     amount: number;
   }[];
   if (!rows.length) throw notFound('Award');
+  // Its line in the session's log goes with it, so the log does not tell of experience taken back.
+  const first = db.prepare('SELECT session_id, kind, amount, reason FROM progress_awards WHERE campaign_id = ? AND batch = ? ORDER BY id LIMIT 1').get(campaignId, batch) as {
+    session_id: number | null;
+    kind: string;
+    amount: number;
+    reason: string;
+  };
+  const names = (db.prepare('SELECT c.name FROM progress_awards a JOIN characters c ON c.id = a.character_id WHERE a.batch = ? ORDER BY a.id').all(batch) as { name: string }[]).map((r) => r.name);
   db.transaction(() => {
+    if (first.session_id != null)
+      db.prepare(`DELETE FROM session_log WHERE id = (SELECT id FROM session_log WHERE session_id = ? AND kind = 'award' AND text = ? ORDER BY id DESC LIMIT 1)`).run(first.session_id, awardLine(first.kind, first.amount, names, first.reason));
     for (const r of rows) {
       const c = sheetOf(db, r.character_id);
       if (c && r.kind === 'xp') logged(db, r.character_id, 'gm', () => saveSheet(db, r.character_id, { ...c.sheet, xp: Math.max(0, (typeof c.sheet.xp === 'number' ? c.sheet.xp : 0) - r.amount) }));

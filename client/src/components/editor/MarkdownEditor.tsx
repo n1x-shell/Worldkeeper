@@ -46,6 +46,8 @@ export interface MarkdownEditorProps {
   startMode?: EditorMode;
   /** Offer Write / Split / Preview (default on). Off where the page has its own preview, so there is one switch. */
   views?: boolean;
+  /** Show the outline of a long text's headings at first (default on); the toolbar's button still shows it. */
+  outline?: boolean;
 }
 
 /** The headings of a text, for the outline. */
@@ -69,6 +71,7 @@ export function MarkdownEditor({
   takeOver,
   startMode,
   views = true,
+  outline: outlineAtFirst = true,
 }: MarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -76,7 +79,7 @@ export function MarkdownEditor({
   const recordTypes = useRecordTypes();
   const [mode, setModeState] = useState<EditorMode>(() => (full && views ? (startMode ?? readMode()) : 'write'));
   const [fullscreen, setFullscreen] = useState(false);
-  const [showOutline, setShowOutline] = useState(true);
+  const [showOutline, setShowOutline] = useState(outlineAtFirst);
 
   // The latest callbacks and lookups, read by the editor without rebuilding it.
   const latest = useRef({ onChange, onBlur, index, mentions, recordTypes });

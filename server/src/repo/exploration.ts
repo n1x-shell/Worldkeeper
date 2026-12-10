@@ -67,9 +67,9 @@ export function setDiscovered(db: DB, campaignId: number, mapId: number, entityI
 
 /**
  * Move the party: to a place on the map (its pin's position), or to a point. The place becomes discovered, and a
- * live session gets a line in its log.
+ * live session gets a line in its log (unless `log` is false: a journey writes its own line).
  */
-export function travel(db: DB, campaignId: number, mapId: number, to: { entity_id?: string | null; x?: number; y?: number; label?: string }) {
+export function travel(db: DB, campaignId: number, mapId: number, to: { entity_id?: string | null; x?: number; y?: number; label?: string }, opts: { log?: boolean } = {}) {
   checkCampaignAndMap(db, campaignId, mapId);
   let { x, y } = to;
   let label = to.label?.trim() ?? '';
@@ -88,7 +88,7 @@ export function travel(db: DB, campaignId: number, mapId: number, to: { entity_i
   db.transaction(() => {
     db.prepare('INSERT INTO map_travel (campaign_id, map_id, entity_id, x, y, label, session_id) VALUES (?, ?, ?, ?, ?, ?, ?)').run(campaignId, mapId, to.entity_id ?? null, x, y, label, sessionId);
     if (to.entity_id) db.prepare('INSERT OR IGNORE INTO map_discoveries (campaign_id, map_id, entity_id, session_id) VALUES (?, ?, ?, ?)').run(campaignId, mapId, to.entity_id, sessionId);
-    if (sessionId != null)
+    if (sessionId != null && opts.log !== false)
       db.prepare(`INSERT INTO session_log (session_id, kind, text, entity_id) VALUES (?, 'travel', ?, ?)`).run(sessionId, `The party travelled to ${label || 'a new place'}.`, to.entity_id ?? null);
   })();
   return explorationFor(db, campaignId, mapId);

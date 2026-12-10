@@ -136,3 +136,33 @@ export function PlayersLinksCard({ campaignId, characters }: { campaignId: numbe
     </Card>
   );
 }
+
+/**
+ * Beside a published recap (after-3): where players read it, that edits reach them as they are typed, and whether the
+ * table is open, with its address to copy, or the button that opens it.
+ */
+export function RecapPublishedLine({ campaignId }: { campaignId: number }) {
+  const open = useTableOpen();
+  const { data } = useApi<Handbook>(`/api/campaigns/${campaignId}/handbook`);
+  const url = data ? `http://${data.addresses[0] ?? 'localhost'}:${data.port}/player/c/${data.code}/recaps` : null;
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-xs text-ink" data-testid="recap-published">
+      <span>Players read it in their handbook, under Session Recaps. Edits go to them as you type.</span>
+      {open === false ? (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          The table is closed, so no player can see it yet.
+          <button className="btn text-xs" onClick={() => void toggleTable(true)}>
+            <Radio size={12} /> Open the table
+          </button>
+        </span>
+      ) : open && url ? (
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+          The table is open at <span className="break-all num">{url}</span>
+          <button className="btn text-xs" onClick={() => copyLink(url)} aria-label="Copy the recaps address">
+            <Copy size={12} /> Copy
+          </button>
+        </span>
+      ) : null}
+    </div>
+  );
+}
