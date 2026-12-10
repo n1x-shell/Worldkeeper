@@ -99,7 +99,7 @@ try {
     await next();
     await shot(page, '04-finish');
     await page.getByRole('button', { name: /Create my world/ }).click();
-    await page.waitForURL(`${base}/`);
+    await page.waitForURL(`${base}/campaign`); // the wizard ends on the campaign it made (1.1.21)
     await page.getByText('Getting started').waitFor();
     await shot(page, '05-dashboard');
     const realms = (await api('/api/realms')).map((r) => r.name);
@@ -815,7 +815,7 @@ try {
     await next();
     await shot(page, '04-finish');
     await page.getByRole('button', { name: /Start playing/ }).click();
-    await page.waitForURL(`${base}/`);
+    await page.waitForURL(`${base}/campaign`); // the wizard ends on the campaign it made (1.1.21)
     const meta = await api('/api/meta');
     // The whole world came with the app: the archive's records and the new ones, the maps and the adventures.
     if (meta.entities < 878) throw new Error(`setting: ${meta.entities} records`);
