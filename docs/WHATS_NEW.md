@@ -2,6 +2,29 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.23
+
+The record page: the tenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 10). What you need at the table comes first on a record, and the lists and the new-record form ask less. Nothing in your worlds changes.
+
+**A record**
+
+- **The stat block, the battle map or an item's rules come first** in the side column, and a record no longer drops to one column at window widths around 1440: the side panel opens by itself only on windows wide enough to keep the record's two columns, and closes again when you leave.
+- **No empty boxes**: "At a glance" shows only facts that have something in them, and "Add a picture" is one small line (it still takes a dropped picture).
+- **Secrets, rumours and the party's ties are under the text**, folded, with how many there are: "Secrets (6)", "Rumours (12)".
+- **"GM only" under the title is a button** that opens the tab now called "Reveal to players". "DM notes" are "GM notes".
+- **Edit opens on the description**; "Add a fact" adds an empty row, never the word UNDEFINED.
+- **A creature with only a "Stat block" note** says the tracker can't use it, and offers to start a real stat block from your books' creature of that name, or from the note.
+- **Tags are shown on the record** and can be changed in the editor; each one leads to the records that share it. The tags the app adds itself stay hidden.
+- **Ability scores show their modifier** under each score, on every stat block.
+
+**Lists, the form, the graph**
+
+- **Record lists are in view in the Codex sidebar**, above the worlds and realms.
+- **A list keeps its filter and sort when you open a record and press Back**; lists are by name, leave out columns that say the same thing on every row, and show where a region or place is. The filter matches tags too.
+- **The new-record form asks where once**: picking "Inside" sets the realm and the region or home. A name already in the library is said under the name. Canon status and Template are under "More options", an NPC is "New NPC", and Create record stays in view at the foot of the window.
+- **The Relationships graph is readable when it opens**: the linked records stand in columns by how they are linked ("Home of (12)"), at a size you can read, with mentions off at first.
+- **Mysteries and Secrets has "New mystery" at the top**; "Update from drafts" is "Refresh from the worldbook".
+
 ## 1.1.22
 
 After the session: the ninth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 9). The jobs that follow a session are now in one place. Nothing in your worlds changes.
