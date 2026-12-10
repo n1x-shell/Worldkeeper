@@ -1,6 +1,7 @@
 import { useRealms } from '../components/realms';
 import { useModules } from '../lib/modules';
 import { briefingFill, type Briefing } from './Briefing';
+import { formatDay, prepChecklist, prepProgress } from '@shared/sessionPrep';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ReactFlow, Background, Controls, MarkerType, type Connection, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
@@ -1087,29 +1088,41 @@ export function SessionsPage() {
   const [preparing, setPreparing] = useState(false);
   if (!activeCampaignId) return <NeedCampaign />;
   if (!data) return error ? <LoadProblem error={error} retry={reload} what="campaign" back={{ to: '/campaigns', label: 'Campaigns' }} /> : <Loading />;
+  // The session planned next (the lowest-numbered not yet played): its prep is what "next session" opens (after-10).
+  const planned = data.sessions.filter((x) => x.status === 'planned').sort((x, y) => x.number - y.number)[0] ?? null;
+  const nextNumber = Math.max(0, ...data.sessions.map((x) => x.number)) + 1;
+  const addSession = async () => {
+    if (planned && !(await ask({ title: 'Add another session?', body: `Session ${planned.number}${planned.title ? `, “${planned.title}”,` : ''} is planned and not played yet. Add Session ${nextNumber} as well?`, confirmLabel: `Add Session ${nextNumber}` }))) return;
+    // Locked until the answer: a second press in a slow moment made a second session.
+    setPreparing(true);
+    try {
+      const s = await api.post<Session>('/api/sessions/next', { campaignId: activeCampaignId });
+      void nav(`/session/${s.id}`);
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+    } finally {
+      setPreparing(false);
+    }
+  };
   return (
     <div className="space-y-4">
       <PageHeader
         title="Sessions"
         actions={
-          <button
-            className="btn-primary"
-            disabled={preparing}
-            onClick={async () => {
-              // Locked until the answer: a second press in a slow moment made a second session.
-              setPreparing(true);
-              try {
-                const s = await api.post<Session>('/api/sessions/next', { campaignId: activeCampaignId });
-                void nav(`/session/${s.id}`);
-              } catch (x) {
-                flash((x as Error).message, 'danger');
-              } finally {
-                setPreparing(false);
-              }
-            }}
-          >
-            <Plus size={14} /> {preparing ? 'Preparing…' : 'Prepare next session'}
-          </button>
+          planned ? (
+            <>
+              <button className="btn-ghost" disabled={preparing} onClick={() => void addSession()}>
+                <Plus size={14} /> {preparing ? 'Adding…' : 'Add another session'}
+              </button>
+              <Link to={`/session/${planned.id}`} className="btn-primary">
+                <ScrollText size={14} /> Open session {planned.number}'s prep
+              </Link>
+            </>
+          ) : (
+            <button className="btn-primary" disabled={preparing} onClick={() => void addSession()}>
+              <Plus size={14} /> {preparing ? 'Adding…' : data.sessions.length ? 'Prepare the next session' : 'Prepare the first session'}
+            </button>
+          )
         }
       />
       <Card flush>
@@ -1121,9 +1134,27 @@ export function SessionsPage() {
           columns={[
             { key: 'number', label: '#', num: true, align: 'left', sortable: true },
             { key: 'title', label: 'Title', sortable: true, render: (s) => s.title || <span className="text-dim">Untitled</span> },
-            { key: 'status', label: 'Status', sortable: true },
-            { key: 'played_on', label: 'Played', sortable: true },
+            { key: 'status', label: 'Status', sortable: true, render: (s) => <Badge tone={SESSION_TONE[s.status] ?? 'dim'}>{SESSION_LABEL[s.status] ?? s.status}</Badge> },
+            { key: 'date', label: 'Date', sortable: true, sortValue: (s) => sessionDay(s) ?? '', render: (s) => <SessionDay s={s} /> },
             { key: 'in_world_date', label: 'In-world' },
+            {
+              key: 'del',
+              label: <span className="sr-only">Delete</span>,
+              align: 'right',
+              render: (s) =>
+                s.status === 'planned' ? (
+                  <button
+                    className="btn-ghost hover:text-danger"
+                    aria-label={`Delete session ${s.number}`}
+                    onClick={async (ev) => {
+                      ev.stopPropagation();
+                      if (await deleteSession(s)) void reload();
+                    }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                ) : null,
+            },
           ]}
         />
       </Card>
@@ -1131,19 +1162,59 @@ export function SessionsPage() {
   );
 }
 
-const PREP_FIELDS: [string, string][] = [
-  ['goals', 'Goals and stakes'],
-  ['scenes', 'Planned scenes'],
-  ['recap', 'Previous session recap'],
-  ['partyLocation', 'Current party location'],
-  ['npcNotes', 'NPC notes'],
-  ['readAloud', 'Read-aloud descriptions'],
-  ['clues', 'Clues'],
-  ['encounters', 'Encounter references'],
-  ['treasure', 'Treasure'],
-  ['consequences', 'Possible consequences'],
-  ['questions', 'Open questions'],
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The real-world day of a session: the day it is planned for until it is played, then the day it was played on. */
+function sessionDay(s: Session): string | null {
+  if (s.status === 'planned') return s.planned_for || null;
+  return s.played_on || null;
+}
+function SessionDay({ s }: { s: Session }) {
+  const day = sessionDay(s);
+  if (!day) return s.status === 'planned' && s.played_on ? <span className="text-dim">{s.played_on}</span> : <span className="text-dim">—</span>;
+  return (
+    <span className="whitespace-nowrap">
+      {s.status === 'planned' && <span className="text-dim">for </span>}
+      <span className="num">{formatDay(day)}</span>
+    </span>
+  );
+}
+
+/** Ask, then delete a session (campaign-6). The server refuses one with a recorded log, and says why. */
+async function deleteSession(s: Session): Promise<boolean> {
+  const name = `Session ${s.number}${s.title ? `, “${s.title}”` : ''}`;
+  if (!(await ask({ title: `Delete ${name}?`, body: 'Its prep and notes go with it. Encounters prepared for it stay in the campaign, ready for another session.', danger: true, confirmLabel: 'Delete session' }))) return false;
+  try {
+    await api.del(`/api/sessions/${s.id}`);
+    flash(`${name} deleted.`, 'ok');
+    return true;
+  } catch (x) {
+    flash((x as Error).message, 'danger');
+    return false;
+  }
+}
+
+/**
+ * The session's own prep boxes (campaign-7). Four stand on their own at the top; the others are notes on the cards
+ * of "From the world" (each card with its note), so the party's place, its people, the clues, the encounters, the
+ * scenes and the treasure are each in one place. The keys are the ones the prep was always saved under.
+ */
+const FREE_PREP: [string, string, string][] = [
+  ['goals', 'Goals and stakes', 'What this session is for, and what is at stake.'],
+  ['recap', 'Last time', 'What happened in the last session, to remind the table.'],
+  ['readAloud', 'Read-aloud descriptions', 'Boxed text to read out.'],
+  ['questions', 'Open questions', 'What you have not decided yet.'],
 ];
+const PREP_LABEL: Record<string, string> = {
+  ...Object.fromEntries(FREE_PREP.map(([k, l]) => [k, l])),
+  partyLocation: 'Notes on the place',
+  npcNotes: 'NPC notes',
+  clues: 'Your clues',
+  encounters: 'Encounter notes',
+  consequences: 'Possible consequences',
+  scenes: 'Planned scenes',
+  treasure: 'Treasure notes',
+  relevantIds: 'the people and places for live mode',
+};
 
 const QUEST_ORDER: Record<string, number> = { active: 0, open: 1, rumoured: 2 };
 const SESSION_TONE: Record<string, Tone> = { planned: 'arcane', live: 'danger', completed: 'ok' };
@@ -1160,7 +1231,7 @@ function Capped<T>({ items, n, render, className = 'space-y-1.5' }: { items: T[]
 }
 
 /** One card on the prep board: a title with its count, the list, and a quiet link to the full page. */
-function BoardCard({ title, icon, count, more, className = '', children }: { title: string; icon: React.ReactNode; count?: number; more?: React.ReactNode; className?: string; children: React.ReactNode }) {
+function BoardCard({ title, icon, count, more, note, className = '', children }: { title: string; icon: React.ReactNode; count?: number; more?: React.ReactNode; note?: React.ReactNode; className?: string; children: React.ReactNode }) {
   return (
     <Card
       className={`flex min-w-0 flex-col text-sm ${className}`}
@@ -1173,6 +1244,7 @@ function BoardCard({ title, icon, count, more, className = '', children }: { tit
       }
     >
       <div className="flex-1">{children}</div>
+      {note && <div className="mt-3 border-t border-line/60 pt-2">{note}</div>}
       {more && <div className="mt-3 border-t border-line/60 pt-2 text-xs">{more}</div>}
     </Card>
   );
@@ -1206,7 +1278,7 @@ function EncounterRow({ e, to, action }: { e: Overview['encounters'][number]; to
 }
 
 /** The session prep page's Encounters card: this session's fights, a box to prepare one for it, and the campaign's prepared ones to take in (1.1.19, campaign-2, jobs-10). */
-function SessionEncounters({ s, overview, reload }: { s: Session; overview: Overview | null; reload: () => void }) {
+function SessionEncounters({ s, overview, reload, note }: { s: Session; overview: Overview | null; reload: () => void; note?: React.ReactNode }) {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const liveId = useLiveSessionId(s.campaign_id);
@@ -1242,6 +1314,7 @@ function SessionEncounters({ s, overview, reload }: { s: Session; overview: Over
       title="Encounters"
       icon={<Swords size={15} />}
       count={mine.length}
+      note={note}
       more={
         <Link to="/campaign/encounters" className="text-arcane hover:text-gold">
           All encounters
@@ -1344,6 +1417,12 @@ function AdventureInPlay({ a, current, onRemove }: { a: Adventure; current: numb
 
 function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Session; b: Briefing | null; overview: Overview | null; reloadOverview: () => void; advs: Adventure[] | null; setPrep: (k: string, v: unknown) => void }) {
   const { index } = useAppState();
+  // The GM's note on a card: the prep box it belongs with, written where its subject is (campaign-7).
+  const note = (k: string) => (
+    <Field label={PREP_LABEL[k]}>
+      <AutoTextarea minRows={2} value={s.prep[k] ?? ''} onChange={(e) => setPrep(k, e.target.value)} />
+    </Field>
+  );
   const sk = (n = 3) => (
     <div className="space-y-2">
       {Array.from({ length: n }, (_, i) => (
@@ -1370,6 +1449,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
     <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
       <BoardCard
         title="Where the party is"
+        note={note('partyLocation')}
         icon={<MapPin size={15} />}
         more={
           <Link to={`/atlas/explore${b?.location?.id ? `?place=${encodeURIComponent(b.location.id)}` : ''}`} className="text-arcane hover:text-gold">
@@ -1414,6 +1494,54 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
           <Empty compact title="Unknown.">Move the party on the map, or set the campaign's starting place.</Empty>
         )}
       </BoardCard>
+
+      <BoardCard
+        title="Adventures in play"
+        note={note('scenes')}
+        icon={<BookOpen size={15} />}
+        count={inPlay.length}
+        className="xl:col-span-2"
+        more={
+          notInPlay.length > 0 && (
+            <label className="flex items-center gap-2">
+              <span className="text-dim whitespace-nowrap">Put in play</span>
+              <select
+                className="input w-auto! max-w-full py-1! text-xs"
+                value=""
+                aria-label="Put an adventure in play"
+                onChange={(e) => e.target.value && setPrep('adventureIds', [...(s.prep.adventureIds ?? []), Number(e.target.value)])}
+              >
+                <option value="">Choose an adventure…</option>
+                {notInPlay.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title} ({a.status})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        }
+      >
+        {!advs ? (
+          sk()
+        ) : inPlay.length ? (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {inPlay.map((a) => (
+              <AdventureInPlay key={a.id} a={a} current={s.current_scene_id} onRemove={() => setPrep('adventureIds', (s.prep.adventureIds ?? []).filter((x) => x !== a.id))} />
+            ))}
+          </ul>
+        ) : advs.length ? (
+          <Empty compact title="No adventure in play yet.">Choose one below; its scenes show here and in live mode.</Empty>
+        ) : (
+          <Empty compact title="No adventures in this campaign yet.">
+            <Link to="/campaign/adventures" className="text-arcane underline">
+              Adventures
+            </Link>
+          </Empty>
+        )}
+      </BoardCard>
+
+      <SessionEncounters s={s} overview={overview} reload={reloadOverview} note={note('encounters')} />
 
       <BoardCard
         title="Quests in play"
@@ -1464,6 +1592,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
 
       <BoardCard
         title="Likely NPCs"
+        note={note('npcNotes')}
         icon={<Users size={15} />}
         count={people.length}
         more={
@@ -1496,6 +1625,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
 
       <BoardCard
         title="Clues to find"
+        note={note('clues')}
         icon={<Search size={15} />}
         count={b?.clues.length}
         more={
@@ -1531,16 +1661,20 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
         )}
       </BoardCard>
 
-      <SessionEncounters s={s} overview={overview} reload={reloadOverview} />
-
       <BoardCard
         title="Moving soon"
+        note={note('consequences')}
         icon={<Hourglass size={15} />}
         count={b ? moving : undefined}
         more={
-          <Link to="/agendas" className="text-arcane hover:text-gold">
-            Faction Agendas
-          </Link>
+          <span className="flex flex-wrap gap-x-4">
+            <Link to="/campaign/calendar" className="text-arcane hover:text-gold">
+              Calendar
+            </Link>
+            <Link to="/agendas" className="text-arcane hover:text-gold">
+              Faction plans
+            </Link>
+          </span>
         }
       >
         {!b ? (
@@ -1580,52 +1714,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
         )}
       </BoardCard>
 
-      <BoardCard
-        title="Adventures in play"
-        icon={<BookOpen size={15} />}
-        count={inPlay.length}
-        className="xl:col-span-2"
-        more={
-          notInPlay.length > 0 && (
-            <label className="flex items-center gap-2">
-              <span className="text-dim whitespace-nowrap">Put in play</span>
-              <select
-                className="input w-auto! max-w-full py-1! text-xs"
-                value=""
-                aria-label="Put an adventure in play"
-                onChange={(e) => e.target.value && setPrep('adventureIds', [...(s.prep.adventureIds ?? []), Number(e.target.value)])}
-              >
-                <option value="">Choose an adventure…</option>
-                {notInPlay.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.title} ({a.status})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )
-        }
-      >
-        {!advs ? (
-          sk()
-        ) : inPlay.length ? (
-          <ul className="grid gap-3 md:grid-cols-2">
-            {inPlay.map((a) => (
-              <AdventureInPlay key={a.id} a={a} current={s.current_scene_id} onRemove={() => setPrep('adventureIds', (s.prep.adventureIds ?? []).filter((x) => x !== a.id))} />
-            ))}
-          </ul>
-        ) : advs.length ? (
-          <Empty compact title="No adventure in play yet.">Choose one below; its scenes show here and in live mode.</Empty>
-        ) : (
-          <Empty compact title="No adventures in this campaign yet.">
-            <Link to="/campaign/adventures" className="text-arcane underline">
-              Adventures
-            </Link>
-          </Empty>
-        )}
-      </BoardCard>
-
-      <BoardCard title="Tables for here" icon={<Dices size={15} />} count={b ? b.tables.length + (b.treasure ? 1 : 0) : undefined}>
+      <BoardCard title="Tables and treasure" icon={<Dices size={15} />} note={note('treasure')} count={b ? b.tables.length + (b.treasure ? 1 : 0) : undefined}>
         {!b ? (
           sk(2)
         ) : b.tables.length || b.treasure ? (
@@ -1642,7 +1731,7 @@ function PrepBoard({ s, b, overview, reloadOverview, advs, setPrep }: { s: Sessi
                 ? [
                     <li key="treasure">
                       <Link to="/campaign/treasure" className="text-arcane hover:text-gold">
-                        Treasure: {b.treasure.label}, levels {b.treasure.tier}
+                        Roll treasure for levels {b.treasure.tier}
                       </Link>
                     </li>,
                   ]
@@ -1685,7 +1774,7 @@ export function SessionPage() {
   // back by a word typed here (1.1.18, trouble-1).
   const auto = useFieldSave<Session>({
     url: (x) => `/api/sessions/${x.id}`,
-    fields: ['title', 'played_on', 'in_world_date', 'date_year', 'date_day', 'prep', 'recap', 'recap_player_visible'],
+    fields: ['title', 'status', 'played_on', 'planned_for', 'in_world_date', 'date_year', 'date_day', 'prep', 'recap', 'recap_player_visible'],
     parts: ['prep'],
     base: data,
     adopt: (fn) => setS((cur) => (cur ? fn(cur) : cur)),
@@ -1702,20 +1791,26 @@ export function SessionPage() {
   const setPrep = (k: string, v: unknown) => set({ prep: { ...s.prep, [k]: v } as Session['prep'] });
   const proposed = (changes ?? []).filter((c) => c.status === 'proposed');
   const fillFromWorld = (b: Briefing) => {
-    // Only fields that are still empty: nothing you've written is changed.
+    // Only boxes that are still empty: nothing you've written is changed.
     const fill = briefingFill(b);
     const prep = { ...s.prep } as Record<string, unknown>;
-    let n = 0;
+    const done: string[] = [];
     for (const [k, v] of Object.entries(fill)) {
       const cur = prep[k];
       if (Array.isArray(cur) ? cur.length : typeof cur === 'string' && cur.trim()) continue;
       prep[k] = v;
-      n++;
+      done.push(k);
     }
     set({ prep: prep as Session['prep'] });
-    toast(n ? `Filled ${n} empty field${n === 1 ? '' : 's'}.` : 'Every field already has something in it.');
+    // Say what was written, by the boxes' names (jobs-18): the checklist above counts other things.
+    const names = done.map((k) => (k === 'relevantIds' ? PREP_LABEL[k] : `“${PREP_LABEL[k] ?? k}”`));
+    toast(names.length ? `Filled ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}.` : 'Nothing to fill: the boxes the world can fill already have something in them.');
   };
-  const filled = PREP_FIELDS.filter(([k]) => (s.prep[k] ?? '').trim()).length;
+  const checklist = prepChecklist(s, overview?.encounters ?? []);
+  const ready = prepProgress(checklist);
+  const planned = s.status === 'planned';
+  // Last time, brought forward: a session planned before the last one was played has no recap yet (after-10).
+  const behind = planned && !(s.prep.recap ?? '').trim() && briefing?.previous?.recap ? briefing.previous : null;
   return (
     <div className="space-y-5">
       {node}
@@ -1741,7 +1836,18 @@ export function SessionPage() {
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
               <Badge tone={SESSION_TONE[s.status] ?? 'dim'}>{SESSION_LABEL[s.status] ?? s.status}</Badge>
               <span className="flex items-center gap-1">
-                <CalendarDays size={13} aria-hidden /> {s.played_on ? <span className="num text-ink/90">{s.played_on}</span> : 'Not played yet'}
+                <CalendarDays size={13} aria-hidden />{' '}
+                {planned ? (
+                  s.planned_for ? (
+                    <span className="text-ink/90">Planned for {formatDay(s.planned_for)}</span>
+                  ) : (
+                    'No day planned yet'
+                  )
+                ) : s.played_on ? (
+                  <span className="text-ink/90">Played {formatDay(s.played_on)}</span>
+                ) : (
+                  'Day played not noted'
+                )}
               </span>
               {s.in_world_date && (
                 <span className="flex items-center gap-1">
@@ -1769,16 +1875,60 @@ export function SessionPage() {
                 <Play size={14} /> Return to live mode
               </Link>
             )}
+            {s.status !== 'live' && log && !log.length && (
+              <button
+                className="btn-ghost hover:text-danger"
+                onClick={async () => {
+                  await auto.flush();
+                  if (await deleteSession(s)) void nav('/campaign/sessions');
+                }}
+              >
+                <Trash2 size={14} /> Delete session
+              </button>
+            )}
           </div>
         </div>
-        <div className="grid gap-3 border-t border-line/70 pt-3 sm:grid-cols-[2fr_1fr_1fr]">
+        <div className="grid gap-3 border-t border-line/70 pt-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
           <Field label="Title">
             <input className="input" value={s.title} onChange={(e) => set({ title: e.target.value })} />
           </Field>
-          <Field label="Played on">
-            <input className="input num" value={s.played_on} onChange={(e) => set({ played_on: e.target.value })} placeholder="YYYY-MM-DD" />
-          </Field>
+          {planned ? (
+            // Until it is played, the day it is planned for (campaign-5); a day written before as words stays shown.
+            <Field label="Planned for">
+              <input className="input num" type="date" value={s.planned_for ?? ''} onChange={(e) => set({ planned_for: e.target.value || null })} />
+              {s.played_on && (
+                <span className="mt-1 flex items-center gap-2 text-xs text-dim">
+                  Written before: “{s.played_on}”
+                  <button type="button" className="text-arcane hover:text-gold" onClick={() => set({ played_on: '' })}>
+                    Clear
+                  </button>
+                </span>
+              )}
+            </Field>
+          ) : (
+            <Field label="Played on">
+              <input className="input num" type={!s.played_on || ISO_DAY.test(s.played_on) ? 'date' : 'text'} value={s.played_on} onChange={(e) => set({ played_on: e.target.value })} />
+            </Field>
+          )}
           <SessionDate campaignId={s.campaign_id} session={s} onChange={set} />
+          {s.status !== 'live' && (
+            // A session run on paper before the app can be marked played, and one marked by mistake put back (campaign-6).
+            <Field label="Status">
+              <select
+                className="input"
+                value={s.status}
+                onChange={(e) => {
+                  const status = e.target.value as Session['status'];
+                  // Played on the day it was planned for, if that day has come; otherwise the day is left for the GM.
+                  const planned = s.planned_for && s.planned_for <= new Date().toISOString().slice(0, 10) ? s.planned_for : '';
+                  set(status === 'completed' ? { status, played_on: s.played_on || planned } : { status });
+                }}
+              >
+                <option value="planned">Planned</option>
+                <option value="completed">Played</option>
+              </select>
+            </Field>
+          )}
         </div>
         {overview && (s.status === 'live' || s.status === 'completed') && <Attendance sessionId={s.id} chars={overview.characters} />}
       </header>
@@ -1794,31 +1944,58 @@ export function SessionPage() {
       />
       {tab === 'prep' && (
         <div className="space-y-4">
+          {behind && (
+            <div className="flex flex-wrap items-center gap-3 rounded-md border border-gold/40 bg-gold/5 px-4 py-3 text-sm">
+              <span className="flex-1">
+                Session <span className="num">{behind.number}</span>
+                {behind.title ? `, “${behind.title}”,` : ''} was played since this one was planned.
+              </span>
+              <button type="button" className="btn text-xs" onClick={() => setPrep('recap', behind.recap)}>
+                Bring in its recap
+              </button>
+            </div>
+          )}
           <Card
             featured
             icon={<ScrollText size={16} className="text-gold" />}
             title="Your prep"
             aside={
-              <span className="hidden sm:inline">
-                <span className="num">{filled}</span> of <span className="num">{PREP_FIELDS.length}</span> written
+              <span className="hidden sm:inline" data-testid="prep-checklist">
+                {checklist.map((c, i) => (
+                  <span key={c.key} className={c.done ? 'text-ink/90' : 'text-dim'}>
+                    {i > 0 && <span className="text-dim"> · </span>}
+                    {c.done ? <Check size={12} className="mr-0.5 inline text-ok" aria-label="done" /> : null}
+                    {c.label}
+                  </span>
+                ))}
                 {briefing && (
-                  <>
+                  <span className="text-dim">
                     {' '}
                     · party level <span className="num">{briefing.level}</span>
-                  </>
+                  </span>
                 )}
+                <span className="sr-only">
+                  {' '}
+                  ({ready.done} of {ready.total} ready)
+                </span>
               </span>
             }
             actions={
-              <button type="button" className="btn text-xs" disabled={!briefing} onClick={() => briefing && fillFromWorld(briefing)} title="Copies what the world knows into prep fields that are still empty. Nothing you've written is changed.">
-                <Wand2 size={13} /> Fill the empty prep fields
+              <button
+                type="button"
+                className="btn text-xs"
+                disabled={!briefing}
+                onClick={() => briefing && fillFromWorld(briefing)}
+                title="Writes, into boxes still empty: the last session's recap, the questions of the mysteries still open, and the people and places for live mode. Nothing you've written is changed."
+              >
+                <Wand2 size={13} /> Fill empty boxes from the world
               </button>
             }
           >
-            <div className="grid gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
-              {PREP_FIELDS.map(([k, label]) => (
+            <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
+              {FREE_PREP.map(([k, label, hint]) => (
                 <Field key={k} label={label}>
-                  <AutoTextarea minRows={2} value={s.prep[k] ?? ''} onChange={(e) => setPrep(k, e.target.value)} />
+                  <AutoTextarea minRows={2} value={s.prep[k] ?? ''} onChange={(e) => setPrep(k, e.target.value)} placeholder={hint} />
                 </Field>
               ))}
             </div>
@@ -1828,7 +2005,7 @@ export function SessionPage() {
           </Card>
           <div className="flex items-center gap-3">
             <h2 className="section-title flex items-center gap-2">
-              <Compass size={15} className="text-gold" /> From the world
+              <Compass size={15} className="text-gold" /> From the world, with your notes
             </h2>
             <span className="h-px flex-1 bg-linear-to-r from-gold/50 to-transparent" aria-hidden />
             <span className="text-xs text-dim hidden sm:inline">Built from the campaign as it stands now</span>
@@ -2121,6 +2298,7 @@ export function AdventurePage() {
   const { id } = useParams();
   const advId = Number(id);
   const { data, error, reload } = useApi<Adventure>(`/api/adventures/${advId}`);
+  const nav = useNavigate();
   const [tab, setTab] = useState<'plan' | 'scenes' | 'flow'>('plan');
   // Only what this window changed is sent, the plan part by part (1.1.18): two windows can each write their own part.
   const { value: a, set, auto } = useEditedCopy<Adventure>(data, {
@@ -2132,7 +2310,31 @@ export function AdventurePage() {
   const setData = (k: string, v: unknown) => set({ data: { ...a.data, [k]: v } as Adventure['data'] });
   return (
     <div className="space-y-4">
-      <PageHeader title={a.title} subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />} />
+      <PageHeader
+        title={a.title}
+        subtitle={<SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />}
+        actions={
+          <button
+            className="btn-ghost hover:text-danger"
+            onClick={async () => {
+              // Named, with what goes with it (campaign-6).
+              const n = (await api.get<Scene[]>(`/api/scenes?adventure_id=${a.id}`).catch(() => [])).length;
+              const body = `${n ? `Its ${n} scene${n === 1 ? '' : 's'} and the flow between them go with it. ` : ''}Sessions that have it in play let it go; what was recorded in play stays.`;
+              if (!(await ask({ title: `Delete the adventure “${a.title}”?`, body, danger: true, confirmLabel: 'Delete adventure' }))) return;
+              await auto.flush();
+              try {
+                await api.del(`/api/adventures/${a.id}`);
+                flash(`“${a.title}” deleted.`, 'ok');
+                void nav('/campaign/adventures');
+              } catch (x) {
+                flash((x as Error).message, 'danger');
+              }
+            }}
+          >
+            <Trash2 size={14} /> Delete adventure
+          </button>
+        }
+      />
       <div className="grid gap-3 md:grid-cols-4">
         <Field label="Title">
           <input className="input" value={a.title} onChange={(e) => set({ title: e.target.value })} />
@@ -2292,6 +2494,8 @@ function SceneCard({ s: init, onMove, onCopy, onDelete }: { s: Scene; onMove: (d
 function SceneFlow({ adventureId }: { adventureId: number }) {
   const { data: scenes, reload } = useApi<Scene[]>(`/api/scenes?adventure_id=${adventureId}`);
   const { data: links, reload: reloadLinks } = useApi<SceneLink[]>(`/api/scene-links?adventure_id=${adventureId}`);
+  // Drawn in the app's theme, light on the parchment (campaign-16), as the record graph is.
+  const { theme } = useAppState();
   const [nodes, setNodes] = useState<Node[]>([]);
   useEffect(() => {
     if (scenes)
@@ -2308,8 +2512,26 @@ function SceneFlow({ adventureId }: { adventureId: number }) {
   const onNodesChange = useCallback((ch: NodeChangeset) => setNodes((n) => ch.applyTo(n)), []);
   return (
     <div className="space-y-2">
-      <p className="text-sm text-dim">Drag scenes to arrange them. Drag from one scene's edge to another to connect them; click a connection to remove it.</p>
-      <Card flush className="h-[65vh]">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-1 text-sm text-dim">Drag scenes to arrange them. Drag from one scene's edge to another to connect them; click a connection to remove it.</p>
+        <button
+          className="btn text-xs"
+          onClick={async () => {
+            const title = await askText({ title: 'A new scene', label: 'Title', confirmLabel: 'Add scene' });
+            if (!title?.trim()) return;
+            const n = scenes?.length ?? 0;
+            await api.post('/api/scenes', { adventure_id: adventureId, title: title.trim(), sort_order: n, x: (n % 4) * 220, y: Math.floor(n / 4) * 120 });
+            void reload();
+          }}
+        >
+          <Plus size={13} /> Add scene
+        </button>
+        <button className="btn-ghost text-xs" onClick={() => (void reload(), void reloadLinks())}>
+          Refresh
+        </button>
+      </div>
+      {/* No taller than the window below the header, so the page never needs scrolling to reach the diagram's foot. */}
+      <Card flush className="h-[min(65vh,calc(100vh-24rem))] min-h-72">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -2326,15 +2548,12 @@ function SceneFlow({ adventureId }: { adventureId: number }) {
             void reloadLinks();
           }}
           fitView
-          forceColorMode="dark"
+          forceColorMode={theme}
         >
           <Background gap={20} color="rgb(var(--line))" />
           <Controls />
         </ReactFlow>
       </Card>
-      <button className="btn" onClick={() => (void reload(), void reloadLinks())}>
-        Refresh
-      </button>
     </div>
   );
 }

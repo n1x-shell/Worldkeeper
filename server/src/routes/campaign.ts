@@ -20,6 +20,8 @@ import {
   sheetPatchSchema,
   copyScene,
   createNextSession,
+  deleteAdventure,
+  deleteSession,
   decideState,
   encounters,
   quickEncounter,
@@ -239,6 +241,11 @@ export function campaignRoutes(ctx: AppContext) {
     '/adventures/from-hook',
     h((req) => adventureFromHook(ctx.db, String(req.body?.hookId), req.body?.campaignId ?? null)),
   );
+  // Before the plain delete below: the sessions that had it in play let it go.
+  r.delete(
+    '/adventures/:id',
+    h((req) => deleteAdventure(ctx.db, intParam(req.params.id))),
+  );
   mountCrud(r, ctx, '/adventures', adventures, ['campaign_id', 'status']);
   r.post(
     '/scenes/:id/copy',
@@ -387,13 +394,20 @@ export function campaignRoutes(ctx: AppContext) {
     '/sessions/:id/start',
     h((req) => {
       const id = intParam(req.params.id);
-      const s = sessions.get(ctx.db, id) as { played_on: string };
-      return sessions.update(ctx.db, id, { status: 'live', played_on: s.played_on || new Date().toISOString().slice(0, 10) });
+      const s = sessions.get(ctx.db, id) as { played_on: string; status: string };
+      // Played today when it starts for the first time; a session opened again keeps the day it was played.
+      const today = new Date().toISOString().slice(0, 10);
+      return sessions.update(ctx.db, id, { status: 'live', played_on: s.status === 'planned' || !s.played_on ? today : s.played_on });
     }),
   );
   r.post(
     '/sessions/:id/end',
     h((req) => sessions.update(ctx.db, intParam(req.params.id), { status: 'completed' })),
+  );
+  // Before the plain delete below: a session with a log is refused, and what was prepared for it stays.
+  r.delete(
+    '/sessions/:id',
+    h((req) => deleteSession(ctx.db, intParam(req.params.id))),
   );
   mountCrud(r, ctx, '/sessions', sessions, ['campaign_id', 'status']);
   mountCrud(r, ctx, '/session-log', sessionLog, ['session_id', 'kind']);

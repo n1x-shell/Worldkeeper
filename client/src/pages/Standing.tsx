@@ -3,6 +3,7 @@ import { Minus, Plus, Undo2 } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { Markdown } from '../components/Markdown';
+import { FactionPagesNote } from '../components/FactionPagesNote';
 import { Badge, Card, Check, Empty, EntityLink, ErrorBox, Loading, PageHeader, Section, Toggle, type Tone } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { NeedCampaign } from './Campaign';
@@ -54,13 +55,17 @@ export function StandingPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  // Factions tracked on this visit: shown though the party has no Renown with them yet.
+  const [tracked, setTracked] = useState<string[]>([]);
   if (!activeCampaignId) return <NeedCampaign />;
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
   const replace = (row: Row) => setData(data.map((r) => (r.faction_id === row.faction_id ? row : r)).concat(data.some((r) => r.faction_id === row.faction_id) ? [] : [row]));
-  const known = data.filter((r) => r.renown !== 0 || r.log.length);
-  const rest = data.filter((r) => !(r.renown !== 0 || r.log.length));
-  const list = showAll ? data : known.length ? known : data;
+  const dealt = (r: Row) => r.renown !== 0 || r.log.length > 0 || tracked.includes(r.faction_id);
+  const known = data.filter(dealt);
+  const rest = data.filter((r) => !dealt(r));
+  // With no Renown anywhere yet, the page starts empty rather than on every faction at Neutral (campaign-11).
+  const list = showAll ? data : known;
   return (
     <div className="space-y-4">
       <PageHeader
@@ -68,6 +73,7 @@ export function StandingPage() {
         subtitle="The party's Renown with each faction, and what each rank brings."
         note={`Ranks: ${ladder.ranks.map((k) => `${k.name} ${Number.isFinite(k.from) ? k.from : `${k.to} or less`}`).join(', ')}. Your worldbook sets the ladder; edit what a rank brings in the faction's Standing record.`}
       />
+      <FactionPagesNote here="standing" />
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-72">
           <EntityPicker value={adding} types={['@group']} onChange={setAdding} placeholder="Track another faction…" />
@@ -78,18 +84,29 @@ export function StandingPage() {
             onClick={async () => {
               replace(await api.patch<Row>(`/api/standing/${adding}`, { campaign_id: activeCampaignId }));
               setOpen(adding);
+              setTracked((t) => [...t, adding]);
               setAdding(null);
             }}
           >
             Track it
           </button>
         )}
-        {known.length > 0 && rest.length > 0 && (
+        {rest.length > 0 && (known.length > 0 || showAll) && (
           <Check checked={showAll} onChange={setShowAll} className="ml-auto">
             Show factions the party hasn't dealt with ({rest.length})
           </Check>
         )}
       </div>
+      {!known.length && !showAll && (
+        <Empty compact title="The party has no standing yet.">
+          Track a faction to begin.{' '}
+          {data.length > 0 && (
+            <button type="button" className="text-arcane underline hover:text-gold" onClick={() => setShowAll(true)}>
+              Show all {data.length} factions
+            </button>
+          )}
+        </Empty>
+      )}
       <ul className="space-y-2">
         {list.map((r) => (
           <StandingCard
@@ -154,7 +171,8 @@ function StandingCard({
             </div>
           </button>
           <Badge tone={rankTone(r.rank, ladder)}>{r.rank}</Badge>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1" role="group" aria-label="Change Renown">
+            <span className="text-xs text-dim mr-1">Renown</span>
             {[-2, -1].map((d) => (
               <button key={d} className="btn-ghost text-xs px-2" onClick={() => adjust(d)} title={`${d} Renown`}>
                 {d === -1 ? <Minus size={13} /> : d}

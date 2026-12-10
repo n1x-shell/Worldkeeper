@@ -27,6 +27,8 @@ export function AutoTextarea(props: {
   'aria-label'?: string;
   /** The full editor's view when it opens: Write, Split or Preview. */
   startMode?: 'write' | 'split' | 'preview';
+  /** Offer the full editor's Write / Split / Preview (default on); off where the page has its own preview. */
+  views?: boolean;
 }) {
   const { value = '', onChange, onBlur, onKeyDown, placeholder, minRows = 3, links = true, full = false, className = '', autoFocus } = props;
   const text = String(value ?? '');
@@ -80,6 +82,7 @@ export function AutoTextarea(props: {
           autoFocus={autoFocus}
           takeOver={typing.current}
           startMode={props.startMode}
+          views={props.views}
           className={className.replace(/\b(input|font-mono|font-sans|text-sm|text-\[\d+px\]|min-h-\d+)\b/g, '').trim()}
         />
       </Suspense>

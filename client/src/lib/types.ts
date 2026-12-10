@@ -42,6 +42,8 @@ export interface Session {
   title: string;
   status: 'planned' | 'live' | 'completed';
   played_on: string;
+  /** The real-world day it is planned for (YYYY-MM-DD) while not yet played; null or absent: none. */
+  planned_for?: string | null;
   in_world_date: string;
   /** The in-world date through the campaign's calendar (null: undated, or words the calendar can't read). */
   date_year?: number | null;

@@ -142,8 +142,8 @@ describe('in the app', () => {
   function setBack(ctx: AppContext): { paths: AppContext['paths']; step: number } {
     const paths = ctx.paths;
     const last = MIGRATIONS[MIGRATIONS.length - 1];
-    // The newest step's own table (step 39: world maps, drawn).
-    ctx.db.exec('DROP TABLE world_maps');
+    // The newest step's own column (step 40: the day a session is planned for).
+    ctx.db.exec('ALTER TABLE sessions DROP COLUMN planned_for');
     ctx.db.prepare('DELETE FROM schema_migrations WHERE version = ?').run(last.version);
     ctx.db.close();
     return { paths, step: last.version - 1 };

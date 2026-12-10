@@ -25,14 +25,13 @@ import { displaySections } from '../lib/sections';
 import { useCleaners } from '../lib/packs';
 import type { Character } from './Campaign';
 import { ProfileSummary, type ProfileResponse } from './Profile';
-import { StanceMatrix } from './Rumours';
 import { profileKindFor } from '@shared/profiles';
-import { INFLUENCE_LEVELS } from '@shared/profiles';
 import { usePeek } from '../components/peek/context';
 import { useRealms } from '../components/realms';
 import { TableRolls } from '../components/TableRolls';
 import { TableDisplayControl } from '../components/TableDisplayControl';
 import { EncounterList } from '../components/EncounterList';
+import { FactionPagesNote } from '../components/FactionPagesNote';
 import { useLiveSessionId } from '../lib/encounters';
 import { encounterHref } from '@shared/encounters';
 
@@ -1360,12 +1359,13 @@ export function AgendasPage() {
         <Empty title="No active campaign">
           Faction plans are campaign tools. <Link to="/campaigns" className="text-arcane underline">Choose a campaign.</Link>
         </Empty>
-        <StanceMatrix />
+        <FactionPagesNote here="agendas" />
       </div>
     );
   return (
     <div className="space-y-4">
       <PageHeader title="Faction Agendas" subtitle="Progress tracks for what each faction is pursuing in this campaign." note="They advance only when you advance them; nothing runs automatically and no world reset exists." />
+      <FactionPagesNote here="agendas" />
       <Card className="grid gap-2 md:grid-cols-[260px_1fr_auto] items-end">
         <Field label="Faction">
           <EntityPicker value={faction} types={['@group']} onChange={setFaction} />
@@ -1401,63 +1401,7 @@ export function AgendasPage() {
           Factions in the library: <span className="num">{factions?.length ?? 0}</span>.
         </Empty>
       )}
-      <StanceMatrix />
-      <InfluenceMatrix campaignId={activeCampaignId} />
     </div>
-  );
-}
-
-/** Competing influence by region, from each faction's campaign profile (Influence by region). */
-function InfluenceMatrix({ campaignId }: { campaignId: number }) {
-  const { data } = useApi<{ faction_id: string; faction_name: string; region: string; level: string; note: string }[]>(`/api/profiles/influence?campaign=${campaignId}`);
-  if (!data) return null;
-  const regions = [...new Set(data.map((d) => d.region).filter(Boolean))];
-  const factions = [...new Map(data.map((d) => [d.faction_id, d.faction_name])).entries()];
-  const strength = (l: string) => Math.max(0, INFLUENCE_LEVELS.indexOf(l as (typeof INFLUENCE_LEVELS)[number]));
-  return (
-    <Card title="Influence by region">
-      <p className="text-xs text-dim mb-2">Set on each faction's profile. Regions where several factions are strong are marked as conflicts.</p>
-      {!regions.length ? (
-        <Empty compact title="No influence recorded yet." />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="table data-table">
-            <thead>
-              <tr>
-                <th>Region</th>
-                {factions.map(([id, name]) => (
-                  <th key={id}>
-                    <EntityLink id={id}>{name}</EntityLink>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {regions.map((r) => {
-                const cells = factions.map(([id]) => data.find((d) => d.faction_id === id && d.region === r));
-                const contested = cells.filter((c) => c && (strength(c.level) >= 3 || c.level === 'Contested')).length > 1;
-                return (
-                  <tr key={r} className={contested ? 'bg-danger/10' : ''}>
-                    <td>
-                      <EntityLink id={r} /> {contested && (
-                        <Badge tone="danger" className="ml-1">
-                          conflict
-                        </Badge>
-                      )}
-                    </td>
-                    {cells.map((c, i) => (
-                      <td key={i} title={c?.note}>
-                        {c ? c.level : <span className="text-dim">—</span>}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
   );
 }
 

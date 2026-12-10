@@ -264,6 +264,13 @@ export const sessions = makeCrud({
     title: z.string().max(300).default(''),
     status: z.enum(['planned', 'live', 'completed']).default('planned'),
     played_on: z.string().max(100).default(''),
+    /** The real-world day a session not yet played is planned for (YYYY-MM-DD), or none. */
+    planned_for: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'A planned day is written YYYY-MM-DD')
+      .nullable()
+      .optional()
+      .or(z.literal('').transform(() => null)),
     in_world_date: z.string().max(200).default(''),
     /** The in-world date through the campaign's calendar (kept in step with in_world_date; calendars.ts). */
     date_year: z.number().int().nullable().optional(),
@@ -301,10 +308,61 @@ export function createNextSession(db: DB, campaignId: number, title = '') {
     !db.prepare('SELECT 1 FROM session_log WHERE session_id = ?').get(last.id)
   )
     return sessions.get(db, last.id);
-  const prep = prepSchema.parse({ recap: last?.recap ?? '' });
+  // Last time is the last session played, not the last one made (a planned one has no recap yet).
+  const played = db.prepare(`SELECT recap FROM sessions WHERE campaign_id = ? AND status = 'completed' ORDER BY number DESC LIMIT 1`).get(campaignId) as { recap: string } | undefined;
+  const prep = prepSchema.parse({ recap: played?.recap ?? '' });
   // It starts on the campaign's date, which the GM changes as play moves on.
   const now = campaignDates(db, campaignId).date;
   return sessions.create(db, { campaign_id: campaignId, number: (last?.number ?? 0) + 1, title, prep, date_year: now.year, date_day: now.day });
+}
+
+/**
+ * Delete a session made by mistake (campaign-6, after-10). One that is being played, or that has a recorded log, is
+ * the record of play and stays. What was prepared for it stays in the campaign: its encounters, world changes and the
+ * rest lose the link to it. Later sessions not yet played move up a number, so no gap is left in the plan.
+ */
+export function deleteSession(db: DB, id: number) {
+  const s = sessions.get(db, id) as { id: number; campaign_id: number; number: number; status: string };
+  if (s.status === 'live') throw badRequest('This session is being played. End it before deleting it.');
+  const logged = (db.prepare('SELECT COUNT(*) AS n FROM session_log WHERE session_id = ?').get(id) as { n: number }).n;
+  if (logged) throw badRequest(`This session has ${logged} recorded log ${logged === 1 ? 'entry' : 'entries'}: it stays as the record of what was played.`);
+  db.transaction(() => {
+    // Every other row that names the session by number only (no cascade): it stays, without the session.
+    const tables = (db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('sessions', 'session_log')`).all() as { name: string }[]).map((t) => t.name);
+    for (const t of tables) {
+      const col = (db.prepare(`SELECT name, "notnull" AS nn FROM pragma_table_info('${t}') WHERE name = 'session_id'`).get() as { name: string; nn: number } | undefined) ?? null;
+      if (col && !col.nn) db.prepare(`UPDATE "${t}" SET session_id = NULL WHERE session_id = ?`).run(id);
+    }
+    sessions.remove(db, id);
+    const later = db.prepare('SELECT id, number, status FROM sessions WHERE campaign_id = ? AND number > ? ORDER BY number').all(s.campaign_id, s.number) as { id: number; number: number; status: string }[];
+    if (later.every((x) => x.status === 'planned')) for (const x of later) sessions.update(db, x.id, { number: x.number - 1 });
+  })();
+  return { ok: true };
+}
+
+/**
+ * Delete an adventure (campaign-6): its scenes and their links go with it, and the sessions that had it in play no
+ * longer do. The log of what was played keeps its words.
+ */
+export function deleteAdventure(db: DB, id: number) {
+  adventures.get(db, id);
+  db.transaction(() => {
+    const sceneIds = new Set((db.prepare('SELECT id FROM scenes WHERE adventure_id = ?').all(id) as { id: number }[]).map((r) => r.id));
+    for (const row of db.prepare('SELECT id, prep, current_scene_id FROM sessions').all() as { id: number; prep: string; current_scene_id: number | null }[]) {
+      const prep = parseJson<{ adventureIds?: unknown }>(row.prep, {});
+      const ids = Array.isArray(prep.adventureIds) ? prep.adventureIds : [];
+      const inPlay = ids.includes(id);
+      const onScene = row.current_scene_id != null && sceneIds.has(row.current_scene_id);
+      if (!inPlay && !onScene) continue;
+      db.prepare(`UPDATE sessions SET prep = ?, current_scene_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`).run(
+        JSON.stringify(inPlay ? { ...prep, adventureIds: ids.filter((x) => x !== id) } : prep),
+        onScene ? null : row.current_scene_id,
+        row.id,
+      );
+    }
+    adventures.remove(db, id);
+  })();
+  return { ok: true };
 }
 
 export const sessionLog = makeCrud({
