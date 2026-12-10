@@ -1,14 +1,16 @@
 import { useRecordTypes } from '../components/recordTypes';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ListChecks, Plus, Star } from 'lucide-react';
 import { CANON_STATUSES } from '@shared/domain';
 import { BulkBar } from './BulkTools';
 import { useApi, qs } from '../lib/api';
-import { Card, CanonFlags, Check, DataTable, Empty, ErrorBox, Loading, PageHeader, RealmBadge, TypeBadge, VisibilityBadge, type Column } from '../components/ui';
+import { Card, CanonBadge, CanonFlags, Check, DataTable, Empty, ErrorBox, Loading, PageHeader, RealmBadge, TypeBadge, VisibilityBadge, type Column } from '../components/ui';
 import type { EntitySummary } from '../lib/types';
 import { useDebug } from '../components/Dev';
 import { useRealms } from '../components/realms';
+import { useAppState } from '../lib/store';
+import { readListFilters, writeListFilters, type ListFilters, type ListSort } from '../lib/listFilters';
 
 /** The Codex's browse pages: a browse group of the type registry (`browse`), or a few types by name. */
 export const BROWSE_GROUPS: Record<string, { title: string; browse?: string; types?: string[]; note?: string }> = {
@@ -34,11 +36,40 @@ export const BROWSE_GROUPS: Record<string, { title: string; browse?: string; typ
   indexes: { title: 'Indexes and Registers', types: ['index', 'register'] },
 };
 
-/** `pick`: the list is in Select mode: a tick box on each row, and a click on a row ticks it. */
-export function EntityTable({ rows, showRealm = true, pick }: { rows: EntitySummary[]; showRealm?: boolean; pick?: { picked: Set<string>; toggle: (id: string) => void; all: (on: boolean) => void } }) {
+/** The lists of places, where a record's parent (the place it is in) is filled, so the list shows an "In" column. */
+const PLACE_GROUPS = new Set(['regions', 'landmarks', 'places']);
+
+/**
+ * A list of records, by name unless sorted otherwise (1.1.23, codex-7). A column that would say the same on every row
+ * (Type in a list of one type, Canon where all are alike) is left out. `showIn`: an "In" column, the place it is in.
+ * `sort`/`onSort`: the page keeps the sort (in the address). `pick`: the list is in Select mode: a tick box on each
+ * row, and a click on a row ticks it.
+ */
+export function EntityTable({
+  rows,
+  showRealm = true,
+  showIn = false,
+  sort,
+  onSort,
+  pick,
+}: {
+  rows: EntitySummary[];
+  showRealm?: boolean;
+  showIn?: boolean;
+  sort?: ListSort;
+  onSort?: (s: ListSort) => void;
+  pick?: { picked: Set<string>; toggle: (id: string) => void; all: (on: boolean) => void };
+}) {
   const recordTypes = useRecordTypes();
   const nav = useNavigate();
   const debug = useDebug();
+  const { index } = useAppState();
+  const oneType = rows.length > 0 && rows.every((e) => e.type === rows[0].type);
+  // Canon shows only what differs from the status every row shares ("CANON" 262 times says nothing; "SECRET" does).
+  const common = rows.length > 0 && rows.every((e) => e.canon_status === rows[0].canon_status) ? rows[0].canon_status : '';
+  const canonMarks = (e: EntitySummary) => [...new Set([e.canon_status, ...e.canon_flags])].filter((f) => f !== common);
+  const oneCanon = rows.every((e) => !canonMarks(e).length);
+  const parentName = (e: EntitySummary) => (e.parent_id ? (index.get(e.parent_id)?.name ?? e.parent_id) : '');
   const columns: Column<EntitySummary>[] = [
     ...(pick
       ? [
@@ -53,7 +84,8 @@ export function EntityTable({ rows, showRealm = true, pick }: { rows: EntitySumm
     {
       key: 'name',
       label: 'Name',
-      sortValue: (e) => e.name,
+      // By the name's first letter: a name in quotes ("The Grey Raven") sorts under T, not before A.
+      sortValue: (e) => e.name.replace(/^[^\p{L}\p{N}]+/u, ''),
       render: (e) => (
         <>
           <Link to={`/e/${encodeURIComponent(e.id)}`} className="text-ink hover:text-gold" onClick={(ev) => ev.stopPropagation()}>
@@ -65,7 +97,22 @@ export function EntityTable({ rows, showRealm = true, pick }: { rows: EntitySumm
       ),
     },
     ...(debug ? [{ key: 'id', label: 'ID', sortable: true, headClassName: 'hidden sm:table-cell', className: 'hidden sm:table-cell text-dim text-xs whitespace-nowrap' }] : []),
-    { key: 'type', label: 'Type', sortValue: (e) => recordTypes.label(e.type), render: (e) => <TypeBadge type={e.type} /> },
+    ...(oneType ? [] : [{ key: 'type', label: 'Type', sortValue: (e: EntitySummary) => recordTypes.label(e.type), render: (e: EntitySummary) => <TypeBadge type={e.type} /> }]),
+    ...(showIn
+      ? [
+          {
+            key: 'in',
+            label: 'In',
+            sortValue: parentName,
+            render: (e: EntitySummary) =>
+              e.parent_id ? (
+                <Link to={`/e/${encodeURIComponent(e.parent_id)}`} className="text-dim hover:text-gold" onClick={(ev) => ev.stopPropagation()}>
+                  {parentName(e)}
+                </Link>
+              ) : null,
+          },
+        ]
+      : []),
     ...(showRealm
       ? [
           {
@@ -78,14 +125,27 @@ export function EntityTable({ rows, showRealm = true, pick }: { rows: EntitySumm
           },
         ]
       : []),
-    {
-      key: 'canon',
-      label: 'Canon',
-      sortValue: (e) => e.canon_status,
-      headClassName: 'hidden lg:table-cell',
-      className: 'hidden lg:table-cell',
-      render: (e) => <CanonFlags status={e.canon_status} flags={e.canon_flags} />,
-    },
+    ...(oneCanon
+      ? []
+      : [
+          {
+            key: 'canon',
+            label: 'Canon',
+            sortValue: (e: EntitySummary) => e.canon_status,
+            headClassName: 'hidden lg:table-cell',
+            className: 'hidden lg:table-cell',
+            render: (e: EntitySummary) =>
+              common ? (
+                <span className="inline-flex flex-wrap gap-1">
+                  {canonMarks(e).map((f) => (
+                    <CanonBadge key={f} status={f} />
+                  ))}
+                </span>
+              ) : (
+                <CanonFlags status={e.canon_status} flags={e.canon_flags} />
+              ),
+          },
+        ]),
     {
       key: 'players',
       label: 'Players',
@@ -97,7 +157,13 @@ export function EntityTable({ rows, showRealm = true, pick }: { rows: EntitySumm
   ];
   return (
     <Card flush>
-      <DataTable columns={columns} rows={rows} rowKey={(e) => e.id} onRowClick={(e) => (pick ? pick.toggle(e.id) : nav(`/e/${encodeURIComponent(e.id)}`))} rowClassName={pick ? (e) => (pick.picked.has(e.id) ? 'bg-gold/10' : '') : undefined} />
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(e) => e.id}
+        initialSort={{ key: 'name' }}
+        {...(onSort ? { sort, onSort } : {})}
+        onRowClick={(e) => (pick ? pick.toggle(e.id) : nav(`/e/${encodeURIComponent(e.id)}`))} rowClassName={pick ? (e) => (pick.picked.has(e.id) ? 'bg-gold/10' : '') : undefined} />
     </Card>
   );
 }
@@ -110,11 +176,20 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
   const group0 = BROWSE_GROUPS[group] ?? BROWSE_GROUPS.all;
   const def = { ...group0, types: group0.types ?? (group0.browse ? recordTypes.browse(group0.browse) : undefined) };
   const debug = useDebug();
-  const [realm, setRealm] = useState<string>(fixedRealm ?? '');
-  const [canon, setCanon] = useState('');
-  const [type, setType] = useState('');
-  const [q, setQ] = useState('');
-  const [archived, setArchived] = useState(false);
+  // The filters and sort live in the address (codex-6): Back from a record finds the list as it was.
+  const [sp, setSp] = useSearchParams();
+  const filters = readListFilters(sp);
+  const { q, canon, archived } = filters;
+  const realm = fixedRealm ?? filters.realm;
+  const set = (change: Partial<ListFilters>) => setSp((prev) => writeListFilters(prev, change), { replace: true });
+  const typeChoices = def.types ?? recordTypes.list.filter((t) => !t.traits.meta).map((t) => t.key);
+  // A type the address names that this list does not hold is not a filter here.
+  const type = typeChoices.includes(filters.type) ? filters.type : '';
+  const setQ = (v: string) => set({ q: v });
+  const setRealm = (v: string) => set({ realm: v });
+  const setType = (v: string) => set({ type: v });
+  const setCanon = (v: string) => set({ canon: v });
+  const setArchived = (v: boolean) => set({ archived: v });
   // Select mode (v0.9.13): tick records, then change them all at once with the bar below the list.
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -124,7 +199,6 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
     const n = q.trim().toLowerCase();
     return (data ?? []).filter((e) => !n || e.name.toLowerCase().includes(n) || e.id.toLowerCase().includes(n) || e.tags.some((t) => t.includes(n)));
   }, [data, q]);
-  const typeChoices = def.types ?? recordTypes.list.filter((t) => !t.traits.meta).map((t) => t.key);
 
   return (
     <div>
@@ -182,6 +256,9 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
         <EntityTable
           rows={rows}
           showRealm={!fixedRealm}
+          showIn={PLACE_GROUPS.has(group)}
+          sort={filters.sort}
+          onSort={(s) => set({ sort: s })}
           pick={
             selecting
               ? {
