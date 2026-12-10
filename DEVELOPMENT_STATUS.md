@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-10 · v1.1.22_
+_Last updated: 2026-12-10 · v1.1.23_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,25 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.23: the record page
+
+Step 10 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.7, lists and the new-record form; findings codex-1, layout-2, codex-3, firstrun-16, codex-4, codex-10, codex-11, jobs-12, codex-5, layout-9, codex-6, codex-7, codex-8, codex-9, jobs-16, codex-14, codex-15, codex-16, homebrew-6, homebrew-7). Two parts in parallel (the record page; lists, the new-record form, the graph and Mysteries), each checked in a running copy of its own, then merged and run together: Ashvale at 1440 (three columns, battle map first, "GM only" opening Reveal to players, Secrets (6) and Rumours (12) folded), the NPC list filtered, a record opened and Back keeping `?q=hesk`, the graph on Ashvale, "New mystery". What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Inspector** (codex-1, layout-2): opens by itself only from `AUTO_OPEN_WIDTH` (1500 px, `client/src/components/peek/panel.tsx`), and `closeAutoOpened` (PeekProvider) closes it when the page that opened it is left with nothing peeked or pinned; that is not saved as the GM's choice.
+- **Side column** (codex-3, firstrun-16, homebrew-6): stat block (creature, NPC), battle map (place) or rules (item, artifact) first, and in one column straight after At a glance; empty facts hidden outside debug mode; At a glance not drawn when empty; "Add a picture" a one-line drop target (`RecordPictures.tsx`). `StatBlock.tsx` shows each ability's modifier, everywhere.
+- **Folded sections** (codex-4): `Folded` in `ui/surfaces.tsx`, used by `SecretsPanel`, `RumoursPanel` and `PartyTiesPanel`, under the text with counts.
+- **Editor** (codex-10, codex-15): Description, GM notes, At a glance, Identity; "Add a fact" adds an empty row, a row with no name is not saved. Tags in Identity for everyone; automatic tags (`realm/`, `cat/`, `status/`, `vis/`, `tutorial`) hidden and kept on save (debug mode shows them); the record shows the GM's tags as chips to `/search?tag=`. Rules in `client/src/lib/recordPage.ts`.
+- **Reveal** (codex-11, jobs-12): "GM only" (`badges.tsx`, Atlas) is a button to the "Reveal to players" tab; "GM notes"; the tutorial (`server/src/repo/setup.ts`), PLAYER_VIEW.md and FEATURES.md name the tab.
+- **Stat block note** (homebrew-7): a creature with a "Stat block" fact and no stat block shows the note and offers "Use <creature> from your books" (when the note starts with a book creature's name) or "Start from this note", opening `StatBlockEditor` with a `seed`. The creature template's hint says the field is a note.
+- **Sidebar** (codex-5, layout-9): `navigation.ts` puts World, Records, Secrets and links, then Worlds & Realms; the realm tree is not folded.
+- **Lists** (codex-6, codex-7): `client/src/lib/listFilters.ts` keeps `q`, `realm`, `type`, `canon`, `archived` and `sort` in the address (replace, other parameters kept); `DataTable` takes `sort`/`onSort`; by name by default (leading quotes ignored, `sort=none` for filing order); Type dropped when all rows share it; Canon shows only what differs from a status all share; an "In" column (parent) on regions, landmarks and places. The filter reads "Filter by name or tag…" (it always matched tags).
+- **New-record form** (codex-8, codex-9, jobs-16): the clash note under Name (`rankSimilar` in `shared/newRecord.ts`: exact, then starts-with); Inside sets the realm and fills where-facts (`factsForInside`, `isWhereFact`) only when empty or still the previous Inside's name, and hides a fact it filled; Canon status and Template under "More options"; the title from the type's label; Back / Next / Create record in a bar at the foot of the window.
+- **Graph** (codex-14): mentions off at first; opens centred on the focus at zoom 0.95; filters named Type and Realm; canvas to the window's foot. At 1 step the linked records stand in columns of at most 8 either side of the focus under group headings (`client/src/lib/graphRing.ts`: `relationToFocus`, `ringGroups`); at 2–3 the first ring is grouped; lines to the focus carry no label.
+- **Mysteries** (codex-16): "New mystery" in the header opens the fields at the top (open already when there are none); "Refresh from the worldbook" with a title saying it keeps the GM's own; "Records with secret material" folded.
+- **Tests:** `tests/recordPage.test.ts`, `tests/recordLists.test.ts`. 948 passed, 1 skipped.
+- **Decided without asking:** the inspector's width is 1500 px (where two columns survive with the sidebar open), not codex-1's 1780; no "No facts yet" line (no box at all); party ties fold with secrets and rumours; `tutorial` counts as an automatic tag; the Canon column shows exceptions rather than going; the graph at 1 step is columns, not a ring, and opens at a fixed zoom, so a large group needs panning, and a group too big for one column is split across both sides (so "Home of (12)" can head two columns); a where-fact filled by Inside is hidden on the form, changed on the record afterwards; the new-record subtitle is always "Only you can see a new record until you show it to players." (the Proposed/Canon Review note moved to Canon status's hint). Left: jobs-12's "Show all sections that are not GM-only", folding the realm tree, an "In" column for people (needs "Lives in" from the server), an Occupation fact on the NPC form. docs/OWN_WORLD_PLAN.md keeps "Update from drafts" as a record of the plan.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; "Start from this note" with no book match; the order for items and artifacts; the "Known to …" badge; "More options" opened; the graph at depth 2–3; the Mysteries empty page and its folded section (typechecked).
 
 ## v1.1.22: after the session
 

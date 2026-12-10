@@ -10,7 +10,7 @@ import { api, useApi, useAutosave } from '../lib/api';
 import { useFieldSave, type FieldSaveOptions } from '../lib/saving';
 import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
-import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, GmOnly, HpBar, KeyValue, Loading, LoadProblem, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
+import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, Folded, GmOnly, HpBar, KeyValue, Loading, LoadProblem, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
 import { DatePicker } from '../components/DatePicker';
 import { GettingStarted } from '../components/GettingStarted';
 import { HandbookAddress } from '../components/HandbookAddress';
@@ -1137,8 +1137,9 @@ export function PartyTiesPanel({ entityId }: { entityId: string }) {
     activeCampaignId ? `/api/party-ties?entity=${encodeURIComponent(entityId)}&campaign_id=${activeCampaignId}` : null,
   );
   if (!data?.length) return null;
+  // Under the record's text, folded, with the count (codex-4).
   return (
-    <Card title="The party">
+    <Folded title="The party" count={data.length}>
       <ul className="text-sm space-y-1">
         {data.map((t, i) => (
           <li key={i}>
@@ -1150,7 +1151,7 @@ export function PartyTiesPanel({ entityId }: { entityId: string }) {
           </li>
         ))}
       </ul>
-    </Card>
+    </Folded>
   );
 }
 

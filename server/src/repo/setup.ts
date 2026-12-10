@@ -368,7 +368,7 @@ This record and the few it links to are **tutorial records**. They're real recor
 
 1. Hover the link to @[The Lantern Inn] to see it without leaving this page. Press \`]\` to open it beside this one.
 2. Open @[Edda Vane]. Her section marked **GM only** never reaches players.
-3. On her page, open **Player view** and reveal a section. That's what your players will see, and nothing else.
+3. On her page, open **Reveal to players** and reveal a section. That's what your players will see, and nothing else.
 4. Open **Relationships** on @[The Lamplighters] to see who they're tied to.
 5. Make a record of your own with **New** in the top bar, or **Add an NPC who lives here** on ${townName}.
 6. Open the **Atlas** and add a map of your world; pin @[The Old Watchtower] on it.

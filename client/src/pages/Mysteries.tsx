@@ -5,7 +5,7 @@ import { api, qs, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { usePacks } from '../lib/packs';
 import type { EntitySummary } from '../lib/types';
-import { AutoTextarea, Card, Check, Empty, EntityLink, ErrorBox, Field, GmOnly, Loading, PageHeader, Segmented, toast } from '../components/ui';
+import { AutoTextarea, Card, Check, Empty, EntityLink, ErrorBox, Field, Folded, GmOnly, Loading, PageHeader, Segmented, toast } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
 import { EntityTable } from './EntityList';
@@ -265,6 +265,9 @@ export function MysteriesPage() {
   const { data: flagged } = useApi<EntitySummary[]>('/api/entities?canon=SECRET');
   const [title, setTitle] = useState('');
   const [question, setQuestion] = useState('');
+  // "New mystery" opens the two fields at the top of the list (1.1.23, codex-16); with none yet they are open already.
+  const [adding, setAdding] = useState(false);
+  const showAdd = adding || (!!data && !data.length);
   return (
     <div className="space-y-4">
       <PageHeader
@@ -272,18 +275,24 @@ export function MysteriesPage() {
         subtitle="The campaign's big questions, the secrets that answer them, and the clues that lead there."
         note="None of this is ever visible to players. Clues can be rumours, people who know, places, items or anything you write."
         actions={
-          wk && (
+          <>
+            {wk && (
             <button
               className="btn"
+              title="Read the worldbook's secrets and clues again. What you wrote or changed yourself is kept."
               onClick={async () => {
                 const r = await api.post<{ mysteries: { secrets: number; clues: number; unmatched: string[] } }>('/api/mysteries/sync', {});
-                toast(`Updated: ${r.mysteries.secrets} secrets, ${r.mysteries.clues} clues${r.mysteries.unmatched.length ? `, ${r.mysteries.unmatched.length} rumour clues not found` : ''}.`);
+                toast(`Read the worldbook again: ${r.mysteries.secrets} secrets, ${r.mysteries.clues} clues${r.mysteries.unmatched.length ? `, ${r.mysteries.unmatched.length} rumour clues not found` : ''}.`);
                 void reload();
               }}
             >
-              <RefreshCw size={14} /> Update from drafts
+              <RefreshCw size={14} /> Refresh from the worldbook
             </button>
-          )
+            )}
+            <button className="btn-primary" aria-expanded={showAdd} onClick={() => setAdding(true)}>
+              <Plus size={14} /> New mystery
+            </button>
+          </>
         }
       />
       {!activeCampaignId && (
@@ -293,11 +302,11 @@ export function MysteriesPage() {
       )}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {!data && !error && <Loading />}
-      {data?.map((m) => <MysteryCard key={m.id} m={m} campaignId={activeCampaignId} onChange={reload} />)}
-      {data && !data.length && <Empty title="No mysteries yet">Press "Update from drafts", or add your own below.</Empty>}
+      {data && !data.length && <Empty title="No mysteries yet">{wk ? 'Add your own below, or press "Refresh from the worldbook" to read its secrets and clues.' : 'Add your own below.'}</Empty>}
+      {showAdd && (
       <Card className="grid gap-2 md:grid-cols-[1fr_1fr_auto] items-end">
         <Field label="New mystery">
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" />
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" autoFocus={adding} />
         </Field>
         <Field label="The question">
           <input className="input" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What will the party be trying to find out?" />
@@ -309,13 +318,20 @@ export function MysteriesPage() {
             await api.post('/api/mysteries', { title, question });
             setTitle('');
             setQuestion('');
+            setAdding(false);
             void reload();
           }}
         >
           <Plus size={14} /> Add mystery
         </button>
       </Card>
-      <Card title="Records with secret material">{flagged ? <EntityTable rows={flagged} /> : <Loading inline />}</Card>
+      )}
+      {data?.map((m) => <MysteryCard key={m.id} m={m} campaignId={activeCampaignId} onChange={reload} />)}
+      {/* A long table, folded so it does not bury the mysteries (codex-16). */}
+      <details className="panel elev-1 p-4">
+        <summary className="section-title cursor-pointer">Records with secret material{flagged ? ` (${flagged.length})` : ''}</summary>
+        <div className="mt-3">{flagged ? <EntityTable rows={flagged} /> : <Loading inline />}</div>
+      </details>
     </div>
   );
 }
@@ -325,9 +341,11 @@ export function SecretsPanel({ entityId }: { entityId: string }) {
   const { activeCampaignId } = useAppState();
   const { data, reload } = useApi<Mystery[]>(`/api/mysteries${qs({ entity: entityId, campaign_id: activeCampaignId ?? undefined })}`);
   if (!data?.length) return null;
+  // Under the record's text, folded, with the count (codex-4): in the side column they ran screens past the text.
   return (
-    <Card
+    <Folded
       title="Secrets"
+      count={data.reduce((n, m) => n + m.secrets.length, 0)}
       actions={
         <Link to="/mysteries" className="text-xs text-arcane">
           All mysteries
@@ -344,6 +362,6 @@ export function SecretsPanel({ entityId }: { entityId: string }) {
           </div>
         ))}
       </GmOnly>
-    </Card>
+    </Folded>
   );
 }

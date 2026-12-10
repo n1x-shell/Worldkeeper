@@ -227,6 +227,7 @@ export function StatBlockEditor({
   mine,
   overWorldbook,
   hazardFirst,
+  seed,
   onClose,
   onSaved,
 }: {
@@ -240,13 +241,16 @@ export function StatBlockEditor({
   overWorldbook?: boolean;
   /** For a record that isn't a creature or a person: a new block starts as a hazard. */
   hazardFirst?: boolean;
+  /** A new block started from the record's "Stat block" note: the book creature it names and what's different. */
+  seed?: { base: string; changes: string };
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [mode, setMode] = useState<Mode>(start?.kind === 'hazard' || (!start && hazardFirst) ? 'hazard' : !start || start.base ? 'book' : 'own');
-  const [d, setD] = useState<Draft>(() => draftFrom(start));
+  const [mode, setMode] = useState<Mode>(seed ? 'book' : start?.kind === 'hazard' || (!start && hazardFirst) ? 'hazard' : !start || start.base ? 'book' : 'own');
+  const first = () => (seed ? { ...draftFrom(null), base: seed.base, changes: seed.changes } : draftFrom(start));
+  const [d, setD] = useState<Draft>(first);
   // What the form opened with: Escape, a click outside, the X and Cancel ask before throwing away a change to it.
-  const [opened] = useState(() => JSON.stringify(draftFrom(start)));
+  const [opened] = useState(() => JSON.stringify(first()));
   const dirty = JSON.stringify(d) !== opened;
   const cancel = async () => (!dirty || (await askDiscard(name))) && onClose();
   const remove = async () => {

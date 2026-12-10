@@ -7,7 +7,7 @@ A kind of monster, beast or being the party might meet more than once. Use an NP
 
 ## Facts
 
-- **Stat block**: Name the rules stat block to start from, and any change. Example: Guard (Radiant Squire)
+- **Stat block**: A note for now: the book creature to start from, and any change. Its real stat block is made on its page after you create it. Example: Guard (Radiant Squire)
 - **Challenge**: Give its rough challenge rating. Example: about CR 1 (Radiant Squire)
 - **Found in**: Name the regions or realms where it lives. Example: The Hollow Verge (Name-Eater)
 - **Associated groups**: Name any faction or cult it serves or belongs to. Example: Celestial Order (Radiant Squire)

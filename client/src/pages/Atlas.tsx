@@ -668,7 +668,7 @@ function MarkerPanel({ marker, maps, onClose, onChange }: { marker: MarkerRow; m
         <button className="btn" onClick={() => save({ hidden: !marker.hidden })}>
           {marker.hidden ? (
             <>
-              <EyeOff size={14} /> {many ? 'Not shown to everyone' : 'DM only'}
+              <EyeOff size={14} /> {many ? 'Not shown to everyone' : 'GM only'}
             </>
           ) : (
             <>

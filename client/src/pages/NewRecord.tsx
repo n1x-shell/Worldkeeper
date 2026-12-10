@@ -16,7 +16,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, EyeOff, Plus, SkipForward } from 'lucide-react';
 import { CANON_STATUSES } from '@shared/domain';
 import { parseRefs } from '@shared/mentions';
-import { buildRecord, draftMarkdown, factsFromParent, parseDraft, sectionDrafts, stripComments, toWriteNotes, type SectionDraft } from '@shared/newRecord';
+import { buildRecord, draftMarkdown, factsForInside, factsFromParent, isWhereFact, parseDraft, rankSimilar, sectionDrafts, stripComments, toWriteNotes, type SectionDraft } from '@shared/newRecord';
 import { api, qs, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { rememberType } from '../lib/recentTypes';
@@ -24,7 +24,7 @@ import type { Entity, EntitySummary } from '../lib/types';
 import { useRecordTypes } from '../components/recordTypes';
 import { useRealms } from '../components/realms';
 import { ORIGIN_LABEL, type ClientTemplate } from '../components/TemplatePreview';
-import { Badge, Card, EntityLink, ErrorBox, Field, PageHeader, Segmented, TypeBadge } from '../components/ui';
+import { Badge, Card, EntityLink, ErrorBox, Field, PageHeader, Segmented } from '../components/ui';
 import { AutoTextarea } from '../components/ui/textarea';
 import { EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
@@ -95,12 +95,19 @@ export function NewRecord() {
   const [facts, setFacts] = useState<Record<string, string>>({});
   const [sections, setSections] = useState<SectionDraft[]>([]);
   const [step, setStep] = useState(0);
-  // A new type or template starts its facts and sections again, with what the parent can fill in.
+  // A new type or template starts its facts and sections again, with what Inside can fill in.
+  const inside = basics.parent_id ? index.get(basics.parent_id) : undefined;
   useEffect(() => {
-    setFacts(parent ? factsFromParent(template, parent.name) : {});
+    setFacts(inside ? factsFromParent(template, inside.name) : {});
     setSections(sectionDrafts(template));
     setStep(0);
   }, [template.id, basics.type, templates, parent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Inside is asked once (codex-9): the realm and the where-facts (Region, Home) follow it; nothing typed is overwritten. */
+  const setInside = (id: string | null) => {
+    const next = id ? index.get(id) : undefined;
+    setBasics((b) => ({ ...b, parent_id: id, realm: next && realms.list.some((r) => r.id === next.realm && !r.archived) ? next.realm : b.realm }));
+    setFacts((f) => factsForInside(template, f, inside?.name ?? '', next?.name ?? ''));
+  };
 
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -108,7 +115,7 @@ export function NewRecord() {
   const [similar, setSimilar] = useState<EntitySummary[]>([]);
   useEffect(() => {
     if (basics.name.trim().length < 3) return setSimilar([]);
-    const t = setTimeout(async () => setSimilar(await api.get(`/api/entities/similar${qs({ name: basics.name })}`)), 250);
+    const t = setTimeout(async () => setSimilar(rankSimilar(basics.name, await api.get<EntitySummary[]>(`/api/entities/similar${qs({ name: basics.name })}`))), 250);
     return () => clearTimeout(t);
   }, [basics.name]);
 
@@ -185,12 +192,13 @@ export function NewRecord() {
     void create({ name, type, realm, parent_id, canon_status: canon, aliases: d.aliases, fields: d.fields, body });
   };
 
-  const subtitle = canonReview ? 'New records start as Proposed until you approve them in Canon Review.' : 'New records are Canon at once. Choose Proposed for an idea you are not sure of yet.';
+  // Canon status waits under "More options" (jobs-16); the subtitle says what matters to a GM alone with their world.
+  const subtitle = 'Only you can see a new record until you show it to players.';
 
   return (
     <div className="max-w-5xl space-y-4">
       <PageHeader
-        title={`New ${recordTypes.label(basics.type).toLowerCase()}`}
+        title={`New ${recordTypes.label(basics.type)}`}
         subtitle={subtitle}
         actions={
           <Segmented
@@ -252,6 +260,10 @@ export function NewRecord() {
                 if (b.canon_status !== basics.canon_status) setCanonTouched(true);
                 setBasics(b);
               }}
+              setInside={setInside}
+              insideName={inside?.name ?? ''}
+              similar={similar}
+              canonReview={canonReview}
               template={template}
               templates={forType}
               setTemplateId={setTemplateId}
@@ -269,20 +281,8 @@ export function NewRecord() {
           )}
           {step === last && <ReviewStep name={basics.name} record={record} sections={sections} mentionsText={record.body} resolve={(t) => parseRefs(t, mentions)} />}
 
-          {similar.length > 0 && step === 0 && (
-            <Card className="border-warn/50 text-sm">
-              <div className="text-warn mb-1">Already in your library? Link to one of these instead of making a second:</div>
-              <ul>
-                {similar.slice(0, 8).map((s) => (
-                  <li key={s.id}>
-                    <EntityLink id={s.id}>{s.name}</EntityLink> <TypeBadge type={s.type} />
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Back / Next / Create record stay at the foot of the window while the form is longer than it (jobs-16). */}
+          <div className="sticky bottom-0 z-10 -mx-4 md:-mx-6 flex flex-wrap items-center gap-2 border-t border-line bg-bg px-4 md:px-6 py-3">
             {step > 0 && (
               <button className="btn" onClick={() => setStep(step - 1)}>
                 <ArrowLeft size={14} /> Back
@@ -346,6 +346,10 @@ function TemplateSelect({ templates, value, onChange }: { templates: ClientTempl
 function BasicsStep({
   basics,
   setBasics,
+  setInside,
+  insideName,
+  similar,
+  canonReview,
   template,
   templates,
   setTemplateId,
@@ -354,6 +358,10 @@ function BasicsStep({
 }: {
   basics: Basics;
   setBasics: (b: Basics) => void;
+  setInside: (id: string | null) => void;
+  insideName: string;
+  similar: EntitySummary[];
+  canonReview: boolean;
   template: ClientTemplate;
   templates: ClientTemplate[];
   setTemplateId: (id: string) => void;
@@ -363,19 +371,41 @@ function BasicsStep({
   const realms = useRealms();
   const recordTypes = useRecordTypes();
   const setFact = (name: string, v: string) => setFacts({ ...facts, [name]: v });
+  // The where-facts Inside has filled are not asked again (codex-9, jobs-16); one the GM typed otherwise stays in view.
+  const filledByInside = (name: string) => !!insideName && isWhereFact(name) && (facts[name] ?? '') === insideName;
+  const fillsToo = template.facts.filter((f) => isWhereFact(f.name)).map((f) => f.name);
+  const shownFacts = template.facts.filter((f) => !filledByInside(f.name));
   return (
     <>
       <Card className="grid gap-3 md:grid-cols-2">
-        <Field label="Name">
-          <input className="input" value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} autoFocus aria-label="Name" />
-        </Field>
+        <div>
+          <Field label="Name">
+            <input className="input" value={basics.name} onChange={(e) => setBasics({ ...basics, name: e.target.value })} autoFocus aria-label="Name" />
+          </Field>
+          {/* The name-clash warning by the name (codex-8): the record of exactly that name first, three at most. */}
+          {similar.length > 0 && (
+            <p className="mt-1 text-xs text-warn" role="status">
+              Already in your library:{' '}
+              {similar.slice(0, 3).map((s, i) => (
+                <span key={s.id}>
+                  {i > 0 && ', '}
+                  <EntityLink id={s.id}>{s.name}</EntityLink> <span className="text-dim">({recordTypes.label(s.type)})</span>
+                </span>
+              ))}
+              {similar.length > 3 && <span className="text-dim"> and {similar.length - 3} more</span>}. Open {similar.length === 1 ? 'it' : 'one'} rather than make a second.
+            </p>
+          )}
+        </div>
         <Field label="Type">
           <TypeSelect value={basics.type} onChange={(type) => setBasics({ ...basics, type })} />
         </Field>
-        <Field label="Inside" hint={`Where it is or belongs: a region for a settlement, a settlement for the people who live there.`}>
-          <EntityPicker value={basics.parent_id} onChange={(p) => setBasics({ ...basics, parent_id: p })} placeholder="Search for the place it is in…" />
+        <Field
+          label="Inside"
+          hint={`Where it is or belongs: a region for a settlement, a settlement for the people who live there.${fillsToo.length ? ` It fills in ${fillsToo.join(' and ')} too.` : ''}`}
+        >
+          <EntityPicker value={basics.parent_id} onChange={setInside} placeholder="Search for the place it is in…" />
         </Field>
-        <Field label="Realm">
+        <Field label="Realm" hint={basics.parent_id ? 'Taken from where it is.' : undefined}>
           <select className="input" value={basics.realm} onChange={(e) => setBasics({ ...basics, realm: e.target.value })} aria-label="Realm">
             {realms.list
               .filter((r) => !r.archived)
@@ -386,16 +416,28 @@ function BasicsStep({
               ))}
           </select>
         </Field>
-        <Field label="Canon status">
-          <select className="input" value={basics.canon_status} onChange={(e) => setBasics({ ...basics, canon_status: e.target.value })} aria-label="Canon status">
-            {CANON_STATUSES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </Field>
-        {templates.length > 1 && <TemplateSelect templates={templates} value={template.id} onChange={setTemplateId} />}
+        {/* Canon status and the template are seldom changed: closed at the foot of the card (jobs-16). */}
+        <details className="md:col-span-2 text-sm">
+          <summary className="cursor-pointer text-dim hover:text-ink">
+            More options{' '}
+            <span className="text-xs">
+              (canon status {basics.canon_status.toLowerCase()}
+              {templates.length > 1 ? `, template ${template.name}` : ''})
+            </span>
+          </summary>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <Field label="Canon status" hint={canonReview ? 'Proposed until you approve it in Canon Review.' : 'Choose Proposed for an idea you are not sure of yet.'}>
+              <select className="input" value={basics.canon_status} onChange={(e) => setBasics({ ...basics, canon_status: e.target.value })} aria-label="Canon status">
+                {CANON_STATUSES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </Field>
+            {templates.length > 1 && <TemplateSelect templates={templates} value={template.id} onChange={setTemplateId} />}
+          </div>
+        </details>
       </Card>
-      {(template.facts.length > 0 || template.description) && (
+      {(shownFacts.length > 0 || template.description) && (
         <Card title={`${recordTypes.label(basics.type)} facts`}>
           {template.description && <p className="text-sm text-dim mb-3">{template.description}</p>}
           {basics.type === 'item' && (
@@ -414,7 +456,7 @@ function BasicsStep({
             </div>
           )}
           <div className="grid gap-3 md:grid-cols-2">
-            {template.facts.map((f) => (
+            {shownFacts.map((f) => (
               <Field key={f.name} label={f.name} hint={f.guidance}>
                 <RulesFactInput
                   fact={f.name}

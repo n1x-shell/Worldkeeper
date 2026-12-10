@@ -52,7 +52,7 @@ Each character in a campaign has a full D&D 2024 character sheet with a portrait
 
 ## What players can see
 
-On a record's **Player view** tab, enable **Players know this record exists** before allowing the record to appear. Then select which material is allowed:
+On a record's **Reveal to players** tab (the **GM only** badge under its title opens it too), enable **Players know this record exists** before allowing the record to appear. Then select which material is allowed:
 
 - The GM-authored player summary.
 - Facts explicitly revealed through the application.
@@ -75,7 +75,7 @@ References to unrevealed records are designed to be removed. Other player-visibl
 
 With two or more campaigns, what one group learns stays with that group. A reveal goes either to **one campaign** (only its players see it) or to **everyone** (common knowledge: every campaign's players see it). A group sees everything revealed to everyone, plus what it learned itself; GM-only sections are never shown either way.
 
-- **Who learns this:** the Player view tab asks, defaulting to the active campaign; the live session's reveal offers **This campaign** (the session's) or **Everyone**. With one campaign, every reveal goes to everyone, as before.
+- **Who learns this:** the Reveal to players tab asks, defaulting to the active campaign; the live session's reveal offers **This campaign** (the session's) or **Everyone**. With one campaign, every reveal goes to everyone, as before.
 - **Who knows what:** each section and fact shows who knows it (Everyone, or the campaigns), and the record's header says "Known to …" when only some campaigns know it. The preview shows exactly what the chosen campaign's players see.
 - **Reveal to everyone** makes what one campaign learned common knowledge. **Only <campaign>** takes a world-wide reveal back to one campaign, after asking, since every other group loses it.
 - **Maps, pins and outlines** work the same way: in the Atlas, beside **Visible to everyone**, a chip per campaign shows the map, pin or outline to that campaign only.
