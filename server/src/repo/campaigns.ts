@@ -10,6 +10,7 @@ import { loadMentionIndex } from './mentions.js';
 import { REALM_KEY_RE } from '../../../shared/realms.js';
 import { QUICK_ENCOUNTER_TITLE } from '../../../shared/encounters.js';
 import { readRevealLine } from '../../../shared/revealLog.js';
+import { awardLine } from './progress.js';
 
 // ---------- Campaigns ----------
 export const campaigns = makeCrud({
@@ -403,7 +404,7 @@ export const sessionLog = makeCrud({
   table: 'session_log',
   schema: z.object({
     session_id: z.number().int(),
-    kind: z.enum(['note', 'quest', 'combat', 'npc', 'location', 'loot', 'change', 'scene', 'reveal', 'travel', 'standing', 'treasure', 'handout', 'roll']).default('note'),
+    kind: z.enum(['note', 'quest', 'combat', 'npc', 'location', 'loot', 'change', 'scene', 'reveal', 'travel', 'standing', 'treasure', 'handout', 'roll', 'award']).default('note'),
     text: z.string().trim().min(1).max(20000),
     entity_id: zId,
   }),
@@ -434,13 +435,15 @@ export function recapDraft(db: DB, sessionId: number): { draft: string; entries:
     ['Treasure and items', []],
     ['Revealed to players', []],
   ];
-  const bucket: Record<string, number> = { scene: 0, note: 1, npc: 2, location: 3, quest: 4, combat: 5, loot: 6, treasure: 6, reveal: 7 };
+  const bucket: Record<string, number> = { scene: 0, note: 1, npc: 2, location: 3, travel: 3, quest: 4, combat: 5, loot: 6, treasure: 6, reveal: 7 };
   const forGm: string[] = [];
   const told: { entity: string | null; told: string[] }[] = [];
   let roadRolls = 0;
   const rounds = new Map<string, number>();
   for (const l of log) {
     if (l.kind === 'change') continue;
+    // Experience and levels given: the GM's bookkeeping (after-9), listed for them below from the awards themselves.
+    if (l.kind === 'award') continue;
     if (ROAD_ROLL.test(l.text)) {
       roadRolls++;
       continue;
@@ -492,6 +495,7 @@ export function recapDraft(db: DB, sessionId: number): { draft: string; entries:
     const what = c.entity_id && mentions.byId.has(c.entity_id) ? `${mentions.byId.get(c.entity_id)!.name}: ` : '';
     forGm.push(`World change (${c.status === 'proposed' ? 'to review' : c.status}): ${what}${c.field}: ${c.value}`);
   }
+  for (const a of sessionAwardLines(db, sessionId)) forGm.push(a);
   // Nothing recorded for the players: no draft at all (the GM's page says so), not a lone date.
   if (!sections.some(([, lines]) => lines.length)) return { draft: '', entries: log.length, forGm };
   const out: string[] = [s.in_world_date ? `**In-world date:** ${s.in_world_date}` : ''];
@@ -501,6 +505,23 @@ export function recapDraft(db: DB, sessionId: number): { draft: string; entries:
     .join('\n')
     .trim();
   return { draft, entries: log.length, forGm };
+}
+
+/** The experience and levels given for a session, one line per award: "Experience: 12 XP each to Brakka, Kit (Thugs in the alley)". */
+export function sessionAwardLines(db: DB, sessionId: number): string[] {
+  const rows = db
+    .prepare(
+      `SELECT a.batch, a.kind, a.amount, a.reason, c.name FROM progress_awards a LEFT JOIN characters c ON c.id = a.character_id
+       WHERE a.session_id = ? ORDER BY a.id`,
+    )
+    .all(sessionId) as { batch: string; kind: string; amount: number; reason: string; name: string | null }[];
+  const by = new Map<string, { kind: string; amount: number; reason: string; names: string[] }>();
+  for (const r of rows) {
+    const a = by.get(r.batch) ?? { kind: r.kind, amount: r.amount, reason: r.reason, names: [] };
+    if (r.name) a.names.push(r.name);
+    by.set(r.batch, a);
+  }
+  return [...by.values()].map((a) => awardLine(a.kind, a.amount, a.names, a.reason));
 }
 
 /** The recap draft's text alone (see recapDraft). */

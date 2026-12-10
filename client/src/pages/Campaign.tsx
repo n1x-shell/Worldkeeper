@@ -14,13 +14,14 @@ import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, 
 import { DatePicker } from '../components/DatePicker';
 import { GettingStarted } from '../components/GettingStarted';
 import { HandbookAddress } from '../components/HandbookAddress';
-import { PlayerLinkBar, PlayersLinksCard, TableClosedNotice } from '../components/TableLinks';
+import { PlayerLinkBar, PlayersLinksCard, RecapPublishedLine, TableClosedNotice } from '../components/TableLinks';
 import { sayLiveChanged } from '../lib/table';
 import { RecentChanges } from '../components/RecentChanges';
 import { EncounterList } from '../components/EncounterList';
 import { useLiveSessionId } from '../lib/encounters';
 import { encounterHref, listedEncounters, pickerGroups } from '@shared/encounters';
 import { lastPlayed, nextSession, plannedDayWords, sessionName } from '@shared/sessions';
+import { afterSessionProgress, afterSessionRows } from '@shared/afterSession';
 import { formatDate, type CalendarDef, type WDate } from '../../../shared/calendar';
 import { EntityMultiPicker, EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
@@ -522,12 +523,15 @@ export function StateTable({
   title = 'Campaign-specific world changes',
   campaignId,
   rowUndo = false,
+  empty,
 }: {
   rows: StateRow[];
   onChange: () => void;
   title?: string;
   campaignId?: number;
   rowUndo?: boolean;
+  /** What an empty list says (default "Nothing recorded yet."). */
+  empty?: React.ReactNode;
 }) {
   const cid = campaignId ?? rows[0]?.campaign_id;
   const { data: undo, reload: reloadUndo } = useApi<{ id: number; label: string; can_undo: boolean }[]>(rowUndo && cid != null ? `/api/undo?campaign_id=${cid}` : null);
@@ -612,7 +616,7 @@ export function StateTable({
             </li>
           ))}
       </ul>
-      {!rows.length && <Empty compact title="Nothing recorded yet." />}
+      {!rows.length && (empty ?? <Empty compact title="Nothing recorded yet." />)}
     </Card>
   );
 }
@@ -1922,10 +1926,19 @@ export function SessionPage() {
   const [s, setS] = useState<Session | null>(null);
   const [tab, setTab] = useState<'prep' | 'log' | 'recap' | 'review'>('prep');
   // What the last generated draft was made from, and what it left out for the GM alone (never published).
-  const [drafted, setDrafted] = useState<{ entries: number; forGm: string[] } | null>(null);
+  const [drafted, setDrafted] = useState<{ entries: number; text: string } | null>(null);
   useEffect(() => setDrafted(null), [id]);
-  // The recap published just now: if the table is closed, say so under its switch (jobs-1).
-  const [published, setPublished] = useState(false);
+  // What is the GM's alone (world changes, road rolls, experience given), read from the log as it stands (after-14).
+  const { data: forGm, reload: reloadForGm } = useApi<{ forGm: string[] }>(data && data.status !== 'planned' ? `/api/sessions/${id}/recap-draft` : null);
+  // For the "After the session" card: who was there (as the attendance row last said), the awards, the campaign's date.
+  const [present, setPresent] = useState<number[] | null | undefined>(undefined);
+  useEffect(() => setPresent(undefined), [id]);
+  const played = data?.status === 'completed';
+  const { data: awards, reload: reloadAwards } = useApi<{ awards: SessionAward[] }>(played ? `/api/campaigns/${data.campaign_id}/awards` : null);
+  const { data: calendar } = useApi<{ def: CalendarDef; date: WDate }>(played ? `/api/calendar?campaign_id=${data.campaign_id}&days=1` : null);
+  // A played session's title band is one line until the GM opens it to edit (after-13).
+  const [editHead, setEditHead] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const nav = useNavigate();
   const { toast, node } = useToast();
   useEffect(() => {
@@ -1943,9 +1956,13 @@ export function SessionPage() {
   useEffect(() => {
     if (data?.status === 'completed') setTab('recap');
   }, [data?.status]);
+  // The latest of the session, for a change made later than the render that offered it (an Undo in a notice).
+  const latest = useRef<Session | null>(null);
+  latest.current = s;
   if (!s) return error ? <LoadProblem error={error} retry={reload} what="session" back={{ to: '/campaign/sessions', label: 'Sessions' }} /> : <Loading />;
   const set = (p: Partial<Session>) => {
-    const n = { ...s, ...p };
+    const n = { ...(latest.current ?? s), ...p };
+    latest.current = n;
     setS(n);
     auto.schedule(n);
   };
@@ -1972,10 +1989,61 @@ export function SessionPage() {
   const planned = s.status === 'planned';
   // Last time, brought forward: a session planned before the last one was played has no recap yet (after-10).
   const behind = planned && !(s.prep.recap ?? '').trim() && briefing?.previous?.recap ? briefing.previous : null;
+  const done = s.status === 'completed';
+  const folded = done && !editHead;
+  // The session planned next (the lowest-numbered not yet played), whose prep a played session's page opens (after-2).
+  const next = (overview?.sessions ?? []).filter((x) => x.status === 'planned' && x.id !== s.id).sort((a, b) => a.number - b.number)[0] ?? null;
+  const partySize = (overview?.characters ?? []).filter((c) => c.kind === 'pc' || c.kind === 'companion').length;
+  const generate = async () => {
+    const { draft, entries } = await api.post<{ draft: string; entries: number; forGm: string[] }>(`/api/sessions/${s.id}/recap-draft`);
+    if (s.recap.trim() && !(await ask({ body: 'Replace the current recap with a new draft generated from the log?', confirmLabel: 'Replace' }))) return;
+    set({ recap: draft });
+    setDrafted({ entries, text: draft });
+    void reloadForGm();
+    setTab('recap');
+    setTimeout(() => document.getElementById('recap-write')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50);
+    toast(draft ? 'Draft generated from recorded entries only. Edit freely.' : 'Nothing was recorded during this session to draft from.');
+  };
+  // Published: said where it goes, and taken back with one press (after-3). The untouched draft is asked about first.
+  const publish = async (on: boolean) => {
+    if (on && drafted && drafted.text && s.recap === drafted.text && !(await ask({ title: 'Publish the draft?', body: 'This is still the unedited draft. Publish it?', confirmLabel: 'Publish' }))) return;
+    set({ recap_player_visible: on });
+    if (on) flash('Recap published to players.', 'ok', { label: 'Undo', run: () => set({ recap_player_visible: false }) });
+    else flash('Recap taken back: players no longer see it.', 'ok');
+  };
+  const reopen = async () => {
+    if (!(await ask({ title: `Reopen session ${s.number}?`, body: 'It becomes the live session again. Its recap stays as it is.', confirmLabel: 'Reopen' }))) return;
+    await auto.flush();
+    await api.post(`/api/sessions/${s.id}/start`);
+    sayLiveChanged();
+    void nav('/campaign/live');
+  };
+  const prepareNext = async () => {
+    setPreparing(true);
+    try {
+      await auto.flush();
+      const n = await api.post<Session>('/api/sessions/next', { campaignId: s.campaign_id });
+      void nav(`/session/${n.id}`);
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+    } finally {
+      setPreparing(false);
+    }
+  };
+  const nextButton = (cls: string) =>
+    next ? (
+      <Link to={`/session/${next.id}`} className={cls}>
+        <ScrollText size={14} /> Open session {next.number}'s prep
+      </Link>
+    ) : (
+      <button className={cls} disabled={preparing} onClick={() => void prepareNext()}>
+        <Plus size={14} /> {preparing ? 'Preparing…' : 'Prepare next session'}
+      </button>
+    );
   return (
     <div className="space-y-5">
       {node}
-      <header className="title-band gilt-corners elev-1 space-y-4">
+      <header className={`title-band gilt-corners elev-1 ${folded ? 'space-y-2' : 'space-y-4'}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-dim">
@@ -1990,7 +2058,7 @@ export function SessionPage() {
                 </Link>
               </nav>
             </div>
-            <h1 className="text-2xl text-gold leading-tight mt-1">
+            <h1 className={`${folded ? 'text-xl' : 'text-2xl'} text-gold leading-tight mt-1`}>
               Session <span className="num">{s.number}</span>
               {s.title && <span className="text-ink"> · {s.title}</span>}
             </h1>
@@ -2015,11 +2083,29 @@ export function SessionPage() {
                   <Sun size={13} aria-hidden /> <span className="text-ink/90">{s.in_world_date}</span>
                 </span>
               )}
+              {done && present !== undefined && partySize > 0 && (
+                <span className="flex items-center gap-1">
+                  <Users size={13} aria-hidden /> <span className="text-ink/90">{present === null ? 'who was there: not taken yet' : `${present.length} of ${partySize} there`}</span>
+                </span>
+              )}
               <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
+              {done && (
+                <button type="button" className="btn-ghost text-xs" aria-expanded={editHead} onClick={() => setEditHead(!editHead)}>
+                  {editHead ? 'Done' : 'Edit details'}
+                </button>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {s.status !== 'live' ? (
+            {done ? (
+              // Played: what comes next is the main button; opening it again to add to the log is a quiet one, and asks (after-5).
+              <>
+                {nextButton('btn-primary')}
+                <button className="btn-ghost" onClick={() => void reopen()}>
+                  <Play size={14} /> Reopen to add to the log
+                </button>
+              </>
+            ) : s.status !== 'live' ? (
               <button
                 className="btn-primary"
                 onClick={async () => {
@@ -2029,7 +2115,7 @@ export function SessionPage() {
                   void nav('/campaign/live');
                 }}
               >
-                <Play size={14} /> {s.status === 'completed' ? 'Reopen live' : 'Start live session'}
+                <Play size={14} /> Start live session
               </button>
             ) : (
               <Link to="/campaign/live" className="btn-primary">
@@ -2049,6 +2135,7 @@ export function SessionPage() {
             )}
           </div>
         </div>
+        {!folded && (
         <div className="grid gap-3 border-t border-line/70 pt-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
           <Field label="Title">
             <input className="input" value={s.title} onChange={(e) => set({ title: e.target.value })} />
@@ -2091,18 +2178,46 @@ export function SessionPage() {
             </Field>
           )}
         </div>
-        {overview && (s.status === 'live' || s.status === 'completed') && <Attendance sessionId={s.id} chars={overview.characters} />}
+        )}
+        {/* On a played session, who was there is a row of the "After the session" card below. */}
+        {overview && s.status === 'live' && <Attendance sessionId={s.id} chars={overview.characters} />}
       </header>
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: 'prep', label: 'Preparation' },
-          { id: 'log', label: `Recorded log (${log?.length ?? 0})` },
-          { id: 'recap', label: 'Recap' },
-          { id: 'review', label: `Review changes (${proposed.length})` },
-        ]}
-      />
+      {done && overview && (
+        <AfterTheSession
+          s={s}
+          overview={overview}
+          present={present}
+          onPresent={setPresent}
+          toDecide={proposed.length}
+          changes={changes?.filter((c) => c.status !== 'superseded').length ?? 0}
+          awards={(awards?.awards ?? []).filter((a) => a.session_id === s.id)}
+          onAwardsChanged={() => (void reloadAwards(), void reloadForGm())}
+          campaignDate={calendar ? formatDate(calendar.def, calendar.date) : null}
+          treasure={(log ?? []).filter((l) => l.kind === 'treasure' || l.kind === 'loot').length}
+          next={next}
+          nextButton={nextButton('btn text-xs')}
+          setDate={set}
+          tab={tab}
+          onTab={(t) => {
+            setTab(t);
+            // To the job itself, below the card: the recap's editor, or the changes.
+            setTimeout(() => document.getElementById(t === 'recap' ? 'recap-write' : 'session-tabs')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50);
+          }}
+          onDraft={() => void generate()}
+        />
+      )}
+      <div id="session-tabs" className="scroll-mt-4">
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: 'prep', label: 'Preparation' },
+            { id: 'log', label: `Recorded log (${log?.length ?? 0})` },
+            { id: 'recap', label: 'Recap' },
+            { id: 'review', label: `Review changes (${proposed.length})` },
+          ]}
+        />
+      </div>
       {tab === 'prep' && (
         <div className="space-y-4">
           {behind && (
@@ -2156,7 +2271,10 @@ export function SessionPage() {
             <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
               {FREE_PREP.map(([k, label, hint]) => (
                 <Field key={k} label={label}>
-                  <AutoTextarea minRows={2} value={s.prep[k] ?? ''} onChange={(e) => setPrep(k, e.target.value)} placeholder={hint} />
+                  {/* Last time can be a whole recap: about eight lines, with its own scroll, so the prep beside and below stays in sight (after-11). */}
+                  <div className={k === 'recap' ? '[&_.cm-editor]:max-h-56' : undefined}>
+                    <AutoTextarea minRows={2} value={s.prep[k] ?? ''} onChange={(e) => setPrep(k, e.target.value)} placeholder={hint} />
+                  </div>
                 </Field>
               ))}
             </div>
@@ -2180,9 +2298,12 @@ export function SessionPage() {
           title="Recorded log"
           aside={log?.length ? `${log.length} ${log.length === 1 ? 'entry' : 'entries'}, oldest first` : undefined}
           actions={
-            <Link to="/campaign/live" className="btn-ghost text-xs">
-              <Play size={12} /> Live mode
-            </Link>
+            // Only while it is live: on a session over, "Live mode" offered to start the next one (after-5).
+            s.status === 'live' ? (
+              <Link to="/campaign/live" className="btn-ghost text-xs">
+                <Play size={12} /> Live mode
+              </Link>
+            ) : undefined
           }
         >
           <DataTable
@@ -2195,13 +2316,24 @@ export function SessionPage() {
             }
             columns={[
               { key: 'created_at', label: 'Time', sortable: true, className: 'text-xs text-dim whitespace-nowrap num', render: (l) => new Date(l.created_at).toLocaleTimeString() },
-              { key: 'kind', label: 'Kind', sortable: true, render: (l) => <Badge>{l.kind}</Badge> },
+              { key: 'kind', label: 'Kind', sortable: true, render: (l) => <Badge>{LOG_KIND_LABEL[l.kind] ?? l.kind}</Badge> },
               {
                 key: 'text',
                 label: 'Entry',
                 render: (l) => (
                   <>
                     {l.text} {l.entity_id && <EntityLink id={l.entity_id} className="text-xs" />}
+                    {/* A Loot or Quest entry is a note: where to track it (after-7). */}
+                    {l.kind === 'loot' && (
+                      <Link to="/campaign/treasure" className="ml-1 text-xs text-arcane hover:text-gold">
+                        Treasure
+                      </Link>
+                    )}
+                    {l.kind === 'quest' && (
+                      <Link to="/campaign/quests" className="ml-1 text-xs text-arcane hover:text-gold">
+                        Quests
+                      </Link>
+                    )}
                   </>
                 ),
               },
@@ -2228,62 +2360,51 @@ export function SessionPage() {
       )}
       {tab === 'recap' && (
         <div className="space-y-4">
-          <Card flush className="flex flex-wrap items-center gap-3 px-4 py-3">
-            <button
-              className="btn"
-              onClick={async () => {
-                const { draft, entries, forGm } = await api.post<{ draft: string; entries: number; forGm: string[] }>(`/api/sessions/${s.id}/recap-draft`);
-                if (s.recap.trim() && !(await ask({ body: 'Replace the current recap with a new draft generated from the log?', confirmLabel: 'Replace' }))) return;
-                set({ recap: draft });
-                setDrafted({ entries, forGm });
-                toast(draft ? 'Draft generated from recorded entries only. Edit freely.' : 'Nothing was recorded during this session to draft from.');
-              }}
-            >
-              <Wand2 size={14} /> Generate draft from recorded log
-            </button>
-            <Toggle
-              checked={s.recap_player_visible}
-              onChange={(v) => {
-                set({ recap_player_visible: v });
-                setPublished(v);
-              }}
-            >
-              Publish recap to player view
-            </Toggle>
-            {s.status === 'live' && (
-              <button
-                className="btn-primary sm:ml-auto"
-                onClick={async () => {
-                  await auto.flush();
-                  await api.post(`/api/sessions/${s.id}/end`);
-                  sayLiveChanged();
-                  void reload();
-                }}
-              >
-                <Check size={14} /> Mark session completed
+          <Card flush className="space-y-2 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <button className="btn" onClick={() => void generate()}>
+                <Wand2 size={14} /> Generate draft from recorded log
               </button>
-            )}
+              <Toggle checked={s.recap_player_visible} onChange={(v) => void publish(v)}>
+                Published to players
+              </Toggle>
+              {s.status === 'live' && (
+                <button
+                  className="btn-primary sm:ml-auto"
+                  onClick={async () => {
+                    await auto.flush();
+                    await api.post(`/api/sessions/${s.id}/end`);
+                    sayLiveChanged();
+                    void reload();
+                  }}
+                >
+                  <Check size={14} /> Mark session completed
+                </button>
+              )}
+            </div>
+            {s.recap_player_visible && <RecapPublishedLine campaignId={s.campaign_id} />}
           </Card>
-          {published && s.recap_player_visible && <TableClosedNotice />}
           {drafted && (
             <p className="text-sm text-dim">
               Draft from {drafted.entries} log {drafted.entries === 1 ? 'entry' : 'entries'}. Nothing was added that was not recorded. Edit before publishing.
             </p>
           )}
-          {drafted && drafted.forGm.length > 0 && (
-            <Card title="For you, not published">
+          {!!forGm?.forGm.length && (
+            <Card title="For you, not published" aside="Left out of the draft">
               <ul className="list-disc pl-5 text-sm space-y-1">
-                {drafted.forGm.map((l, i) => (
+                {forGm.forGm.map((l, i) => (
                   <li key={i}>{l}</li>
                 ))}
               </ul>
             </Card>
           )}
-          <div className="grid gap-4 lg:grid-cols-2">
+          {/* The editor gets the width: the players' view stands beside it only on a wide window; below that the
+              editor's own Preview shows it (after-13). */}
+          <div id="recap-write" className="grid scroll-mt-4 gap-4 xl:grid-cols-2">
             <Card title="Write" aside="Markdown">
-              <AutoTextarea full minRows={16} value={s.recap} onChange={(e) => set({ recap: e.target.value })} aria-label="Recap" />
+              <AutoTextarea full outline={false} minRows={16} value={s.recap} onChange={(e) => set({ recap: e.target.value })} aria-label="Recap" />
             </Card>
-            <Card featured title="As players read it" aside={s.recap_player_visible ? 'published' : 'not published'}>
+            <Card featured className="hidden xl:block" title="As players read it" aside={s.recap_player_visible ? 'published' : 'not published'}>
               <div className="prose-lore max-w-[72ch]">
                 <Markdown text={s.recap || '_No recap yet._'} />
               </div>
@@ -2293,7 +2414,9 @@ export function SessionPage() {
       )}
       {tab === 'review' && (
         <div className="space-y-3">
-          <p className="text-sm text-dim max-w-[72ch]">Changes recorded during play. Accept the ones that happened; they apply to this campaign only. Accepted changes can then be proposed as world canon.</p>
+          <p className="text-sm text-dim max-w-[72ch]">
+            Changes are recorded in Live under World change (for review); log entries are notes, not changes. Accept the ones that happened; they apply to this campaign only. Accepted changes can then be proposed as world canon.
+          </p>
           <StateTable
             title={(() => {
               const n = changes?.filter((c) => c.status !== 'superseded').length ?? 0;
@@ -2301,6 +2424,11 @@ export function SessionPage() {
             })()}
             rows={changes ?? []}
             rowUndo
+            empty={
+              <Empty compact title="No changes recorded in this session.">
+                Changes are recorded in Live under World change (for review). Log entries are notes, not changes.
+              </Empty>
+            }
             onChange={() => {
               void reloadChanges();
             }}
@@ -2922,10 +3050,253 @@ function SceneFlow({ adventureId }: { adventureId: number }) {
  * A session's in-world date: written in words, or picked with the calendar's own months. Words the calendar can read
  * become a date on the server; others are kept as written.
  */
-function SessionDate({ campaignId, session, onChange }: { campaignId: number; session: Session; onChange: (p: Partial<Session>) => void }) {
+/** An award of experience or a level, as the campaign's awards list gives it. */
+interface SessionAward {
+  batch: string;
+  kind: 'xp' | 'milestone';
+  amount: number;
+  reason: string;
+  session_id: number | null;
+  characters: { id: number; name: string }[];
+}
+
+/** The session log's kinds, by the names Live gives them. */
+const LOG_KIND_LABEL: Record<string, string> = {
+  note: 'Event',
+  npc: 'NPC',
+  location: 'Place',
+  quest: 'Quest',
+  loot: 'Loot',
+  combat: 'Combat',
+  scene: 'Scene',
+  roll: 'Roll',
+  reveal: 'Reveal',
+  travel: 'Travel',
+  treasure: 'Treasure',
+  award: 'Experience',
+  standing: 'Standing',
+  handout: 'Handout',
+  change: 'Change',
+};
+
+const AFTER_KEY = (id: number) => `wk.after-session.${id}.folded`;
+
+/**
+ * "After the session" (after-2, after-4, after-9, after-12): on a played session, one row per job that follows, each
+ * with how it stands and the way to it. Who was there and the in-world date are set in the card itself.
+ */
+function AfterTheSession({
+  s,
+  overview,
+  present,
+  onPresent,
+  toDecide,
+  changes,
+  awards,
+  onAwardsChanged,
+  campaignDate,
+  treasure,
+  next,
+  nextButton,
+  setDate,
+  tab,
+  onTab,
+  onDraft,
+}: {
+  s: Session;
+  overview: Overview;
+  present: number[] | null | undefined;
+  onPresent: (p: number[] | null) => void;
+  toDecide: number;
+  changes: number;
+  awards: SessionAward[];
+  onAwardsChanged: () => void;
+  campaignDate: string | null;
+  treasure: number;
+  next: Session | null;
+  nextButton: React.ReactNode;
+  setDate: (p: Partial<Session>) => void;
+  tab: string;
+  onTab: (t: 'prep' | 'log' | 'recap' | 'review') => void;
+  onDraft: () => void;
+}) {
+  // Folded or open as the GM left it on this device; until then, open while there is something to do.
+  const [chosen, setChosen] = useState<boolean | null>(() => {
+    try {
+      const v = localStorage.getItem(AFTER_KEY(s.id));
+      return v === null ? null : v === '1';
+    } catch {
+      return null;
+    }
+  });
+  const fold = (on: boolean) => {
+    setChosen(on);
+    try {
+      localStorage.setItem(AFTER_KEY(s.id), on ? '1' : '0');
+    } catch {
+      // Not remembered on this device: it stays as chosen only until the page is left.
+    }
+  };
+  const advancement = overview.campaign.advancement ?? 'milestone';
+  const party = overview.characters.filter((c) => c.kind === 'pc' || c.kind === 'companion').length;
+  const awardWords = (a: SessionAward) => `${a.kind === 'xp' ? `${a.amount.toLocaleString()} XP each` : 'A level'} to ${a.characters.map((c) => c.name).join(', ') || 'characters since removed'}${a.reason ? ` (${a.reason})` : ''}`;
+  const rows = afterSessionRows({
+    present: present ?? null,
+    party,
+    inWorldDate: s.in_world_date,
+    recap: s.recap,
+    published: s.recap_player_visible,
+    changes,
+    toDecide,
+    advancement,
+    awards: awards.map(awardWords),
+    treasure,
+    campaignDate,
+    next: next ? { number: next.number, title: next.title } : null,
+  });
+  const progress = afterSessionProgress(rows.filter((r) => r.job !== 'attendance' || present !== undefined));
+  const folded = chosen ?? (present !== undefined && progress.done === progress.total);
+  const takeBack = async (a: SessionAward) => {
+    const what = a.kind === 'xp' ? `${a.amount.toLocaleString()} XP each from ${a.characters.map((c) => c.name).join(', ')}` : 'the note of this level (the level itself stays: lower it on the sheet if you mean to)';
+    if (!(await ask({ body: `Take back ${what}?`, confirmLabel: 'Take back', danger: true }))) return;
+    try {
+      await api.del(`/api/campaigns/${s.campaign_id}/awards/${a.batch}`);
+      onAwardsChanged();
+    } catch (x) {
+      flash((x as Error).message, 'danger');
+    }
+  };
+  const link = (to: string, label: string) => (
+    <Link to={to} className="btn text-xs">
+      {label}
+    </Link>
+  );
+  const action = (job: string): React.ReactNode => {
+    switch (job) {
+      case 'date':
+        return <SessionDate compact campaignId={s.campaign_id} session={s} onChange={setDate} />;
+      case 'recap':
+        return !s.recap.trim() ? (
+          <button className="btn text-xs" onClick={onDraft}>
+            <Wand2 size={12} /> Draft it from the log
+          </button>
+        ) : (
+          <button className="btn text-xs" onClick={() => onTab('recap')}>
+            {tab === 'recap' ? 'Go to it' : 'Open the recap'}
+          </button>
+        );
+      case 'changes':
+        return changes > 0 && tab !== 'review' ? (
+          <button className="btn text-xs" onClick={() => onTab('review')}>
+            Review
+          </button>
+        ) : null;
+      case 'progress':
+        return link('/campaign/party', advancement === 'xp' ? 'Award experience' : 'Party and Characters');
+      case 'treasure':
+        return link('/campaign/treasure', 'Treasure');
+      case 'calendar':
+        return link('/campaign/calendar', 'Calendar');
+      case 'next':
+        return nextButton;
+      default:
+        return null;
+    }
+  };
+  return (
+    <section className="panel elev-1 px-4 py-3 text-sm" aria-label="After the session" data-testid="after-session">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="section-title flex items-center gap-2">
+          <Hourglass size={15} className="text-gold" /> After the session
+        </h2>
+        <span className="text-xs text-dim">
+          <span className="num">{progress.done}</span> of <span className="num">{progress.total}</span> done
+        </span>
+        <button type="button" className="btn-ghost ml-auto text-xs" aria-expanded={!folded} onClick={() => fold(!folded)}>
+          {folded ? 'Show' : 'Fold'}
+        </button>
+      </div>
+      {/* Folded, who was there still loads, so the title band and the count can say how it stands. */}
+      <div className={folded ? 'hidden' : 'mt-2'}>
+        <ul className="grid gap-x-6 xl:grid-cols-2">
+          {rows.map((r) => (
+            <li key={r.job} className={`flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line/50 py-1 ${r.job === 'attendance' || (r.job === 'progress' && awards.length) ? 'xl:col-span-2' : ''}`} data-job={r.job}>
+              <span className="w-4 shrink-0" aria-hidden>
+                {r.done === true ? <Check size={13} className="text-ok" /> : r.done === false ? <span className="inline-block h-2 w-2 rounded-full border border-gold/70" /> : null}
+              </span>
+              <span className="w-32 shrink-0 font-medium">{r.label}</span>
+              {r.job === 'attendance' ? (
+                <span className="min-w-0 flex-1">
+                  <Attendance sessionId={s.id} chars={overview.characters} legend={false} onPresent={onPresent} />
+                  {!party && <span className="text-dim">no characters in the party</span>}
+                </span>
+              ) : r.job === 'progress' && awards.length ? (
+                <ul className="min-w-0 flex-1 space-y-0.5">
+                  {awards.map((a) => (
+                    <li key={a.batch} className="flex flex-wrap items-center gap-x-2">
+                      <span>{awardWords(a)}</span>
+                      <button className="btn-ghost text-xs" onClick={() => void takeBack(a)} aria-label={`Take back: ${awardWords(a)}`}>
+                        <Undo2 size={12} /> Take back
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className={`min-w-0 flex-1 ${r.done === false ? 'text-ink' : 'text-dim'}`}>
+                  <span className="sr-only">{r.done === true ? 'done: ' : r.done === false ? 'to do: ' : ''}</span>
+                  {r.state}
+                </span>
+              )}
+              <span className="ml-auto">{action(r.job)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** The session's in-world date: typed, or picked in the calendar. `compact`: only the button that opens the picker. */
+function SessionDate({ campaignId, session, onChange, compact = false }: { campaignId: number; session: Session; onChange: (p: Partial<Session>) => void; compact?: boolean }) {
   const { data } = useApi<{ def: CalendarDef; date: WDate }>(`/api/calendar?campaign_id=${campaignId}&days=1`);
   const [value, setValue] = useState<WDate | null>(null);
   const dated = session.date_year != null ? { year: session.date_year, day: session.date_day ?? 1 } : null;
+  const picker = data && value && (
+    <Modal title="The session's in-world date" onClose={() => setValue(null)}>
+      <div className="space-y-3">
+        <DatePicker def={data.def} value={value} onChange={setValue} />
+        <div className="flex gap-2">
+          <button
+            className="btn-primary"
+            onClick={() => {
+              onChange({ in_world_date: formatDate(data.def, value), date_year: value.year, date_day: value.day });
+              setValue(null);
+            }}
+          >
+            Set it
+          </button>
+          <button
+            className="btn-ghost"
+            onClick={() => {
+              onChange({ in_world_date: '', date_year: null, date_day: null });
+              setValue(null);
+            }}
+          >
+            No date
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+  if (compact)
+    return data ? (
+      <>
+        <button className="btn text-xs" type="button" onClick={() => setValue(dated ?? data.date)}>
+          {session.in_world_date ? 'Change' : 'Pick'}
+        </button>
+        {picker}
+      </>
+    ) : null;
   return (
     <Field label="In-world date">
       <div className="flex items-center gap-2">
@@ -2933,7 +3304,7 @@ function SessionDate({ campaignId, session, onChange }: { campaignId: number; se
           className="input flex-1"
           value={session.in_world_date}
           aria-label="In-world date"
-          placeholder={data ? `e.g. ${formatDate(data.def, data.date)}` : ''}
+          placeholder="not set"
           // Typed words replace the picked date; the server reads them through the calendar.
           onChange={(e) => onChange({ in_world_date: e.target.value, date_year: null, date_day: null })}
         />
@@ -2943,33 +3314,7 @@ function SessionDate({ campaignId, session, onChange }: { campaignId: number; se
           </button>
         )}
       </div>
-      {data && value && (
-        <Modal title="The session's in-world date" onClose={() => setValue(null)}>
-          <div className="space-y-3">
-            <DatePicker def={data.def} value={value} onChange={setValue} />
-            <div className="flex gap-2">
-              <button
-                className="btn-primary"
-                onClick={() => {
-                  onChange({ in_world_date: formatDate(data.def, value), date_year: value.year, date_day: value.day });
-                  setValue(null);
-                }}
-              >
-                Set it
-              </button>
-              <button
-                className="btn-ghost"
-                onClick={() => {
-                  onChange({ in_world_date: '', date_year: null, date_day: null });
-                  setValue(null);
-                }}
-              >
-                No date
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
+      {picker}
     </Field>
   );
 }

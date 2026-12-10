@@ -333,8 +333,8 @@ export interface ToastAction {
 }
 
 export function Toast({ message, onDone, tone = 'gold', action }: { message: ReactNode; onDone: () => void; tone?: 'gold' | 'danger' | 'ok'; action?: ToastAction }) {
-  // A notice with something to do stays long enough to do it.
-  const stay = action ? 10000 : 3500;
+  // A notice with something to do (an action, or links in its words) stays long enough to do it.
+  const stay = action || typeof message !== 'string' ? 10000 : 3500;
   useEffect(() => {
     const t = setTimeout(onDone, stay);
     return () => clearTimeout(t);

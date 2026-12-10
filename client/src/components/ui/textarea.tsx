@@ -29,6 +29,8 @@ export function AutoTextarea(props: {
   startMode?: 'write' | 'split' | 'preview';
   /** Offer the full editor's Write / Split / Preview (default on); off where the page has its own preview. */
   views?: boolean;
+  /** Show the full editor's outline of headings at first (default on). */
+  outline?: boolean;
 }) {
   const { value = '', onChange, onBlur, onKeyDown, placeholder, minRows = 3, links = true, full = false, className = '', autoFocus } = props;
   const text = String(value ?? '');
@@ -83,6 +85,7 @@ export function AutoTextarea(props: {
           takeOver={typing.current}
           startMode={props.startMode}
           views={props.views}
+          outline={props.outline}
           className={className.replace(/\b(input|font-mono|font-sans|text-sm|text-\[\d+px\]|min-h-\d+)\b/g, '').trim()}
         />
       </Suspense>
