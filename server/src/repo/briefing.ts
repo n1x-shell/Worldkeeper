@@ -25,6 +25,35 @@ interface Ent {
   parent_id: string | null;
 }
 
+/**
+ * Where a campaign's party is (its last stop on any map, or where the campaign started), the chain of places that
+ * holds it (the place, then what it is in), its region, the party's level, and the region's tables for that level:
+ * what Session prep, the live session's "Tables for here", Random Tables and the battle map maker go by.
+ */
+export function partyWhere(db: DB, campaignId: number) {
+  const c = db.prepare('SELECT id, starting_location_id FROM campaigns WHERE id = ?').get(campaignId) as { id: number; starting_location_id: string | null } | undefined;
+  if (!c) throw notFound('Campaign');
+  const ent = db.prepare('SELECT id, name, type, parent_id FROM entities WHERE id = ?');
+  const get = (id: string | null | undefined) => (id ? (ent.get(id) as Ent | undefined) : undefined);
+  const stop = db.prepare('SELECT entity_id, label FROM map_travel WHERE campaign_id = ? ORDER BY id DESC LIMIT 1').get(c.id) as { entity_id: string | null; label: string } | undefined;
+  const here = get(stop?.entity_id) ?? get(c.starting_location_id);
+  const hereLabel = here?.name ?? stop?.label ?? '';
+  // The chain of places it sits in (settlement, region, continent), and the region it belongs to.
+  const chain: Ent[] = [];
+  const reg = types(db);
+  const isPlace = (e: Ent) => !!reg.get(e.type)?.traits.place;
+  // A region-sized place below the continent or world level: a region, nation or domain (not the whole continent).
+  const isRegion = (e: Ent) => !!reg.get(e.type)?.traits.regionLike && !reg.get(e.type)?.traits.intro;
+  for (let e = here, guard = 0; e && guard < 8 && isPlace(e) && !chain.some((x) => x.id === e!.id); e = get(e.parent_id), guard++) chain.push(e);
+  // A place with no region above it (a town straight under its continent) is its own region.
+  const region: Ent | undefined = chain.find(isRegion) ?? chain.find((e) => e.id !== here?.id && !reg.get(e.type)?.traits.intro) ?? chain[0];
+  const lv = db.prepare(`SELECT AVG(level) lv FROM characters WHERE campaign_id = ? AND kind = 'pc'`).get(c.id) as { lv: number | null };
+  const level = Math.max(1, Math.round(lv.lv ?? 1));
+  const suits = (t: { level_min: number | null; level_max: number | null }) => (t.level_min == null || level >= t.level_min) && (t.level_max == null || level <= t.level_max);
+  const tables = (region ? tablesFor(db, region.id) : []).filter(suits).map((t) => ({ id: t.id, name: t.name }));
+  return { here, hereLabel, chain, region, level, tables };
+}
+
 export function sessionBriefing(db: DB, sessionId: number) {
   const s = db.prepare('SELECT id, campaign_id, number FROM sessions WHERE id = ?').get(sessionId) as { id: number; campaign_id: number; number: number } | undefined;
   if (!s) throw notFound('Session');
@@ -37,20 +66,8 @@ export function sessionBriefing(db: DB, sessionId: number) {
     | { number: number; title: string; recap: string }
     | undefined;
 
-  // Where the party is: its last stop on any map, or where the campaign started.
-  const stop = db.prepare('SELECT entity_id, label FROM map_travel WHERE campaign_id = ? ORDER BY id DESC LIMIT 1').get(c.id) as { entity_id: string | null; label: string } | undefined;
-  const here = get(stop?.entity_id) ?? get(c.starting_location_id);
-  const hereLabel = here?.name ?? stop?.label ?? '';
-
-  // The chain of places it sits in (settlement, region, continent), and the region it belongs to.
-  const chain: Ent[] = [];
-  const reg = types(db);
-  const isPlace = (e: Ent) => !!reg.get(e.type)?.traits.place;
-  // A region-sized place below the continent or world level: a region, nation or domain (not the whole continent).
-  const isRegion = (e: Ent) => !!reg.get(e.type)?.traits.regionLike && !reg.get(e.type)?.traits.intro;
-  for (let e = here, guard = 0; e && guard < 8 && isPlace(e) && !chain.some((x) => x.id === e!.id); e = get(e.parent_id), guard++) chain.push(e);
-  // A place with no region above it (a town straight under its continent) is its own region.
-  const region = chain.find(isRegion) ?? chain.find((e) => e.id !== here?.id && !reg.get(e.type)?.traits.intro) ?? chain[0];
+  // Where the party is, the places that hold it, its region, its level and the region's tables for it.
+  const { here, hereLabel, chain, region, level, tables } = partyWhere(db, c.id);
 
   // Places nearby: what the location contains, and its siblings within the same parent.
   // Ids that count as "here": the place, the place it's in, and what's nearby (not the whole continent).
@@ -142,15 +159,8 @@ export function sessionBriefing(db: DB, sessionId: number) {
     description: string;
   }[];
 
-  // The party's level, for the right tier of table.
-  const lv = db.prepare(`SELECT AVG(level) lv FROM characters WHERE campaign_id = ? AND kind = 'pc'`).get(c.id) as { lv: number | null };
-  const level = Math.max(1, Math.round(lv.lv ?? 1));
+  // The right tier of treasure for the party's level.
   const tierKey = level <= 4 ? '1-4' : level <= 10 ? '5-10' : level <= 16 ? '11-16' : '17-20';
-
-  // Tables for the region: the encounter tables tagged with it, and the treasure region it belongs to.
-  const regionIds = region ? [region.id] : [];
-  const tables = regionIds.length ? tablesFor(db, regionIds[0]) : [];
-  const tLevel = (t: { level_min: number | null; level_max: number | null }) => (t.level_min == null || level >= t.level_min) && (t.level_max == null || level <= t.level_max);
   const tData = treasureData();
   // The setting's region for the place, when its treasure is on; otherwise (or anywhere it doesn't cover) the books.
   const worldRegion = moduleOn(db, 'setting-treasure', c.id) ? (Object.entries(tData.regions).find(([, r]) => r.ids.some((x) => chain.some((e) => e.id === x)))?.[0] ?? null) : null;
@@ -173,7 +183,7 @@ export function sessionBriefing(db: DB, sessionId: number) {
     standing,
     quests,
     level,
-    tables: tables.filter(tLevel).map((t) => ({ id: t.id, name: t.name })),
+    tables,
     // Festivals and the GM's events in the next two weeks.
     coming: comingUp(db, c.id, 14).map((x) => ({ kind: x.kind, title: x.title, inDays: x.inDays })),
     // The terrain here, for encounters from the GM's books (the nearest place with one: the place, then its region).

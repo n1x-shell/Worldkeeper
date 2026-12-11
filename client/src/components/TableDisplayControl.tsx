@@ -11,12 +11,14 @@ import { onServerChange } from '../player/changes';
 import { toggleTable, useTableOpen } from '../lib/table';
 import { toast } from './ui';
 
-type Display = { kind: 'title' } | { kind: 'map'; map_id: number; nofog?: boolean } | { kind: 'handout'; handout_id: number } | { kind: 'picture'; image_id: number };
+/** `reveal`: show the map or the picture (and its record) to this campaign's players as it goes up (1.1.30). */
+type Display = { kind: 'title' } | { kind: 'map'; map_id: number; nofog?: boolean; reveal?: boolean } | { kind: 'handout'; handout_id: number } | { kind: 'picture'; image_id: number; reveal?: boolean };
 interface Options {
   display: Display;
   /** For a map on the display: its places, how many the party has found, and whether the display darkens the rest. */
   found: { places: number; found: number; dark: boolean } | null;
-  maps: { id: number; name: string }[];
+  /** `battle_map`: made from a place's battle map, so never fogged (1.1.30). */
+  maps: { id: number; name: string; battle_map?: boolean }[];
   handouts: { id: number; title: string; pushed_at: string | null }[];
 }
 interface Handbook {
@@ -67,6 +69,7 @@ export function TableDisplayControl({ campaignId }: { campaignId: number }) {
   const d = data.display;
   const set = (next: Display, what: string) => void showOnDisplay(campaignId, next, what);
   const noFog = d.kind === 'map' && !!d.nofog;
+  const battleMap = d.kind === 'map' && !!data.maps.find((m) => m.id === d.map_id)?.battle_map;
   const f = data.found;
   const now =
     d.kind === 'title'
@@ -89,7 +92,8 @@ export function TableDisplayControl({ campaignId }: { campaignId: number }) {
           <ExternalLink size={13} /> Open the display
         </a>
       </div>
-      {d.kind === 'map' && f && (
+      {d.kind === 'map' && battleMap && <p className="text-xs text-dim">A battle map: shown whole, with no fog.</p>}
+      {d.kind === 'map' && f && !battleMap && (
         <div className="space-y-1.5 rounded-md border border-line/70 px-2.5 py-2 text-xs">
           {f.dark && !noFog && f.places > 0 && f.found * 4 < f.places && (
             <p className="text-dim" data-testid="display-fog-note">
@@ -145,7 +149,7 @@ export function TableDisplayControl({ campaignId }: { campaignId: number }) {
             http://{book.addresses[0] ?? 'localhost'}:{book.port}
             {path}
           </span>
-          {tableOpen ? '' : ', once the table is open'}. A record’s picture is put up from the record’s page (Edit pictures).
+          {tableOpen ? '' : ', once the table is open'}. A record’s picture is put up from the record’s page, under the picture; a battle map from its own page.
         </p>
       )}
       {book && !tableOpen && (

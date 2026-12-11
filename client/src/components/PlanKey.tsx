@@ -267,7 +267,7 @@ export function PlanKey({
   };
   const remove = async (i: number) => {
     const r = rooms[i];
-    const off = kind === 'settlement' ? 'Its building stays on the plan, as a house like any other.' : kind === 'cave' ? 'Its number comes off the plan.' : 'The room comes off the plan, with what is in it.';
+    const off = kind === 'settlement' ? 'Its building stays on the battle map, as a house like any other.' : kind === 'cave' ? 'Its number comes off the battle map.' : 'The room comes off the battle map, with what is in it.';
     const body = `${isKeyed(r) ? 'What is keyed to it goes with it. ' : ''}${drawn ? off : 'The battle map is drawn again without it.'} The places after it are renumbered.`;
     if ((drawn || isKeyed(r)) && !(await ask({ title: `Remove ${r.name}?`, body, confirmLabel: 'Remove it', danger: true }))) return;
     onRooms(
@@ -310,7 +310,7 @@ export function PlanKey({
                 <span className="w-6 shrink-0 text-right font-semibold tabular-nums">{i + 1}.</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{r.name}</span>
-                  {line && !line.onPlan ? <span className="text-danger"> No room for it on this plan: draw another, or give it more room.</span> : line?.detail && <span className="text-dim"> {line.detail}</span>}
+                  {line && !line.onPlan ? <span className="text-danger"> No room for it on this battle map: draw another, or give it more room.</span> : line?.detail && <span className="text-dim"> {line.detail}</span>}
                   {!isOpen && (summary.length > 0 || r.aloud.trim()) && (
                     <span className="mt-0.5 flex flex-wrap gap-1">
                       {r.aloud.trim() && <span className="chip border-line text-xs">Read aloud</span>}

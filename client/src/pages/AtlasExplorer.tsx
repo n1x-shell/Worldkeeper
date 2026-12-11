@@ -72,6 +72,8 @@ interface Detail {
   shapes: ShapeRow[];
   /** Drawn on the Draw a world map page: it can be opened there again to change. */
   drawn?: boolean;
+  /** Made from a place's battle map (1.1.30): the record it is of. No fog, no ruler in miles and no travel on it. */
+  battle_map_of?: string | null;
 }
 interface Exploration {
   campaign_id: number;
@@ -524,7 +526,9 @@ export function AtlasExplorer() {
       })),
     [data, recordTypes],
   );
-  const exploration = useMemo(() => (ex && showFog ? { discovered: new Set(ex.discovered.map(String)), trail: ex.trail } : null), [ex, showFog]);
+  // A battle map is a room's floor, not a land: no fog, no travel and no ruler in miles on it (planhand-3).
+  const battleOf = data?.battle_map_of ?? null;
+  const exploration = useMemo(() => (ex && showFog && !battleOf ? { discovered: new Set(ex.discovered.map(String)), trail: ex.trail } : null), [ex, showFog, battleOf]);
 
   // While an outline is open: Ctrl+Z undoes, Enter finishes or saves, Escape cancels.
   useEffect(() => {
@@ -818,7 +822,14 @@ export function AtlasExplorer() {
   const party = (
     <div className="border-t border-line px-4 py-3 space-y-2 text-sm" role="group" aria-label="The party">
       <div className="section-title text-[11px]">Party</div>
-      {status?.active_campaign_id ? (
+      {battleOf ? (
+        <p className="text-xs text-dim" data-testid="explore-battle-map">
+          A battle map: players see it whole, with no fog, and the party does not travel on it.{' '}
+          <Link to={`/e/${encodeURIComponent(battleOf)}/plan`} className="text-arcane underline">
+            Open the battle map
+          </Link>
+        </p>
+      ) : status?.active_campaign_id ? (
         <>
           <div className="text-xs text-dim">{live ? 'A session is live: players see fog of war and the party now.' : 'No session is live, so players see no fog yet.'}</div>
           <Toggle checked={showFog} onChange={setShowFog}>
@@ -993,7 +1004,7 @@ export function AtlasExplorer() {
               localMap={localMapOf(marker)}
               outline={outlineOf(selected)}
               onOutline={startOutline}
-              exploration={ex ?? null}
+              exploration={battleOf ? null : (ex ?? null)}
               onClose={() => select(null)}
               onPick={(pid) => select(pid)}
               onTravel={setJourneyTo}
@@ -1008,7 +1019,7 @@ export function AtlasExplorer() {
         }
         exploration={exploration}
         layers={layers ?? null}
-        scaleMiles={m.scale_miles ?? null}
+        scaleMiles={battleOf ? null : (m.scale_miles ?? null)}
         sidebarSlot={sidebarSlot}
         peekPins
         onOpenLink={(href) => nav(href)}
@@ -1019,10 +1030,14 @@ export function AtlasExplorer() {
           saved: 'Kept on this computer only, not in your library',
         }}
         gmPins
-        onSetScale={async (miles) => {
-          await api.patch(`/api/maps/${m.id}`, { scale_miles: miles });
-          await reload();
-        }}
+        onSetScale={
+          battleOf
+            ? undefined
+            : async (miles) => {
+                await api.patch(`/api/maps/${m.id}`, { scale_miles: miles });
+                await reload();
+              }
+        }
         draggable
         onMovePin={(pin, x, y) =>
           act(async () => {
@@ -1041,7 +1056,7 @@ export function AtlasExplorer() {
           </>
         }
         legendExtra={tools}
-        settingsExtra={scale}
+        settingsExtra={battleOf ? undefined : scale}
         titleExtra={
           data.drawn ? (
             <Link to={`/atlas/world-map?map=${m.id}`} className="text-xs text-arcane hover:underline inline-flex items-center gap-1 min-h-6" data-testid="explore-change-world">
@@ -1049,7 +1064,7 @@ export function AtlasExplorer() {
             </Link>
           ) : undefined
         }
-        banner={outlineBanner || (live ? <span>Live session: players see fog of war and the party. {fogChip}</span> : fogChip || undefined)}
+        banner={outlineBanner || (live && !battleOf ? <span>Live session: players see fog of war and the party. {fogChip}</span> : (!battleOf && fogChip) || undefined)}
         editor={outline ? <OutlineEditor points={outline.points} drawing={outline.drawing || outline.points.length < 3} onChange={changeOutline} onClose={finishDrawing} /> : undefined}
         editingShapeId={outline?.shapeId}
         showOutlines={showOutlines}

@@ -83,6 +83,17 @@ export function setMapImage(db: DB, id: number, file: string, size: { width: num
   })();
 }
 
+/**
+ * The maps made from a place's battle map (1.1.30, planhand-3): a tavern's floor, not a land. No fog of war is drawn
+ * on one, and the GM's map offers no ruler in miles and no travel on it.
+ */
+export function battleMapIds(db: DB): Set<number> {
+  return new Set((db.prepare('SELECT map_id FROM place_plans WHERE map_id IS NOT NULL').all() as { map_id: number }[]).map((r) => r.map_id));
+}
+
+/** The record whose battle map a map was made from, if it was. */
+export const battleMapOf = (db: DB, mapId: number) => (db.prepare('SELECT entity_id FROM place_plans WHERE map_id = ?').get(mapId) as { entity_id: string } | undefined)?.entity_id ?? null;
+
 export function mapDetail(db: DB, id: number) {
   const map = maps.get(db, id);
   const ms = db
@@ -93,7 +104,9 @@ export function mapDetail(db: DB, id: number) {
   const children = maps.list(db, { parent_map_id: id });
   // Whether the app drew it (1.1.1): then it can be opened on the Draw a world map page and drawn again.
   const drawn = !!db.prepare('SELECT 1 FROM world_maps WHERE map_id = ?').get(id);
-  return { map, markers: ms, shapes: ss, children, drawn };
+  // Made from a place's battle map (1.1.30): the record it is of.
+  const battle_map_of = battleMapOf(db, id);
+  return { map, markers: ms, shapes: ss, children, drawn, battle_map_of };
 }
 
 /** A written placement worth showing: not an empty field, and not the worldbook's own filler ("UNDEFINED unless described above"). */
