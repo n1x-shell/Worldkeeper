@@ -339,7 +339,8 @@ describe('a dungeon changed by hand', () => {
     expect(turned.passages.every(([x]) => x < 12)).toBe(true);
     expect(turned.doors[0].side).toBe('w');
     // The same squares as the piece covers when it is set down.
-    expect([...turned.rooms, ...turned.passages].sort()).toEqual(pieceSquares(guard, 10, 10, 1).sort());
+    const bySquare = (a: readonly number[], b: readonly number[]) => a[0] - b[0] || a[1] - b[1];
+    expect([...turned.rooms, ...turned.passages].sort(bySquare)).toEqual([...pieceSquares(guard, 10, 10, 1)].sort(bySquare));
   });
 
   it('finds the wall nearest a point in a square, and the one crossed in stepping from it', () => {
