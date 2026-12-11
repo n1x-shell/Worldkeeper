@@ -18,6 +18,8 @@ import { useSidebarSlot } from '../components/sidebarSlot';
 import { JourneyDialog, type JourneyTarget } from '../components/map/JourneyDialog';
 import type { MapLayerSpot } from '../components/map/MapView';
 import { tickStep } from '../lib/gettingStarted';
+import { rememberMap } from '../lib/atlasMaps';
+import { useStartMap } from '../components/map/useStartMap';
 
 /** Kinds of record that get the region panel (terrain, campaign state, places, encounter tables). */
 
@@ -63,6 +65,8 @@ interface Detail {
   map: MapRow;
   markers: MarkerRow[];
   shapes: ShapeRow[];
+  /** Drawn on the Draw a world map page: it can be opened there again to change. */
+  drawn?: boolean;
 }
 interface Exploration {
   campaign_id: number;
@@ -313,7 +317,9 @@ export function AtlasExplorer() {
   const [sp, setSp] = useSearchParams();
   const nav = useNavigate();
   const { data: mapList, error: listErr, reload: reloadMaps } = useApi<MapRow[]>('/api/maps');
-  const top = mapList?.find((m) => m.parent_map_id == null)?.id;
+  // With no map in the address: the map last opened on this device, else the active campaign's world's (atlas-10).
+  const start = useStartMap(mapList);
+  const top = start.id;
   // Opened on a place with no map named (a session's "Show on the map"): the map with its pin, else a map of its realm; the top map if that is one.
   const startPlace = mapId ? null : sp.get('place');
   const { data: placePins, error: placeErr } = useApi<{ map_id: number }[]>(startPlace ? `/api/markers?entity_id=${encodeURIComponent(startPlace)}` : null);
@@ -326,10 +332,13 @@ export function AtlasExplorer() {
   }, [pinMap, startPlace, nav]);
   const current = mapId ? Number(mapId) : top;
   const { data, error, reload, setData } = useApi<Detail>(current ? `/api/maps/${current}/detail` : null);
-  // A map opened ticks "Open the map" in Getting started (1.1.27, firstrun-10).
+  // A map opened ticks "Open the map" in Getting started (1.1.27, firstrun-10), and is the one the Atlas opens on next.
+  const openedId = data?.map.id;
   useEffect(() => {
-    if (data) tickStep('map');
-  }, [data]);
+    if (openedId == null) return;
+    tickStep('map');
+    rememberMap(openedId);
+  }, [openedId]);
   const { data: status } = useApi<{
     active_campaign_id: number | null;
     in_play: { campaignId: number; sessionId: number } | null;
@@ -393,7 +402,7 @@ export function AtlasExplorer() {
         <LoadProblem error={listErr} retry={reloadMaps} what="list of maps" />
       </div>
     );
-  if (!mapList || pinMap || (placeWaiting && !data?.markers.some((mk) => mk.entity_id === startPlace))) return <Loading />;
+  if (!mapList || (!mapId && start.waiting) || pinMap || (placeWaiting && !data?.markers.some((mk) => mk.entity_id === startPlace))) return <Loading />;
   if (!mapList.length || !current)
     return (
       <div className="p-6">
@@ -588,26 +597,13 @@ export function AtlasExplorer() {
   );
   const live = !!status?.in_play;
 
-  const tools = (
-    <div className="border-t border-line px-4 py-3 space-y-3 text-sm">
-      <div className="section-title">GM tools</div>
-      {err && <p className="text-danger text-xs">{err}</p>}
-      <label className="flex items-center gap-2 text-xs" title="How far it is from the map's left edge to its right edge. Distances, the ruler and travel times use it.">
-        <span>Scale</span>
-        <input
-          key={`${m.id}-${m.scale_miles ?? ''}`}
-          className="input w-24 py-1 num"
-          type="number"
-          min={1}
-          defaultValue={m.scale_miles ?? ''}
-          placeholder="miles"
-          onBlur={(e) => e.target.value !== String(m.scale_miles ?? '') && saveScale(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        />
-        <span className="text-dim">miles across</span>
-      </label>
+  // The sidebar, in the order things are used (atlas-13): the party first (travel, the fog), then the legend and the
+  // campaign; then the pins still to place and the outlines; then notes; and last the map's settings (its scale).
+  const party = (
+    <div className="border-t border-line px-4 py-3 space-y-2 text-sm" role="group" aria-label="The party">
+      <div className="section-title text-[11px]">Party</div>
       {status?.active_campaign_id ? (
-        <div className="space-y-2">
+        <>
           <div className="text-xs text-dim">{live ? 'A session is live: players see fog of war and the party now.' : 'No session is live: players see the whole map until one starts.'}</div>
           <Toggle checked={showFog} onChange={setShowFog}>
             Show the party&apos;s fog here
@@ -646,7 +642,7 @@ export function AtlasExplorer() {
                   <span className="flex-1 truncate">{t.label || 'A point on the map'}</span>
                   <button
                     type="button"
-                    className="text-dim hover:text-danger p-0.5"
+                    className="text-dim hover:text-danger p-1 min-w-6 min-h-6"
                     aria-label="Remove stop"
                     onClick={() => act(async () => setEx(await api.del<Exploration>(`/api/exploration/travel/${t.id}`)))}
                   >
@@ -656,7 +652,7 @@ export function AtlasExplorer() {
               ))}
             </ol>
           )}
-        </div>
+        </>
       ) : (
         <p className="text-xs text-dim">
           Choose an active campaign to track what the party has discovered and where it has been.{' '}
@@ -665,29 +661,58 @@ export function AtlasExplorer() {
           </Link>
         </p>
       )}
+    </div>
+  );
+
+  const tools = (
+    <div className="border-t border-line px-4 py-3 space-y-3 text-sm">
+      {err && <p className="text-danger text-xs">{err}</p>}
+      <details className="group" data-testid="atlas-place-pins">
+        <summary className="cursor-pointer select-none min-h-6 flex items-center gap-1.5">
+          <MapPin size={13} className="text-dim" /> Place pins <span className="text-xs text-dim">({unplaced?.length ?? '…'} not on this map yet)</span>
+        </summary>
+        <div className="mt-2">
+          <div className="text-xs text-dim mb-1">Choose a place, then click the map where it stands. Drag a pin to move it.</div>
+          {unplaced?.length ? (
+            <ul className="text-xs space-y-0.5 max-h-48 overflow-y-auto">
+              {unplaced.map((u) => (
+                <li key={u.id}>
+                  <button type="button" className="w-full text-left flex items-center gap-1.5 min-h-6 hover:text-gold" onClick={() => placePin(u)}>
+                    <MapPin size={12} className="text-dim" /> {u.name} <span className="text-dim">({recordTypes.label(u.type)})</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-dim">Every place here has a pin.</p>
+          )}
+        </div>
+      </details>
       <div className="space-y-1">
         <Toggle checked={showOutlines} onChange={setShowOutlines}>
           Show every outline
         </Toggle>
         <p className="text-xs text-dim">To draw a place's outline, open it and choose Draw its outline.</p>
       </div>
-      <div>
-        <div className="text-xs text-dim mb-1">Drag a pin to move it. Not on this map yet:</div>
-        {unplaced?.length ? (
-          <ul className="text-xs space-y-0.5 max-h-48 overflow-y-auto">
-            {unplaced.map((u) => (
-              <li key={u.id}>
-                <button type="button" className="w-full text-left flex items-center gap-1.5 hover:text-gold" onClick={() => placePin(u)}>
-                  <MapPin size={12} className="text-dim" /> {u.name} <span className="text-dim">({recordTypes.label(u.type)})</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xs text-dim">Every place here has a pin.</p>
-        )}
-      </div>
     </div>
+  );
+
+  const scale = (
+    <label className="flex items-center gap-2 text-xs" title="How far it is from the map's left edge to its right edge. Distances, the ruler and travel times use it.">
+      <span>Scale</span>
+      <input
+        key={`${m.id}-${m.scale_miles ?? ''}`}
+        className="input w-24 py-1 num"
+        type="number"
+        min={1}
+        defaultValue={m.scale_miles ?? ''}
+        placeholder="miles"
+        aria-label="Scale: miles across"
+        onBlur={(e) => e.target.value !== String(m.scale_miles ?? '') && saveScale(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+      <span className="text-dim">miles across</span>
+    </label>
   );
 
   const lastStop = ex?.trail.at(-1) ?? null;
@@ -712,7 +737,7 @@ export function AtlasExplorer() {
           height: m.height,
           imageUrl: m.image_file ? `/api/uploads/${m.image_file}` : null,
         }}
-        maps={[...mapList].sort((a, b) => a.id - b.id).map((x) => ({ id: x.id, name: x.name }))}
+        maps={mapList.map((x) => ({ id: x.id, name: x.name }))}
         mapHref={(x) => `/atlas/explore/${x}`}
         contained
         back={{ href: `/atlas/${m.id}`, label: 'Manage maps' }}
@@ -761,7 +786,16 @@ export function AtlasExplorer() {
           })
         }
         placing={placing ? { ...placing, onCancel: () => setPlacing(null) } : null}
+        legendTop={party}
         legendExtra={tools}
+        settingsExtra={scale}
+        titleExtra={
+          data.drawn ? (
+            <Link to={`/atlas/world-map?map=${m.id}`} className="text-xs text-arcane hover:underline inline-flex items-center gap-1 min-h-6" data-testid="explore-change-world">
+              <PenLine size={12} /> Change this map
+            </Link>
+          ) : undefined
+        }
         banner={outlineBanner || (live ? <span>Live session: players see fog of war and the party.</span> : undefined)}
         editor={outline ? <OutlineEditor points={outline.points} drawing={outline.drawing || outline.points.length < 3} onChange={changeOutline} onClose={finishDrawing} /> : undefined}
         editingShapeId={outline?.shapeId}

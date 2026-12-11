@@ -405,8 +405,14 @@ export interface MapViewProps {
     onPlace: (x: number, y: number) => void;
     onCancel: () => void;
   } | null;
-  /** Extra sections at the bottom of the legend (the GM's tools). */
+  /** GM app: what is used in play, above the legend (the party: travel, the fog). */
+  legendTop?: ReactNode;
+  /** GM app: under the map's name at the top of the legend (a way to change the map). */
+  titleExtra?: ReactNode;
+  /** Extra sections after the legend and the campaign layers (the GM's pins and outlines), before the notes. */
   legendExtra?: ReactNode;
+  /** GM app: settings of the map itself, first in the Map settings group at the bottom (its scale). */
+  settingsExtra?: ReactNode;
   /** A banner under the top bar (for example, "Live session: fog of war is on"). */
   banner?: ReactNode;
   /** GM: an outline being drawn or reshaped, drawn on the map. While it is open, pins and outlines stay still. */
@@ -586,6 +592,7 @@ export function MapView(p: MapViewProps) {
   const legendInner = (
     <>
       <div className="font-display text-gold text-lg px-4 pt-3">{m.name}</div>
+      {p.titleExtra && <div className="px-4 pt-1">{p.titleExtra}</div>}
       <div className="px-3 pt-2 relative">
         <input
           className="input py-1 text-sm"
@@ -642,6 +649,7 @@ export function MapView(p: MapViewProps) {
           )}
         </div>
       )}
+      {p.legendTop}
       <ul className="px-2 pb-2">
         {KINDS.filter((k) => counts[k.key]).map((k) => {
           const off = hidden.has(k.key);
@@ -707,6 +715,7 @@ export function MapView(p: MapViewProps) {
           </ul>
         </div>
       )}
+      {p.legendExtra}
       {/* Your own notes, kept on this device. */}
       <div className="border-t border-line px-4 py-2">
         <div className="flex items-center gap-2">
@@ -733,8 +742,10 @@ export function MapView(p: MapViewProps) {
           <p className="text-xs text-dim mt-1">Pin your own notes to the map. Only this device keeps them.</p>
         )}
       </div>
-      {/* How the map looks, kept on this device. */}
-      <div className="border-t border-line px-4 py-2 space-y-1.5 text-sm">
+      {/* Last, what is set once: the map's own settings (the GM's), and how it looks, kept on this device. */}
+      <div className="border-t border-line px-4 py-2 space-y-1.5 text-sm" role="group" aria-label="Map settings">
+        <div className="section-title text-[11px]">Map settings</div>
+        {p.settingsExtra}
         <div className="flex items-center gap-2">
           <span className="flex-1">Panels</span>
           <Segmented
@@ -752,7 +763,6 @@ export function MapView(p: MapViewProps) {
           Overview when zoomed in
         </Check>
       </div>
-      {p.legendExtra}
     </>
   );
 

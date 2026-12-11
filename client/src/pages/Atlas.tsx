@@ -1,9 +1,11 @@
 import { useRealms } from '../components/realms';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import { ImageOverlay, MapContainer, Marker, Polygon, Polyline, Rectangle, Tooltip, useMapEvents, useMap } from 'react-leaflet';
 import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, ArrowUpLeft, Maximize2, PenLine, Grid3x3, ImagePlus } from 'lucide-react';
+import { mapTree, rememberMap } from '../lib/atlasMaps';
+import { useStartMap } from '../components/map/useStartMap';
 import { api, qs, useApi } from '../lib/api';
 import { CampaignChips, useMapReveals } from '../components/MapReveals';
 import { useAppState } from '../lib/store';
@@ -104,8 +106,16 @@ export function AtlasPage() {
   const { mapId } = useParams();
   const nav = useNavigate();
   const { data: mapList, reload: reloadMaps, error: listErr } = useApi<MapRow[]>('/api/maps');
-  const current = mapId ? Number(mapId) : mapList?.find((m) => m.parent_map_id == null)?.id;
+  // With no map in the address: the one last opened on this device, else the active campaign's world's (atlas-10).
+  const start = useStartMap(mapList);
+  const current = mapId ? Number(mapId) : start.id;
   const { data, reload, error } = useApi<Detail>(current ? `/api/maps/${current}/detail` : null);
+  const openedId = data?.map.id;
+  useEffect(() => {
+    if (openedId != null) rememberMap(openedId);
+  }, [openedId]);
+  // The map card, brought into view when a place is chosen to pin (atlas-5).
+  const mapCard = useRef<HTMLDivElement>(null);
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<MarkerRow | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'view' });
@@ -126,7 +136,7 @@ export function AtlasPage() {
     setSp(next, { replace: true });
   }, [sp, setSp]);
 
-  if (!mapList) return listErr ? <LoadProblem error={listErr} retry={reloadMaps} what="list of maps" /> : <Loading />;
+  if (!mapList || (!mapId && start.waiting)) return listErr ? <LoadProblem error={listErr} retry={reloadMaps} what="list of maps" /> : <Loading />;
 
   const placeAt = async (x: number, y: number) => {
     if (!data) return;
@@ -156,7 +166,7 @@ export function AtlasPage() {
     <div className="space-y-3">
       <PageHeader
         title="Manage maps"
-        subtitle="Upload your maps and place locations on them."
+        subtitle="Add maps, put your places on them, and choose what players see."
         note="The source gives positions in words, so no coordinates are invented."
         actions={
           <>
@@ -200,79 +210,105 @@ export function AtlasPage() {
           Draw a map here, or add a picture of one you have. Then pin your places on it.
         </Empty>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-[240px_1fr_300px]">
-          <MapTree maps={mapList} current={current} onPick={(id) => nav(`/atlas/${id}`)} />
-          <Card flush className="overflow-hidden min-h-[60vh] relative">
-            {!data ? (
-              error ? (
-                <LoadProblem error={error} retry={reload} what="map" back={mapId ? { to: '/atlas', label: 'Maps' } : undefined} />
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+          {/* The map stays in sight while the column beside it is read (atlas-5). */}
+          <div ref={mapCard} className="min-w-0 lg:sticky lg:top-3 lg:self-start">
+            <Card flush className="overflow-hidden relative">
+              {!data ? (
+                error ? (
+                  <LoadProblem error={error} retry={reload} what="map" back={mapId ? { to: '/atlas', label: 'Maps' } : undefined} />
+                ) : (
+                  <Loading />
+                )
               ) : (
-                <Loading />
-              )
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-2 p-2 border-b border-line text-sm">
-                  {ancestors.map((a) => (
-                    <Link key={a.id} to={`/atlas/${a.id}`} className="text-dim hover:text-gold">
-                      {a.name} ›
-                    </Link>
-                  ))}
-                  <span className="text-gold font-display">{data.map.name}</span>
-                  {data.map.entity_id && <EntityLink id={data.map.entity_id} className="text-xs" />}
-                  <span className="ml-auto flex gap-1">
-                    <button
-                      className={mode.kind === 'draw' && mode.shape === 'region' ? 'btn-primary' : 'btn'}
-                      onClick={() => setMode({ kind: 'draw', shape: 'region', points: [] })}
-                      title="Draw region boundary"
-                    >
-                      <Hexagon size={14} />
-                    </button>
-                    <button className={mode.kind === 'draw' && mode.shape === 'route' ? 'btn-primary' : 'btn'} onClick={() => setMode({ kind: 'draw', shape: 'route', points: [] })} title="Draw route">
-                      <Spline size={14} />
-                    </button>
-                    <button
-                      className={mode.kind === 'place' && !mode.entityId ? 'btn-primary' : 'btn'}
-                      onClick={() => setMode({ kind: 'place', entityId: null, label: 'Label' })}
-                      title="Add a free label marker"
-                    >
-                      <MapPin size={14} />
-                    </button>
-                  </span>
-                </div>
-                {mode.kind !== 'view' && (
-                  <div className="absolute z-1000 top-14 left-1/2 -translate-x-1/2 panel elev-2 px-3 py-2 text-sm flex items-center gap-2">
-                    {mode.kind === 'place' ? `Click the map to place ${mode.label}` : `Click to add points (${mode.points.length})`}
-                    {mode.kind === 'draw' && mode.points.length >= 2 && (
-                      <ShapeSave
-                        mode={mode}
-                        mapId={data.map.id}
-                        onSaved={() => {
-                          setMode({ kind: 'view' });
-                          void reload();
-                        }}
-                      />
-                    )}
-                    <button className="btn-ghost" onClick={() => setMode({ kind: 'view' })} aria-label="Cancel">
-                      <X size={14} />
-                    </button>
+                <>
+                  <div className="flex flex-wrap items-center gap-2 p-2 border-b border-line text-sm">
+                    {/* One list of maps on the page (atlas-15): which map is part of which, and which are hidden from players. */}
+                    <MapPicker maps={mapList} current={data.map.id} onPick={(id) => nav(`/atlas/${id}`)} />
+                    {data.map.entity_id && <EntityLink id={data.map.entity_id} className="text-xs" />}
+                    <span className="ml-auto flex flex-wrap gap-1" role="group" aria-label="Draw on the map">
+                      <button
+                        className={mode.kind === 'draw' && mode.shape === 'region' ? 'btn-primary' : 'btn'}
+                        onClick={() => setMode({ kind: 'draw', shape: 'region', points: [] })}
+                        title="Draw a region's boundary, point by point"
+                      >
+                        <Hexagon size={14} /> Region
+                      </button>
+                      <button
+                        className={mode.kind === 'draw' && mode.shape === 'route' ? 'btn-primary' : 'btn'}
+                        onClick={() => setMode({ kind: 'draw', shape: 'route', points: [] })}
+                        title="Draw a route, point by point"
+                      >
+                        <Spline size={14} /> Route
+                      </button>
+                      <button
+                        className={mode.kind === 'place' && !mode.entityId ? 'btn-primary' : 'btn'}
+                        onClick={() => setMode({ kind: 'place', entityId: null, label: 'Label' })}
+                        title="Put a label on the map that is not one of your records"
+                      >
+                        <MapPin size={14} /> Label
+                      </button>
+                    </span>
                   </div>
-                )}
-                <MapCanvas
-                  detail={data}
-                  selected={selected}
-                  hiddenLayers={hiddenLayers}
-                  mode={mode}
-                  onClickMap={placeAt}
-                  onSelect={setSelected}
-                  onMoved={async (m, x, y) => {
-                    await api.patch(`/api/markers/${m.id}`, { x, y });
-                    void reload();
-                  }}
-                />
-              </>
-            )}
-          </Card>
+                  {mode.kind !== 'view' && (
+                    <div className="absolute z-1000 top-14 left-1/2 -translate-x-1/2 panel elev-2 px-3 py-2 text-sm flex items-center gap-2">
+                      {mode.kind === 'place' ? `Click the map to place ${mode.label}` : `Click to add points (${mode.points.length})`}
+                      {mode.kind === 'draw' && mode.points.length >= 2 && (
+                        <ShapeSave
+                          mode={mode}
+                          mapId={data.map.id}
+                          onSaved={() => {
+                            setMode({ kind: 'view' });
+                            void reload();
+                          }}
+                        />
+                      )}
+                      <button className="btn-ghost" onClick={() => setMode({ kind: 'view' })} aria-label="Cancel">
+                        <X size={14} />
+                      </button>
+                    </div>
+                  )}
+                  <MapCanvas
+                    detail={data}
+                    selected={selected}
+                    hiddenLayers={hiddenLayers}
+                    mode={mode}
+                    onClickMap={placeAt}
+                    onSelect={setSelected}
+                    onMoved={async (m, x, y) => {
+                      await api.patch(`/api/markers/${m.id}`, { x, y });
+                      void reload();
+                    }}
+                  />
+                </>
+              )}
+            </Card>
+          </div>
           <div className="space-y-3">
+            {/* In the order of the work (atlas-5): the pin just clicked, the places still to pin, then the map's settings. */}
+            {selected && data && (
+              <MarkerPanel
+                key={selected.id}
+                marker={selected}
+                maps={mapList}
+                onClose={() => setSelected(null)}
+                onChange={async () => {
+                  await reload();
+                  setSelected(null);
+                }}
+              />
+            )}
+            {data && (
+              <Unplaced
+                scope={data.map.entity_id}
+                onPlace={(id, label) => {
+                  setMode({ kind: 'place', entityId: id, label });
+                  mapCard.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                  toast(`Click the map to place ${label}.`);
+                }}
+                key={data.markers.length}
+              />
+            )}
             {data && (
               <MapSettings
                 detail={data}
@@ -292,26 +328,12 @@ export function AtlasPage() {
                 }}
               />
             )}
-            {selected && data && (
-              <MarkerPanel
-                key={selected.id}
-                marker={selected}
-                maps={mapList}
-                onClose={() => setSelected(null)}
-                onChange={async () => {
-                  await reload();
-                  setSelected(null);
-                }}
-              />
-            )}
-            {data && <Unplaced scope={data.map.entity_id} onPlace={(id, label) => setMode({ kind: 'place', entityId: id, label })} key={data.markers.length} />}
           </div>
         </div>
       )}
       {creating && (
         <NewMapModal
           maps={mapList}
-          parent={current ?? null}
           onClose={() => setCreating(false)}
           onCreated={(id) => {
             setCreating(false);
@@ -349,52 +371,55 @@ function MapCanvas({
   ];
   const nav = useNavigate();
   return (
-    <MapContainer key={map.id} crs={L.CRS.Simple} bounds={bounds} minZoom={-5} maxZoom={4} zoomSnap={0.25} style={{ height: '70vh', width: '100%' }} attributionControl={false}>
-      <FitBounds w={map.width} h={map.height} />
-      {map.image_file ? (
-        <ImageOverlay url={`/api/uploads/${map.image_file}`} bounds={bounds} />
-      ) : (
-        <Rectangle bounds={bounds} pathOptions={{ color: '#c9a24a', weight: 1, fillColor: '#2a2620', fillOpacity: 0.6 }} />
-      )}
-      <ClickHandler onClick={(x, y) => mode.kind !== 'view' && onClickMap(x, y)} />
-      {detail.shapes
-        .filter((s) => !hiddenLayers.includes(s.layer))
-        .map((s) => {
-          const pts = s.points.map(([x, y]) => [y, x] as [number, number]);
-          const opts = { color: s.color, weight: 2, dashArray: s.hidden ? '6 6' : undefined, fillOpacity: 0.12 };
-          return s.kind === 'region' ? (
-            <Polygon key={s.id} positions={pts} pathOptions={opts} eventHandlers={{ click: () => void (mode.kind === 'view' && s.entity_id && nav(`/e/${s.entity_id}`)) }}>
-              {s.label && <Tooltip sticky>{s.label}</Tooltip>}
-            </Polygon>
-          ) : (
-            <Polyline key={s.id} positions={pts} pathOptions={opts}>
-              {s.label && <Tooltip sticky>{s.label}</Tooltip>}
-            </Polyline>
-          );
-        })}
-      {mode.kind === 'draw' && mode.points.length > 0 && <Polyline positions={mode.points.map(([x, y]) => [y, x] as [number, number])} pathOptions={{ color: '#fff', dashArray: '4 4' }} />}
-      {detail.markers
-        .filter((m) => !hiddenLayers.includes(m.layer))
-        .map((m) => (
-          <Marker
-            key={m.id}
-            position={[m.y, m.x]}
-            icon={markerIcon(m, selected?.id === m.id)}
-            draggable
-            eventHandlers={{
-              click: () => onSelect(m),
-              dragend: (e) => {
-                const ll = (e.target as L.Marker).getLatLng();
-                onMoved(m, ll.lng, ll.lat);
-              },
-            }}
-          >
-            <Tooltip direction="top" offset={[0, -8]} permanent={map.kind === 'abstract'}>
-              {m.label || m.entity_name || m.entity_id || 'Marker'}
-            </Tooltip>
-          </Marker>
-        ))}
-    </MapContainer>
+    // The box takes the picture's shape, up to most of the window's height (atlas-15): no empty bands above and below.
+    <div style={{ aspectRatio: `${map.width} / ${map.height}`, maxHeight: '75vh', minHeight: 280, width: '100%' }}>
+      <MapContainer key={map.id} crs={L.CRS.Simple} bounds={bounds} minZoom={-5} maxZoom={4} zoomSnap={0} zoomDelta={0.5} style={{ height: '100%', width: '100%' }} attributionControl={false}>
+        <FitBounds w={map.width} h={map.height} />
+        {map.image_file ? (
+          <ImageOverlay url={`/api/uploads/${map.image_file}`} bounds={bounds} />
+        ) : (
+          <Rectangle bounds={bounds} pathOptions={{ color: '#c9a24a', weight: 1, fillColor: '#2a2620', fillOpacity: 0.6 }} />
+        )}
+        <ClickHandler onClick={(x, y) => mode.kind !== 'view' && onClickMap(x, y)} />
+        {detail.shapes
+          .filter((s) => !hiddenLayers.includes(s.layer))
+          .map((s) => {
+            const pts = s.points.map(([x, y]) => [y, x] as [number, number]);
+            const opts = { color: s.color, weight: 2, dashArray: s.hidden ? '6 6' : undefined, fillOpacity: 0.12 };
+            return s.kind === 'region' ? (
+              <Polygon key={s.id} positions={pts} pathOptions={opts} eventHandlers={{ click: () => void (mode.kind === 'view' && s.entity_id && nav(`/e/${s.entity_id}`)) }}>
+                {s.label && <Tooltip sticky>{s.label}</Tooltip>}
+              </Polygon>
+            ) : (
+              <Polyline key={s.id} positions={pts} pathOptions={opts}>
+                {s.label && <Tooltip sticky>{s.label}</Tooltip>}
+              </Polyline>
+            );
+          })}
+        {mode.kind === 'draw' && mode.points.length > 0 && <Polyline positions={mode.points.map(([x, y]) => [y, x] as [number, number])} pathOptions={{ color: '#fff', dashArray: '4 4' }} />}
+        {detail.markers
+          .filter((m) => !hiddenLayers.includes(m.layer))
+          .map((m) => (
+            <Marker
+              key={m.id}
+              position={[m.y, m.x]}
+              icon={markerIcon(m, selected?.id === m.id)}
+              draggable
+              eventHandlers={{
+                click: () => onSelect(m),
+                dragend: (e) => {
+                  const ll = (e.target as L.Marker).getLatLng();
+                  onMoved(m, ll.lng, ll.lat);
+                },
+              }}
+            >
+              <Tooltip direction="top" offset={[0, -8]} permanent={map.kind === 'abstract'}>
+                {m.label || m.entity_name || m.entity_id || 'Marker'}
+              </Tooltip>
+            </Marker>
+          ))}
+      </MapContainer>
+    </div>
   );
 }
 
@@ -428,27 +453,22 @@ async function pictureSize(f: File): Promise<{ width: number; height: number } |
   }
 }
 
-function MapTree({ maps, current, onPick }: { maps: MapRow[]; current?: number; onPick: (id: number) => void }) {
-  const render = (parent: number | null, depth: number): React.ReactNode =>
-    maps
-      .filter((m) => m.parent_map_id === parent)
-      .map((m) => (
-        <div key={m.id}>
-          <button
-            onClick={() => onPick(m.id)}
-            className={`w-full text-left px-2 py-1 rounded-sm text-sm hover:bg-raised ${current === m.id ? 'text-gold bg-gold/10' : ''}`}
-            style={{ paddingLeft: 8 + depth * 14 }}
-          >
-            {m.name}
-            {!m.player_visible && <EyeOff size={11} className="inline ml-1 text-dim" />}
-          </button>
-          {render(m.id, depth + 1)}
-        </div>
-      ));
+/** The map being managed, chosen from every map: parts of a larger map under it, and those hidden from players marked. */
+function MapPicker({ maps, current, onPick }: { maps: MapRow[]; current: number; onPick: (id: number) => void }) {
   return (
-    <Card title="Maps" flush className="pb-2">
-      <div className="px-2">{render(null, 0)}</div>
-    </Card>
+    <label className="flex items-center gap-1.5 min-w-0">
+      <span className="sr-only">The map you are managing</span>
+      <select className="input py-1 font-display text-gold max-w-[min(22rem,100%)]" value={current} onChange={(e) => onPick(Number(e.target.value))} data-testid="atlas-map-picker">
+        {mapTree(maps).map(({ map: m, depth }) => (
+          <option key={m.id} value={m.id}>
+            {'\u00a0\u00a0\u00a0'.repeat(depth)}
+            {m.name}
+            {m.player_visible ? '' : ' (hidden from players)'}
+          </option>
+        ))}
+      </select>
+      {!maps.find((m) => m.id === current)?.player_visible && <EyeOff size={13} className="text-dim shrink-0" aria-label="Hidden from players" />}
+    </label>
   );
 }
 
@@ -555,44 +575,47 @@ function MapSettings({
       )}
       {detail.shapes.length > 0 && (
         <div>
-          <div className="label">Regions and routes</div>
-          {detail.shapes.map((s) => (
-            <div key={s.id} className="flex flex-wrap items-center gap-2">
-              <span className="w-3 h-3 rounded-xs" style={{ background: s.color }} />
-              <span className="flex-1 truncate">
-                {s.label || s.kind} {s.hidden && <span className="text-dim text-xs">{many ? `(${(reveals?.shape[s.id] ?? []).length ? 'some campaigns' : 'DM'})` : '(DM)'}</span>}
-              </span>
-              <button
-                className="btn-ghost"
-                title={s.hidden ? (many ? 'Show to everyone' : 'Show to players') : many ? 'Hide from everyone' : 'Hide from players'}
-                onClick={async () => {
-                  await api.patch(`/api/shapes/${s.id}`, { hidden: !s.hidden });
-                  onChange();
-                }}
-              >
-                {s.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
-              </button>
-              <button className="btn-ghost" onClick={() => onDeleteShape(s.id)} aria-label="Delete shape">
-                <Trash2 size={13} />
-              </button>
-              {many && s.hidden && (
-                <div className="basis-full pl-5">
-                  <CampaignChips reveals={reveals} kind="shape" refId={s.id} everyone={false} onChange={() => void reloadReveals()} />
-                </div>
-              )}
-            </div>
-          ))}
+          <div className="label">Regions and routes ({detail.shapes.length})</div>
+          {/* About eight rows, with a scroll of their own: a long list does not push the rest down (atlas-5). */}
+          <div className="max-h-64 overflow-y-auto pr-1">
+            {detail.shapes.map((s) => (
+              <div key={s.id} className="flex flex-wrap items-center gap-2">
+                <span className="w-3 h-3 rounded-xs" style={{ background: s.color }} />
+                <span className="flex-1 truncate">
+                  {s.label || s.kind} {s.hidden && <span className="text-dim text-xs">{many ? `(${(reveals?.shape[s.id] ?? []).length ? 'some campaigns' : 'GM'})` : '(GM)'}</span>}
+                </span>
+                <button
+                  className="btn-ghost"
+                  title={s.hidden ? (many ? 'Show to everyone' : 'Show to players') : many ? 'Hide from everyone' : 'Hide from players'}
+                  onClick={async () => {
+                    await api.patch(`/api/shapes/${s.id}`, { hidden: !s.hidden });
+                    onChange();
+                  }}
+                >
+                  {s.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+                </button>
+                <button className="btn-ghost" onClick={() => onDeleteShape(s.id)} aria-label="Delete shape">
+                  <Trash2 size={13} />
+                </button>
+                {many && s.hidden && (
+                  <div className="basis-full pl-5">
+                    <CampaignChips reveals={reveals} kind="shape" refId={s.id} everyone={false} onChange={() => void reloadReveals()} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
       <button
-        className="btn-danger w-full justify-center"
+        className="btn-ghost text-xs text-danger"
         onClick={async () => {
           if (!(await ask({ body: `Delete map "${m.name}" and its markers? Encyclopedia records are not affected.`, danger: true, confirmLabel: 'Delete' }))) return;
           await api.del(`/api/maps/${m.id}`);
           onDeleted();
         }}
       >
-        <Trash2 size={14} /> Delete map
+        <Trash2 size={13} /> Delete map
       </button>
     </Card>
   );
@@ -608,86 +631,91 @@ function MarkerPanel({ marker, maps, onClose, onChange }: { marker: MarkerRow; m
   const overview = data ? displaySections(data.entity.body, debug, cleanerFor(data.entity.pack_id)).find((s) => s.content && !s.secret) : null;
   const { data: reveals, reload: reloadReveals } = useMapReveals(marker.map_id);
   const many = (reveals?.choices.length ?? 0) >= 2;
+  // A pin clicked on the map opens here, in sight (atlas-5).
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), []);
   return (
-    <Card
-      title="Marker"
-      className="space-y-2 text-sm"
-      actions={
-        <button className="btn-ghost" onClick={onClose} aria-label="Close">
-          <X size={14} />
-        </button>
-      }
-    >
-      {data && (
-        <div>
-          <Link to={`/e/${data.entity.id}`} className="text-lg font-display text-gold">
-            {data.entity.name}
-          </Link>
-          <div className="flex gap-1 my-1">
-            <TypeBadge type={data.entity.type} />
+    <div ref={box} className="scroll-mt-3">
+      <Card
+        title="Pin"
+        className="space-y-2 text-sm"
+        actions={
+          <button className="btn-ghost" onClick={onClose} aria-label="Close">
+            <X size={14} />
+          </button>
+        }
+      >
+        {data && (
+          <div>
+            <Link to={`/e/${data.entity.id}`} className="text-lg font-display text-gold">
+              {data.entity.name}
+            </Link>
+            <div className="flex gap-1 my-1">
+              <TypeBadge type={data.entity.type} />
+            </div>
+            {overview && <Markdown text={overview.content.slice(0, 600)} className="prose-lore text-[14px]" />}
           </div>
-          {overview && <Markdown text={overview.content.slice(0, 600)} className="prose-lore text-[14px]" />}
+        )}
+        <Field label="Label">
+          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== marker.label && save({ label })} />
+        </Field>
+        <Field label="Linked record">
+          <EntityPicker value={marker.entity_id} onChange={(id) => save({ entity_id: id })} />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Category">
+            <select className="input" value={marker.category} onChange={(e) => save({ category: e.target.value })}>
+              {CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Layer">
+            <input className="input" defaultValue={marker.layer} onBlur={(e) => e.target.value !== marker.layer && save({ layer: e.target.value || 'Locations' })} />
+          </Field>
         </div>
-      )}
-      <Field label="Label">
-        <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== marker.label && save({ label })} />
-      </Field>
-      <Field label="Linked record">
-        <EntityPicker value={marker.entity_id} onChange={(id) => save({ entity_id: id })} />
-      </Field>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="Category">
-          <select className="input" value={marker.category} onChange={(e) => save({ category: e.target.value })}>
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
+        <Field label="Local map (drill-down)">
+          <select className="input" value={marker.child_map_id ?? ''} onChange={(e) => save({ child_map_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">None</option>
+            {maps
+              .filter((m) => m.id !== marker.map_id)
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
           </select>
         </Field>
-        <Field label="Layer">
-          <input className="input" defaultValue={marker.layer} onBlur={(e) => e.target.value !== marker.layer && save({ layer: e.target.value || 'Locations' })} />
-        </Field>
-      </div>
-      <Field label="Local map (drill-down)">
-        <select className="input" value={marker.child_map_id ?? ''} onChange={(e) => save({ child_map_id: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">None</option>
-          {maps
-            .filter((m) => m.id !== marker.map_id)
-            .map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-        </select>
-      </Field>
-      <div className="flex flex-wrap gap-2">
-        {marker.child_map_id && (
-          <button className="btn-primary" onClick={() => nav(`/atlas/${marker.child_map_id}`)}>
-            <ArrowUpLeft size={14} /> Open local map
-          </button>
-        )}
-        <button className="btn" onClick={() => save({ hidden: !marker.hidden })}>
-          {marker.hidden ? (
-            <>
-              <EyeOff size={14} /> {many ? 'Not shown to everyone' : 'GM only'}
-            </>
-          ) : (
-            <>
-              <Eye size={14} /> {many ? 'Visible to everyone' : 'Visible to players'}
-            </>
+        <div className="flex flex-wrap gap-2">
+          {marker.child_map_id && (
+            <button className="btn-primary" onClick={() => nav(`/atlas/${marker.child_map_id}`)}>
+              <ArrowUpLeft size={14} /> Open local map
+            </button>
           )}
-        </button>
-        <CampaignChips reveals={reveals} kind="marker" refId={marker.id} everyone={!marker.hidden} onChange={() => void reloadReveals()} />
-        <button
-          className="btn-danger"
-          onClick={async () => {
-            await api.del(`/api/markers/${marker.id}`);
-            onChange();
-          }}
-        >
-          <Trash2 size={14} /> Remove
-        </button>
-      </div>
-    </Card>
+          <button className="btn" onClick={() => save({ hidden: !marker.hidden })}>
+            {marker.hidden ? (
+              <>
+                <EyeOff size={14} /> {many ? 'Not shown to everyone' : 'GM only'}
+              </>
+            ) : (
+              <>
+                <Eye size={14} /> {many ? 'Visible to everyone' : 'Visible to players'}
+              </>
+            )}
+          </button>
+          <CampaignChips reveals={reveals} kind="marker" refId={marker.id} everyone={!marker.hidden} onChange={() => void reloadReveals()} />
+          <button
+            className="btn-danger"
+            onClick={async () => {
+              await api.del(`/api/markers/${marker.id}`);
+              onChange();
+            }}
+          >
+            <Trash2 size={14} /> Remove
+          </button>
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -726,8 +754,9 @@ function Unplaced({ scope, onPlace }: { scope: string | null; onPlace: (id: stri
   );
 }
 
-function NewMapModal({ maps, parent, onClose, onCreated }: { maps: MapRow[]; parent: number | null; onClose: () => void; onCreated: (id: number) => void }) {
-  const [form, setForm] = useState({ name: '', kind: 'image', parent_map_id: parent, entity_id: null as string | null });
+function NewMapModal({ maps, onClose, onCreated }: { maps: MapRow[]; onClose: () => void; onCreated: (id: number) => void }) {
+  // A new map is filed under no other until the GM says it is a part of one (atlas-15).
+  const [form, setForm] = useState({ name: '', kind: 'image', parent_map_id: null as number | null, entity_id: null as string | null });
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState<string | null>(null);
   return (
@@ -749,11 +778,12 @@ function NewMapModal({ maps, parent, onClose, onCreated }: { maps: MapRow[]; par
             <option value="abstract">Abstract diagram (e.g. Ethereal Realm)</option>
           </select>
         </Field>
-        <Field label="Parent map">
+        <Field label="Part of (a larger map)">
           <select className="input" value={form.parent_map_id ?? ''} onChange={(e) => setForm({ ...form, parent_map_id: e.target.value ? Number(e.target.value) : null })}>
             <option value="">None (top level)</option>
-            {maps.map((m) => (
+            {mapTree(maps).map(({ map: m, depth }) => (
               <option key={m.id} value={m.id}>
+                {'\u00a0\u00a0'.repeat(depth)}
                 {m.name}
               </option>
             ))}

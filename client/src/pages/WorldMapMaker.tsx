@@ -182,7 +182,16 @@ export function WorldMapMaker() {
   /** A kept map opened with changes from this device (1.1.16): the map as it is in the Atlas, to go back to. */
   const [offer, setOffer] = useState<KeptWorld | null>(null);
   /** A drawing not kept is on this device (1.1.16): the page opens on a choice, to go on with it or begin another. */
-  const [choosing, setChoosing] = useState(() => (mapId == null ? looseTitle() : null));
+  // Coming back from a town's battle map (?resume=1, atlas-16) goes straight on with the drawing.
+  const [choosing, setChoosing] = useState(() => (mapId == null && params.get('resume') !== '1' ? looseTitle() : null));
+  useEffect(() => {
+    if (params.get('resume') !== '1') return;
+    const next = new URLSearchParams(params);
+    next.delete('resume');
+    setParams(next, { replace: true });
+    // Once, as the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [startWith, setStartWith] = useState<'made' | 'bare' | 'oros'>();
   /**
    * Nothing remembered and no map opened: what to begin on waits for knowing whether the Oros worldbook is in the
@@ -452,15 +461,19 @@ export function WorldMapMaker() {
   const planOf = (i: number, map: WorldMap) =>
     run('plan', async () => {
       let id = kept.links.towns[i] ?? null;
+      let madeNow = false;
       if (!id || !index.has(id)) {
         const part = unrecorded(map, { ...kept.links, towns: kept.links.towns.map((l, k) => (k === i ? null : l)) }).find((p) => p.what === 'town' && p.i === i);
         id = part ? ((await record([part])).links.towns[i] ?? null) : null;
+        madeNow = !!id;
       }
       if (!id) throw new Error('This library has no kind of record for a town, so it has no battle map to keep.');
       const info = await api.get<{ saved: PlanSettings | null; suggested: PlanSettings }>(`/api/entities/${encodeURIComponent(id)}/plan`);
       const ask = planOfTown(map, i);
       if (!info.saved && ask) await api.put(`/api/entities/${encodeURIComponent(id)}/plan`, { ...info.suggested, ...ask });
-      void navigate(`/e/${id}/plan`);
+      // It says so when the town was made a record to have it (atlas-16), and the battle map has a way back here.
+      if (madeNow) toast(`${map.towns[i]?.name ?? 'The town'} is now a record (for you only), with this battle map.`, 'ok');
+      void navigate(`/e/${id}/plan?from=world-map${mapId != null ? `&map=${mapId}` : ''}`);
     });
   /** A part drawn closer: a sheet of its own. The larger map is left as it stands, to come back to. */
   const closer = (about: CloserAbout) => {
@@ -750,10 +763,10 @@ export function WorldMapMaker() {
                   className="btn"
                   disabled={!!busy}
                   onClick={() => void planOf(of.i, map)}
-                  title="A battle map of the town, laid out to suit where it stands: a harbour on a shore, walls for a chief city or among mountains, woods or fields about it. If the town is not yet one of your records it is made one."
+                  title="Leaves this page for a battle map of the town, laid out to suit where it stands: a harbour on a shore, walls for a chief city or among mountains, woods or fields about it. If the town is not yet one of your records it is made one (for you only). The battle map has a way back here."
                   data-testid="world-plan"
                 >
-                  <LayoutGrid size={14} /> {busy === 'plan' ? 'Opening it…' : 'Its battle map'}
+                  <LayoutGrid size={14} /> {busy === 'plan' ? 'Opening it…' : 'Open its battle map'}
                 </button>
               )}
               <button
