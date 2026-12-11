@@ -4,7 +4,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, CircleDashed, KeyRound, Printer, UserRound, WifiOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Loading, SaveStatus } from '../components/ui/feedback';
-import { usePlayer } from './context';
+import { usePlayer, usePlayerIndex } from './context';
 import { LostTable, type PCharacterPage } from './source';
 import { FullSheet } from './sheet/FullSheet';
 import { NotesTab, ThinningTab, type ThinningPage } from './sheet/ThinningTab';
@@ -90,6 +90,7 @@ export function PlayerMe() {
 
 function MyPage({ code }: { code: string }) {
   const { source, base } = usePlayer();
+  const { campaigns } = usePlayerIndex();
   const navigate = useNavigate();
   const [page, setPage] = useState<PCharacterPage | null | undefined>(undefined);
   const [status, setStatus] = useState('');
@@ -277,6 +278,7 @@ function MyPage({ code }: { code: string }) {
           levelLocked
           offline={offline}
           hpNote={hpElsewhere.note}
+          carried={(campaigns ?? []).flatMap((c) => c.treasure ?? []).filter((t) => t.holder === page.name && t.status === 'carried' && t.kind !== 'coins')}
           onRoll={
             source.rollMine
               ? (ask) =>

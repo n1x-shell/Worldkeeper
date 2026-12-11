@@ -1,6 +1,6 @@
 import { buildPart, commonRoot, listZip, measure, planParts, type ZipEntry, type ZipSource } from '@shared/zipParts';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Archive, Check, Download, RotateCcw, Upload, AlertTriangle, X, Pencil } from 'lucide-react';
 import { packsChanged, usePacks } from '../lib/packs';
 import { api, useApi } from '../lib/api';
@@ -1086,7 +1086,52 @@ export function BackupsPage() {
 }
 
 // ------------------------------------------------------------------ Settings
+/** The parts of Settings, for the links at its top and /settings#<id> from elsewhere (homebrew-9). */
+const SETTINGS_PARTS: [id: string, label: string][] = [
+  ['canon', 'Canon'],
+  ['devices', 'Devices'],
+  ['updates', 'Updates'],
+  ['rules-packs', 'Rules packs'],
+  ['modules', 'Modules'],
+  ['help', 'Help'],
+];
+
+/**
+ * Go to the part of the page the address names (/settings#rules-packs). The panels load their own data, so the part
+ * may be empty at first: wait for it to have something in it, then go, and once more when the panels above have filled.
+ */
+function useScrollToHash() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    const id = decodeURIComponent(hash.slice(1));
+    if (!id) return;
+    let tries = 0;
+    let again = 0;
+    // Scroll the page's own scrolling box, not the window around it (scrollIntoView moves the app's frame as well).
+    const go = () => {
+      const el = document.getElementById(id);
+      let box = el?.parentElement ?? null;
+      while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      if (el && box) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 16;
+      else el?.scrollIntoView({ block: 'start' });
+    };
+    const timer = window.setInterval(() => {
+      const el = document.getElementById(id);
+      if (el && el.offsetHeight > 0) {
+        window.clearInterval(timer);
+        go();
+        again = window.setTimeout(go, 500);
+      } else if (++tries > 50) window.clearInterval(timer);
+    }, 100);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(again);
+    };
+  }, [hash]);
+}
+
 export function SettingsPage() {
+  useScrollToHash();
   const { data, reload } = useApi<Record<string, string>>('/api/settings');
   const { data: meta } = useApi<{ schemaVersion: number; dataDir: string; library?: { id: string; name: string; dir: string }; entities: number }>('/api/meta');
   const { theme, setTheme, reloadMeta } = useAppState();
@@ -1113,6 +1158,13 @@ export function SettingsPage() {
   return (
     <div className="space-y-4 max-w-2xl">
       <PageHeader title="Settings" />
+      <nav aria-label="Parts of Settings" className="flex flex-wrap gap-x-3 gap-y-1 text-sm" data-testid="settings-jump">
+        {SETTINGS_PARTS.map(([id, label]) => (
+          <Link key={id} to={`#${id}`} className="text-gold hover:underline">
+            {label}
+          </Link>
+        ))}
+      </nav>
       <Card className="space-y-3">
         <Field label="Application name (working title)">
           <input className="input" value={form.app_name ?? ''} onChange={(e) => setForm({ ...form, app_name: e.target.value })} />
@@ -1147,12 +1199,25 @@ export function SettingsPage() {
           Save settings
         </button>
       </Card>
-      <CanonPanel settings={data} onChange={async () => (await reload(), await reloadMeta())} />
-      <RemoteAccessPanel />
-      <UpdatesPanel />
-      <ModulesPanel />
-      <RulesPacksPanel />
-      <HelpPanel />
+      <div id="canon" className="scroll-mt-4">
+        <CanonPanel settings={data} onChange={async () => (await reload(), await reloadMeta())} />
+      </div>
+      <div id="devices" className="scroll-mt-4 empty:hidden">
+        <RemoteAccessPanel />
+      </div>
+      <div id="updates" className="scroll-mt-4 empty:hidden">
+        <UpdatesPanel />
+      </div>
+      {/* Where the GM's books come in: above Modules, so it is not two screens down (homebrew-9). */}
+      <div id="rules-packs" className="scroll-mt-4">
+        <RulesPacksPanel />
+      </div>
+      <div id="modules" className="scroll-mt-4">
+        <ModulesPanel />
+      </div>
+      <div id="help" className="scroll-mt-4 empty:hidden">
+        <HelpPanel />
+      </div>
       <DebugToggle />
       <Dev>
         <Card title="Installation" className="text-sm space-y-1">

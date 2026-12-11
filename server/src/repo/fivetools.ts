@@ -166,7 +166,11 @@ function openData(buf: Buffer) {
     throw badRequest('That file is not a zip.');
   }
   const races = zip.getEntries().find((e) => /(^|\/)data\/races\.json$/.test(e.entryName) || /^races\.json$/.test(e.entryName));
-  if (!races) throw badRequest("That zip doesn't look like 5etools: no data/races.json in it.");
+  if (!races) {
+    // A rules pack given to this button: point to the one beside it (homebrew-10).
+    if (zip.getEntries().some((e) => /(^|\/)pack\.md$/i.test(e.entryName))) throw badRequest('This looks like a rules pack. Use Import a rules pack.');
+    throw badRequest('This zip doesn’t look like a copy of 5etools: it has no data/races.json in it. Choose the zip of your 5etools copy.');
+  }
   const base = races.entryName.slice(0, -'races.json'.length);
   const read = (path: string): J => {
     const e = zip.getEntry(base + path);

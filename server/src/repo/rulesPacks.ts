@@ -285,7 +285,11 @@ export function readPack(buf: Buffer) {
   }
   const files = zip.getEntries().filter((e) => !e.isDirectory && /\.md$/i.test(e.entryName) && !/(^|\/)(__MACOSX|\.)/.test(e.entryName));
   const head = files.find((f) => /(^|\/)pack\.md$/i.test(f.entryName));
-  if (!head) throw badRequest('A rules pack needs a pack.md file naming it.');
+  if (!head) {
+    // A 5etools copy given to this button: point to the one beside it (homebrew-10).
+    if (zip.getEntries().some((e) => /(^|\/)data\/races\.json$/.test(e.entryName))) throw badRequest('This looks like a 5etools copy. Use Import your books from 5etools.');
+    throw badRequest('This zip isn’t a rules pack: a pack has a file called pack.md that names it. See Help, Rules and your books, for how to make one.');
+  }
   const meta = parseEntry(head.getData().toString('utf8')).fields;
   const name = meta.pack ?? meta.name;
   if (!name) throw badRequest('pack.md needs a "Pack:" line with the pack\'s name.');
