@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-11 · v1.1.27_
+_Last updated: 2026-12-11 · v1.1.28_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,19 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.28: the Atlas's pages
+
+Step 15 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.11's Atlas parts; findings atlas-5, layout-1, atlas-7, atlas-8, atlas-10, nav-15, layout-11, atlas-11, atlas-13, atlas-15, layout-8, atlas-16, atlas-17). One part, made and checked by a helper at 1440, 1280 and 1024 wide, with `scripts/e2e-first-run.mjs` (own) and `scripts/e2e-a11y.mjs` run on empty data dirs, then checked again: `npm test`, the Atlas tab, Manage maps and the world map maker in a running copy. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Which map opens** (atlas-10, layout-11, nav-15): `client/src/lib/atlasMaps.ts` (`startMap`, `mapTree`, `lastMap` / `rememberMap`) and `client/src/components/map/useStartMap.ts`: with no map in the address, the map last opened on the device, else the one whose realm is the active campaign's `world_id`, else the first top-level map; both Atlas pages remember it. The explorer keeps the server's name order. The full-screen footer's "Manage maps" goes to `/atlas/<open map>`; a drawn map shows "Change this map".
+- **Full-screen sidebar** (atlas-13): MapView's new slots `legendTop`, `titleExtra`, `settingsExtra` (`legendExtra` before the notes); order Maps, name, Search, Explored, Party, Legend and Campaign, Place pins (folded, counted), outlines, Your notes, Map settings. The players' map gets the "Map settings" heading.
+- **Manage maps** (atlas-5, layout-1, atlas-15, layout-8): `[1fr 300px]`; the map card sticky from 1024; right column Pin card (scrolled to on a click), Unplaced locations, settings ("Delete map" a small red button last); Regions and routes counted with their own scroll; "Place" scrolls to the map with a notice; one map dropdown (parts indented, hidden ones marked) instead of the Maps card; the map box takes the picture's shape (`zoomSnap` 0, max 75vh, min 280 px); tools named; New map's "Part of" starts at None as a tree; "(DM)" → "(GM)".
+- **World map maker** (atlas-7, atlas-8, atlas-11, atlas-16, atlas-17): the options box a fixed 7.5rem; a picked thing's kind, name, record and "Take it away" in the box, the rest in its list line, opened when picked (picking on the sheet scrolls only the list); "Start a new map" holds the ways to begin; the sheet capped at `max(28rem, (100dvh − 19rem) × 2000/1126)`; two columns from 1024; the app sidebar starts as the icon rail on `/atlas/world-map`. After Add the new thing's name field has the cursor and Add stays on; a list row no longer switches Add to Select; after Clear or a bare land the list shows Towns. "Open its battle map" goes to `/e/<id>/plan?from=world-map[&map=N]` with "Back to the world map" and a notice when a record was made. Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y outside text fields and dialogs (with the pen, Ctrl+Z takes back a point); Undo, Redo, Clear grouped; zoom on the sheet's corner.
+- **Scripts and docs**: `scripts/e2e-first-run.mjs` types the new city's name at once, uses the keys, and checks the way back from the battle map; FEATURES.md and SHORTCUTS.md ("On the map").
+- **Tests:** `tests/atlasMaps.test.ts`. 983 passed, 1 skipped.
+- **Decided without asking:** a picked thing's controls are split between the box and its list line rather than a panel replacing the list (that would unmount the name field being typed in); the list line's record picker only below 1024; "Marker" is "Pin"; the ways to begin moved off the sheet. At the very top of the maker's page the sheet's foot is about 70 px below a 1440×900 window until the page is scrolled. Left: below 1024 the maker is one column. Seen and left for step 21: the unplaced-places list prints records' "Map placement: UNDEFINED unless described above".
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode, below 1024 wide; the players' map pages (typechecked).
 
 ## v1.1.27: the first hour, and Help
 

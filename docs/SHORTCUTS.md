@@ -45,3 +45,11 @@ Everything you write saves by itself a moment after you stop typing.
 | Keys | What they do |
 | --- | --- |
 | `Ctrl+Enter` | Add what you typed to the session's log |
+
+## On the map
+
+| Keys | What they do |
+| --- | --- |
+| `Ctrl+Z` | Undo: in **Draw a world map**, the last change (with the pen, the last point); on the full-screen map, the last change to an outline being drawn |
+| `Ctrl+Shift+Z`, or `Ctrl+Y` | Redo, in **Draw a world map** |
+| `Enter` | After typing a new town's name in **Draw a world map**: done, and the next click on the sheet puts down another |

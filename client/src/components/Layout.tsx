@@ -101,6 +101,9 @@ const FOR_THE_TABLE: [label: string, to: string][] = [
   ['Handout', '/campaign/handouts'],
   ['Note', '/notes'],
 ];
+/** Pages that open with the sidebar as its icon rail, whatever the window's width (the world map maker's sheet). */
+const RAIL_PAGES = /^\/atlas\/world-map(\/|$)/;
+
 const MAPS: [label: string, to: string][] = [
   ['Draw a world map', '/atlas/world-map'],
   ['Add a map picture', '/atlas?new=1'],
@@ -248,7 +251,13 @@ export function Layout() {
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  const compact = narrow ? !openNarrow : collapsed;
+  // The world map maker wants the width for its sheet (atlas-7, atlas-8): there the sidebar starts as the icon rail too,
+  // and opens for the visit like a narrow window's.
+  const railed = narrow || RAIL_PAGES.test(loc.pathname);
+  useEffect(() => {
+    if (RAIL_PAGES.test(loc.pathname)) setOpenNarrow(false);
+  }, [loc.pathname]);
+  const compact = railed ? !openNarrow : collapsed;
   // Phones have no sidebar (the menu drawer instead), so pages keep their own controls there.
   // Split view needs room: 1024px and up (narrower, the record opens as a drawer).
   const [splitOk, setSplitOk] = useState(() => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(min-width: 1024px)').matches);
@@ -270,8 +279,11 @@ export function Layout() {
   // On a full-view page (the map), the open sidebar is handed to the page for its own controls.
   const [slotEl, setSlotEl] = useState<HTMLElement | null>(null);
   const fullBleed = FULL_BLEED.test(loc.pathname);
+  // From a map on the full view, Manage maps opens on that map (atlas-10).
+  const openMap = /^\/atlas\/explore\/(\d+)/.exec(loc.pathname)?.[1];
+  const manageMaps = openMap ? `/atlas/${openMap}` : '/atlas';
   const slot = fullBleed && wide && !compact ? slotEl : null;
-  const toggleSidebar = () => (narrow ? setOpenNarrow(!openNarrow) : setSidebarCollapsed(!collapsed));
+  const toggleSidebar = () => (railed ? setOpenNarrow(!openNarrow) : setSidebarCollapsed(!collapsed));
 
   const packs = usePacks();
   const labelOf = (it: Item) => (it.packLabel && packs.has(it.packLabel[0]) ? it.packLabel[1] : it.label);
@@ -372,8 +384,10 @@ export function Layout() {
     const next = ws === 'campaign' && sessions && sessions.campaignId === activeCampaignId ? nextSession(sessions.list) : null;
     const gs = (current?.groups ?? []).map((g) => withNextSession(withRealms(g, realms.list), next));
     if (ws !== 'atlas' || !maps.length) return gs;
-    return [{ title: 'Maps', items: maps.map((m) => ({ to: `/atlas/explore/${m.id}`, label: m.name, icon: MapPinned })) }, ...gs];
-  }, [ws, current, maps, realms, sessions, activeCampaignId]);
+    // On Manage maps the page has its own map chooser: this list opens each map full screen, and says so (atlas-15).
+    const manage = /^\/atlas(\/\d+)?$/.test(loc.pathname);
+    return [{ title: manage ? 'Open full screen' : 'Maps', items: maps.map((m) => ({ to: `/atlas/explore/${m.id}`, label: m.name, icon: MapPinned })) }, ...gs];
+  }, [ws, current, maps, realms, sessions, activeCampaignId, loc.pathname]);
 
   const link = (it: Item, compact: boolean, lit: string | undefined) =>
     it.external ? (
@@ -610,7 +624,7 @@ export function Layout() {
                   </NavLink>
                 </div>
                 <div className="border-t border-line p-2 flex items-center">
-                  <NavLink to="/atlas" end className="btn-ghost text-xs" title="Add maps and list their pins">
+                  <NavLink to={manageMaps} end className="btn-ghost text-xs" title="Add maps, put your places on them, and choose what players see">
                     <MapIcon size={14} /> Manage maps
                   </NavLink>
                   <button className="btn-ghost ml-auto" onClick={toggleSidebar} aria-label="Collapse sidebar" title="Collapse ( [ ): the map's legend floats over it instead">

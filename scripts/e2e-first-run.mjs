@@ -591,9 +591,12 @@ try {
     const addBox = await page.getByTestId('world-hand').boundingBox();
     // On land wherever the islands are: the land painted a moment ago, in the middle of the sheet.
     await page.mouse.click(addBox.x + addBox.width * 0.53, addBox.y + addBox.height * 0.52);
-    await page.getByTestId('world-tool-move').click();
-    await page.getByTestId('world-picked-name').fill('Newhold');
+    // Its name is typed at once, where the page says, with Add still on (1.1.28, atlas-11).
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'world-picked-name');
+    await page.keyboard.type('Newhold');
     await page.keyboard.press('Enter');
+    if (!(await page.getByTestId('world-adding').isVisible())) throw new Error('typing a new town’s name turned Add off');
+    await page.getByTestId('world-tool-move').click();
     await keptAgain();
     const clearedKept = (await api(`/api/maps/${worldMap.id}/world`)).kept.settings;
     if (
@@ -607,12 +610,17 @@ try {
       throw new Error(
         `the world map cleared and begun again: ${JSON.stringify({ towns: clearedKept.changes.towns, names: clearedKept.names, labels: clearedKept.changes.labels, bare: clearedKept.changes.bare })}`,
       );
-    await page.getByTestId('world-undo').click();
+    // Ctrl+Z undoes as the Undo button does, and Ctrl+Shift+Z redoes (1.1.28, atlas-17).
+    await page.keyboard.press('Control+z');
+    await page.getByText('No cities or towns.').waitFor();
+    await page.keyboard.press('Control+Shift+z');
+    await page.getByTestId('world-name-towns-0').waitFor();
+    await page.keyboard.press('Control+z');
     await page.getByTestId('world-undo').click();
     await page.getByTestId('world-name-towns-0').waitFor();
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the world map that was cleared');
-    step('the world map cleared to its land and water, a chief city and its region put back and named, and the clearing undone');
-    // The three ways to begin are over the sheet: a bare land to build on by hand is one click, and Undo takes it back.
+    step('the world map cleared to its land and water, a chief city and its region put back and named as it was put down, undone and redone with the keys, and the clearing undone');
+    // The ways to begin are in the card "Start a new map" (1.1.28): a bare land to build on by hand is one click, and Undo takes it back.
     // On a map kept in the Atlas each asks first: a new map, or this one's drawing replaced (1.1.16).
     const replaceDrawing = () => page.getByRole('button', { name: /^Replace the drawing of/ }).click();
     await page.getByTestId('world-start-bare').click();
@@ -625,7 +633,7 @@ try {
     await page.getByTestId('world-undo').click();
     await page.getByTestId('world-undo').click();
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Harrowgate') throw new Error('Undo did not bring back the map from before a new beginning');
-    step('begun again from over the sheet: a bare land, then a world made for you, and both undone');
+    step('begun again from "Start a new map": a bare land, then a world made for you, and both undone');
     // The way down (1.1.7). The map is kept as it stands first, so that what is made from it is pinned on it.
     await keptAgain();
     const beforeDown = (await api(`/api/maps/${worldMap.id}/world`)).kept;
@@ -651,6 +659,8 @@ try {
     await page.keyboard.press('Enter');
     await page.getByTestId('world-plan').click();
     await page.waitForURL(/\/e\/[^/]+\/plan/);
+    // The battle map has a way back to the world map it was opened from (1.1.28, atlas-16).
+    if (!(await page.getByTestId('plan-back-world').getAttribute('href'))?.endsWith(`/atlas/world-map?map=${worldMap.id}`)) throw new Error('the battle map has no way back to the world map');
     const planned = await api(`/api/entities/${page.url().match(/\/e\/([^/]+)\/plan/)[1]}/plan`);
     if (planned.saved?.kind !== 'settlement' || planned.saved.town !== 'city' || !planned.saved.walled) throw new Error(`a town's plan from the world map: ${JSON.stringify(planned.saved)}`);
     await page.getByTestId('plan-drawing').waitFor();

@@ -147,6 +147,8 @@ const BRUSH_SAYS: Record<Brush, string> = {
   realm: 'Draw over land to give it to the region chosen.',
 };
 const SIZE_WORDS: Record<BrushSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
+/** What a picked thing is called in the list, to find its line there. */
+const keyOf = (p: Picked) => (p.what === 'label' ? `label-${p.kind}-${p.slot}` : `${p.what}-${p.i}`);
 const ADDING = ['town', 'capital', 'landmark', 'land', 'sea'] as const;
 type Adding = (typeof ADDING)[number];
 const ADD_WORDS: Record<Adding, string> = { town: 'A town', capital: 'A chief city and its region', landmark: 'A landmark', land: 'A land’s name', sea: 'The sea’s name' };
@@ -154,10 +156,32 @@ type List = 'towns' | 'regions' | 'landmarks' | 'lands';
 type Run = (what: string, fn: () => Promise<void> | void) => Promise<void>;
 
 /** A name typed without the map being made again at every letter: it is given when the typing stops, or on leaving. */
-function NameInput(props: { value: string; onCommit: (text: string) => void; placeholder?: string; label: string; className?: string; onFocus?: () => void; testid?: string }) {
+function NameInput(props: {
+  value: string;
+  onCommit: (text: string) => void;
+  placeholder?: string;
+  label: string;
+  className?: string;
+  onFocus?: () => void;
+  testid?: string;
+  /** Changed to have the keyboard put here, with what is in it selected (a thing just added, atlas-11). */
+  focusOn?: number;
+  /** After Enter has given the name: where the keyboard goes next. */
+  onEnter?: () => void;
+}) {
   const [draft, setDraft] = useState(props.value);
   const waiting = useRef<number | undefined>(undefined);
   const given = useRef(props.value);
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!props.focusOn) return;
+    // After the click that added the thing has done with the keyboard (a click on the sheet takes it away from fields).
+    const t = window.setTimeout(() => {
+      box.current?.focus();
+      box.current?.select();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [props.focusOn]);
   useEffect(() => {
     if (props.value !== given.current) {
       given.current = props.value;
@@ -173,6 +197,7 @@ function NameInput(props: { value: string; onCommit: (text: string) => void; pla
   useEffect(() => () => window.clearTimeout(waiting.current), []);
   return (
     <input
+      ref={box}
       className={`input ${props.className ?? ''}`}
       aria-label={props.label}
       value={draft}
@@ -187,7 +212,11 @@ function NameInput(props: { value: string; onCommit: (text: string) => void; pla
         waiting.current = window.setTimeout(() => give(text), 450);
       }}
       onBlur={() => give(draft)}
-      onKeyDown={(e) => e.key === 'Enter' && give(draft)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return;
+        give(draft);
+        props.onEnter?.();
+      }}
     />
   );
 }
@@ -274,7 +303,14 @@ export function WorldMapStudio(props: {
   // Which engraving of its kind the next landmark is put down as: none chosen, by its place.
   const [markLook, setMarkLook] = useState<number | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
+  // The thing last added, so that its name is ready to type as it is put down (atlas-11), and a count of the adding.
+  const [added, setAdded] = useState<{ key: string; at: number } | null>(null);
+  const pickAdded = (p: Picked) => {
+    pick(p);
+    setAdded((was) => ({ key: keyOf(p), at: (was?.at ?? 0) + 1 }));
+  };
   const [list, setList] = useState<List>('towns');
+  const listBox = useRef<HTMLOListElement>(null);
   const [past, setPast] = useState<KeptWorld[]>([]);
   const [future, setFuture] = useState<KeptWorld[]>([]);
   // The sheet drawn larger than its frame (1.1.11): how many times, and the frame it is moved about in.
@@ -351,6 +387,25 @@ export function WorldMapStudio(props: {
     props.onKept(future[0]);
     setPicked(null);
   };
+  // Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo (atlas-17), as they do anywhere, but not while a name is being typed
+  // (the field undoes its own typing) or a question is asked over the page. With the pen, Ctrl+Z takes back a point.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      const at = e.target as HTMLElement | null;
+      if (at && (/^(input|textarea|select)$/i.test(at.tagName) || at.isContentEditable)) return;
+      if (document.querySelector('[data-overlay]')) return;
+      e.preventDefault();
+      if (k === 'z' && !e.shiftKey) {
+        if (tool === 'draw' && pen.length) setPen(pen.slice(0, -1));
+        else if (past.length) undo();
+      } else if (future.length) redo();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
 
   useEffect(() => {
     let live = true;
@@ -491,27 +546,41 @@ export function WorldMapStudio(props: {
       if (!put) return setSaid(`A sheet takes ${MOST_LANDMARKS} landmarks, and this one has them.`);
       const next = markLook === null ? put : changeLandmark(put, marks.length, { look: markLook });
       hand(withSettings(next));
-      return setPicked({ what: 'landmark', i: marks.length });
+      return pickAdded({ what: 'landmark', i: marks.length });
     }
     if (adding === 'land' || adding === 'sea') {
       const next = addLabel(settings, adding, x, y);
       if (!next) return setSaid(adding === 'sea' ? 'The sea has its name on the map already. Pick it to change or move it.' : 'A sheet names three lands, and this one has them.');
       hand(withSettings(next));
-      return setPicked({ what: 'label', kind: adding, slot: next.changes!.labels.filter((l) => l.kind === adding).length - 1 });
+      return pickAdded({ what: 'label', kind: adding, slot: next.changes!.labels.filter((l) => l.kind === adding).length - 1 });
     }
     if (!onLand(map, x, y)) return setSaid('That is the sea. Put it on land, or paint land there first.');
     const next = addTown(settings, x, y, '', adding === 'capital');
     if (!next) return setSaid(adding === 'capital' ? `A sheet takes ${MOST_REALMS} regions, and this one has them.` : `A sheet takes ${MOST_HAND_TOWNS} lesser towns, and this one has them.`);
     hand(withSettings(next));
-    setPicked({ what: 'town', i: next.changes!.towns.length - 1 });
+    pickAdded({ what: 'town', i: next.changes!.towns.length - 1 });
   };
   const pick = (p: Picked | null) => {
     setPicked(p);
     if (p && p.what !== 'line') setList(p.what === 'town' ? 'towns' : p.what === 'landmark' ? 'landmarks' : p.kind === 'realm' ? 'regions' : 'lands');
   };
+  // A thing picked on the sheet has its line in the list opened, and that line brought into the list's view (atlas-8):
+  // only the list moves, never the page, so the sheet stays where it is.
+  const pickedKey = picked && picked.what !== 'line' ? keyOf(picked) : null;
+  useEffect(() => {
+    if (!pickedKey) return;
+    const frameId = window.requestAnimationFrame(() => {
+      const box = listBox.current;
+      const line = box?.querySelector<HTMLElement>(`[data-row="${pickedKey}"]`);
+      if (!box || !line) return;
+      if (line.offsetTop < box.scrollTop || line.offsetTop + line.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, line.offsetTop - 8);
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [pickedKey, list]);
   const fromList = (p: Picked) => {
     setPicked(p);
-    setTool('select');
+    // With Add on, a name typed in the list leaves Add on (atlas-11); with anything else, the line picks the thing.
+    if (tool !== 'add') setTool('select');
     // With the sheet drawn larger, what is chosen in the list is brought into view.
     const at = p.what === 'town' ? map.towns[p.i] : p.what === 'landmark' ? map.landmarks[p.i] : p.what === 'label' ? map.labels.find((l) => l.kind === p.kind && l.slot === p.slot) : undefined;
     if (at) reveal(at.x, at.y);
@@ -579,6 +648,7 @@ export function WorldMapStudio(props: {
   /** A bare land to build on by hand: a new land from the choices, with nothing on it. */
   const bareLand = () => {
     setPicked(null);
+    setList('towns');
     const { names: _names, fine: _fine, ...fresh } = fromChoices(settings);
     hand({ ...kept, settings: cleared({ ...fresh, manner: settings.manner ?? 'land', seed: anySeed(), realms: 1, towns: 0 }), links: NO_LINKS });
     setSaid('A bare land. Paint its mountains and woods, then Add its cities, its landmarks and its names.');
@@ -650,30 +720,177 @@ export function WorldMapStudio(props: {
   );
   const SIZES = Object.keys(LANDMARK_SIZES) as LandmarkSize[];
 
-  /** One line of the list beside the map: a thing's name to type, and a way to take it away. */
+  /** Over the sheet, for the thing picked (or just added): what it is, its name, its record, and taking it away. */
+  const pickedBar =
+    picked && picked.what !== 'line' && chosen ? (
+      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2" data-testid="world-picked-bar">
+        <span className="label !mb-0">{chosen.kind}</span>
+        <NameInput
+          key={keyOf(picked)}
+          value={chosen.value}
+          onCommit={(text) => setName(picked, text)}
+          placeholder={chosen.shown}
+          label={`${chosen.kind}: its name`}
+          className="h-8 w-56 py-1 text-sm"
+          testid="world-picked-name"
+          focusOn={added?.key === keyOf(picked) ? added.at : undefined}
+          onEnter={() => (document.activeElement as HTMLElement | null)?.blur()}
+        />
+        {props.renderRecordPicker && <div className="w-64 max-w-full">{props.renderRecordPicker(chosen.link, (id) => setLink(picked, id))}</div>}
+        <span className="grow" />
+        {!(picked.what === 'label' && picked.kind === 'realm') && (
+          <button type="button" className="btn" onClick={() => remove(picked)} data-testid="world-picked-remove">
+            <X size={14} /> Take it away
+          </button>
+        )}
+      </div>
+    ) : null;
+  /** In the list, under the line of the thing picked: the rest of what can be done with it (atlas-7, atlas-8). */
+  const pickedMore = (p: Picked) => {
+    if (p.what === 'line') return null;
+    const c = about(p);
+    if (!c) return null;
+    const down =
+      props.renderDown &&
+      (p.what === 'town' ? props.renderDown({ what: 'town', i: p.i }, map) : p.what === 'label' && p.kind === 'realm' ? props.renderDown({ what: 'region', slot: p.slot }, map) : null);
+    const town = p.what === 'town' ? map.towns[p.i] : undefined;
+    const mark = p.what === 'landmark' ? marks[p.i] : undefined;
+    // Over the sheet there is its record already, beside the list: here only where the list is under the sheet.
+    const onlyRecord = !town && !mark && !down;
+    return (
+      <div className={`mt-1.5 space-y-2 border-t border-line/60 pb-1 pl-6 pt-2 text-sm ${onlyRecord ? 'lg:hidden' : ''}`} data-testid="world-picked">
+        {props.renderRecordPicker && <div className="lg:hidden">{props.renderRecordPicker(c.link, (id) => setLink(p, id))}</div>}
+        {(town || mark) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            {town && p.what === 'town' && choose('Size', town.size ?? 'medium', SIZES, SIZE_WORDS, (z) => hand(withSettings(sizeTown(settings, p.i, z))), 'w-28', 'world-picked-size')}
+            {mark && p.what === 'landmark' && (
+              <>
+                {choose('It is', mark.kind, LANDMARKS, LANDMARK_LABELS, (kind) => props.onKept({ ...kept, settings: changeLandmark(settings, p.i, { kind, look: undefined }) }), 'w-40')}
+                {choose('Size', mark.size ?? 'medium', SIZES, SIZE_WORDS, (z) => props.onKept({ ...kept, settings: changeLandmark(settings, p.i, { size: z }) }), 'w-28', 'world-picked-size')}
+                {mark.kind === 'name' && (
+                  <label className="inline-flex items-center gap-2 text-sm" title="Turn the name to run along what it names: a range, a river, a rift">
+                    <span className="text-dim">Turned</span>
+                    <input
+                      className="input w-20"
+                      type="number"
+                      min={-90}
+                      max={90}
+                      step={5}
+                      value={mark.turn ?? 0}
+                      onChange={(e) => props.onKept({ ...kept, settings: changeLandmark(settings, p.i, { turn: Math.max(-90, Math.min(90, Math.round(Number(e.target.value)) || 0)) }) })}
+                      aria-label="How far the name is turned, in degrees"
+                      data-testid="world-picked-turn"
+                    />
+                  </label>
+                )}
+              </>
+            )}
+            {town && p.what === 'town' && (
+              <span data-testid="world-picked-lettered">
+                <Check checked={!town.quiet} onChange={(v) => hand(withSettings(letterTown(settings, p.i, v)))}>
+                  Its name on the sheet
+                </Check>
+              </span>
+            )}
+            {mark && p.what === 'landmark' && mark.kind !== 'name' && (
+              <span data-testid="world-picked-lettered">
+                <Check checked={!mark.quiet} onChange={(v) => hand(withSettings(changeLandmark(settings, p.i, { quiet: !v })))}>
+                  Its name on the sheet
+                </Check>
+              </span>
+            )}
+          </div>
+        )}
+        {looks && (
+          <div className="min-w-0" role="group" aria-label="The engraving it is drawn with" data-testid="world-looks">
+            <span className="label !mb-0">Drawn as</span>
+            <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
+              {looks.chance !== null && (
+                <button
+                  type="button"
+                  className={`chip shrink-0 ${looks.chance ? 'border-gold text-gold' : 'border-line'}`}
+                  aria-pressed={looks.chance}
+                  onClick={() => setLook(null)}
+                  data-testid="world-look-any"
+                >
+                  By chance
+                </button>
+              )}
+              {looks.list.map((stamp, n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`shrink-0 rounded-sm border p-0.5 ${looks.now === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
+                  style={{ background: '#f3d9b5' }}
+                  aria-pressed={looks.now === n}
+                  aria-label={looks.words?.[n] ?? `Engraving ${n + 1} of ${looks.list.length}`}
+                  title={looks.words?.[n] ?? `Engraving ${n + 1} of ${looks.list.length}`}
+                  onClick={() => setLook(n)}
+                  data-testid={`world-look-${n}`}
+                >
+                  <img src={stamp.src} alt="" className="h-9 w-12 object-contain" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {looks?.great && p.what === 'town' && (
+          <div className="min-w-0" role="group" aria-label="The great place it is drawn as" data-testid="world-greats">
+            <span className="label !mb-0">Or as a great place</span>
+            <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
+              {looks.great.map((stamp, n) => (
+                <button
+                  key={`g${n}`}
+                  type="button"
+                  className={`shrink-0 rounded-sm border p-0.5 ${looks.greatNow === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
+                  style={{ background: '#f3d9b5' }}
+                  aria-pressed={looks.greatNow === n}
+                  aria-label={GREAT_PLACES[n]?.label ?? `Great place ${n + 1}`}
+                  title={GREAT_PLACES[n]?.label}
+                  onClick={() => hand(withSettings(greatTown(settings, p.i, n)))}
+                  data-testid={`world-great-${n}`}
+                >
+                  <img src={stamp.src} alt="" className="h-9 w-14 object-contain" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {down}
+      </div>
+    );
+  };
+  /**
+   * One line of the list beside the map: a thing's name to type, and a way to take it away. The line of the thing picked
+   * opens to show all that can be done with it (atlas-8), so that the list is enough on its own at any width.
+   */
   const row = (of: List, p: Picked, n: number, hint?: string) => {
     const a = about(p);
     if (!a) return null;
-    const on = samePick(picked, p);
+    const on = samePick(picked, p) && (tool === 'select' || tool === 'add');
+    const more = on ? pickedMore(p) : null;
     return (
-      <li key={`${p.what}${p.what === 'label' ? p.kind + p.slot : p.i}`} className={`flex items-center gap-1.5 rounded-sm px-1 py-0.5 ${on ? 'bg-raised/60' : ''}`}>
-        <span className="w-5 shrink-0 text-right text-xs text-dim">{n}</span>
-        <NameInput
-          value={a.value}
-          onCommit={(text) => setName(p, text)}
-          placeholder={a.shown}
-          label={`${a.kind} ${n}${hint ? `, ${hint}` : ''}: its name`}
-          className="h-8 min-w-0 flex-1 py-1 text-sm"
-          onFocus={() => fromList(p)}
-          testid={`world-name-${of}-${n - 1}`}
-        />
-        {a.link && <Link2 size={13} className="shrink-0 text-gold" aria-label="It is one of your records" />}
-        {hint && <span className="shrink-0 text-[11px] text-dim">{hint}</span>}
-        {!(p.what === 'label' && p.kind === 'realm') && (
-          <button type="button" className="shrink-0 rounded-sm p-1 text-dim hover:text-ink" aria-label={`Take ${a.value || a.shown || a.kind} away`} onClick={() => remove(p)}>
-            <X size={14} />
-          </button>
-        )}
+      <li key={keyOf(p)} data-row={keyOf(p)} className={`rounded-sm px-1 py-0.5 ${on ? 'bg-raised/60 ring-1 ring-gold/40' : ''}`}>
+        <div className="flex items-center gap-1.5">
+          <span className="w-5 shrink-0 text-right text-xs text-dim">{n}</span>
+          <NameInput
+            value={a.value}
+            onCommit={(text) => setName(p, text)}
+            placeholder={a.shown}
+            label={`${a.kind} ${n}${hint ? `, ${hint}` : ''}: its name`}
+            className="h-8 min-w-0 flex-1 py-1 text-sm"
+            onFocus={() => fromList(p)}
+            testid={`world-name-${of}-${n - 1}`}
+          />
+          {a.link && <Link2 size={13} className="shrink-0 text-gold" aria-label="It is one of your records" />}
+          {hint && <span className="shrink-0 text-[11px] text-dim">{hint}</span>}
+          {!(p.what === 'label' && p.kind === 'realm') && (
+            <button type="button" className="shrink-0 rounded-sm p-1 text-dim hover:text-ink" aria-label={`Take ${a.value || a.shown || a.kind} away`} onClick={() => remove(p)}>
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        {more}
       </li>
     );
   };
@@ -702,8 +919,9 @@ export function WorldMapStudio(props: {
   };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[23rem_minmax(0,1fr)]">
-      <div className="order-2 space-y-4 xl:order-1">
+    // Two columns down to 1024 wide (atlas-8): the list beside the sheet, narrower under 1280.
+    <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[23rem_minmax(0,1fr)]">
+      <div className="order-2 min-w-0 space-y-4 lg:order-1">
         <Card title="On the map" aside={some(map.towns.length + marks.length, 'place', 'places')}>
           <div className="space-y-2" data-testid="world-list">
             <Tabs
@@ -717,7 +935,7 @@ export function WorldMapStudio(props: {
               onChange={setList}
             />
             {counts[list] ? (
-              <ol className="max-h-[26rem] space-y-0.5 overflow-y-auto pr-1" data-testid={`world-list-${list}`}>
+              <ol ref={listBox} className="relative max-h-[32rem] space-y-0.5 overflow-y-auto pr-1" data-testid={`world-list-${list}`}>
                 {rows[list]}
               </ol>
             ) : (
@@ -744,14 +962,41 @@ export function WorldMapStudio(props: {
                 </button>
               </div>
             )}
-            <p className="text-xs text-dim">
-              Type a name to change it. A name left empty is made up. Pick a thing here or on the sheet to tie it to a record, move it, take it away, or leave its name off the sheet.
-            </p>
+            <p className="text-xs text-dim">Type a name to change it. A name left empty is made up. Pick a thing here or on the sheet: its line opens with all that can be done with it.</p>
           </div>
         </Card>
 
-        <Card title="A new world: its shape">
+        <Card title="Start a new map">
           <div className="space-y-3">
+            {/* The ways to begin (atlas-7): here, and not over the sheet, so that the sheet has the room. */}
+            <div className="space-y-2" role="group" aria-label="Begin a map">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={begin(newWorld)}
+                  title="The app makes a world from the choices below: its land, mountains, woods, regions and towns"
+                  data-testid="world-start-made"
+                >
+                  <Wand2 size={14} /> A world made for you
+                </button>
+                <button type="button" className="btn" onClick={begin(bareLand)} title="A new land with nothing on it, to build up by hand" data-testid="world-start-bare">
+                  <PenLine size={14} /> A bare land, by hand
+                </button>
+                {props.beginExtra}
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={begin(oros)}
+                  title="The world that comes with the app, drawn here by hand: a map to learn the tools on, or to make your own from"
+                  data-testid="world-start-oros"
+                >
+                  <MapIcon size={14} /> The map of Oros
+                </button>
+              </div>
+              <p className="text-xs text-dim">Whichever you begin with, every part of it can be changed by hand, and Undo takes the beginning back.</p>
+            </div>
+            <p className="label !mb-0 border-t border-line pt-3">A world made for you: its choices</p>
             {byHand && (
               <div className="space-y-2 rounded-sm border border-line bg-raised/30 p-3" data-testid="world-by-hand">
                 <p className="text-xs text-dim">This map is worked by hand, so the choices below are held: changing them would make the land anew under what is placed.</p>
@@ -813,12 +1058,6 @@ export function WorldMapStudio(props: {
               {count('Map number', settings.seed, 1, 2147483647, (seed) => set({ seed }), 'The same number and choices always give the same map.')}
             </div>
             {props.newWorldExtra}
-            <div className="border-t border-line pt-3">
-              <button type="button" className="btn" onClick={begin(oros)} data-testid="world-oros">
-                Start from the map of Oros
-              </button>
-              <p className="mt-1 text-xs text-dim">The world that comes with the app, drawn here by hand: a map to learn the tools on, or to make your own from.</p>
-            </div>
           </div>
         </Card>
 
@@ -936,29 +1175,9 @@ export function WorldMapStudio(props: {
         </Card>
       </div>
 
-      <div className="order-1 min-w-0 space-y-2 xl:sticky xl:top-4 xl:order-2 xl:self-start">
+      <div className="order-1 min-w-0 space-y-2 lg:sticky lg:top-4 lg:order-2 lg:self-start">
         <div className="panel elev-1 p-2">
           <div className="mb-2 space-y-2" data-testid="world-tools">
-            <div className="flex flex-wrap items-center gap-2 border-b border-line pb-2" role="group" aria-label="Begin a map">
-              <span className="label !mb-0">Begin with</span>
-              <button
-                type="button"
-                className="btn"
-                onClick={begin(newWorld)}
-                title="The app makes a world from the choices under A new world: its shape. Its land, mountains, woods, regions and towns"
-                data-testid="world-start-made"
-              >
-                <Wand2 size={14} /> A world made for you
-              </button>
-              <button type="button" className="btn" onClick={begin(bareLand)} title="A new land with nothing on it, to build up by hand" data-testid="world-start-bare">
-                <PenLine size={14} /> A bare land, by hand
-              </button>
-              {props.beginExtra}
-              <button type="button" className="btn" onClick={begin(oros)} title="The world that comes with the app, to learn on or to change" data-testid="world-start-oros">
-                <MapIcon size={14} /> The map of Oros
-              </button>
-              <span className="text-xs text-dim">Whichever you begin with, every part of it can be changed by hand.</span>
-            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Segmented
                 label="What the pointer does on the sheet"
@@ -1018,75 +1237,41 @@ export function WorldMapStudio(props: {
                 ]}
               />
               <span className="grow" />
-              <button type="button" className="btn" disabled={!past.length} onClick={undo} data-testid="world-undo">
-                <Undo2 size={14} /> Undo
-              </button>
-              <button type="button" className="btn" disabled={!future.length} onClick={redo} data-testid="world-redo">
-                <Redo2 size={14} /> Redo
-              </button>
-              <button
-                type="button"
-                className="btn"
-                title="Take everything off the map but its land and water"
-                onClick={() => {
-                  setPicked(null);
-                  hand({ ...kept, settings: cleared(settings), links: NO_LINKS });
-                  setSaid('Cleared to the land and the water. Undo brings it all back.');
-                }}
-                data-testid="world-clear"
-              >
-                <Trash2 size={14} /> Clear
-              </button>
-              <span className="inline-flex items-center gap-1" role="group" aria-label="How large the sheet is drawn">
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={zoom <= 1}
-                  onClick={() => zoomTo([...ZOOMS].reverse().find((z) => z < zoom - 0.01) ?? 1)}
-                  aria-label="Draw the sheet smaller"
-                  title="Draw the sheet smaller"
-                  data-testid="world-zoom-out"
-                >
-                  <ZoomOut size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="btn min-w-[3.75rem] justify-center tabular-nums"
-                  disabled={zoom <= 1}
-                  onClick={() => zoomTo(1)}
-                  title="Show the whole sheet"
-                  aria-label={`The sheet is drawn at ${Math.round(zoom * 100)} per cent. Show the whole sheet`}
-                  data-testid="world-zoom-fit"
-                >
-                  {Math.round(zoom * 100)}%
+              {/* Undo, Redo and Clear together, wrapping as one (atlas-17). */}
+              <span className="inline-flex flex-wrap items-center gap-2" role="group" aria-label="Undo and redo">
+                <button type="button" className="btn" disabled={!past.length} onClick={undo} title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z" data-testid="world-undo">
+                  <Undo2 size={14} /> Undo
                 </button>
                 <button
                   type="button"
                   className="btn"
-                  disabled={zoom >= ZOOM_MOST}
-                  onClick={() => zoomTo(ZOOMS.find((z) => z > zoom + 0.01) ?? ZOOM_MOST)}
-                  aria-label="Draw the sheet larger"
-                  title="Draw the sheet larger, to work on a part of it"
-                  data-testid="world-zoom-in"
+                  disabled={!future.length}
+                  onClick={redo}
+                  title="Redo (Ctrl+Shift+Z or Ctrl+Y)"
+                  aria-keyshortcuts="Control+Shift+Z Control+Y"
+                  data-testid="world-redo"
                 >
-                  <ZoomIn size={14} />
+                  <Redo2 size={14} /> Redo
                 </button>
                 <button
                   type="button"
-                  className={looking && zoom > 1 ? 'btn-primary' : 'btn'}
-                  disabled={zoom <= 1}
-                  aria-pressed={looking && zoom > 1}
-                  onClick={() => setLooking(!looking)}
-                  aria-label="Move the sheet: while this is on, dragging moves the sheet and changes nothing on it"
-                  title="Move the sheet: while this is on, dragging moves the sheet and changes nothing on it"
-                  data-testid="world-zoom-hand"
+                  className="btn"
+                  title="Take everything off the map but its land and water"
+                  onClick={() => {
+                    setPicked(null);
+                    setList('towns');
+                    hand({ ...kept, settings: cleared(settings), links: NO_LINKS });
+                    setSaid('Cleared to the land and the water. Undo brings it all back.');
+                  }}
+                  data-testid="world-clear"
                 >
-                  <HandIcon size={14} />
+                  <Trash2 size={14} /> Clear
                 </button>
               </span>
             </div>
 
-            <div className="flex min-h-[4.75rem] flex-wrap content-center items-center gap-x-3 gap-y-2 rounded-sm border border-line bg-raised/30 px-2 py-1.5" data-testid="world-tool-bar">
+            {/* Of one height whatever the tool, so that the sheet under it never moves (atlas-7). */}
+            <div className="flex h-[7.5rem] flex-wrap content-center items-center gap-x-3 gap-y-2 overflow-y-auto rounded-sm border border-line bg-raised/30 px-2 py-1.5" data-testid="world-tool-bar">
               {tool === 'select' && picked?.what === 'line' && lines[picked.i] && (
                 <>
                   <span className="label !mb-0">{LINE_LABELS[lines[picked.i].kind]}</span>
@@ -1110,135 +1295,10 @@ export function WorldMapStudio(props: {
               )}
               {tool === 'select' &&
                 picked?.what !== 'line' &&
-                (picked && chosen ? (
+                (pickedBar ? (
                   <>
-                    <span className="label !mb-0">{chosen.kind}</span>
-                    <NameInput
-                      key={`${picked.what}${picked.what === 'label' ? picked.kind + picked.slot : picked.i}`}
-                      value={chosen.value}
-                      onCommit={(text) => setName(picked, text)}
-                      placeholder={chosen.shown}
-                      label={`${chosen.kind}: its name`}
-                      className="h-8 w-56 py-1 text-sm"
-                      testid="world-picked-name"
-                    />
-                    {props.renderRecordPicker && <div className="w-64">{props.renderRecordPicker(chosen.link, (id) => setLink(picked, id))}</div>}
-                    {picked.what === 'town' &&
-                      map.towns[picked.i] &&
-                      choose('Size', map.towns[picked.i].size ?? 'medium', SIZES, SIZE_WORDS, (z) => hand(withSettings(sizeTown(settings, picked.i, z))), 'w-28', 'world-picked-size')}
-                    {picked.what === 'landmark' && marks[picked.i] && (
-                      <>
-                        {choose('It is', marks[picked.i].kind, LANDMARKS, LANDMARK_LABELS, (kind) =>
-                          props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { kind, look: undefined }) }),
-                        )}
-                        {choose(
-                          'Size',
-                          marks[picked.i].size ?? 'medium',
-                          SIZES,
-                          SIZE_WORDS,
-                          (z) => props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { size: z }) }),
-                          'w-28',
-                          'world-picked-size',
-                        )}
-                        {marks[picked.i].kind === 'name' && (
-                          <label className="inline-flex items-center gap-2 text-sm" title="Turn the name to run along what it names: a range, a river, a rift">
-                            <span className="text-dim">Turned</span>
-                            <input
-                              className="input w-20"
-                              type="number"
-                              min={-90}
-                              max={90}
-                              step={5}
-                              value={marks[picked.i].turn ?? 0}
-                              onChange={(e) => props.onKept({ ...kept, settings: changeLandmark(settings, picked.i, { turn: Math.max(-90, Math.min(90, Math.round(Number(e.target.value)) || 0)) }) })}
-                              aria-label="How far the name is turned, in degrees"
-                              data-testid="world-picked-turn"
-                            />
-                          </label>
-                        )}
-                      </>
-                    )}
-                    {picked.what === 'town' && map.towns[picked.i] && (
-                      <span data-testid="world-picked-lettered">
-                        <Check checked={!map.towns[picked.i].quiet} onChange={(v) => hand(withSettings(letterTown(settings, picked.i, v)))}>
-                          Its name on the sheet
-                        </Check>
-                      </span>
-                    )}
-                    {picked.what === 'landmark' && marks[picked.i] && marks[picked.i].kind !== 'name' && (
-                      <span data-testid="world-picked-lettered">
-                        <Check checked={!marks[picked.i].quiet} onChange={(v) => hand(withSettings(changeLandmark(settings, picked.i, { quiet: !v })))}>
-                          Its name on the sheet
-                        </Check>
-                      </span>
-                    )}
-                    {looks && (
-                      <div className="flex min-w-0 basis-full items-center gap-2" role="group" aria-label="The engraving it is drawn with" data-testid="world-looks">
-                        <span className="label !mb-0 shrink-0">Drawn as</span>
-                        <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
-                          {looks.chance !== null && (
-                            <button
-                              type="button"
-                              className={`chip shrink-0 ${looks.chance ? 'border-gold text-gold' : 'border-line'}`}
-                              aria-pressed={looks.chance}
-                              onClick={() => setLook(null)}
-                              data-testid="world-look-any"
-                            >
-                              By chance
-                            </button>
-                          )}
-                          {looks.list.map((stamp, n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              className={`shrink-0 rounded-sm border p-0.5 ${looks.now === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
-                              style={{ background: '#f3d9b5' }}
-                              aria-pressed={looks.now === n}
-                              aria-label={looks.words?.[n] ?? `Engraving ${n + 1} of ${looks.list.length}`}
-                              title={looks.words?.[n] ?? `Engraving ${n + 1} of ${looks.list.length}`}
-                              onClick={() => setLook(n)}
-                              data-testid={`world-look-${n}`}
-                            >
-                              <img src={stamp.src} alt="" className="h-9 w-12 object-contain" />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {looks?.great && picked.what === 'town' && (
-                      <div className="flex min-w-0 basis-full items-center gap-2" role="group" aria-label="The great place it is drawn as" data-testid="world-greats">
-                        <span className="label !mb-0 shrink-0">Or as a great place</span>
-                        <div className="flex min-w-0 gap-1 overflow-x-auto py-1">
-                          {looks.great.map((stamp, n) => (
-                            <button
-                              key={`g${n}`}
-                              type="button"
-                              className={`shrink-0 rounded-sm border p-0.5 ${looks.greatNow === n ? 'border-gold ring-2 ring-gold' : 'border-line'}`}
-                              style={{ background: '#f3d9b5' }}
-                              aria-pressed={looks.greatNow === n}
-                              aria-label={GREAT_PLACES[n]?.label ?? `Great place ${n + 1}`}
-                              title={GREAT_PLACES[n]?.label}
-                              onClick={() => hand(withSettings(greatTown(settings, picked.i, n)))}
-                              data-testid={`world-great-${n}`}
-                            >
-                              <img src={stamp.src} alt="" className="h-9 w-14 object-contain" />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {props.renderDown &&
-                      (picked.what === 'town'
-                        ? props.renderDown({ what: 'town', i: picked.i }, map)
-                        : picked.what === 'label' && picked.kind === 'realm'
-                          ? props.renderDown({ what: 'region', slot: picked.slot }, map)
-                          : null)}
-                    <span className="grow" />
-                    {!(picked.what === 'label' && picked.kind === 'realm') && (
-                      <button type="button" className="btn" onClick={() => remove(picked)} data-testid="world-picked-remove">
-                        <X size={14} /> Take it away
-                      </button>
-                    )}
+                    {pickedBar}
+                    <p className="w-full text-xs text-dim">The rest of what can be done with it is in its line in the list.</p>
                   </>
                 ) : (
                   <p className="text-xs text-dim" data-testid="world-tool-says">
@@ -1351,9 +1411,11 @@ export function WorldMapStudio(props: {
                       </div>
                     </div>
                   )}
-                  <p className="w-full text-xs text-dim" data-testid="world-tool-says">
-                    Click on the sheet where it should stand. It is picked as it is put down, so its name can be typed at once.
-                  </p>
+                  {pickedBar ?? (
+                    <p className="w-full text-xs text-dim" data-testid="world-tool-says">
+                      Click where it should stand, then type its name.
+                    </p>
+                  )}
                 </>
               )}
               {tool === 'draw' && (
@@ -1425,48 +1487,98 @@ export function WorldMapStudio(props: {
 
           {/* The frame the sheet is seen in. Drawn larger, the sheet is moved about in it: by its bars, by the wheel, by
               the arrow keys when the frame has the keyboard, and with Select by dragging the paper. */}
-          <div
-            ref={frame}
-            className={`relative ${zoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}
-            style={{ aspectRatio: `${SHEET.w} / ${SHEET.h}` }}
-            {...(zoom > 1 ? { tabIndex: 0, role: 'group', 'aria-label': 'The sheet, drawn larger than its frame. The arrow keys move over it.' } : {})}
-            data-testid="world-frame"
-          >
-            <div className="relative" style={{ width: `${zoom * 100}%`, aspectRatio: `${SHEET.w} / ${SHEET.h}` }}>
-              {src && (
-                <img
-                  src={src}
-                  alt={`A world map${title.trim() ? ` titled ${title.trim()}` : ''}: ${map.towns.length} cities and towns in ${chiefs.length} regions, ${marks.length} landmarks`}
-                  className="mx-auto block h-auto w-full"
-                  data-testid="world-drawing"
+          {/* As large as the column is wide, or as the window is high under the tools, whichever is less (atlas-7). */}
+          <div className="relative mx-auto w-full" style={{ maxWidth: `max(28rem, calc((100dvh - 19rem) * ${SHEET.w / SHEET.h}))` }}>
+            <span className="absolute right-3 top-2 z-10 inline-flex items-center gap-1 rounded-md bg-panel/85 p-1 shadow" role="group" aria-label="How large the sheet is drawn">
+              <button
+                type="button"
+                className="btn"
+                disabled={zoom <= 1}
+                onClick={() => zoomTo([...ZOOMS].reverse().find((z) => z < zoom - 0.01) ?? 1)}
+                aria-label="Draw the sheet smaller"
+                title="Draw the sheet smaller"
+                data-testid="world-zoom-out"
+              >
+                <ZoomOut size={14} />
+              </button>
+              <button
+                type="button"
+                className="btn min-w-[3.75rem] justify-center tabular-nums"
+                disabled={zoom <= 1}
+                onClick={() => zoomTo(1)}
+                title="Show the whole sheet"
+                aria-label={`The sheet is drawn at ${Math.round(zoom * 100)} per cent. Show the whole sheet`}
+                data-testid="world-zoom-fit"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={zoom >= ZOOM_MOST}
+                onClick={() => zoomTo(ZOOMS.find((z) => z > zoom + 0.01) ?? ZOOM_MOST)}
+                aria-label="Draw the sheet larger"
+                title="Draw the sheet larger, to work on a part of it"
+                data-testid="world-zoom-in"
+              >
+                <ZoomIn size={14} />
+              </button>
+              <button
+                type="button"
+                className={looking && zoom > 1 ? 'btn-primary' : 'btn'}
+                disabled={zoom <= 1}
+                aria-pressed={looking && zoom > 1}
+                onClick={() => setLooking(!looking)}
+                aria-label="Move the sheet: while this is on, dragging moves the sheet and changes nothing on it"
+                title="Move the sheet: while this is on, dragging moves the sheet and changes nothing on it"
+                data-testid="world-zoom-hand"
+              >
+                <HandIcon size={14} />
+              </button>
+            </span>
+            <div
+              ref={frame}
+              className={`relative ${zoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}
+              style={{ aspectRatio: `${SHEET.w} / ${SHEET.h}` }}
+              {...(zoom > 1 ? { tabIndex: 0, role: 'group', 'aria-label': 'The sheet, drawn larger than its frame. The arrow keys move over it.' } : {})}
+              data-testid="world-frame"
+            >
+              <div className="relative" style={{ width: `${zoom * 100}%`, aspectRatio: `${SHEET.w} / ${SHEET.h}` }}>
+                {src && (
+                  <img
+                    src={src}
+                    alt={`A world map${title.trim() ? ` titled ${title.trim()}` : ''}: ${map.towns.length} cities and towns in ${chiefs.length} regions, ${marks.length} landmarks`}
+                    className="mx-auto block h-auto w-full"
+                    data-testid="world-drawing"
+                  />
+                )}
+                <WorldHandOverlay
+                  onPan={
+                    zoom > 1
+                      ? (dx, dy) => {
+                          const el = frame.current;
+                          if (el) [el.scrollLeft, el.scrollTop] = [el.scrollLeft - dx, el.scrollTop - dy];
+                        }
+                      : undefined
+                  }
+                  map={map}
+                  tool={looking && zoom > 1 ? 'look' : tool}
+                  brush={brush}
+                  size={size}
+                  realm={Math.min(brushRealm, Math.max(0, regionNames.length - 1))}
+                  picked={picked}
+                  onPick={pick}
+                  onMove={move}
+                  onPaint={(strokes) => strokes.length && hand(withSettings(paint(settings, strokes)))}
+                  onAdd={addAt}
+                  onRemove={remove}
+                  lines={lines}
+                  pen={pen}
+                  onPen={(p) => setPen((was) => (was.length && Math.hypot(was[was.length - 1][0] - p[0], was[was.length - 1][1] - p[1]) < 6 ? was : [...was, [Math.round(p[0]), Math.round(p[1])]]))}
+                  onPenDone={penDone}
+                  onPoint={(i, n, at) => lines[i] && hand(withSettings(at ? moveLine(settings, i, at[0], at[1], n) : changeLine(settings, i, { pts: lines[i].pts.filter((_, k) => k !== n) })))}
                 />
-              )}
-              <WorldHandOverlay
-                onPan={
-                  zoom > 1
-                    ? (dx, dy) => {
-                        const el = frame.current;
-                        if (el) [el.scrollLeft, el.scrollTop] = [el.scrollLeft - dx, el.scrollTop - dy];
-                      }
-                    : undefined
-                }
-                map={map}
-                tool={looking && zoom > 1 ? 'look' : tool}
-                brush={brush}
-                size={size}
-                realm={Math.min(brushRealm, Math.max(0, regionNames.length - 1))}
-                picked={picked}
-                onPick={pick}
-                onMove={move}
-                onPaint={(strokes) => strokes.length && hand(withSettings(paint(settings, strokes)))}
-                onAdd={addAt}
-                onRemove={remove}
-                lines={lines}
-                pen={pen}
-                onPen={(p) => setPen((was) => (was.length && Math.hypot(was[was.length - 1][0] - p[0], was[was.length - 1][1] - p[1]) < 6 ? was : [...was, [Math.round(p[0]), Math.round(p[1])]]))}
-                onPenDone={penDone}
-                onPoint={(i, n, at) => lines[i] && hand(withSettings(at ? moveLine(settings, i, at[0], at[1], n) : changeLine(settings, i, { pts: lines[i].pts.filter((_, k) => k !== n) })))}
-              />
+              </div>
             </div>
           </div>
         </div>

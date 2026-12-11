@@ -1442,6 +1442,10 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
 /** A record's plan: `/e/:id/plan`. */
 export function PlacePlanPage() {
   const { id = '' } = useParams();
+  // Opened from the world map maker (atlas-16): a way back to the map being drawn.
+  const [params] = useSearchParams();
+  const fromMap = /^\d+$/.test(params.get('map') ?? '') ? params.get('map') : null;
+  const worldMap = params.get('from') === 'world-map' ? (fromMap ? `/atlas/world-map?map=${fromMap}` : '/atlas/world-map?resume=1') : null;
   const { data, error, reload, setData } = useApi<PlanInfo>(`/api/entities/${encodeURIComponent(id)}/plan`);
   const { index } = useAppState();
   if (!data) return error ? <LoadProblem error={error} retry={reload} what="battle map" back={{ to: '/atlas/battle-map', label: 'Battle maps' }} /> : <Loading />;
@@ -1474,6 +1478,11 @@ export function PlacePlanPage() {
                 <ArrowDownToLine size={14} /> Down to {d.name}
               </Link>
             ))}
+            {worldMap && (
+              <Link className="btn" to={worldMap} data-testid="plan-back-world">
+                <ArrowLeft size={14} /> Back to the world map
+              </Link>
+            )}
             <Link className="btn" to={`/e/${data.entity.id}`}>
               <ArrowLeft size={14} /> The record
             </Link>
