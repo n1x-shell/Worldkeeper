@@ -243,7 +243,7 @@ export function campaignRoutes(ctx: AppContext) {
   );
   r.delete(
     '/campaigns/:id/awards/:batch',
-    h((req) => removeAward(ctx.db, intParam(req.params.id), String(req.params.batch))),
+    h((req) => removeAward(ctx.db, intParam(req.params.id), String(req.params.batch), { level: req.query.level === '1' })),
   );
   r.get(
     '/sessions/:id/attendance',

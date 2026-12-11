@@ -1,5 +1,5 @@
 /** The sheet's Spells tab: spellcasting numbers, slots, and cantrips and prepared spells picked from the SRD. */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Plus, Search, X } from 'lucide-react';
 import { ABILITIES, mod, signed, spellAttack, spellSaveDc, type Sheet, type Spell } from '@shared/sheet';
 import { ABILITY_NAMES, classInfo, spellCounts, spellSlotsFor } from '@shared/rules2024';
@@ -19,9 +19,16 @@ export function SpellsTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p:
   const counts = spellCounts(cls, level);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // Slot boxes only for the levels the character has (characters-15), and those opened here to add slots to.
+  const [opened, setOpened] = useState<string[]>([]);
+  const shown = Array.from({ length: 9 }, (_, i) => String(i + 1)).filter((l) => (slots[l]?.max ?? 0) > 0 || opened.includes(l));
+  const nextLevel = shown.length ? Number(shown[shown.length - 1]) + 1 : 1;
+  const openLevel = () => nextLevel <= 9 && setOpened([...opened, String(nextLevel)]);
   const byName = useMemo(() => new Map((srd ?? []).map((x) => [x.name.toLowerCase(), x])), [srd]);
   const setSpell = (i: number, p: Partial<Spell>) => put({ spells: spells.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const setSlot = (lvl: string, p: Partial<{ max: number; used: number }>) => {
+    // A box being typed in stays while it is emptied.
+    setOpened((o) => (o.includes(lvl) ? o : [...o, lvl]));
     const cur = slots[lvl] ?? { max: 0, used: 0 };
     const next = { ...cur, ...p };
     next.used = Math.min(next.used, next.max);
@@ -90,8 +97,18 @@ export function SpellsTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p:
           Spell slots
         </Rule>
         {info?.caster === 'pact' && <p className="text-xs text-dim">Pact Magic: all your slots are the same level, and come back on a short rest.</p>}
+        {!shown.length && (
+          <p className="text-sm text-dim">
+            No spell slots.{' '}
+            {!readOnly && (
+              <button className="text-gold underline underline-offset-2 max-sm:min-h-10" onClick={openLevel}>
+                Add some
+              </button>
+            )}
+          </p>
+        )}
         <div className="grid gap-2 grid-cols-3 sm:grid-cols-5 2xl:grid-cols-9">
-          {Array.from({ length: 9 }, (_, i) => String(i + 1)).map((l) => {
+          {shown.map((l) => {
             const sl = slots[l] ?? { max: 0, used: 0 };
             return (
               <div key={l} className={`space-y-1 rounded-md border p-2 text-center ${sl.max ? 'border-line bg-raised/50' : 'border-line/60 bg-transparent'}`}>
@@ -111,6 +128,11 @@ export function SpellsTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p:
               </div>
             );
           })}
+          {shown.length > 0 && nextLevel <= 9 && !readOnly && (
+            <button className="self-center justify-self-start text-xs text-dim hover:text-gold underline underline-offset-2 max-sm:min-h-10" onClick={openLevel}>
+              <Plus size={12} className="inline" aria-hidden /> another level
+            </button>
+          )}
         </div>
       </section>
 
@@ -241,6 +263,9 @@ function SpellPicker({ srd, cls, level, have, onPick, onHand }: { srd: SrdSpell[
   const [lv, setLv] = useState<number | ''>('');
   const [peek, setPeek] = useState<string | null>(null);
   const maxLevel = Math.min(9, Math.ceil(level / 2));
+  // Opened, the picker is brought into view with its first results (the search box already has the cursor).
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), []);
   const list = (srd ?? [])
     .filter((x) => !have.some((h) => h.name.toLowerCase() === x.name.toLowerCase()))
     .filter((x) => !mine || x.classes.includes(cls))
@@ -248,7 +273,7 @@ function SpellPicker({ srd, cls, level, have, onPick, onHand }: { srd: SrdSpell[
     .filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase()))
     .slice(0, 40);
   return (
-    <div className="space-y-2 rounded-md border border-gold/40 bg-raised/40 p-3">
+    <div ref={box} className="space-y-2 rounded-md border border-gold/40 bg-raised/40 p-3">
       <div className="flex flex-wrap gap-2 items-center">
         <span className="relative flex-1 min-w-48">
           <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-dim" />

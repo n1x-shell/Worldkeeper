@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Check, Copy, Printer, RotateCcw, Search, Send, UserPlus } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Check, Copy, Printer, RotateCcw, Search, Send, UserPlus } from 'lucide-react';
 import { usePlayer, usePlayerIndex } from './context';
 import { usePlayerData, type PEntity } from './source';
 import { GENERAL_SEEDS, generateNames } from '../../../shared/names';
@@ -9,11 +9,13 @@ import { backgroundsFrom, classesFrom, isBackgroundTable, loadRulesText, loadSpe
 import { PrintSheet } from './sheet/PrintSheet';
 import { SRD_ATTRIBUTION } from './sheet/FullSheet';
 import { EMPTY_BUILD, backgroundFor, buildSheet, type Build } from './builder/compute';
-import { ChoiceCard, Group, STEPS, StepCard, StepNav, Stepper, cardGrid, plain, progress } from './builder/parts';
+import { ChoiceCard, Group, StepCard, StepNav, Stepper, cardGrid, plain } from './builder/parts';
+import { STEPS, progress, sourceBadge, speciesLine, stepNames } from './builder/progress';
 import { MobileSummary, Preview } from './builder/Preview';
-import { AbilitiesStep, BackgroundStep, DetailsStep, EquipmentStep, SkillsStep, SpellsStep, TiesStep, type Nav } from './builder/steps';
+import { AbilitiesStep, BackgroundStep, DetailsStep, EquipmentStep, GmRevealNote, SkillsStep, SpellsStep, TiesStep, type Nav } from './builder/steps';
 import { ask, askText, toast } from '../components/ui/overlays';
 import { Empty, Loading } from '../components/ui/feedback';
+import { Badge } from '../components/ui/badges';
 
 /**
  * The character builder: a complete D&D 2024 character at any level, one step at a time, with the sheet building
@@ -23,10 +25,18 @@ import { Empty, Loading } from '../components/ui/feedback';
  */
 const KEY = 'wk.player.builder';
 
-function useSaved(): [Build, (c: Build) => void] {
+/** The build kept in this browser: one for a new character, and one for each party member being filled in. */
+function useSaved(key: string): [Build, (c: Build) => void, boolean, () => void] {
+  const [had] = useState(() => {
+    try {
+      return localStorage.getItem(key) !== null;
+    } catch {
+      return false;
+    }
+  });
   const [c, setC] = useState<Build>(() => {
     try {
-      const old = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Build> & { cls?: string };
+      const old = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Build> & { cls?: string };
       return { ...EMPTY_BUILD, ...old, base: { ...EMPTY_BUILD.base, ...old.base } };
     } catch {
       return EMPTY_BUILD;
@@ -35,18 +45,35 @@ function useSaved(): [Build, (c: Build) => void] {
   const save = (next: Build) => {
     setC(next);
     try {
-      localStorage.setItem(KEY, JSON.stringify(next));
+      localStorage.setItem(key, JSON.stringify(next));
     } catch {
       /* kept for this visit only */
     }
   };
-  return [c, save];
+  const forget = () => {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* nothing kept */
+    }
+  };
+  return [c, save, had, forget];
 }
 
+/**
+ * `?character=<id>` (the GM's app only): fill in that member of the party, a blank sheet from the first-run wizard
+ * (firstrun-8), instead of adding a new one. Each target has its own build, so one left half done isn't lost.
+ */
 export function CharacterBuilder() {
+  const [sp] = useSearchParams();
+  const target = Number(sp.get('character')) || null;
+  return <Builder key={target ?? 'new'} target={target} />;
+}
+
+function Builder({ target }: { target: number | null }) {
   const { entities } = usePlayerIndex();
   const { source, base } = usePlayer();
-  const [b, save] = useSaved();
+  const [b, save, hadBuild, forget] = useSaved(target ? `${KEY}.c${target}` : KEY);
   const [step, setStep] = useState(0);
   const navigate = useNavigate();
   const set = (patch: Partial<Build>) => save({ ...b, ...patch });
@@ -158,6 +185,9 @@ export function CharacterBuilder() {
   const [gm, setGm] = useState<{ campaigns: { id: number; title: string }[]; active: number | null } | null>(null);
   const [gmCampaign, setGmCampaign] = useState<number | null>(null);
   const [gmState, setGmState] = useState<{ busy?: boolean; error?: string }>({});
+  // The party member being filled in, if any; a fresh build for them starts with their name and level.
+  const [into, setInto] = useState<{ id: number; campaign_id: number; name: string; level: number; class_name: string } | null>(null);
+  const seeded = useRef(hadBuild);
   useEffect(() => {
     let live = true;
     void source
@@ -168,24 +198,64 @@ export function CharacterBuilder() {
         setGmCampaign(g.active ?? g.campaigns[0]?.id ?? null);
       })
       .catch(() => undefined);
+    if (target)
+      void source
+        .gmCharacter?.(target)
+        .then((c) => {
+          if (!live || !c) return;
+          setInto(c);
+          setGmCampaign(c.campaign_id);
+        })
+        .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [source]);
+  }, [source, target]);
+  useEffect(() => {
+    if (!into || seeded.current) return;
+    seeded.current = true;
+    save({ ...EMPTY_BUILD, name: into.name, level: into.level || 1 });
+    // Once, when the character arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [into]);
+  const gmCampaignTitle = gm?.campaigns.find((c) => c.id === gmCampaign)?.title;
   const saveToParty = async () => {
     if (!gmCampaign || !source.gmSaveCharacter) return;
+    if (
+      into?.class_name &&
+      !(await ask({
+        title: `Replace ${into.name}'s sheet?`,
+        body: 'Everything on the sheet is replaced with this build. Who plays it, its status, your notes and its character page are kept.',
+        confirmLabel: 'Replace the sheet',
+      }))
+    )
+      return;
     setGmState({ busy: true });
     try {
       const { portrait, ...rest } = sheet.sheet as Record<string, unknown> & { portrait?: string };
-      const id = await source.gmSaveCharacter(gmCampaign, { name: sheet.name, species: sheet.species, class_name: sheet.class_name, level: sheet.level, sheet: rest }, portrait || undefined);
+      // A build saved before all six scores are placed keeps only those placed; the sheet shows 10 for the rest.
+      if (sheet.sheet.abilities) rest.abilities = Object.fromEntries(Object.entries(sheet.sheet.abilities).filter(([, n]) => typeof n === 'number' && n >= 1));
+      const id = await source.gmSaveCharacter(gmCampaign, { name: sheet.name, species: sheet.species, class_name: sheet.class_name, level: sheet.level, sheet: rest }, portrait || undefined, into?.id);
       if (gmCampaign !== gm?.active) await fetch('/api/campaigns/active', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: gmCampaign }) });
-      void navigate(`/campaign/party?character=${id}`);
+      // Saved: the builder starts clean next time (characters-4), and the party page says so with the sheet in view.
+      if (into) forget();
+      else save(EMPTY_BUILD);
+      void navigate(`/campaign/party?character=${id}`, { state: { built: sheet.name || 'The character', filled: !!into } });
     } catch (x) {
       setGmState({ error: (x as Error).message });
     }
   };
+  const startAgain = async () => {
+    if (!(await ask({ title: 'Start again?', body: 'This build is cleared.', danger: true, confirmLabel: 'Start again' }))) return;
+    save(into ? { ...EMPTY_BUILD, name: into.name, level: into.level || 1 } : EMPTY_BUILD);
+    setStep(0);
+  };
 
-  const stepTo = (i: number) => setStep(i);
+  // A step is marked as looked at, so one done by default (Equipment) is ticked only once seen (characters-17).
+  const stepTo = (i: number) => {
+    if (!(b.seen ?? []).includes(i)) set({ seen: [...(b.seen ?? []), i] });
+    setStep(i);
+  };
   const [pq, setPq] = useState('');
   const match = (n: string) => !pq || n.toLowerCase().includes(pq.trim().toLowerCase());
   if (!entities)
@@ -194,13 +264,27 @@ export function CharacterBuilder() {
         <Loading label="Opening the character builder…" lines={4} />
       </div>
     );
-  const { todo, done } = progress(b, sheet, !bg || bg.fixed);
+  const { todo, done, count } = progress(b, sheet, !bg || bg.fixed, peoples.length > 0);
+  const names = stepNames(peoples.length > 0);
   const nav: Nav = { step, onBack: () => stepTo(step - 1), onNext: () => stepTo(step + 1) };
-  const doneCount = done.filter(Boolean).length;
+  const canSave = !!gm?.campaigns.length;
   const readMore = [people?.id ? { id: people.id, name: people.plural } : null, cls?.id ? { id: cls.id, name: cls.name } : null].filter((x): x is { id: string; name: string } => !!x);
 
   return (
     <div className="space-y-5 print:space-y-0">
+      {/* Opened from the GM's app, in the same window: the way back, and what this is for (characters-3). */}
+      {gm && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-line bg-raised/60 px-3 py-2 text-sm print:hidden" data-testid="gm-builder-bar">
+          <Link to={target ? `/campaign/party?character=${target}` : '/campaign/party'} className="inline-flex min-h-10 items-center gap-1.5 text-arcane hover:underline sm:min-h-0">
+            <ArrowLeft size={14} aria-hidden /> Back to Party and Characters
+          </Link>
+          {gmCampaignTitle && (
+            <span className="text-dim">
+              {into ? `Filling in ${into.name}'s sheet` : 'Making a character'} for <span className="text-ink">{gmCampaignTitle}</span>
+            </span>
+          )}
+        </div>
+      )}
       {/* On a phone the big band shows on the first step only, so later steps start with the step itself (characters-11). */}
       <header className={`title-band elev-1 print:hidden px-4! py-4! sm:px-6! sm:py-5! ${step > 0 ? 'max-sm:hidden' : ''}`}>
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -213,7 +297,7 @@ export function CharacterBuilder() {
             <div className="sm:text-right">
               <div className="label mb-0.5!">Progress</div>
               <div className="num text-sm text-ink">
-                <b className="font-semibold">{doneCount}</b> of {STEPS.length} steps
+                <b className="font-semibold">{count.done}</b> of {count.of} steps
               </div>
             </div>
             <label className="block">
@@ -224,10 +308,13 @@ export function CharacterBuilder() {
                 ))}
               </select>
             </label>
+            <button className="btn-ghost min-h-10 sm:min-h-0" onClick={() => void startAgain()} title="Clear this build and start from the first step">
+              <RotateCcw size={14} /> Start again
+            </button>
           </div>
         </div>
       </header>
-      <Stepper step={step} done={done} onStep={stepTo} />
+      <Stepper step={step} done={done} onStep={stepTo} names={names} />
 
       {step !== 9 ? (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_18.5rem]">
@@ -241,6 +328,7 @@ export function CharacterBuilder() {
                 title={peoples.length ? 'Choose a people' : 'Choose a species'}
                 note={peoples.length ? 'Each people of the world plays with one set of species rules. A card names them when they go by another name.' : 'The species in your rules.'}
               >
+                {gm && <GmRevealNote />}
                 {peoples.length + otherSpecies.length > 12 && (
                   <label className="relative block w-full sm:max-w-xs">
                     <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-dim" aria-hidden />
@@ -275,7 +363,18 @@ export function CharacterBuilder() {
                   <Group title={peoples.length ? 'Other species in your rules' : 'Species'}>
                     <div className={cardGrid}>
                       {otherSpecies.filter(match).map((x) => (
-                        <ChoiceCard key={x} on={b.people === x} title={x} sub={text?.species[x]?.source ?? ''} onClick={() => set({ people: x })} />
+                        <ChoiceCard
+                          key={x}
+                          on={b.people === x}
+                          title={x}
+                          sub={
+                            <>
+                              {sourceBadge(text?.species[x]?.source) && <Badge className="mr-1.5 align-[1px]">{sourceBadge(text?.species[x]?.source)}</Badge>}
+                              {speciesLine(text?.species[x])}
+                            </>
+                          }
+                          onClick={() => set({ people: x })}
+                        />
                       ))}
                     </div>
                   </Group>
@@ -356,7 +455,7 @@ export function CharacterBuilder() {
                 nav={nav}
               />
             )}
-            {step === 8 && <TiesStep b={b} set={set} starts={starts} factions={factions} nav={nav} />}
+            {step === 8 && <TiesStep b={b} set={set} starts={starts} factions={factions} nav={nav} gm={!!gm} />}
           </div>
           <div className="hidden lg:block">
             <Preview b={b} sheet={sheet} todo={todo} onStep={stepTo} />
@@ -373,7 +472,7 @@ export function CharacterBuilder() {
                 <h2 id="builder-step-title" className="title-rule mt-1 inline-block pr-6 text-xl sm:text-[22px] text-ink">
                   {b.name ? `${b.name}'s sheet` : 'Your character sheet'}
                 </h2>
-                <p className="mt-2 text-sm text-dim">Print it, send it to your sheet at the table, or copy it to keep.</p>
+                <p className="mt-2 text-sm text-dim">{canSave ? 'Save it to the party, print it, or copy it to keep.' : 'Print it, send it to your sheet at the table, or copy it to keep.'}</p>
               </div>
             </header>
             {todo.length ? (
@@ -384,49 +483,48 @@ export function CharacterBuilder() {
                 <div className="flex flex-wrap gap-1.5">
                   {todo.map((t) => (
                     <button key={t.what} className="btn min-h-10 sm:min-h-0" onClick={() => stepTo(t.step)}>
-                      {t.what[0].toUpperCase() + t.what.slice(1)} <span className="text-xs text-dim">· {STEPS[t.step]}</span>
+                      {t.what[0].toUpperCase() + t.what.slice(1)} <span className="text-xs text-dim">· {t.where}</span>
                     </button>
                   ))}
                 </div>
               </div>
             ) : (
               <p className="flex items-center gap-2 rounded-md border border-ok/40 bg-ok/10 p-3 text-sm text-ok">
-                <Check size={15} /> Complete. Print it, or send it to your sheet.
+                <Check size={15} /> {canSave ? 'Complete. Save it to the party, or print it.' : 'Complete. Print it, or send it to your sheet.'}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2 *:min-h-10 sm:*:min-h-0">
-              <button className="btn-primary" onClick={() => window.print()}>
+              {/* In the GM's app the party is what the build is for: its button comes first, and the player's "Send to my sheet" isn't offered (characters-4). */}
+              {canSave && (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    className="btn-primary min-h-10 sm:min-h-0"
+                    disabled={gmState.busy || !gmCampaign}
+                    onClick={() => void saveToParty()}
+                    title={into ? `Fill in ${into.name}'s sheet in Party and Characters` : "Add this character to the campaign's Party and Characters"}
+                  >
+                    <UserPlus size={14} /> {gmState.busy ? 'Saving…' : 'Save to the party'}
+                  </button>
+                  {!into && gm.campaigns.length > 1 && (
+                    <select className="input w-auto min-h-10 sm:min-h-0" value={gmCampaign ?? ''} onChange={(e) => setGmCampaign(Number(e.target.value))} aria-label="Campaign">
+                      {gm.campaigns.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </span>
+              )}
+              <button className={canSave ? 'btn' : 'btn-primary'} onClick={() => window.print()}>
                 <Printer size={14} /> Print the sheet
               </button>
-              {source.saveMyPage && (
+              {source.saveMyPage && !gm && (
                 <button className="btn" onClick={() => void sendToSheet()}>
                   <Send size={14} /> Send to my sheet
                 </button>
               )}
-              {gm &&
-                (gm.campaigns.length ? (
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      className="btn min-h-10 sm:min-h-0"
-                      disabled={gmState.busy || !gmCampaign}
-                      onClick={() => void saveToParty()}
-                      title="Add this character to the campaign's Party and Characters (GM only)"
-                    >
-                      <UserPlus size={14} /> {gmState.busy ? 'Saving…' : 'Save to Party and Characters'}
-                    </button>
-                    {gm.campaigns.length > 1 && (
-                      <select className="input w-auto min-h-10 sm:min-h-0" value={gmCampaign ?? ''} onChange={(e) => setGmCampaign(Number(e.target.value))} aria-label="Campaign">
-                        {gm.campaigns.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.title}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </span>
-                ) : (
-                  <span className="text-xs text-dim">Make a campaign to save characters to its party.</span>
-                ))}
+              {gm && !gm.campaigns.length && <span className="text-xs text-dim">Make a campaign to save characters to its party.</span>}
               <button
                 className="btn"
                 onClick={() =>
@@ -438,14 +536,6 @@ export function CharacterBuilder() {
                 title="The whole sheet as text, to keep or share"
               >
                 <Copy size={14} /> Copy as text
-              </button>
-              <button
-                className="btn-ghost sm:ml-auto"
-                onClick={async () => {
-                  if (await ask({ title: 'Start again?', body: 'This build is cleared.', danger: true, confirmLabel: 'Start again' })) (save(EMPTY_BUILD), stepTo(0));
-                }}
-              >
-                <RotateCcw size={14} /> Start again
               </button>
             </div>
             {gmState.error && <p className="text-sm text-danger">{gmState.error}</p>}

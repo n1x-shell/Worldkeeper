@@ -5,10 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Badge } from '../../components/ui/badges';
-import { classInfo, masteryCount, spellCounts } from '../../../../shared/rules2024';
-import { expertiseCount, placedScores, type Build, type buildSheet } from './compute';
-
-export const STEPS = ['People', 'Class', 'Background', 'Abilities', 'Skills', 'Equipment', 'Spells', 'Details', 'Ties', 'Sheet'] as const;
+import { STEPS, OPTIONAL_STEP } from './progress';
 
 /** Markdown links and emphasis out of a one-line tagline, for a card that is itself a button. */
 export const plain = (s: string) =>
@@ -17,48 +14,8 @@ export const plain = (s: string) =>
     .replace(/@\[([^\]]+)\]/g, '$1')
     .replace(/\*+/g, '');
 
-export interface StepTodo {
-  step: number;
-  what: string;
-}
-
-/**
- * What's still to choose, by step: the same list the finished sheet checks. A step is done when nothing in it is
- * left (Equipment once there's a class to equip, Ties once anything is written there, the sheet once all is done).
- */
-export function progress(b: Build, sheet: ReturnType<typeof buildSheet>, bgFixed: boolean) {
-  const info = classInfo(b.cls);
-  const counts = spellCounts(b.cls, b.level);
-  const items: [number, boolean, string][] = [
-    [0, !!b.people, 'a people'],
-    [1, !!info, 'a class'],
-    [1, b.level < 3 || !!b.subclass, 'a subclass'],
-    [2, !!b.background, 'a background'],
-    [2, !b.background || bgFixed || b.bgAbilities.length === 3, 'the three abilities your background raises'],
-    [3, placedScores(b) === 6, 'all six ability scores'],
-    [3, b.bonusMode === '1-1-1' ? b.bgAbilities.length === 3 : !!b.plusTwo && !!b.plusOne, "your background's increases"],
-    [4, !info || b.classSkills.length >= info.skillCount, `${info?.skillCount ?? 0} class skills`],
-    [4, b.expertise.length >= expertiseCount(b.cls, b.level), 'Expertise'],
-    [4, b.languages.length >= 2, 'two languages'],
-    [4, b.masteries.length >= masteryCount(b.cls, b.level), 'weapon masteries'],
-    [6, !info?.caster || info.outsideSrd || (sheet.sheet.spells?.length ?? 0) >= counts.cantrips + counts.prepared, 'spells'],
-    [7, !!b.name, 'a name'],
-  ];
-  const todo: StepTodo[] = items.filter(([, ok]) => !ok).map(([step, , what]) => ({ step, what }));
-  const ties = !!(b.start || b.hometown || b.faction || b.family || b.rival || b.debt || b.notes);
-  const done = STEPS.map((_, i) => {
-    if (i === 5) return !!info;
-    if (i === 8) return ties;
-    if (i === 9) return todo.length === 0;
-    if (i === 6 && !info) return false;
-    if (i === 4 && !info) return false;
-    return !todo.some((t) => t.step === i);
-  });
-  return { todo, done };
-}
-
 /** Where you are, what's done and what's left. It scrolls sideways on a phone, keeping the current step in view. */
-export function Stepper({ step, done, onStep }: { step: number; done: boolean[]; onStep: (i: number) => void }) {
+export function Stepper({ step, done, onStep, names = STEPS }: { step: number; done: boolean[]; onStep: (i: number) => void; names?: readonly string[] }) {
   const list = useRef<HTMLOListElement>(null);
   // Whether more steps lie off the right edge (a phone): a fade there says the strip scrolls.
   const [more, setMore] = useState(false);
@@ -83,9 +40,10 @@ export function Stepper({ step, done, onStep }: { step: number; done: boolean[];
         aria-label="Steps"
         onScroll={(e) => setMore(e.currentTarget.scrollLeft + e.currentTarget.clientWidth < e.currentTarget.scrollWidth - 4)}
       >
-        {STEPS.map((s, i) => {
+        {names.map((s, i) => {
           const cur = i === step;
           const ok = done[i] && !cur;
+          const optional = i === OPTIONAL_STEP;
           return (
             <li key={s} className="relative flex-1 min-w-19">
               {i > 0 && <span aria-hidden className={`absolute top-5.5 h-px ${done[i - 1] ? 'bg-gold/60' : 'bg-line'}`} style={{ right: 'calc(50% + 1.125rem)', width: 'calc(100% - 2.25rem)' }} />}
@@ -93,7 +51,7 @@ export function Stepper({ step, done, onStep }: { step: number; done: boolean[];
                 type="button"
                 onClick={() => onStep(i)}
                 aria-current={cur ? 'step' : undefined}
-                aria-label={`Step ${i + 1}: ${s}${ok ? ', done' : ''}`}
+                aria-label={`Step ${i + 1}: ${s}${optional ? ' (optional)' : ''}${ok ? ', done' : ''}`}
                 className="group relative flex w-full min-h-10 flex-col items-center gap-1 rounded-md px-1 py-2 focus-visible:outline-offset-0"
               >
                 <span
@@ -104,6 +62,11 @@ export function Stepper({ step, done, onStep }: { step: number; done: boolean[];
                   {ok ? <Check size={14} strokeWidth={2.5} /> : i + 1}
                 </span>
                 <span className={`whitespace-nowrap text-xs ${cur ? 'text-ink font-semibold' : ok ? 'text-ink' : 'text-dim group-hover:text-ink'}`}>{s}</span>
+                {optional && (
+                  <span className="-mt-1 text-[10px] leading-none text-dim" aria-hidden>
+                    optional
+                  </span>
+                )}
               </button>
             </li>
           );

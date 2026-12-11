@@ -68,6 +68,8 @@ export interface Build {
   rival: string;
   debt: string;
   notes: string;
+  /** The steps opened so far, so a step done by default (Equipment) is ticked only once it has been looked at. */
+  seen?: number[];
 }
 
 export const EMPTY_BUILD: Build = {

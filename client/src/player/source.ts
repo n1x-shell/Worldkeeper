@@ -187,8 +187,13 @@ export interface PlayerSource {
   myPortrait?(code: string, image: string | null): Promise<PCharacterPage>;
   /** Only in the GM's own app (never the table server or the handbook): the campaigns a new character can join. */
   gmCampaigns?(): Promise<{ campaigns: { id: number; title: string }[]; active: number | null } | null>;
-  /** Only in the GM's own app: add a character to a campaign's Party and Characters. Returns the new character's id. */
-  gmSaveCharacter?(campaignId: number, c: { name: string; species: string; class_name: string; level: number; sheet: Record<string, unknown> }, portrait?: string): Promise<number>;
+  /**
+   * Only in the GM's own app: add a character to a campaign's Party and Characters, or fill in one already there
+   * (`into`: a blank sheet from the first-run wizard, firstrun-8). Returns the character's id.
+   */
+  gmSaveCharacter?(campaignId: number, c: { name: string; species: string; class_name: string; level: number; sheet: Record<string, unknown> }, portrait?: string, into?: number): Promise<number>;
+  /** Only in the GM's own app: a character of the party, for the builder to fill in. */
+  gmCharacter?(id: number): Promise<{ id: number; campaign_id: number; name: string; level: number; class_name: string } | null>;
 }
 
 /** A character's own page: memories, true name, who knows it, and Thinning (set by the GM). */
@@ -300,16 +305,23 @@ export const apiSource: PlayerSource = {
     const [campaigns, active] = await Promise.all([getJson<{ id: number; title: string }[]>('/api/campaigns'), getJson<{ id: number | null }>('/api/campaigns/active')]);
     return { campaigns: campaigns.map((c) => ({ id: c.id, title: c.title })), active: active.id };
   },
-  gmSaveCharacter: async (campaignId, c, portrait) => {
+  gmSaveCharacter: async (campaignId, c, portrait, into) => {
     const send = async <T>(url: string, method: string, body: unknown) => {
       const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const out = (await r.json().catch(() => ({}))) as T & { error?: string };
       if (!r.ok) throw new Error(out.error ?? `Couldn't save (${r.status})`);
       return out;
     };
-    const made = await send<{ id: number }>('/api/characters', 'POST', { campaign_id: campaignId, kind: 'pc', ...c });
+    // Filling in a sheet replaces what is on it; who plays it, its status, the GM's notes and its page are kept.
+    const made = into ? await send<{ id: number }>('/api/characters/' + into, 'PATCH', c) : await send<{ id: number }>('/api/characters', 'POST', { campaign_id: campaignId, kind: 'pc', ...c });
     if (portrait) await send('/api/characters/' + made.id + '/portrait', 'POST', { image: portrait });
     return made.id;
+  },
+  gmCharacter: async (id) => {
+    const h = await getJson<{ mode?: string }>('/api/health').catch(() => null);
+    if (h?.mode !== 'dm') return null;
+    const c = await getJson<{ id: number; campaign_id: number; name: string; level: number; class_name: string }>('/api/characters/' + id).catch(() => null);
+    return c && { id: c.id, campaign_id: c.campaign_id, name: c.name, level: c.level, class_name: c.class_name };
   },
 };
 

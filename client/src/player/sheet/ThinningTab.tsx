@@ -195,7 +195,8 @@ export function ThinningTab({ page, onChange, gm = false }: { page: ThinningPage
 export function NotesTab({ notes, onChange, gm = false }: { notes: string; onChange: (notes: string) => void; gm?: boolean }) {
   return (
     <section className="space-y-2">
-      <Rule>{gm ? "The player's notes" : 'Notes'}</Rule>
+      <Rule>{gm ? "The player's own notes" : 'Notes'}</Rule>
+      {gm && <p className="text-xs text-dim">Written by the player on their page; you can read and edit it.</p>}
       <textarea className="input min-h-[240px] font-serif text-[16px] leading-relaxed" value={notes} onChange={(e) => onChange(e.target.value)} aria-label="Notes" />
     </section>
   );

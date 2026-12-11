@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { ABILITIES, mod, signed } from '../../../../shared/sheet';
 import { proficiencyBonus } from '../../../../shared/play';
 import { ABILITY_NAMES } from '../../../../shared/rules2024';
-import { STEPS, type StepTodo } from './parts';
+import type { StepTodo } from './progress';
 import type { Build, buildSheet } from './compute';
 
 type Sheet = ReturnType<typeof buildSheet>;
@@ -81,7 +81,7 @@ function Body({ b, sheet, todo, onStep }: { b: Build; sheet: Sheet; todo: StepTo
                   <button className="w-full min-h-8 flex items-center gap-2 rounded-sm px-1 -mx-1 text-left text-[13px] text-ink hover:bg-raised hover:text-gold" onClick={() => onStep(t.step)}>
                     <span className="h-1.5 w-1.5 rotate-45 border border-gold/70 shrink-0" aria-hidden />
                     <span className="flex-1">{t.what[0].toUpperCase() + t.what.slice(1)}</span>
-                    <span className="text-[11px] text-dim">{STEPS[t.step]}</span>
+                    <span className="text-[11px] text-dim">{t.where}</span>
                   </button>
                 </li>
               ))}

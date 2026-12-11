@@ -68,6 +68,29 @@ describe('awards', () => {
     expect(pendingLevels(now.level, now.sheet.builtLevel)).toEqual([2, 3]);
   });
 
+  it('a milestone taken back takes the level with it when asked, or only its note (characters-7)', async () => {
+    const { gm, camp, pc, get } = await table();
+    const [a, b] = [await pc('Ilse'), await pc('Bram', { level: 3, sheet: { builtLevel: 3 } })];
+    const give = async () => ((await request(gm).post(`/api/campaigns/${camp.id}/awards`).send({ kind: 'milestone', character_ids: [a.id, b.id] })).body as { batch: string }[])[0].batch;
+    // Given by a slip and taken back with its level: as before, and nothing left waiting on the sheet.
+    let batch = await give();
+    expect([(await get(a.id)).level, (await get(b.id)).level]).toEqual([2, 4]);
+    expect((await request(gm).delete(`/api/campaigns/${camp.id}/awards/${batch}?level=1`)).status).toBe(200);
+    const [a1, b1] = [await get(a.id), await get(b.id)];
+    expect([a1.level, b1.level]).toEqual([1, 3]);
+    expect([pendingLevels(a1.level, a1.sheet.builtLevel), pendingLevels(b1.level, b1.sheet.builtLevel)]).toEqual([[], []]);
+    expect((await request(gm).get(`/api/campaigns/${camp.id}/awards`)).body.awards).toEqual([]);
+    // Taken (the player chose what it gives), then taken back: the level and the sheet's mark come down together.
+    batch = await give();
+    await request(gm).patch(`/api/characters/${b.id}`).send({ sheet_patch: { set: { builtLevel: 4 }, unset: [] } });
+    await request(gm).delete(`/api/campaigns/${camp.id}/awards/${batch}?level=1`);
+    expect(await get(b.id)).toMatchObject({ level: 3, sheet: { builtLevel: 3 } });
+    // Only the note: the level stays.
+    batch = await give();
+    await request(gm).delete(`/api/campaigns/${camp.id}/awards/${batch}`);
+    expect([(await get(a.id)).level, (await get(b.id)).level]).toEqual([2, 4]);
+  });
+
   it('the player takes the level on the table server; a sheet left open doesn’t write over what the GM gave', async () => {
     const { ctx, gm, camp, pc, get } = await table();
     const a = await pc('Ilse', { sheet: { maxHp: 12, hp: 12, xp: 100 } });
