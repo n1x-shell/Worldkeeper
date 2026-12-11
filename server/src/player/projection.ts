@@ -36,6 +36,7 @@ import { splitSections } from '../import/parseMarkdown.js';
 import { parseRefs, type MentionIndex } from '../../../shared/mentions.js';
 import { loadMentionIndex } from '../repo/mentions.js';
 import { playerExploration } from '../repo/exploration.js';
+import { battleMapIds } from '../repo/maps.js';
 import { types } from '../repo/recordTypes.js';
 
 export interface PlayerEntity {
@@ -313,8 +314,10 @@ export function playerMaps(db: DB, scope: RevealScope = null) {
     height: number;
   }[];
   const visibleMapIds = new Set(maps.map((m) => m.id));
+  // A map made from a place's battle map has no fog of war (1.1.30, planhand-3): it is a room's floor, not a land to explore.
+  const battleMaps = battleMapIds(db);
   return maps.map((m) => {
-    const exploration = playerExploration(db, m.id, revealed);
+    const exploration = battleMaps.has(m.id) ? null : playerExploration(db, m.id, revealed);
     const markers = (
       db.prepare(`SELECT id, entity_id, label, x, y, category, child_map_id FROM map_markers WHERE map_id = ? AND (hidden = 0 OR id IN (${inList(extra.marker)}))`).all(m.id) as {
         id: number;
@@ -368,7 +371,7 @@ export function playerMaps(db: DB, scope: RevealScope = null) {
           points: parseJson<[number, number][]>(s.points, []),
         }))
         .filter((s) => s.kind !== 'route' || routeOk(s.points)),
-      // Fog of war and the party's trail: only while the active campaign has a live session.
+      // Fog of war and the party's trail: only while the active campaign has a live session, and never on a battle map.
       exploration,
     };
   });

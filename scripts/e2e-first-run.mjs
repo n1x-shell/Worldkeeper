@@ -271,7 +271,7 @@ try {
     await page.getByRole('button', { name: 'Write the key into the record' }).click();
     await page.getByText('The key is in the record’s text').waitFor();
     const written = (await api(`/api/entities/${vault.id}`)).entity.body;
-    if (!/## Map key \(GM only\)[\s\S]*### 2\. Guard room[\s\S]*> Two benches[\s\S]*- \*\*Encounter:\*\* 3 × Skeleton\.[\s\S]*- \*\*Trap \(DC \d+/.test(written))
+    if (!/## Key to the battle map \(GM only\)[\s\S]*### 2\. Guard room[\s\S]*> Two benches[\s\S]*- \*\*Encounter:\*\* 3 × Skeleton\.[\s\S]*- \*\*Trap \(DC \d+/.test(written))
       throw new Error(`the key in the record's text is not as keyed:\n${written}`);
     await shot(page, '08-plan');
     step('its key: a room opened from the drawing, an encounter and a suggested trap keyed to it, kept unasked, there on coming back, written into the record for the GM only');

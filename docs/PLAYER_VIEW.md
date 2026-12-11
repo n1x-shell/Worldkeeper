@@ -57,7 +57,7 @@ On a record's **Reveal to players** tab (the **GM only** badge under its title o
 - The GM-authored player summary.
 - Facts explicitly revealed through the application.
 - Sections deliberately selected for publication, excluding sections identified as GM-only or secret.
-- The record's pictures you ticked **Players see it** for (on the record's own page, under **Edit pictures**). A picture is GM only until ticked, and shows to players only once the record itself is revealed, to every group that knows the record.
+- The record's pictures you ticked **Players see it** for (on the record's own page, under **Edit pictures**; or **Reveal and show** when you put one on the table display, which reveals the picture and the record to that campaign). A picture is GM only until ticked, and shows to players only once the record itself is revealed, to every group that knows the record.
 
 **Campaign → Timeline** shows the world's history the GM has shown the group (to everyone, or to that campaign; never an event marked SECRET), the sessions it has played at their in-world dates (titled, with a link to the recap, once the recap is shown; until then just "Session N"), and dated calendar events shown to players. Planned sessions and sessions without a date aren't on it.
 

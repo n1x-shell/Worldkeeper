@@ -427,7 +427,7 @@ describe('a record’s plan, kept', () => {
     expect(names.length).toBe(8);
     const plan = makePlan(info.suggested);
     let e = (await request(gm).post(`/api/entities/${vault.id}/plan/key`).send({ markdown: keyMarkdown(plan, names) })).body;
-    expect(e.body).toContain('## Secrets (GM only)\n\nIt is older than it looks.\n\n## Map key (GM only)\n\n### 1. ');
+    expect(e.body).toContain('## Secrets (GM only)\n\nIt is older than it looks.\n\n## Key to the battle map (GM only)\n\n### 1. ');
     // Now the record names its own rooms: the same ones.
     const after = (await request(gm).get(`/api/entities/${vault.id}/plan`)).body;
     expect(after.ownNames).toBe(true);
@@ -435,9 +435,14 @@ describe('a record’s plan, kept', () => {
     // Written again (after a room is renamed), it takes the place of the key that was there; what follows it stays.
     await request(gm).patch(`/api/entities/${vault.id}`).send({ body: `${e.body}\n## Afterwards\n\nThe way out.\n` });
     e = (await request(gm).post(`/api/entities/${vault.id}/plan/key`).send({ markdown: '1. **Only room** 10 × 10 ft.', gm: false })).body;
-    expect(e.body.match(/## Map key/g)).toHaveLength(1);
-    expect(e.body).toContain('## Map key\n\n1. **Only room** 10 × 10 ft.\n\n## Afterwards\n\nThe way out.');
+    expect(e.body.match(/## Key to the battle map/g)).toHaveLength(1);
+    expect(e.body).toContain('## Key to the battle map\n\n1. **Only room** 10 × 10 ft.\n\n## Afterwards\n\nThe way out.');
     expect((await request(gm).get(`/api/entities/${vault.id}/plan`)).body.suggested.names).toEqual(['Only room']);
+    // A key written before 1.1.30, under "Map key", is written again in its place, under the same words (1.1.30).
+    await request(gm).patch(`/api/entities/${vault.id}`).send({ body: e.body.replace('## Key to the battle map', '## Map key') });
+    e = (await request(gm).post(`/api/entities/${vault.id}/plan/key`).send({ markdown: '1. **Cellar** 10 × 10 ft.', gm: true })).body;
+    expect(e.body.match(/## (Map key|Key to the battle map)/g)).toEqual(['## Map key']);
+    expect(e.body).toContain('## Map key (GM only)\n\n1. **Cellar** 10 × 10 ft.\n\n## Afterwards');
     // Somebody else changed the record meanwhile: the key is not written over their change.
     expect((await request(gm).post(`/api/entities/${vault.id}/plan/key`).send({ markdown: 'x', expected_version: 1 })).status).toBe(409);
   });
@@ -534,9 +539,9 @@ describe('a record’s plan, kept', () => {
     // Written into the record and the record shown to the players: the first look is theirs, the key is not.
     const lines = planKey(plan, rooms.map((r) => r.name));
     const e = (await request(gm).post(`/api/entities/${vault.id}/plan/key`).send({ markdown: fullKeyMarkdown(rooms, lines), gm: true })).body;
-    expect(e.body).toContain('## Map key (GM only)\n\n### 1. ');
+    expect(e.body).toContain('## Key to the battle map (GM only)\n\n### 1. ');
     expect(e.body).toContain('- **Trap (DC 13, 2d10 poison):** Needle in the lock. A secret the players must not read.');
-    await request(gm).patch(`/api/entities/${vault.id}`).send({ revealed: true, revealed_sections: ['A first look', 'Map key (GM only)'] });
+    await request(gm).patch(`/api/entities/${vault.id}`).send({ revealed: true, revealed_sections: ['A first look', 'Key to the battle map (GM only)'] });
     const theirs = JSON.stringify(playerSnapshot(ctx.db));
     expect(theirs).toContain('Stairs go down.');
     expect(theirs).not.toContain('A secret the players must not read');

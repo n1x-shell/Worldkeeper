@@ -16,6 +16,8 @@ import type { Entity, EntitySummary, StateRow } from '../lib/types';
 import { RecentChanges } from '../components/RecentChanges';
 import { ask, askText, AutoTextarea, Badge, CanonFlags, Card, ConditionChips, ConditionName, DataTable, Empty, EntityLink, Field, HpBar, HpStepper, Loading, LoadProblem, PageHeader, SaveStatus, Section, Segmented, toast, Toggle } from '../components/ui';
 import { EntityPicker, useTypeFilter } from '../components/EntityPicker';
+import { FightPlace } from '../components/FightPlace';
+import { HERE_GROUP, groupTables } from '../lib/tableGroups';
 import { useRecordTypes } from '../components/recordTypes';
 import { exactCombatant, findCombatants, type CombatantMatch } from '@shared/combatantSearch';
 import { StatBlockById } from '../components/StatBlock';
@@ -676,11 +678,14 @@ export function EncounterTracker({
       {!compact && (
         <div className="flex flex-wrap items-center gap-2">
           <input className="input h-10 max-w-xs font-display" value={enc.title} onChange={(e) => save({ title: e.target.value })} aria-label="Encounter name" />
-          <div className="w-56" title="Where it happens: it shows on the map">
-            <EntityPicker value={enc.location_id ?? null} types={PLACE_TYPES} placeholder="Where? (shows on the map)" onChange={(id) => save({ location_id: id })} />
+          <div className="w-64" title="Where it happens: it marks the world map, and leads to the place's battle map">
+            <EntityPicker value={enc.location_id ?? null} types={PLACE_TYPES} placeholder="Where is the fight? (marks the world map)" onChange={(id) => save({ location_id: id })} />
           </div>
+          {enc.location_id && <FightPlace placeId={enc.location_id} />}
         </div>
       )}
+      {/* On the live page: where the fight is, as a link to the place and its battle map (planhand-4). */}
+      {compact && enc.location_id && <FightPlace placeId={enc.location_id} named />}
       {/* The turn bar: stays at the top while the fight is scrolled. Where the fight is, the turn keys, then the rest;
           End combat on its own at the far end. */}
       <div className={`sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line/70 py-2 ${compact ? '-mx-3 bg-panel px-3 sm:-mx-4 sm:px-4' : 'bg-bg'}`} data-testid="turn-bar">
@@ -1562,15 +1567,24 @@ interface RTable {
 }
 export function TablesPage() {
   const { data, reload } = useApi<RTable[]>('/api/random-tables');
+  const { activeCampaignId } = useAppState();
+  // The tables for where the party is, as the live session's "Tables for here" picks them (plans-14).
+  const { data: where } = useApi<{ region: { id: string; name: string } | null; tables: { id: number; name: string }[] }>(activeCampaignId ? `/api/campaigns/${activeCampaignId}/where` : null);
   // A table can be opened directly with ?t=<id> (from session prep, for example).
   const [sel, setSel] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get('t')) || null);
   const [result, setResult] = useState<string | null>(null);
-  const t = data?.find((x) => x.id === sel) ?? data?.[0];
+  const [find, setFind] = useState('');
+  const hereIds = useMemo(() => (where?.tables ?? []).map((x) => x.id), [where]);
+  const groups = useMemo(() => groupTables(data ?? [], hereIds, find), [data, hereIds, find]);
+  const t = data?.find((x) => x.id === sel) ?? data?.find((x) => x.id === hereIds[0]) ?? data?.[0];
+  // Which headings are open: the first group, and the one with the table chosen; all of them while a filter is typed.
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const isOpen = (key: string, i: number) => !!find.trim() || (opened[key] ?? (i === 0 || groups[i].rows.some((r) => r.id === t?.id)));
   return (
     <div className="space-y-4">
       <PageHeader
         title="Random Tables"
-        subtitle="One entry per line; start a line with “3:” to make it three times as likely." note="None are pre-filled, so nothing is invented for your world."
+        subtitle="Pick a table and roll. Edit its entries below." note={data && !data.length ? 'None are pre-filled, so nothing is invented for your world.' : undefined}
         actions={
           <button
             className="btn-primary"
@@ -1589,12 +1603,39 @@ export function TablesPage() {
       ) : !data.length ? (
         <Empty title="No tables yet" />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
-          <Card flush className="p-2">
-            {data.map((x) => (
-              <button key={x.id} onClick={() => (setSel(x.id), setResult(null))} className={`w-full text-left px-2 py-1 rounded-sm text-sm ${t?.id === x.id ? 'bg-gold/10 text-gold' : 'hover:bg-raised'}`}>
-                {x.name}
-              </button>
+        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+          <Card flush className="p-2 space-y-1 self-start">
+            <input className="input mb-1" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a table…" aria-label="Find a table" />
+            {groups.length === 0 && <p className="px-2 py-1 text-sm text-dim">No table’s name has “{find.trim()}”.</p>}
+            {groups.map((g, i) => (
+              <details
+                key={g.key}
+                open={isOpen(g.key, i)}
+                onToggle={(e) => {
+                  const now = e.currentTarget.open;
+                  if (now !== isOpen(g.key, i)) setOpened((o) => ({ ...o, [g.key]: now }));
+                }}
+                data-testid="table-group"
+              >
+                <summary className="flex min-h-8 cursor-pointer select-none items-center gap-1.5 rounded-sm px-2 text-xs font-semibold uppercase tracking-wider text-dim hover:text-ink">
+                  <span className="min-w-0 flex-1 truncate">
+                    {g.title}
+                    {g.key === HERE_GROUP && where?.region ? `: ${where.region.name}` : ''}
+                  </span>
+                  <span className="num font-normal">{g.rows.length}</span>
+                </summary>
+                {g.rows.map((x) => (
+                  <button
+                    key={x.id}
+                    onClick={() => (setSel(x.id), setResult(null))}
+                    title={x.name}
+                    aria-current={t?.id === x.id ? 'true' : undefined}
+                    className={`block w-full min-h-7 truncate rounded-sm px-2 py-1 text-left text-sm ${t?.id === x.id ? 'bg-gold/10 text-gold' : 'hover:bg-raised'}`}
+                  >
+                    {x.short}
+                  </button>
+                ))}
+              </details>
             ))}
           </Card>
           {t && <TableEditor key={t.id} t={t} result={result} setResult={setResult} onDelete={async () => (await api.del(`/api/random-tables/${t.id}`), setSel(null), reload())} />}
@@ -1637,13 +1678,12 @@ function TableEditor({ t, result, setResult, onDelete }: { t: RTable; result: st
   return (
     <Card className="space-y-3">
       <div className="flex gap-2 items-center">
-        <input className="input font-display" value={name} onChange={(e) => set({ name: e.target.value })} />
+        <input className="input font-display" value={name} onChange={(e) => set({ name: e.target.value })} aria-label="Table name" />
         <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
         <button className="btn-danger" onClick={onDelete} aria-label="Delete table">
           <Trash2 size={14} />
         </button>
       </div>
-      <AutoTextarea minRows={8} value={text} onChange={(e) => (setText(e.target.value), set({ entries: tableEntries(e.target.value) }))} />
       <button
         className="btn-primary"
         onClick={async () => {
@@ -1661,6 +1701,9 @@ function TableEditor({ t, result, setResult, onDelete }: { t: RTable; result: st
         </div>
       )}
       {result && <CreatureLinks creatures={mentioned} label="From your books" />}
+      <Field label="Its entries" hint="One entry a line; start a line with “3:” to make it three times as likely.">
+        <AutoTextarea minRows={8} value={text} onChange={(e) => (setText(e.target.value), set({ entries: tableEntries(e.target.value) }))} aria-label="Its entries" />
+      </Field>
     </Card>
   );
 }

@@ -779,6 +779,8 @@ interface MapDetail {
   map: MapRow;
   markers: { id: number; entity_id: string | null; entity_name?: string | null; entity_type?: string | null; label: string; x: number; y: number; hidden: boolean; child_map_id: number | null }[];
   shapes: { id: number; kind: string; label: string; color: string; points: [number, number][]; entity_id: string | null }[];
+  /** Made from a place's battle map (1.1.30): the record it is of. */
+  battle_map_of?: string | null;
 }
 interface Exploration {
   discovered: string[];
@@ -829,7 +831,9 @@ function LiveMap({ onRecord }: { onRecord: (id: string) => void }) {
       })),
     [data, recordTypes],
   );
-  const exploration = useMemo(() => (ex ? { discovered: new Set(ex.discovered.map(String)), trail: ex.trail } : null), [ex]);
+  // A battle map has no fog, no trail and no ruler in miles (planhand-3): it is a room's floor, not a land.
+  const battleOf = data?.battle_map_of ?? null;
+  const exploration = useMemo(() => (ex && !battleOf ? { discovered: new Set(ex.discovered.map(String)), trail: ex.trail } : null), [ex, battleOf]);
   if (error) return <ErrorBox error={error} />;
   if (maps && !maps.length)
     return (
@@ -859,7 +863,12 @@ function LiveMap({ onRecord }: { onRecord: (id: string) => void }) {
             </option>
           ))}
         </select>
-        <span className="min-w-32 flex-1 truncate text-dim">{ex?.trail.length ? `The party: ${ex.trail[ex.trail.length - 1].label || 'on the road'}` : 'The party isn’t on this map.'}</span>
+        <span className="min-w-32 flex-1 truncate text-dim">{battleOf ? 'A battle map, with no fog.' : ex?.trail.length ? `The party: ${ex.trail[ex.trail.length - 1].label || 'on the road'}` : 'The party isn’t on this map.'}</span>
+        {battleOf && (
+          <Link className="btn h-10 text-xs" to={`/e/${encodeURIComponent(battleOf)}/plan`} title="Open its battle map, to change it or show it on the table display">
+            <Grid3x3 size={13} /> Its battle map
+          </Link>
+        )}
         <Link className="btn h-10 text-xs" to="/atlas/battle-map" title="Draw a battle map of a tavern, shop, temple, dungeon, cave, town or ship">
           <Grid3x3 size={13} /> New battle map
         </Link>
@@ -892,7 +901,7 @@ function LiveMap({ onRecord }: { onRecord: (id: string) => void }) {
             fog="dim"
             notesKey="gm"
             layers={layers ?? null}
-            scaleMiles={m.scale_miles ?? null}
+            scaleMiles={battleOf ? null : (m.scale_miles ?? null)}
             onOpenLink={(href) => nav(href)}
           />
         ) : (

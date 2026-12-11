@@ -6,7 +6,7 @@ import { tempContext } from './helpers';
 import { buildPlan, commitPlan } from '../server/src/import/importer';
 import type { SourceFile } from '../server/src/import/scan';
 import { campaigns, encounters, sessions, setActiveCampaign } from '../server/src/repo/campaigns';
-import { nearbyPeople, sessionBriefing } from '../server/src/repo/briefing';
+import { nearbyPeople, partyWhere, sessionBriefing } from '../server/src/repo/briefing';
 import { updateEntity } from '../server/src/repo/entities';
 import { handouts, playerLive, pushHandout } from '../server/src/repo/handouts';
 import { playerCampaign } from '../server/src/player/projection';
@@ -35,6 +35,19 @@ describe('live play', () => {
     expect(b.region).toMatchObject({ id: 'REG-801' });
     expect(b.nearby.map((n) => n.id)).toContain('LOC-801');
     expect(b.level).toBe(1);
+  });
+
+  it('says where the party is, with the region’s tables for its level, for Random Tables and the battle map maker (1.1.30)', () => {
+    const { ctx, campaignId } = setup();
+    const add = ctx.db.prepare('INSERT INTO random_tables (name, region_id, level_min, level_max, kind, entries) VALUES (?, ?, ?, ?, ?, ?)');
+    add.run('Encounters: Test Marches, levels 1 to 4', 'REG-801', 1, 4, 'encounter', '[]');
+    add.run('Encounters: Test Marches, levels 11 to 20', 'REG-801', 11, 20, 'encounter', '[]');
+    add.run('Encounters: Elsewhere', null, null, null, 'encounter', '[]');
+    const w = partyWhere(ctx.db, campaignId);
+    expect(w.here).toMatchObject({ id: 'SET-801', name: 'Test Town' });
+    expect(w.region).toMatchObject({ id: 'REG-801' });
+    expect(w.tables.map((t) => t.name)).toEqual(['Encounters: Test Marches, levels 1 to 4']);
+    expect(() => partyWhere(ctx.db, 9999)).toThrow();
   });
 
   it('finds who is nearby, with their looks, manner and what they say', () => {

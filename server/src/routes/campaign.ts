@@ -61,7 +61,7 @@ import {
 import { TRUTHS, createRumour, deleteRumour, listRumours, readPlayerText, setHeard, syncRumours, updateRumour, type Truth } from '../repo/rumours.js';
 import { rollDice } from '../../../shared/play.js';
 import { formatDate } from '../../../shared/calendar.js';
-import { nearbyPeople, sessionBriefing } from '../repo/briefing.js';
+import { nearbyPeople, partyWhere, sessionBriefing } from '../repo/briefing.js';
 import { partyExport } from '../player/partyExport.js';
 import { allRegionStates } from '../repo/regionState.js';
 import { calendarEvents, campaignDate, comingUp, setCampaignDate } from '../repo/calendar.js';
@@ -197,6 +197,21 @@ export function campaignRoutes(ctx: AppContext) {
   r.get(
     '/campaigns/:id/weather',
     h((req) => campaignWeather(ctx.db, intParam(req.params.id), Number(req.query.days) || 7)),
+  );
+  // Where the party is (1.1.30): the place, its region and the region's tables for the party's level, for Random
+  // Tables and for filing a battle map made for no record.
+  r.get(
+    '/campaigns/:id/where',
+    h((req) => {
+      const w = partyWhere(ctx.db, intParam(req.params.id));
+      return {
+        place: w.here ? { id: w.here.id, name: w.here.name, type: w.here.type } : null,
+        label: w.hereLabel,
+        region: w.region ? { id: w.region.id, name: w.region.name } : null,
+        level: w.level,
+        tables: w.tables,
+      };
+    }),
   );
   r.get(
     '/campaigns/:id/display',

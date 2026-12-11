@@ -5,10 +5,10 @@
 import { useRef, useState } from 'react';
 import { Eye, EyeOff, ImagePlus, MonitorPlay, Pencil, Star, Trash2 } from 'lucide-react';
 import { api, useApi } from '../lib/api';
-import { Modal, ask, toast } from './ui/overlays';
+import { Modal, ask, askChoice, toast } from './ui/overlays';
 import { Check } from './ui/inputs';
 import { useAppState } from '../lib/store';
-import { showOnDisplay } from './TableDisplayControl';
+import { sayDisplayChanged } from './TableDisplayControl';
 
 export interface RecordPicture {
   id: number;
@@ -29,6 +29,44 @@ export function RecordPictures({ entityId, name }: { entityId: string; name: str
   const [over, setOver] = useState(false);
   const pictures = data ?? [];
   const shown = open == null ? null : pictures.find((p) => p.id === open);
+
+  /**
+   * Put a picture on the table display (plans-9). One players can't see yet (the picture, or the record it is of) is
+   * asked about once, and revealed to this campaign's players as it goes up.
+   */
+  const showIt = async (p: RecordPicture) => {
+    if (!activeCampaignId) return;
+    const put = (reveal: boolean) => api.put(`/api/campaigns/${activeCampaignId}/display`, { kind: 'picture', image_id: p.id, ...(reveal ? { reveal: true } : {}) });
+    const done = async () => {
+      sayDisplayChanged();
+      toast(`${p.caption || name} is on the table display`, 'ok');
+      setData(await api.get<RecordPicture[]>(`/api/entities/${encodeURIComponent(entityId)}/images`));
+    };
+    try {
+      if (p.player_visible) {
+        await put(false);
+        return await done();
+      }
+    } catch {
+      /* the record is not known to players yet: asked below */
+    }
+    const yes = await askChoice({
+      title: `Players have not seen ${name}`,
+      body: p.player_visible ? `Reveal ${name} to the players, and show this picture?` : `Reveal ${name} and this picture to the players, and show it?`,
+      choices: [
+        { key: 'no', label: 'Not now' },
+        { key: 'yes', label: 'Reveal and show', primary: true },
+      ],
+      cancel: 'no',
+    });
+    if (yes !== 'yes') return;
+    try {
+      await put(true);
+      await done();
+    } catch (x) {
+      toast((x as Error).message, 'danger');
+    }
+  };
 
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -96,7 +134,16 @@ export function RecordPictures({ entityId, name }: { entityId: string; name: str
       <button type="button" className="block w-full" onClick={() => setOpen(main.id)} aria-label={`Open the picture${main.caption ? `: ${main.caption}` : ''}`}>
         <img src={src(main.file)} alt={main.caption || name} className="w-full max-h-80 object-cover" loading="lazy" />
       </button>
-      {main.caption && <div className="px-3 pt-2 text-xs text-dim">{main.caption}</div>}
+      {(main.caption || activeCampaignId) && (
+        <div className="flex flex-wrap items-center gap-2 px-3 pt-2 text-xs">
+          {main.caption && <span className="min-w-0 flex-1 text-dim">{main.caption}</span>}
+          {activeCampaignId && (
+            <button type="button" className="btn ml-auto text-xs" onClick={() => void showIt(main)} title="Put this picture on the screen at the table" data-testid="picture-show-table">
+              <MonitorPlay size={13} /> Show on the table display
+            </button>
+          )}
+        </div>
+      )}
       {rest.length > 0 && (
         <div className="grid grid-cols-4 gap-1 p-2">
           {rest.map((p) => (
@@ -143,8 +190,8 @@ export function RecordPictures({ entityId, name }: { entityId: string; name: str
                   <Check checked={p.player_visible} label="Players see this picture" onChange={(v) => void change(p.id, { player_visible: v })}>
                     <span className="text-xs">Players see it</span>
                   </Check>
-                  {p.player_visible && activeCampaignId && (
-                    <button type="button" className="btn-ghost text-xs" onClick={() => void showOnDisplay(activeCampaignId, { kind: 'picture', image_id: p.id }, p.caption || name)} title="Put this picture on the screen at the table">
+                  {activeCampaignId && (
+                    <button type="button" className="btn-ghost text-xs" onClick={() => void showIt(p)} title="Put this picture on the screen at the table">
                       <MonitorPlay size={12} /> Show on the table display
                     </button>
                   )}
@@ -172,6 +219,13 @@ export function RecordPictures({ entityId, name }: { entityId: string; name: str
       {shown && (
         <Modal title={shown.caption || name} wide onClose={() => setOpen(null)}>
           <img src={src(shown.file)} alt={shown.caption || name} className="mx-auto max-h-[70vh] max-w-full" />
+          {activeCampaignId && (
+            <div className="mt-2 flex justify-center">
+              <button type="button" className="btn text-xs" onClick={() => void showIt(shown)} title="Put this picture on the screen at the table">
+                <MonitorPlay size={13} /> Show on the table display
+              </button>
+            </div>
+          )}
           {pictures.length > 1 && (
             <div className="mt-3 flex flex-wrap justify-center gap-1">
               {pictures.map((p) => (

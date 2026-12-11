@@ -8,14 +8,33 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, BookmarkPlus, Check as Tick, Dices, Download, FileText, ImagePlus, Map as MapIcon, Pencil, Printer, RefreshCw, Undo2 } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowUpFromLine,
+  BookmarkPlus,
+  Check as Tick,
+  Dices,
+  Download,
+  ExternalLink,
+  FileText,
+  ImagePlus,
+  Map as MapIcon,
+  MonitorPlay,
+  Pencil,
+  Printer,
+  RefreshCw,
+  Undo2,
+} from 'lucide-react';
 import { api, useApi, useAutosave } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { toPng } from '../lib/planPicture';
 import { useLeaveGuard } from '../lib/leaveGuard';
 import { saveFile } from '../lib/saveFile';
 import { useRealms } from '../components/realms';
-import { Card, Check, Field, Loading, LoadProblem, PageHeader, Segmented, ask, toast } from '../components/ui';
+import { Card, Check, Field, Loading, LoadProblem, PageHeader, Segmented, ask, askText, toast } from '../components/ui';
+import { EntityPicker } from '../components/EntityPicker';
+import { sayDisplayChanged } from '../components/TableDisplayControl';
 import {
   BUILDING_USES,
   DRAW_DEFAULTS,
@@ -182,6 +201,40 @@ function readView(): View {
 const PIXELS = [50, 70, 100, 140, 200] as const;
 /** The largest picture a browser will reliably make. */
 const MOST_PIXELS = 16000;
+/** The example in the name box: a name of the kind of place the battle map is of (plans-12). */
+const EXAMPLE_NAMES: Record<string, string> = {
+  dungeon: 'Tomb of the Last King',
+  cave: 'The Dripping Hollow',
+  settlement: 'Thornbury',
+  ship: 'The Grey Gull',
+  tavern: 'The Blind Raven',
+  temple: 'Shrine of the Morning Star',
+  smithy: 'The Cold Anvil',
+  shop: 'Pell’s Sundries',
+  keep: 'Greywatch Keep',
+  tower: 'The Leaning Tower',
+  warehouse: 'The Salt Store',
+  stable: 'Larkspur Stables',
+  manor: 'Ashcombe Manor',
+  hall: 'The Guild Hall',
+  cottage: 'The Widow’s Cottage',
+  house: 'The House on the Hill',
+};
+const exampleName = (s: PlanSettings) => (s.kind === 'building' ? (EXAMPLE_NAMES[s.use] ?? 'The House on the Hill') : (EXAMPLE_NAMES[s.kind] ?? 'Tomb of the Last King'));
+/** The kinds of record a battle map made for no record can be kept under (plans-10). */
+const PLACE_TYPES = ['@place'];
+/** Where the active campaign's party is (GET /api/campaigns/:id/where). */
+interface PartyWhere {
+  place: { id: string; name: string; type: string } | null;
+}
+/** The heading the key is written under in a record's text: the same words as the page uses (plans-12). */
+const KEY_HEADING = 'Key to the battle map';
+/** Where the campaign's table display is opened. */
+const tableAddress = (campaignId: number) =>
+  api
+    .get<{ code: string }>(`/api/campaigns/${campaignId}/handbook`)
+    .then((b) => `/player/c/${b.code}/table`)
+    .catch(() => '/player/table');
 
 const Select = <T extends string>({
   label,
@@ -215,7 +268,7 @@ const Select = <T extends string>({
  */
 export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: PlanInfo) => void }) {
   const nav = useNavigate();
-  const { reloadIndex, index } = useAppState();
+  const { reloadIndex, index, activeCampaignId } = useAppState();
   const realms = useRealms();
   // A battle map left here unkept, in this window, is put back as it was, and offered to be kept or thrown away.
   const [offered] = useState(() => readHeld(info));
@@ -234,7 +287,32 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   // The names already suggested for this plan: the next is none of them, nor like one.
   const [suggested, setSuggested] = useState<string[]>([]);
   const [count, setCount] = useState(first.count);
+  // A battle map for no record is kept under a place (plans-10): where the party is, until the GM chooses another.
+  const { data: party } = useApi<PartyWhere>(!info && activeCampaignId ? `/api/campaigns/${activeCampaignId}/where` : null);
+  const [chosenPlace, setChosenPlace] = useState<string | null | undefined>(undefined);
+  const filedUnder = chosenPlace === undefined ? (party?.place?.id ?? null) : chosenPlace;
+  const filedName = filedUnder ? (index.get(filedUnder)?.name ?? (party?.place?.id === filedUnder ? party.place.name : '')) : '';
+  // Put on the table display from here (plans-2): the address of the display, said under the button until the page is
+  // left. (A battle map kept as a record on its way to the display arrives at its record's page with ?table=1.)
+  const [onTable, setOnTable] = useState<string | null>(null);
+  const [askedTable] = useState(() => new URLSearchParams(window.location.search).get('table') === '1');
+  useEffect(() => {
+    if (!askedTable || !activeCampaignId) return;
+    void tableAddress(activeCampaignId).then(setOnTable);
+    const u = new URL(window.location.href);
+    u.searchParams.delete('table');
+    window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+  }, [askedTable, activeCampaignId]);
+  // Added to the record's pictures (plans-9): said under the buttons until the page is left.
+  const [pictureAdded, setPictureAdded] = useState(false);
   const own = !!info?.ownNames;
+  /** A name to suit what this is a battle map of: a different one each time it is asked, and the same ones in the same order for the same plan. */
+  const suggestName = () => {
+    const { kind, use, rough, water, around, walled, land } = settings;
+    const next = suggestPlaceName({ kind, use, rough, water, around, walled, land }, settings.seed * 131 + suggested.length, suggested);
+    setSuggested((was) => [...was, next].slice(-40));
+    return next;
+  };
   const name = info?.entity.name ?? called.trim();
   const building = settings.kind === 'building';
   // A building and a ship have the rooms of their kind until the GM names others.
@@ -621,11 +699,25 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   /** An entry's words as they are printed: a link to a record is its name. */
   const printed = (t: string) => t.replace(/@\[([^\]|]+)\|[^\]]+\]/g, '$1');
 
-  /** The picture as it is on the page, or the players' copy of it. */
-  const picture = (players: boolean) => {
-    const d = players ? drawPlan(plan, { ...options, gm: false, numbers: false }) : drawing;
+  /** The players' copy (no numbers, no secret doors, no traps) or the GM's, whichever is shown on the page (plans-8). */
+  // `titled`: the name to put on the sheet, when it is named only now (on its way to the table display).
+  const copyOf = (players: boolean, titled?: string) =>
+    players === !view.gm && titled === undefined ? drawing : drawPlan(plan, { ...options, gm: !players, numbers: !players, ...(titled !== undefined && view.titled ? { title: titled } : {}) });
+  const picture = (players: boolean, titled?: string) => {
+    const d = copyOf(players, titled);
     return toPng(d.svg, d.width, d.height);
   };
+  /** A picture of the battle map added to the record's pictures, for the GM only until shown (plans-9). */
+  const addPicture = (players: boolean) =>
+    run('picture', async () => {
+      if (!info) return;
+      const form = new FormData();
+      form.append('image', new File([await picture(players)], 'plan.png', { type: 'image/png' }));
+      form.append('caption', players ? 'Battle map (players’ copy)' : 'Battle map (your copy)');
+      await api.post(`/api/entities/${encodeURIComponent(info.entity.id)}/images`, form);
+      setPictureAdded(true);
+      toast(players ? 'The players’ copy is in the record’s pictures.' : 'Your copy is in the record’s pictures.', 'ok');
+    });
   /** The key for the record's text: for the GM only once anything is keyed, or the place is not a settlement. */
   const keySection = () => ({ markdown: fullKeyMarkdown(rooms, key, (id) => index.get(id)?.name), gm: settings.kind !== 'settlement' || rooms.some(isKeyed) });
 
@@ -728,20 +820,25 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     setWhole(false);
   };
 
-  /** A battle map with no record kept as a new record, for the GM only; `go`: then opened there. */
-  const recordIt = async (go: boolean) => {
-    const realm = realms.list.find((r) => !r.archived)?.id ?? 'world';
-    const title = called.trim() || `A ${PLAN_LABELS[settings.kind].toLowerCase()}`;
+  /**
+   * A battle map with no record kept as a new record, for the GM only, under the place chosen and in its world
+   * (plans-10); `go`: then opened there, at `then` (an address's query) if given.
+   */
+  const recordIt = async (go: boolean, named?: string, then = '') => {
+    const parent = filedUnder ? ((await api.get<{ entity: Entity }>(`/api/entities/${encodeURIComponent(filedUnder)}?follow=0`).catch(() => null))?.entity ?? null) : null;
+    const realm = parent?.realm || (realms.list.find((r) => !r.archived)?.id ?? 'world');
+    const title = named?.trim() || called.trim() || `A ${PLAN_LABELS[settings.kind].toLowerCase()}`;
     const section = keySection();
     const e = await api.post<Entity>('/api/entities', {
       name: title,
       type: settings.kind === 'cave' ? 'dungeon' : settings.kind === 'ship' ? 'building' : settings.kind,
       realm,
+      parent_id: parent?.id ?? null,
       aliases: [],
       source_raw: 'DM entry (The Worldkeeper)',
       tags: [`realm/${realm}`, 'vis/gm'],
       fields: building ? [['Used for', BUILDING_USES[settings.use].label.toLowerCase()]] : settings.kind === 'ship' ? [['Used for', 'ship']] : [],
-      body: `## Map key${section.gm ? ' (GM only)' : ''}\n\n${section.markdown}\n`,
+      body: `## ${KEY_HEADING}${section.gm ? ' (GM only)' : ''}\n\n${section.markdown}\n`,
       notes: '',
     });
     await api.put(`/api/entities/${encodeURIComponent(e.id)}/plan`, withKey());
@@ -753,10 +850,11 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     setStartText(workText);
     setOffer(false);
     await reloadIndex();
-    toast(`${title} is now a record, with this battle map.`, 'ok');
-    if (go) void nav(`/e/${e.id}/plan`);
+    toast(`${title} is now a record${parent ? `, under ${parent.name}` : ''}, with this battle map.`, 'ok');
+    if (go) void nav(`/e/${e.id}/plan${then}`);
+    return e;
   };
-  const keepAsRecord = () => run('record', () => recordIt(true));
+  const keepAsRecord = () => run('record', () => recordIt(true).then(() => undefined));
   const keepNow = () => run('keep', () => keep().then(() => undefined));
 
   // Leaving with a battle map not kept asks first: keep it, leave it, or stay. (It is held in this window as well.)
@@ -766,7 +864,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     keep: async () => {
       try {
         if (info) await keep(true);
-        else await recordIt(false);
+        else await recordIt(false).then(() => undefined);
       } catch (x) {
         toast((x as Error).message, 'danger');
         throw x;
@@ -788,40 +886,81 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     },
   });
 
-  /** The players' copy put in the Atlas as a map, with a hidden pin on each numbered place; or drawn again there. */
+  /** The players' copy put in the Atlas as a map of the record at `to`, with a hidden pin on each numbered place; or drawn again there. */
+  const makeMap = async (to: string, titled?: string) => {
+    const form = new FormData();
+    form.append(
+      'plan',
+      JSON.stringify({
+        squares: plan.w,
+        feet: plan.feet,
+        areas: plan.areas.map((a) => ({
+          n: a.n,
+          name: names[a.n - 1] ?? a.name,
+          x: a.x,
+          y: a.y,
+          ...(rooms[a.n - 1] && recordOf(rooms[a.n - 1]) ? { entity: recordOf(rooms[a.n - 1]) } : {}),
+        })),
+      }),
+    );
+    form.append('image', new File([await picture(true, titled)], 'plan.png', { type: 'image/png' }));
+    return api.post<{ map: { id: number; name: string }; updated: boolean }>(`${to}/map`, form);
+  };
   const toAtlas = () =>
     run('map', async () => {
       if (changed) await keep(true);
-      const form = new FormData();
-      form.append(
-        'plan',
-        JSON.stringify({
-          squares: plan.w,
-          feet: plan.feet,
-          areas: plan.areas.map((a) => ({
-            n: a.n,
-            name: names[a.n - 1] ?? a.name,
-            x: a.x,
-            y: a.y,
-            ...(rooms[a.n - 1] && recordOf(rooms[a.n - 1]) ? { entity: recordOf(rooms[a.n - 1]) } : {}),
-          })),
-        }),
-      );
-      form.append('image', new File([await picture(true)], 'plan.png', { type: 'image/png' }));
-      const made = await api.post<{ map: { id: number; name: string }; updated: boolean }>(`${url}/map`, form);
+      const made = await makeMap(url);
       onInfo?.(await api.get<PlanInfo>(url));
-      toast(made.updated ? 'The map in the Atlas is drawn again from this battle map.' : 'It is a map in the Atlas now: the players’ copy, with a hidden pin on each numbered place.', 'ok');
+      // Said as it is (planhand-3): the map is made hidden from players.
+      toast(made.updated ? 'The map in the Atlas is drawn again from this battle map.' : 'It is a map in the Atlas now, hidden from players until you show it.', 'ok');
+    });
+
+  /**
+   * Show it on the table display, in one press (plans-2, planhand-3): kept (as a record first, if it is of no record
+   * yet), made a map in the Atlas from the players' copy or drawn again there if it has changed, shown to this
+   * campaign's players (the map; its numbered pins stay hidden, as the players' copy has no numbers), and put up with
+   * no fog.
+   */
+  const showOnTable = () =>
+    run('table', async () => {
+      if (!activeCampaignId) return;
+      let to = url;
+      let what = info?.entity.name ?? '';
+      let mapId: number;
+      let made: Entity | null = null;
+      if (info) {
+        if (changed || !saved) await keep(true);
+        mapId = !info.map || info.map.behind || changed || !saved ? (await makeMap(url)).map.id : info.map.id;
+      } else {
+        const named =
+          called.trim() ||
+          (await askText({ title: 'What is it called?', body: 'It is kept as a record of that name, for you only.', initial: suggestName(), confirmLabel: 'Keep it and show it' }))?.trim();
+        if (!named) return;
+        made = await recordIt(false, named);
+        to = `/api/entities/${encodeURIComponent(made.id)}/plan`;
+        what = made.name;
+        mapId = (await makeMap(to, named)).map.id;
+      }
+      await api.put(`/api/campaigns/${activeCampaignId}/display`, { kind: 'map', map_id: mapId, nofog: true, reveal: true });
+      sayDisplayChanged();
+      toast(`${what} is on the table display.`, 'ok');
+      if (made) {
+        void nav(`/e/${made.id}/plan?table=1`);
+        return;
+      }
+      onInfo?.(await api.get<PlanInfo>(to));
+      setOnTable(await tableAddress(activeCampaignId));
     });
 
   const writeKey = () =>
     run('key', async () => {
       if (!info) return;
-      const there = /^##\s+Map key\b/im.test((await api.get<{ entity: Entity }>(`/api/entities/${encodeURIComponent(info.entity.id)}?follow=0`)).entity.body);
+      const there = /^##\s+(Key to the battle map|Map key)\b/im.test((await api.get<{ entity: Entity }>(`/api/entities/${encodeURIComponent(info.entity.id)}?follow=0`)).entity.body);
       if (
         there &&
         !(await ask({
           title: 'Write the key again?',
-          body: 'The record’s text has a map key already. This one takes its place; anything you changed in the text itself is lost. (Earlier versions of the record are kept under History.)',
+          body: 'The record’s text has a key to the battle map already. This one takes its place; anything you changed in the text itself is lost. (Earlier versions of the record are kept under History.)',
           confirmLabel: 'Write it again',
         }))
       )
@@ -831,7 +970,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       const mine = withKey();
       if (!keyed) changeRooms(rooms, false);
       await keep(true, mine);
-      toast('The key is in the record’s text, under “Map key”.', 'ok');
+      toast(there ? 'The key is in the record’s text again, in place of the one there.' : `The key is in the record’s text, under “${KEY_HEADING}”.`, 'ok');
     });
 
   const sheet = (
@@ -857,23 +996,31 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             {!info && (
               <Field label="What it is called" hint="For the title on the battle map, and to suit the rooms to the place. Suggest offers a name to suit the kind of place: ask again for another.">
                 <div className="flex gap-2">
-                  <input className="input min-w-0 flex-1" value={called} onChange={(e) => setCalled(e.target.value)} maxLength={80} placeholder="Tomb of the Last King" data-testid="plan-called" />
+                  <input className="input min-w-0 flex-1" value={called} onChange={(e) => setCalled(e.target.value)} maxLength={80} placeholder={exampleName(settings)} data-testid="plan-called" />
                   <button
                     type="button"
                     className="btn shrink-0"
                     title="A name from the lists of place names, to suit what this is a battle map of"
-                    onClick={() => {
-                      // A different one each time it is asked, and the same ones in the same order for the same plan.
-                      const { kind, use, rough, water, around, walled, land } = settings;
-                      const name = suggestPlaceName({ kind, use, rough, water, around, walled, land }, settings.seed * 131 + suggested.length, suggested);
-                      setCalled(name);
-                      setSuggested((was) => [...was, name].slice(-40));
-                    }}
+                    onClick={() => setCalled(suggestName())}
                     data-testid="plan-suggest-name"
                   >
                     <Dices size={14} /> Suggest
                   </button>
                 </div>
+              </Field>
+            )}
+            {!info && (
+              <Field
+                label="Where it is"
+                hint={
+                  filedUnder && party?.place?.id === filedUnder
+                    ? 'Where the party is now. Kept as a record, it is filed under this place, in its world.'
+                    : filedUnder
+                      ? 'Kept as a record, it is filed under this place, in its world.'
+                      : 'Kept as a record, it is filed under no place. Choose one to find it under that place.'
+                }
+              >
+                <EntityPicker value={filedUnder} types={PLACE_TYPES} placeholder="Nowhere in particular" onChange={(id) => setChosenPlace(id)} />
               </Field>
             )}
             {drawn && (
@@ -1018,19 +1165,6 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
 
         <Card title="How it is drawn">
           <div className="space-y-3">
-            <div>
-              <span className="label">Whose copy</span>
-              <Segmented
-                label="Whose copy"
-                size="sm"
-                value={view.gm ? 'gm' : 'players'}
-                onChange={(v) => setView((o) => ({ ...o, gm: v === 'gm' }))}
-                options={[
-                  { value: 'gm', label: 'Yours', title: 'Numbers, secret doors and traps' },
-                  { value: 'players', label: 'The players’', title: 'No numbers, no secret doors, no traps' },
-                ]}
-              />
-            </div>
             <Select
               label="Grid"
               value={view.grid}
@@ -1120,12 +1254,24 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
               <Undo2 size={14} /> Back to the one kept
             </button>
           )}
+          {activeCampaignId && (
+            <button
+              type="button"
+              className="btn order-last"
+              disabled={!!busy || tooBig}
+              onClick={() => void showOnTable()}
+              title={`Kept${info ? '' : ' as a record'}, made a map from the players’ copy, shown to the players and put on the screen at the table, with no fog`}
+              data-testid="plan-show-table"
+            >
+              <MonitorPlay size={14} /> {busy === 'table' ? 'Putting it up…' : 'Show it on the table display'}
+            </button>
+          )}
           <span className="min-w-0 flex-1 text-sm" role="status" data-testid="plan-kept-state">
             <strong className={keptWord === 'Kept' ? 'text-ok' : keptWord === 'Saving…' ? '' : 'text-warn'}>{keptWord}</strong>
             <span className="text-xs text-dim">
               {' '}
               {!info
-                ? '— a record for you only, with this battle map and its key. Nothing is kept until you keep it.'
+                ? `— a record for you only${filedName ? `, under ${filedName},` : ''} with this battle map and its key. Nothing is kept until you keep it.`
                 : !saved
                   ? '— nothing is kept until you keep it, the key included. A change by hand keeps it.'
                   : !changed
@@ -1140,6 +1286,15 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             </span>
           </span>
         </div>
+        {onTable && (
+          <div className="panel flex flex-wrap items-center gap-3 border-ok/50 bg-ok/10 p-3 text-sm" role="status" data-testid="plan-on-table">
+            <MonitorPlay size={15} className="text-ok" aria-hidden />
+            <span className="min-w-0 flex-1">{name} is on the table display, with no fog. Its numbers, secret doors and traps are not on it.</span>
+            <a className="btn" href={onTable} target="_blank" rel="noreferrer" title="Opens the display in a new window: drag it to the second screen and press Full screen">
+              <ExternalLink size={14} /> Open the display
+            </a>
+          </div>
+        )}
         {offer && unkept && (
           <div className="panel flex flex-wrap items-center gap-3 border-warn/60 bg-warn/10 p-3 text-sm" role="status" data-testid="plan-offered">
             <span className="min-w-0 flex-1">This is the battle map you had not kept.</span>
@@ -1264,6 +1419,21 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             {plan.w} × {plan.h} squares, {plan.feet} ft to a square ({plan.w * plan.feet} × {plan.h * plan.feet} ft).
           </span>
           {!editing && (
+            <span className="flex items-center gap-2">
+              <span>Shown:</span>
+              <Segmented
+                label="Whose copy is shown"
+                size="sm"
+                value={view.gm ? 'gm' : 'players'}
+                onChange={(v) => setView((o) => ({ ...o, gm: v === 'gm' }))}
+                options={[
+                  { value: 'gm', label: 'Yours', title: 'Numbers, secret doors and traps' },
+                  { value: 'players', label: 'The players’', title: 'No numbers, no secret doors, no traps' },
+                ]}
+              />
+            </span>
+          )}
+          {!editing && (
             <button type="button" className="btn ml-auto text-xs" onClick={startEditing} data-testid="plan-edit">
               <Pencil size={13} /> Change it by hand
             </button>
@@ -1326,24 +1496,55 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                   ))}
                 </select>
               </Field>
-              <button
-                type="button"
-                className="btn"
-                disabled={!!busy || tooBig}
-                onClick={() => void run('png', async () => saveFile(await picture(false), fileName(view.gm ? '.png' : ' (players).png')))}
-                data-testid="plan-png"
-              >
-                <Download size={14} /> Picture (PNG)
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={!!busy}
-                onClick={() => void run('svg', () => saveFile(new Blob([drawing.svg], { type: 'image/svg+xml' }), fileName(view.gm ? '.svg' : ' (players).svg')))}
-                data-testid="plan-svg"
-              >
-                <Download size={14} /> Drawing (SVG)
-              </button>
+            </div>
+            {/* The players' copy first: what goes to a virtual tabletop or the table (plans-8). */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="plan-export-buttons">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="label">Picture (PNG)</span>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy || tooBig}
+                  title="No numbers, no secret doors, no traps"
+                  onClick={() => void run('png', async () => saveFile(await picture(true), fileName(' (players).png')))}
+                  data-testid="plan-png-players"
+                >
+                  <Download size={14} /> For the players
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy || tooBig}
+                  title="With the numbers, secret doors and traps"
+                  onClick={() => void run('png', async () => saveFile(await picture(false), fileName('.png')))}
+                  data-testid="plan-png"
+                >
+                  <Download size={14} /> For you
+                </button>
+              </span>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="label">Drawing (SVG)</span>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy}
+                  title="No numbers, no secret doors, no traps"
+                  onClick={() => void run('svg', () => saveFile(new Blob([copyOf(true).svg], { type: 'image/svg+xml' }), fileName(' (players).svg')))}
+                  data-testid="plan-svg-players"
+                >
+                  <Download size={14} /> For the players
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!!busy}
+                  title="With the numbers, secret doors and traps"
+                  onClick={() => void run('svg', () => saveFile(new Blob([copyOf(false).svg], { type: 'image/svg+xml' }), fileName('.svg')))}
+                  data-testid="plan-svg"
+                >
+                  <Download size={14} /> For you
+                </button>
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-2" data-testid="plan-print-buttons">
               <span className="label">Print</span>
@@ -1359,8 +1560,8 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                 <span className="text-danger">At {view.px} pixels to a square this battle map is larger than a picture can be. Choose fewer.</span>
               ) : (
                 <>
-                  The picture is {drawing.width} × {drawing.height} pixels, as it is shown above ({view.gm ? 'your copy' : 'the players’ copy'}). In a mapping tool or a virtual tabletop, set the grid
-                  to {view.px} pixels and it lines up with this one.
+                  The picture is {drawing.width} × {drawing.height} pixels. The players’ copy has no numbers, secret doors or traps; yours has them. In a mapping tool or a virtual tabletop, set the
+                  grid to {view.px} pixels and it lines up with this one.
                 </>
               )}
             </p>
@@ -1370,17 +1571,20 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                   type="button"
                   className="btn"
                   disabled={!!busy || tooBig}
-                  onClick={() =>
-                    void run('picture', async () => {
-                      const form = new FormData();
-                      form.append('image', new File([await picture(false)], 'plan.png', { type: 'image/png' }));
-                      form.append('caption', view.gm ? 'Battle map' : 'Battle map (players’ copy)');
-                      await api.post(`/api/entities/${encodeURIComponent(info.entity.id)}/images`, form);
-                      toast('Added to the record’s pictures, for you only. Open the record to show it to the players.', 'ok');
-                    })
-                  }
+                  onClick={() => void addPicture(true)}
+                  title="The players’ copy: no numbers, no secret doors, no traps"
+                  data-testid="plan-add-picture"
                 >
                   <ImagePlus size={14} /> Add to the record’s pictures
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={!!busy || tooBig}
+                  onClick={() => void addPicture(false)}
+                  title="Your copy, with the numbers, secret doors and traps, for you only"
+                >
+                  Add your copy too
                 </button>
                 <button type="button" className="btn" disabled={!!busy || tooBig} onClick={() => void toAtlas()}>
                   <MapIcon size={14} /> {info.map ? 'Draw the Atlas map again' : 'Make it a map in the Atlas'}
@@ -1393,6 +1597,15 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
                 <button type="button" className="btn" disabled={!!busy} onClick={writeKey}>
                   <FileText size={14} /> Write the key into the record
                 </button>
+                {pictureAdded && (
+                  <p className="w-full text-xs" role="status" data-testid="plan-picture-added">
+                    Added to the record’s pictures, for you only until you show it.{' '}
+                    <Link className="text-arcane hover:underline" to={`/e/${info.entity.id}`}>
+                      Open the record
+                    </Link>{' '}
+                    to show it on the table display from under its picture.
+                  </p>
+                )}
                 {info.map && (
                   <p className="w-full text-xs text-dim" data-testid="plan-is-map">
                     This battle map is a map in the Atlas, “{info.map.name}”: the players’ copy, with a hidden pin on each numbered place.

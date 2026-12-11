@@ -112,6 +112,54 @@ describe('the table display', () => {
     expect((await shown()).kind).toBe('title');
   });
 
+  it('puts a battle map up in one go, shown to this campaign, never fogged, its pins as they were (1.1.30, plans-2)', async () => {
+    const { ctx, gm, player, camp, shown, put } = await table();
+    const inn = (await request(gm).post('/api/entities').send({ name: 'The Gilded Goose', type: 'building', realm: 'world', body: '' })).body as { id: string };
+    const map = (await request(gm).post('/api/maps').send({ name: 'The Gilded Goose: battle map' })).body as { id: number };
+    const pin = (await request(gm).post('/api/markers').send({ map_id: map.id, label: '1. Common room', x: 10, y: 10, category: 'plan' })).body as { id: number };
+    ctx.db.prepare('INSERT INTO place_plans (entity_id, settings, map_id) VALUES (?, ?, ?)').run(inn.id, '{}', map.id);
+    // Hidden from players: refused, unless asked to show it as it goes up.
+    expect((await put({ kind: 'map', map_id: map.id })).status).toBe(400);
+    expect((await put({ kind: 'map', map_id: 9999, reveal: true })).status).toBe(404);
+    expect((await put({ kind: 'map', map_id: map.id, reveal: true })).status).toBe(200);
+    // Shown to this campaign only, not to everyone; what is kept is the choice, not the asking.
+    expect((ctx.db.prepare('SELECT player_visible v FROM maps WHERE id = ?').get(map.id) as { v: number }).v).toBe(0);
+    expect((await request(gm).get(`/api/campaigns/${camp.id}/display`)).body).toMatchObject({ display: { kind: 'map', map_id: map.id }, maps: [{ id: map.id, battle_map: true }] });
+    expect((await request(gm).get(`/api/campaigns/${camp.id}/display`)).body.display.reveal).toBeUndefined();
+    // With a session live, a battle map is still drawn without fog, on the display and in the handbook.
+    const s = (await request(gm).post('/api/sessions/next').send({ campaignId: camp.id })).body as { id: number };
+    await request(gm).post(`/api/sessions/${s.id}/start`);
+    expect(await shown()).toEqual({ kind: 'map', map_id: map.id, title: 'The Gilded Goose: battle map', nofog: true });
+    expect((await request(gm).get(`/api/campaigns/${camp.id}/display`)).body.found).toEqual({ places: 0, found: 0, dark: false });
+    const theirs = ((await request(player).get('/api/player/maps')).body as { id: number; exploration: unknown; markers: { id: number }[] }[]).find((m) => m.id === map.id);
+    expect(theirs?.exploration).toBeNull();
+    // Its numbered pins stay hidden, as the players' copy has no numbers.
+    expect(theirs?.markers.some((m) => m.id === pin.id)).toBe(false);
+    // The GM's map says what record it was made from.
+    expect((await request(gm).get(`/api/maps/${map.id}/detail`)).body.battle_map_of).toBe(inn.id);
+    // Where the party is (1.1.30): nowhere yet for this campaign, with no tables for it.
+    expect((await request(gm).get(`/api/campaigns/${camp.id}/where`)).body).toEqual({ place: null, label: '', region: null, level: 1, tables: [] });
+    expect((await request(gm).get('/api/campaigns/9999/where')).status).toBe(404);
+  });
+
+  it('reveals a record and its picture as the picture goes up, when asked (1.1.30, plans-9)', async () => {
+    const { gm, shown, put } = await table();
+    const inn = (await request(gm).post('/api/entities').send({ name: 'The Gilded Goose', type: 'building', realm: 'world', body: '' })).body as { id: string };
+    const pic = (await request(gm).post(`/api/entities/${inn.id}/images`).attach('image', png(), { filename: 'p.png', contentType: 'image/png' })).body as { id: number; file: string };
+    const refused = await put({ kind: 'picture', image_id: pic.id });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error ?? refused.text).toMatch(/Players see it/);
+    await request(gm).patch(`/api/entity-images/${pic.id}`).send({ player_visible: true });
+    expect(JSON.stringify((await put({ kind: 'picture', image_id: pic.id })).body)).toMatch(/Reveal to players tab/);
+    await request(gm).patch(`/api/entity-images/${pic.id}`).send({ player_visible: false });
+    expect((await put({ kind: 'picture', image_id: pic.id, reveal: true })).status).toBe(200);
+    expect(await shown()).toMatchObject({ kind: 'picture', title: 'The Gilded Goose', file: pic.file });
+    // Revealed to this campaign, not to everyone; the picture is for players now.
+    expect(((await request(gm).get(`/api/entities/${inn.id}`)).body as { entity: { revealed: boolean } }).entity.revealed).toBeFalsy();
+    expect(((await request(gm).get(`/api/entities/${inn.id}/images`)).body as { player_visible: boolean }[])[0].player_visible).toBe(true);
+    expect((await put({ kind: 'picture', image_id: 9999, reveal: true })).status).toBe(404);
+  });
+
   it('is each campaign’s own, and the GM’s routes aren’t on the table server', async () => {
     const { ctx, gm, player, camp, put } = await table();
     const other = (await request(gm).post('/api/campaigns').send({ title: 'Elsewhere' })).body as { id: number };

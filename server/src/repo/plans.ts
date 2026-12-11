@@ -379,7 +379,8 @@ export function forgetPlan(db: DB, id: string): PlanInfo {
   return planInfo(db, id);
 }
 
-const KEY_SECTION = /^##\s+Map key\b.*$/im;
+/** The key's section in a record's text: "Key to the battle map" (1.1.30), or "Map key" as it was written before. */
+const KEY_SECTION = /^##\s+(Key to the battle map|Map key)\b.*$/im;
 
 /**
  * Write a plan's key into the record's text, as a section of its own: in place of the key that is there, or at the
@@ -388,9 +389,10 @@ const KEY_SECTION = /^##\s+Map key\b.*$/im;
 export function writeKey(db: DB, id: string, input: unknown) {
   const o = z.object({ markdown: z.string().trim().min(1).max(20000), gm: z.boolean().default(true), expected_version: z.number().int().optional() }).parse(input);
   const e = getEntity(db, id);
-  const section = `## Map key${o.gm ? ' (GM only)' : ''}\n\n${o.markdown}\n`;
-  let body: string;
   const at = KEY_SECTION.exec(e.body);
+  // A key written before keeps its heading's words, so what players were shown of it by name stays shown.
+  const section = `## ${at?.[1] ?? 'Key to the battle map'}${o.gm ? ' (GM only)' : ''}\n\n${o.markdown}\n`;
+  let body: string;
   if (at) {
     const rest = e.body.slice(at.index + at[0].length);
     const next = /^##\s/m.exec(rest);
