@@ -2,6 +2,20 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.30
+
+From the inn to the table: the seventeenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 17). For the GM who draws a battle map and wants it in front of the players. Nothing in your worlds changes.
+
+- **"Show it on the table display"** on the battle map page does it all in one press: keeps the battle map, makes it a map in the Atlas, shows it to your campaign and puts it up on the second screen, whole and with no fog. Its numbers, secret doors and traps are never on it. A line stays with "Open the display".
+- **A battle map is never fogged**, in the handbook, on the display or in the Atlas, and its Atlas map has no miles ruler and no travel; it points back to "Open the battle map" instead.
+- **A battle map for no place yet** asks "Where it is", starting on where the party is, and is filed there; the name box suggests a name to fit (an inn gets "The Blind Raven").
+- **Export the players' copy or yours**: Picture and Drawing each have "For the players" first, then "For you".
+- **A picture added to a record can be shown** from the record, under the picture, without opening Edit pictures; if players haven't seen it, it asks once, "Reveal and show".
+- **The tracker's "Where is the fight?"** leads to the place's battle map ("Open its battle map" or "Draw its battle map"), and the live page shows "At <place>" with the same link.
+- **Random Tables opens on rolling**: a filter, tables grouped under headings, the tables for where the party is first, and the roll before the entries.
+- **The Name Generator** says "Copied" by the name you copied, and has place names: inns, villages, ports, temples, keeps, dungeons, caves and ships.
+- **One name**: the key is written into the record as "Key to the battle map" (a key written before keeps its "Map key" heading).
+
 ## 1.1.29
 
 A map picture of your own: the sixteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 16). For the GM who arrives with a map already made. Nothing in your worlds changes.

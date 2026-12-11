@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-11 · v1.1.29_
+_Last updated: 2026-12-11 · v1.1.30_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,23 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.30: from the inn to the table
+
+Step 17 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.18's table parts; findings plans-2, planhand-3, planhand-4, plans-8, plans-9, plans-10, plans-12, plans-14, plans-15; the hand editor is step 18). One part, made and checked by a helper at 1440 and 1024 on the template, with `e2e-first-run` own, `e2e-table` and `e2e-a11y` run on empty data dirs, then checked again: `npm test`, the build, and on The Empty House's battle map "Show it on the table display" pressed, its line read, and the display opened from "Open the display" showing the plan whole with no fog or numbers, with no page errors. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **One button** (plans-2, planhand-3): `PlacePlan.tsx` keeps the plan if needed, makes or redraws the Atlas map from the players' copy and sends `PUT /display {kind:'map', nofog:true, reveal:true}`. `server/src/repo/tableDisplay.ts` takes `reveal` for maps (shown to the active campaign only, via `campaign_map_reveals`, pins hidden) and pictures; the saved choice omits it. On the maker with no record it asks a name, keeps the record and opens its page with `?table=1`.
+- **Battle maps never fogged**: `battleMapIds` / `battleMapOf` in `server/src/repo/maps.ts`; `exploration: null` in `playerMaps`, `nofog` in `playerDisplay`, `dark: false` in `mapFound`, `battle_map` in the display options, `battle_map_of` on `/api/maps/:id/detail`. `AtlasExplorer` and the Live Map tab drop fog, Party/travel, ruler and "Travel here" for them; the display control hides its fog box.
+- **Export** (plans-8): "For the players" / "For you" pairs; file names and the `plan-png` / `plan-svg` test ids unchanged; "Shown: Yours / The players'" under the drawing.
+- **Pictures** (plans-9): the players' copy added first, "Add your copy too"; `RecordPictures.tsx` has "Show on the table display" under the main picture and in the full view, with a one-time "Reveal and show" that ticks the picture and reveals the record in one transaction; refusals name where to fix it.
+- **Filing** (plans-10): "Where it is" place picker from `GET /api/campaigns/:id/where`; `partyWhere` pulled out of the briefing in `server/src/repo/briefing.ts`.
+- **Random Tables** (plans-14): filter, headings from the name before the colon (`client/src/lib/tableGroups.ts`), "For where the party is: <region>" first, roll before the entries.
+- **Words** (plans-12, plans-15): example names by kind; the key under "Key to the battle map" (an old "Map key" heading kept; both accepted by the server regex and the page); Names "Copied" for 2 s with a `role=status` line; a Places group from the Suggest lists. `e2e-first-run` expects the new heading; FEATURES.md and PLAYER_VIEW.md follow.
+- **Tracker** (planhand-4): `client/src/components/FightPlace.tsx`, "Where is the fight? (marks the world map)" with "Open its battle map" / "Draw its battle map"; the live compact tracker shows "At <place>".
+- **Tests:** `tests/tableGroups.test.ts` and additions for the display's `reveal` and battle maps. 998 passed, 1 skipped.
+- **Decided without asking:** pairs of export buttons, players' first, while the page still shows your copy; the button reveals the map to the active campaign only, numbered pins hidden; `reveal` on the one display call rather than several; a battle map's tables appear both in "For where the party is" and their own heading; old "Map key" headings kept; a real Places group in the Name Generator. The miles ruler is removed from battle maps rather than given a ruler in feet.
+- **Left:** hidden maps marked "(hidden from players)" in the display drop-down; a ruler in feet on battle maps; the Live Map tab fitted to its pane; names for pixel sizes ("70 (Roll20)"); an e2e step for the new button. In the template the party's place has no region with tables, so "For where the party is" is empty there.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the battle-map name on the Atlas picture when typed into "What is it called?", the export card at 1024 after its last fix, and the Atlas explorer's banner (typechecked and read).
 
 ## v1.1.29: a map picture of your own
 
