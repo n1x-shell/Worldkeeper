@@ -616,7 +616,7 @@ function RecordTab({
         {layout !== 'one' && glance}
         <RecordPictures entityId={e.id} name={e.name} />
         {details && <section className="panel elev-1 p-4" aria-label="Record details">{details}</section>}
-        <TreasurePanel entityId={e.id} type={e.type} />
+        <TreasurePanel entityId={e.id} type={e.type} name={e.name} />
       </aside>
     </div>
   );

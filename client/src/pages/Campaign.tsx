@@ -960,6 +960,9 @@ function CharacterSheet({
 }) {
   const mech = useModules();
   const [ch, setChState] = useState(initial);
+  // What the party's treasure says this character carries, for the sheet's Inventory tab (homebrew-5).
+  const { data: treasure } = useApi<{ name: string; quantity: number; holder: string; status: string; kind: string }[]>(`/api/party-treasure?campaign_id=${initial.campaign_id}`);
+  const carried = (treasure ?? []).filter((t) => t.holder === ch.name && t.status === 'carried' && t.kind !== 'coins');
   const setCh = (f: Character | ((c: Character) => Character)) =>
     setChState((cur) => {
       const n = typeof f === 'function' ? f(cur) : f;
@@ -1068,6 +1071,7 @@ function CharacterSheet({
         }}
         loadLog={loadLog}
         hpNote={hpElsewhere.note}
+        carried={carried}
         extraTabs={[
           ...(page.data && mech.has('thinning') ? [{ id: 'thinning', label: 'Thinning', content: <ThinningTab gm page={page.data} onChange={(t, now) => page.set(t, now)} /> }] : []),
           ...(page.data ? [{ id: 'notes', label: "Player's notes", content: <NotesTab gm notes={page.data.notes} onChange={(notes) => page.set({ ...page.data!, notes })} /> }] : []),

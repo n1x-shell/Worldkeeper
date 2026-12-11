@@ -61,6 +61,8 @@ export interface FullSheetProps {
   offline?: boolean;
   /** A line under the hit point bar for a few seconds: "Changed elsewhere as well: now 10." (trouble-7). */
   hpNote?: string | null;
+  /** What the party's treasure says this character carries: shown on the Inventory tab with its rules (homebrew-5). */
+  carried?: { name: string; quantity: number }[];
 }
 
 /** The attribution the SRD's licence asks for, wherever its rules text is shown. */
@@ -97,7 +99,7 @@ export function FullSheet(props: FullSheetProps) {
     { id: 'abilities', label: 'Abilities', content: <AbilitiesTab s={s} put={put} level={lvl} cls={cls} readOnly={readOnly} /> },
     { id: 'combat', label: 'Combat', content: <CombatTab s={s} put={put} level={lvl} cls={cls} readOnly={readOnly} /> },
     { id: 'spells', label: 'Spells', content: <SpellsTab s={s} put={put} level={lvl} cls={cls} readOnly={readOnly} /> },
-    { id: 'inventory', label: 'Inventory', content: <InventoryTab s={s} put={put} cls={cls} readOnly={readOnly} /> },
+    { id: 'inventory', label: 'Inventory', content: <InventoryTab s={s} put={put} cls={cls} readOnly={readOnly} carried={props.carried} /> },
     { id: 'features', label: 'Features', content: <FeaturesTab s={s} put={put} level={lvl} cls={cls} speciesRules={speciesRules} readOnly={readOnly} /> },
     { id: 'story', label: 'Story', content: <StoryTab s={s} put={put} readOnly={readOnly} /> },
     ...extraTabs,
@@ -913,7 +915,7 @@ function CombatTab({ s, put, level, cls, readOnly }: { s: Sheet; put: (p: Partia
   );
 }
 
-function InventoryTab({ s, put, cls, readOnly }: { s: Sheet; put: (p: Partial<Sheet>) => void; cls: string; readOnly: boolean }) {
+function InventoryTab({ s, put, cls, readOnly, carried }: { s: Sheet; put: (p: Partial<Sheet>) => void; cls: string; readOnly: boolean; carried?: { name: string; quantity: number }[] }) {
   const coins = s.coins ?? {};
   const att = [0, 1, 2].map((i) => s.attunement?.[i] ?? '');
   const wear = (p: Partial<Sheet>) => {
@@ -967,6 +969,22 @@ function InventoryTab({ s, put, cls, readOnly }: { s: Sheet; put: (p: Partial<Sh
         />
         <ItemRulesList names={equipmentNames(s.equipment ?? '')} title="What your equipment does (from the GM's books)" />
       </section>
+
+      {!!carried?.length && (
+        <section className="space-y-2" data-testid="carried-treasure">
+          <Rule>From the party&apos;s treasure, carried by you</Rule>
+          <ul className="font-serif text-[15px] list-disc pl-5">
+            {carried.map((c, i) => (
+              <li key={`${c.name}-${i}`}>
+                {c.quantity > 1 && <span className="num text-dim">{c.quantity} × </span>}
+                {c.name}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-dim">The GM keeps this list in the party&apos;s treasure. Attune an item by writing its name in a line below.</p>
+          <ItemRulesList names={carried.map((c) => c.name)} title="What they do (from the GM's books)" />
+        </section>
+      )}
 
       <section className="space-y-2">
         <Rule>Magic item attunement</Rule>

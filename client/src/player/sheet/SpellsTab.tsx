@@ -266,18 +266,20 @@ function SpellPicker({ srd, cls, level, have, onPick, onHand }: { srd: SrdSpell[
   // Opened, the picker is brought into view with its first results (the search box already has the cursor).
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), []);
-  const list = (srd ?? [])
+  const anyList = (srd ?? [])
     .filter((x) => !have.some((h) => h.name.toLowerCase() === x.name.toLowerCase()))
-    .filter((x) => !mine || x.classes.includes(cls))
     .filter((x) => (lv === '' ? true : x.level === lv))
-    .filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase()))
-    .slice(0, 40);
+    .filter((x) => !q || x.name.toLowerCase().includes(q.toLowerCase()));
+  const all = anyList.filter((x) => !mine || x.classes.includes(cls));
+  const list = all.slice(0, 40);
+  // Nothing on the class's list, but something off it: say the tick is why, and offer to untick it (homebrew-11).
+  const others = mine && !all.length ? anyList.length : 0;
   return (
     <div ref={box} className="space-y-2 rounded-md border border-gold/40 bg-raised/40 p-3">
       <div className="flex flex-wrap gap-2 items-center">
         <span className="relative flex-1 min-w-48">
           <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-dim" />
-          <input className="input pl-8 max-sm:min-h-10" placeholder="Search the SRD's spells" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search spells" autoFocus />
+          <input className="input pl-8 max-sm:min-h-10" placeholder="Search spells" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search spells" autoFocus />
         </span>
         <select className="input w-auto max-sm:min-h-10" value={lv} onChange={(e) => setLv(e.target.value === '' ? '' : Number(e.target.value))} aria-label="Spell level">
           <option value="">Any level</option>
@@ -318,7 +320,15 @@ function SpellPicker({ srd, cls, level, have, onPick, onHand }: { srd: SrdSpell[
             {peek === x.name && <SpellText sp={x} />}
           </li>
         ))}
-        {srd && !list.length && <li className="py-2 text-sm text-dim">Nothing matches.</li>}
+        {srd && !list.length && !others && <li className="py-2 text-sm text-dim">Nothing matches.</li>}
+        {srd && others > 0 && (
+          <li className="py-2 text-sm text-dim" data-testid="spell-picker-others">
+            Nothing on the {cls} list matches. {others === 1 ? '1 other spell does' : `${others} other spells do`}:{' '}
+            <button className="text-gold underline underline-offset-2 max-sm:min-h-10" onClick={() => setMine(false)}>
+              show all spells
+            </button>
+          </li>
+        )}
       </ul>
     </div>
   );

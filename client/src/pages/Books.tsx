@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../lib/api';
 import { Card, Empty, PageHeader, Segmented } from '../components/ui';
+import { BookPlus } from 'lucide-react';
 import { StatBlockById } from '../components/StatBlock';
 import { ItemCard, type BookItem } from '../components/ItemRules';
 import { EncounterIdeas } from '../components/EncounterIdeas';
@@ -58,17 +59,33 @@ export function BooksPage() {
       { replace: true },
     );
   const { data: counts } = useApi<{ creatures: number; items: number }>('/api/books');
+  // Whether any rules pack is on (the SRD among them): with none, the lists are empty for that reason (homebrew-14).
+  const { data: packs } = useApi<{ enabled: boolean }[]>('/api/rules/packs');
+  const noneOn = !!packs && !packs.some((p) => p.enabled);
   return (
     <div className="space-y-4">
       <PageHeader
         title="Creatures and Items"
         subtitle="Creatures, items and hazards from the SRD 5.2.1 and the books you imported, and the creatures, items and spells you made. Only you see these."
+        actions={
+          <Link to="/settings#rules-packs" className="btn" title="Settings, Rules packs: import your books, or switch them on and off">
+            <BookPlus size={14} /> Add books
+          </Link>
+        }
       />
-      {counts && !counts.creatures && !counts.items ? (
+      {noneOn && (
+        <p className="panel border-warn/50 bg-warn/5 px-3 py-2 text-sm" role="status" data-testid="no-packs-on">
+          No rules packs are switched on, so only what you made yourself is here.{' '}
+          <Link to="/settings#rules-packs" className="text-gold underline underline-offset-2">
+            Switch one on in Settings, Rules packs.
+          </Link>
+        </p>
+      )}
+      {counts && !counts.creatures && !counts.items && !noneOn ? (
         <Empty
           title="Nothing imported yet"
           action={
-            <Link to="/settings" className="btn-primary">
+            <Link to="/settings#rules-packs" className="btn-primary">
               Settings → Rules packs
             </Link>
           }
@@ -137,7 +154,7 @@ function Creatures() {
             {list.length > 400 && <li className="px-3 py-1.5 text-xs text-dim">{list.length - 400} more: narrow the search.</li>}
             {data && !list.length && (
               <li className="px-3 py-2 text-sm text-dim" role="status">
-                {q.trim() ? `No creature matches “${q.trim()}”${cr ? ' with that Challenge Rating' : ''}.` : cr === HAZARDS ? 'No hazards.' : 'No creature with that Challenge Rating.'}
+                {q.trim() ? `No creature matches “${q.trim()}”${cr ? ' with that Challenge Rating' : ''}.` : cr === HAZARDS ? 'No hazards.' : cr ? 'No creature with that Challenge Rating.' : 'No creatures in the rules packs that are on.'}
               </li>
             )}
           </ul>
@@ -188,6 +205,11 @@ function Items() {
           <ItemCard key={i.name} item={i} />
         ))}
         {list.length > 300 && <p className="text-xs text-dim">{list.length - 300} more: narrow the search.</p>}
+        {data && !list.length && (
+          <p className="py-2 text-sm text-dim">
+            {q.trim() || rarity ? `No item matches${q.trim() ? ` “${q.trim()}”` : ''}${rarity ? ` of that rarity` : ''}.` : 'No items in the rules packs that are on.'}
+          </p>
+        )}
       </div>
     </div>
   );

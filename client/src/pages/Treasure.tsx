@@ -5,8 +5,10 @@ import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { Badge, Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, PageHeader, RarityTag, Segmented } from '../components/ui';
 import { NeedCampaign } from './Campaign';
-import { ItemRulesList } from '../components/ItemRules';
+import { ItemRulesList, type BookItem } from '../components/ItemRules';
+import { itemNamed, treasureLineFor } from '../lib/booksWords';
 import { Markdown } from '../components/Markdown';
+import { useBookItem } from '../components/Homebrew';
 
 /**
  * Treasure for the active campaign: roll individual treasure or a hoard by tier and region (Treasure [RUL-620]), add it
@@ -289,18 +291,36 @@ export function TreasurePage() {
 
 function AddLine({ campaignId, onAdded }: { campaignId: number; onAdded: () => void }) {
   const [name, setName] = useState('');
+  // Names to pick from as you type: the books' items and the GM's own (homebrew-5). One picked brings its rarity and worth.
+  const { data: items } = useApi<BookItem[]>('/api/books/items');
+  const match = itemNamed(items ?? [], name);
   return (
     <form
       className="flex gap-1"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        await api.post('/api/party-treasure', { campaign_id: campaignId, name: name.trim(), kind: 'other' });
+        await api.post('/api/party-treasure', { campaign_id: campaignId, ...(match ? treasureLineFor(match) : { name: name.trim(), kind: 'other' }) });
         setName('');
         onAdded();
       }}
     >
-      <input className="input py-1 text-sm w-56" placeholder="Add something by hand…" aria-label="Something to add by hand" value={name} onChange={(e) => setName(e.target.value)} />
+      <input
+        className="input py-1 text-sm w-56"
+        placeholder="Add something by hand…"
+        aria-label="Something to add by hand"
+        list="treasure-item-names"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        title={
+          match ? `${match.name}: ${[match.rarity, match.value != null && `${match.value} GP`].filter(Boolean).join(', ')}` : 'Type a name; items from your books and your own are offered as you type.'
+        }
+      />
+      <datalist id="treasure-item-names">
+        {(items ?? []).map((i) => (
+          <option key={i.name} value={i.name} />
+        ))}
+      </datalist>
       <button className="btn py-1 text-sm" type="submit" disabled={!name.trim()} aria-label="Add it" title="Add it">
         <Plus size={13} />
       </button>
@@ -320,9 +340,13 @@ interface CatalogueInfo {
   leads?: string[];
 }
 
-/** On an item's or artifact's page (GM): its rarity, rules where the archive gave none, where it turns up, and who wants it. */
-export function TreasurePanel({ entityId, type }: { entityId: string; type: string }) {
+/**
+ * On an item's or artifact's page (GM): its rarity, rules where the archive gave none, where it turns up, and who wants
+ * it. Rules the books have for it by name show in the Rules panel instead, so they are on the page once (homebrew-12).
+ */
+export function TreasurePanel({ entityId, type, name }: { entityId: string; type: string; name: string }) {
   const { data } = useApi<CatalogueInfo | null>(type === 'item' || type === 'artifact' ? `/api/treasure/catalogue/${encodeURIComponent(entityId)}` : null);
+  const book = useBookItem(type === 'item' || type === 'artifact' ? name : '');
   // An item the worldbook's catalogue doesn't list (any item of the GM's own) has no treasure notes.
   if (!data?.rarity) return null;
   return (
@@ -331,7 +355,7 @@ export function TreasurePanel({ entityId, type }: { entityId: string; type: stri
         <RarityTag rarity={data.rarity} />
         {data.attunement && <Badge>requires attunement</Badge>}
       </div>
-      {data.rules && (
+      {data.rules && !book && (
         <div>
           <div className="label">Rules (homebrew)</div>
           <p>{data.rules}</p>
