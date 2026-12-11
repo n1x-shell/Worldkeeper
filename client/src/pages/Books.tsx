@@ -154,7 +154,13 @@ function Creatures() {
             {list.length > 400 && <li className="px-3 py-1.5 text-xs text-dim">{list.length - 400} more: narrow the search.</li>}
             {data && !list.length && (
               <li className="px-3 py-2 text-sm text-dim" role="status">
-                {q.trim() ? `No creature matches “${q.trim()}”${cr ? ' with that Challenge Rating' : ''}.` : cr === HAZARDS ? 'No hazards.' : cr ? 'No creature with that Challenge Rating.' : 'No creatures in the rules packs that are on.'}
+                {q.trim()
+                  ? `No creature matches “${q.trim()}”${cr ? ' with that Challenge Rating' : ''}.`
+                  : cr === HAZARDS
+                    ? 'No hazards.'
+                    : cr
+                      ? 'No creature with that Challenge Rating.'
+                      : 'No creatures in the rules packs that are on.'}
               </li>
             )}
           </ul>
