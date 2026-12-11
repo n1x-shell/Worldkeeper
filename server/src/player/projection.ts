@@ -313,15 +313,9 @@ export function playerMaps(db: DB, scope: RevealScope = null) {
     height: number;
   }[];
   const visibleMapIds = new Set(maps.map((m) => m.id));
-  return maps.map((m) => ({
-    id: m.id,
-    name: m.name,
-    kind: m.kind,
-    parent_map_id: m.parent_map_id && visibleMapIds.has(m.parent_map_id) ? m.parent_map_id : null,
-    image_file: m.image_file,
-    width: m.width,
-    height: m.height,
-    markers: (
+  return maps.map((m) => {
+    const exploration = playerExploration(db, m.id, revealed);
+    const markers = (
       db.prepare(`SELECT id, entity_id, label, x, y, category, child_map_id FROM map_markers WHERE map_id = ? AND (hidden = 0 OR id IN (${inList(extra.marker)}))`).all(m.id) as {
         id: number;
         entity_id: string | null;
@@ -339,30 +333,71 @@ export function playerMaps(db: DB, scope: RevealScope = null) {
       category: mk.category,
       entity_id: mk.entity_id && revealed.has(mk.entity_id) ? mk.entity_id : null,
       child_map_id: mk.child_map_id && visibleMapIds.has(mk.child_map_id) ? mk.child_map_id : null,
-    })),
-    shapes: (
-      db.prepare(`SELECT id, kind, label, points, color, entity_id FROM map_shapes WHERE map_id = ? AND (hidden = 0 OR id IN (${inList(extra.shape)}))`).all(m.id) as {
-        id: number;
-        kind: string;
-        label: string;
-        points: string;
-        color: string;
-        entity_id: string | null;
-      }[]
-    )
-      // A shape tied to a record (a region's outline) is shown only once that record is revealed.
-      .filter((s) => !s.entity_id || revealed.has(s.entity_id))
-      .map((s) => ({
-        id: s.id,
-        kind: s.kind,
-        label: s.label,
-        color: s.color,
-        entity_id: s.entity_id && revealed.has(s.entity_id) ? s.entity_id : null,
-        points: parseJson<[number, number][]>(s.points, []),
-      })),
-    // Fog of war and the party's trail: only while the active campaign has a live session.
-    exploration: playerExploration(db, m.id, revealed),
-  }));
+    }));
+    // A route between places is a player's only when they can see both ends (players-9).
+    const pins = db.prepare('SELECT id, entity_id, x, y FROM map_markers WHERE map_id = ?').all(m.id) as RoutePin[];
+    const seen = new Set(markers.map((mk) => mk.id));
+    const routeOk = routeSeen(pins, seen, exploration ? new Set(exploration.discovered) : null, Math.max(m.width, m.height));
+    return {
+      id: m.id,
+      name: m.name,
+      kind: m.kind,
+      parent_map_id: m.parent_map_id && visibleMapIds.has(m.parent_map_id) ? m.parent_map_id : null,
+      image_file: m.image_file,
+      width: m.width,
+      height: m.height,
+      markers,
+      shapes: (
+        db.prepare(`SELECT id, kind, label, points, color, entity_id FROM map_shapes WHERE map_id = ? AND (hidden = 0 OR id IN (${inList(extra.shape)}))`).all(m.id) as {
+          id: number;
+          kind: string;
+          label: string;
+          points: string;
+          color: string;
+          entity_id: string | null;
+        }[]
+      )
+        // A shape tied to a record (a region's outline) is shown only once that record is revealed.
+        .filter((s) => !s.entity_id || revealed.has(s.entity_id))
+        .map((s) => ({
+          id: s.id,
+          kind: s.kind,
+          label: s.label,
+          color: s.color,
+          entity_id: s.entity_id && revealed.has(s.entity_id) ? s.entity_id : null,
+          points: parseJson<[number, number][]>(s.points, []),
+        }))
+        .filter((s) => s.kind !== 'route' || routeOk(s.points)),
+      // Fog of war and the party's trail: only while the active campaign has a live session.
+      exploration,
+    };
+  });
+}
+
+interface RoutePin {
+  id: number;
+  entity_id: string | null;
+  x: number;
+  y: number;
+}
+
+/**
+ * Whether players may see a route, from where its ends lie (players-9). A route carries no link to the places it joins,
+ * only its points, so each end is matched to a pin at that spot (within a hundredth of the map's size). An end on a pin
+ * players cannot see hides the route ("Hollow Refuge to the Crossroads of Fate: about three days" names the places);
+ * during a live session an end on a place not yet discovered hides it too. An end on no pin (a road off the map's edge,
+ * a sea way into open water) does not count against it.
+ */
+function routeSeen(pins: RoutePin[], seen: Set<number>, discovered: Set<string> | null, size: number) {
+  const near = Math.max(12, size / 100);
+  const endOk = ([x, y]: [number, number]) => {
+    const here = pins.filter((p) => Math.hypot(p.x - x, p.y - y) <= near);
+    if (!here.length) return true;
+    // Two pins on one spot: either one will do.
+    const shown = here.filter((p) => seen.has(p.id));
+    return shown.length > 0 && (!discovered || shown.some((p) => !p.entity_id || discovered.has(p.entity_id)));
+  };
+  return (points: [number, number][]) => points.length < 2 || (endOk(points[0]) && endOk(points[points.length - 1]));
 }
 
 /** `published`: for the published handbook, which shows history revealed to everyone only (as it does records). */

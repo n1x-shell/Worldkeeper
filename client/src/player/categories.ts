@@ -85,6 +85,6 @@ export function playerWorkspaceFor(path: string): PlayerWorkspace {
   if (/^\/(browse|e|search|factions-web)(\/|$)/.test(p)) return 'records';
   if (/^\/maps(\/|$)/.test(p)) return 'maps';
   if (/^\/(quests|recaps|timeline|standing|treasure|handouts|calendar|regions|omens|journal)(\/|$)/.test(p)) return 'campaign';
-  if (/^\/(me|builder|print)(\/|$)/.test(p)) return 'character';
+  if (/^\/(me|builder)(\/|$)/.test(p)) return 'character';
   return 'world';
 }

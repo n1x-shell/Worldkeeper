@@ -128,7 +128,8 @@ export function PlayerLayout({ appName, publishedAt, campaign }: { appName: stri
       label: 'World',
       icon: <Home size={I} />,
       to: base || '/',
-      items: [{ to: base || '/', label: 'Home', icon: <Home size={I} />, end: true }, ...realmItems],
+      // Printing is of the handbook's pages (table cards, places, people), so it sits with the world, not the character (players-12).
+      items: [{ to: base || '/', label: 'Home', icon: <Home size={I} />, end: true }, ...realmItems, { to: `${base}/print`, label: 'Print the handbook', icon: <Printer size={I} /> }],
     },
     {
       id: 'records',
@@ -171,11 +172,7 @@ export function PlayerLayout({ appName, publishedAt, campaign }: { appName: stri
       label: 'My Character',
       icon: <UserRound size={I} />,
       to: source.myPage ? `${base}/me` : `${base}/builder`,
-      items: [
-        ...(source.myPage ? [{ to: `${base}/me`, label: 'My Character', icon: <UserRound size={I} /> }] : []),
-        { to: `${base}/builder`, label: 'Make a Character', icon: <UserPlus size={I} /> },
-        { to: `${base}/print`, label: 'Print', icon: <Printer size={I} /> },
-      ],
+      items: [...(source.myPage ? [{ to: `${base}/me`, label: 'My Character', icon: <UserRound size={I} /> }] : []), { to: `${base}/builder`, label: 'Make a Character', icon: <UserPlus size={I} /> }],
     },
   ];
   // A workspace shows when it has something: maps need a map, the campaign something published.
@@ -251,7 +248,8 @@ export function PlayerLayout({ appName, publishedAt, campaign }: { appName: stri
   return (
     <div className="flex flex-col h-full">
       <SkipLink />
-      <PageAnnouncer path={loc.pathname} app={campaign ? `${campaign} · ${appName}` : appName} />
+      {/* The tab: "The Loose Thread · Handbook" on a campaign's address, "Quests · The Loose Thread · Handbook" (players-13). */}
+      <PageAnnouncer path={loc.pathname} app={campaign ? `${campaign} · Handbook` : appName} />
       <header className="h-[52px] shrink-0 flex items-center gap-1 border-b border-line bg-panel px-2 md:px-3 elev-1 relative z-1500">
         <button className="btn-ghost md:hidden min-h-[40px]" onClick={() => setDrawer(true)} aria-label="Open menu">
           <MenuIcon size={18} />
@@ -331,15 +329,17 @@ export function PlayerLayout({ appName, publishedAt, campaign }: { appName: stri
               <div className="flex items-center gap-2 px-3 py-3 border-b border-line">
                 {mark}
                 <div className="min-w-0 flex-1">
-                  <div className="font-display text-gold text-[15px] truncate">{appName}</div>
-                  <div className="text-[10px] uppercase tracking-[0.2em] text-dim truncate">{subtitle}</div>
+                  {/* A campaign's handbook names the campaign in full (players-13). */}
+                  <div className="font-display text-gold text-[15px] truncate">{campaign ?? appName}</div>
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-dim truncate">{campaign ? 'Handbook' : subtitle}</div>
                 </div>
                 <button className="btn-ghost min-h-[40px]" onClick={() => setDrawer(false)} aria-label="Close menu">
                   <X size={16} />
                 </button>
               </div>
               <nav className="flex-1 overflow-y-auto py-2" aria-label="Handbook">
-                {shown.map((w) => (
+                {/* My Character first: on a phone at the table it's the page a player opens most (players-7). */}
+                {[...shown.filter((w) => w.id === 'character'), ...shown.filter((w) => w.id !== 'character')].map((w) => (
                   <div key={w.id} className="mb-2">
                     <div className="px-4 pt-2 pb-1 text-[10px] uppercase tracking-[0.2em] text-dim">{w.label}</div>
                     {(w.items.length ? w.items : [{ to: w.to, label: w.label, icon: w.icon }]).map((it) => link(it, false))}

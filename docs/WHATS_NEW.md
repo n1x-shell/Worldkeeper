@@ -2,6 +2,19 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.24
+
+The handbook on a phone: the eleventh release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 11). What players see on their phones and tablets. Nothing in your worlds changes.
+
+- **A campaign's handbook is headed with the campaign's name**, on a phone too, and in the browser tab.
+- **The first screen leads to the player's character**: "Open Brakka" when the phone remembers one, else "Enter my character code", and "Make a character". On a phone, My Character is first in the menu.
+- **With nothing revealed**, the home says so and offers the map, the character code and making a character. The map no longer sends the world's named routes: players get a route only once they know both its ends.
+- **The map on a phone opens on what the players know**: the party's place in a live session, else the places they have found. "Find the party" brings the map back to them.
+- **Realm cards lose their filler line** and sit two to a row on a phone; a map with nothing on it says "Nothing marked yet".
+- **The character sheet's Damage, Heal and Temp buttons fit on a tablet.**
+- **In the character builder, Back and Next stay at the foot of the window**, with the counters (skills, languages, spells, scores placed). On a phone the title band shows on the first step only. Tapping a spell's name chooses it.
+- **"Print my sheet" prints the character**; printing the handbook is "Print the handbook", under World.
+
 ## 1.1.23
 
 The record page: the tenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 10). What you need at the table comes first on a record, and the lists and the new-record form ask less. Nothing in your worlds changes.

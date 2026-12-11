@@ -206,7 +206,8 @@ export function PageAnnouncer({ path, app }: { path: string; app: string }) {
     const look = () => {
       const heading = document.querySelector('#main h1')?.textContent?.trim();
       if (!heading && ++tries < 10) return void (timer = setTimeout(look, 150));
-      document.title = heading && heading !== app ? `${heading} · ${app}` : app;
+      // A heading the app's name already starts with (a campaign's handbook home) is not said twice.
+      document.title = heading && heading !== app && !app.startsWith(`${heading} · `) ? `${heading} · ${app}` : app;
       setSaid(heading ?? '');
     };
     let timer = setTimeout(look, 80);

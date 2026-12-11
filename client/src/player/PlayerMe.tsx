@@ -261,7 +261,7 @@ function MyPage({ code }: { code: string }) {
           status && <SaveStatus state={status === 'Saving…' ? 'saving' : status === 'Saved' ? 'saved' : 'error'} error={status} />
         )}
         <button className="btn ml-auto max-sm:min-h-10" onClick={() => window.print()}>
-          <Printer size={14} /> Print
+          <Printer size={14} /> Print my sheet
         </button>
       </div>
       <div className="hidden print:block">

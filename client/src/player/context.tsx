@@ -60,3 +60,43 @@ export function PlayerProvider({ source, base, children }: { source: PlayerSourc
     </Ctx.Provider>
   );
 }
+
+const readMine = () => {
+  try {
+    return localStorage.getItem('wk.player.me');
+  } catch {
+    return null;
+  }
+};
+
+/** The name of this device's own character (from its remembered page code), to find "you" in the turn order
+ * and to name the home's way to the sheet. Null when this device remembers no character. */
+export function useMyName() {
+  const { source } = usePlayer();
+  const [name, setName] = useState<string | null>(null);
+  // Counted up when this device opens a character's page, so the name is looked up again.
+  const [opened, setOpened] = useState(0);
+  useEffect(() => {
+    const on = () => setOpened((n) => n + 1);
+    window.addEventListener('wk-player-me', on);
+    return () => window.removeEventListener('wk-player-me', on);
+  }, []);
+  useEffect(() => {
+    const code = readMine();
+    if (!code || !source.myPage) {
+      setName(null);
+      return;
+    }
+    let live = true;
+    source
+      .myPage(code)
+      .then((p) => live && setName(p?.name ?? null))
+      .catch(() => {
+        /* the turn order still shows, just without "you" */
+      });
+    return () => {
+      live = false;
+    };
+  }, [source, opened]);
+  return name;
+}

@@ -25,10 +25,12 @@ import {
   Search,
   Skull,
   Sparkles,
+  UserPlus,
+  UserRound,
   UserSquare2,
   Users,
 } from 'lucide-react';
-import { usePlayer, usePlayerIndex } from './context';
+import { useMyName, usePlayer, usePlayerIndex } from './context';
 import { usePlayerData, type PEntity, type PTimelineEntry } from './source';
 import { SpeciesBuilder } from './SpeciesBuilder';
 import { OTHER_GROUP, PLAYER_GROUPS, groupOf, handbookTypesWith, linkedIds, previewText } from './categories';
@@ -208,6 +210,32 @@ const QuestStatus = ({ status }: { status: string }) => (
 const OPEN_QUEST = ['open', 'active', 'rumoured'];
 
 // ------------------------------------------------------------------ Home
+/**
+ * The home's ways to the player's own character (players-7): their sheet when this device remembers one, else the
+ * code from the GM; and making a character. With `maps`, the map first (the empty handbook, players-9).
+ */
+function HomeWays({ className = '', maps }: { className?: string; maps?: boolean }) {
+  const { base, source } = usePlayer();
+  const me = useMyName();
+  return (
+    <div className={`flex flex-wrap gap-2 ${className}`}>
+      {maps && (
+        <Link to={`${base}/maps`} className="btn min-h-10">
+          <MapIcon size={15} aria-hidden /> Maps
+        </Link>
+      )}
+      {source.myPage && (
+        <Link to={`${base}/me`} className="btn-primary min-h-10" data-testid="home-my-character">
+          <UserRound size={15} aria-hidden /> {me ? `Open ${me}` : 'Enter my character code'}
+        </Link>
+      )}
+      <Link to={`${base}/builder`} className={`${source.myPage ? 'btn' : 'btn-primary'} min-h-10`}>
+        <UserPlus size={15} aria-hidden /> Make a character
+      </Link>
+    </div>
+  );
+}
+
 export function PlayerHome() {
   const { base, source } = usePlayer();
   const nav = useNavigate();
@@ -221,17 +249,12 @@ export function PlayerHome() {
       <div className="max-w-2xl mx-auto mt-10 sm:mt-16">
         <div className="title-band gilt-corners elev-1 px-6 py-10 sm:px-10 text-center">
           <div className="section-title">Player Handbook</div>
-          <h1 className="mt-3 text-2xl sm:text-3xl text-ink">The handbook is empty</h1>
+          <h1 className="mt-3 text-2xl sm:text-3xl text-ink">{info?.campaign?.title ?? 'The handbook is empty'}</h1>
           <div className="mx-auto mt-3 h-0.5 w-24 bg-linear-to-r from-transparent via-gold to-transparent" aria-hidden />
-          <p className="prose-lore mx-auto mt-4 max-w-[52ch] text-[17px] text-ink/90">Your Dungeon Master hasn't revealed anything yet. You can still read up on the classes and make a character.</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <Link to={`${base}/browse/peoples?tab=classes`} className="btn min-h-10">
-              Species and Classes
-            </Link>
-            <Link to={`${base}/builder`} className="btn-primary min-h-10">
-              Make a character
-            </Link>
-          </div>
+          <p className="prose-lore mx-auto mt-4 max-w-[52ch] text-[17px] text-ink/90">
+            Nothing has been revealed yet. You can {maps?.length ? 'look at the map, ' : ''}make a character{source.myPage ? ', or open your character with the code from your GM' : ''}.
+          </p>
+          <HomeWays className="mt-6 justify-center" maps={!!maps?.length} />
         </div>
       </div>
     );
@@ -290,7 +313,8 @@ export function PlayerHome() {
       <PlayerPageTitle
         featured
         eyebrow="Player Handbook"
-        title={info?.appName ?? 'The Player Handbook'}
+        // A campaign's own handbook names the campaign, so a player can tell whose handbook it is (players-13).
+        title={info?.campaign?.title ?? info?.appName ?? 'The Player Handbook'}
         subtitle={
           <div className="space-y-1.5">
             <p className="prose-lore text-[17px] text-ink/90 my-0">What your party knows about the world.</p>
@@ -306,7 +330,9 @@ export function PlayerHome() {
           </div>
         }
         aside={search}
-      />
+      >
+        <HomeWays className="mt-4" />
+      </PlayerPageTitle>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card featured className="lg:col-span-2 px-5 py-5 sm:px-6">
@@ -379,7 +405,7 @@ export function PlayerHome() {
           <h2 id="home-realms" className="title-rule text-lg mb-3">
             Worlds &amp; Realms
           </h2>
-          <div className={`grid gap-4 sm:grid-cols-2 ${realms.length >= 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
+          <div className={`grid gap-4 ${realms.some((r) => r.line) ? '' : 'grid-cols-2'} sm:grid-cols-2 ${realms.length >= 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
             {realms.map((r) => {
               const s = realmStyle(r.realm);
               return (
@@ -400,9 +426,12 @@ export function PlayerHome() {
                       </div>
                     </div>
                   </div>
-                  <div className="px-4 pt-2 pb-4">
-                    <p className="prose-lore my-0 text-[15px] leading-snug text-ink/90 line-clamp-4">{r.line || 'What your party has learned of it.'}</p>
-                  </div>
+                  {r.line && (
+                    <div className="px-4 pt-2">
+                      <p className="prose-lore my-0 text-[15px] leading-snug text-ink/90 line-clamp-4">{r.line}</p>
+                    </div>
+                  )}
+                  <div className="pb-4" aria-hidden />
                   <span className={`mt-auto flex items-center gap-1 border-t border-line/70 px-4 py-2.5 text-xs ${s.text}`}>
                     Explore <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
                   </span>
@@ -446,7 +475,13 @@ export function PlayerHome() {
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[15px] text-ink group-hover:text-gold leading-snug">{m.name}</span>
                   <span className="block text-xs text-dim">
-                    <span className="num">{m.markers.length}</span> {m.markers.length === 1 ? 'place' : 'places'} marked
+                    {m.markers.length ? (
+                      <>
+                        <span className="num">{m.markers.length}</span> {m.markers.length === 1 ? 'place' : 'places'} marked
+                      </>
+                    ) : (
+                      'Nothing marked yet'
+                    )}
                   </span>
                 </span>
                 <ArrowRight size={15} className="text-dim group-hover:text-gold shrink-0" aria-hidden />

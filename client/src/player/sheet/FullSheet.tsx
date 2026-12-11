@@ -209,8 +209,10 @@ function Glance({ s, put, readOnly, offline = false, hpNote }: { s: Sheet; put: 
   };
   const heal = (n: number) => put({ hp: Math.min(max || hp + n, hp + n), ...(hp === 0 ? { deathSaves: { successes: 0, failures: 0 } } : {}) });
   return (
-    <div className="col-span-2 grid grid-cols-3 gap-2 sm:grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] xl:col-span-1">
-      <section className="col-span-3 space-y-2 rounded-md border border-line bg-raised/60 p-2.5 sm:col-span-1" aria-label="Hit points">
+    // Hit points on a row of their own, with AC, Initiative and Speed under them, until the screen is wide enough for all
+    // four in a row (players-10: on a tablet the damage buttons were squeezed and cut off).
+    <div className="col-span-2 grid grid-cols-3 gap-2 lg:grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] xl:col-span-1">
+      <section className="col-span-3 space-y-2 rounded-md border border-line bg-raised/60 p-2.5 lg:col-span-1" aria-label="Hit points">
         <div className="flex items-baseline gap-2">
           <span className={LABEL}>Hit points</span>
           {temp > 0 && <span className="num text-xs font-medium text-arcane">+{temp} temp</span>}
@@ -246,7 +248,7 @@ function Glance({ s, put, readOnly, offline = false, hpNote }: { s: Sheet; put: 
           <fieldset
             disabled={offline}
             aria-label={offline ? 'Damage and healing, waiting for the table' : undefined}
-            className="m-0 min-w-0 border-0 p-0 disabled:opacity-50 [&>div]:flex [&>div]:w-full [&_.btn]:min-w-0 [&_.btn]:flex-1 [&_.btn]:justify-center [&_.btn]:gap-1 [&_.btn]:px-1.5 [&_.input]:w-16 [&_.input]:shrink-0 [&_svg]:shrink-0 max-sm:[&_.btn]:min-h-10 max-sm:[&_.input]:min-h-10"
+            className="m-0 min-w-0 border-0 p-0 disabled:opacity-50 [&>div]:flex [&>div]:w-full [&_.btn]:flex-1 [&_.btn]:justify-center [&_.btn]:gap-1 [&_.btn]:px-1.5 [&_.input]:w-16 [&_.input]:shrink-0 [&_svg]:shrink-0 max-sm:[&_.btn]:min-h-10 max-sm:[&_.input]:min-h-10"
           >
             <HpStepper size="md" onDamage={damage} onHeal={heal} onTemp={(n) => put({ tempHp: n })} />
           </fieldset>

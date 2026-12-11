@@ -2,7 +2,7 @@
  * The character builder's building blocks: the stepper, the step card, choice cards and toggles. Tokens only; the
  * player bundle imports nothing from the GM app (see tests/playerBundle.test.ts).
  */
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Badge } from '../../components/ui/badges';
 import { classInfo, masteryCount, spellCounts } from '../../../../shared/rules2024';
@@ -60,14 +60,29 @@ export function progress(b: Build, sheet: ReturnType<typeof buildSheet>, bgFixed
 /** Where you are, what's done and what's left. It scrolls sideways on a phone, keeping the current step in view. */
 export function Stepper({ step, done, onStep }: { step: number; done: boolean[]; onStep: (i: number) => void }) {
   const list = useRef<HTMLOListElement>(null);
+  // Whether more steps lie off the right edge (a phone): a fade there says the strip scrolls.
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const ol = list.current;
+    if (!ol) return;
+    const look = () => setMore(ol.scrollLeft + ol.clientWidth < ol.scrollWidth - 4);
+    look();
+    window.addEventListener('resize', look);
+    return () => window.removeEventListener('resize', look);
+  }, []);
   useEffect(() => {
     const ol = list.current;
     const li = ol?.children[step] as HTMLElement | undefined;
     if (ol && li && ol.scrollWidth > ol.clientWidth) ol.scrollTo({ left: li.offsetLeft - ol.clientWidth / 2 + li.clientWidth / 2, behavior: 'smooth' });
   }, [step]);
   return (
-    <nav className="print:hidden" aria-label="Progress">
-      <ol ref={list} className="flex overflow-x-auto pb-1 -mx-1 px-1 scrollbar-thin" aria-label="Steps">
+    <nav className="relative print:hidden" aria-label="Progress">
+      <ol
+        ref={list}
+        className="flex overflow-x-auto pb-1 -mx-1 px-1 scrollbar-thin"
+        aria-label="Steps"
+        onScroll={(e) => setMore(e.currentTarget.scrollLeft + e.currentTarget.clientWidth < e.currentTarget.scrollWidth - 4)}
+      >
         {STEPS.map((s, i) => {
           const cur = i === step;
           const ok = done[i] && !cur;
@@ -94,6 +109,7 @@ export function Stepper({ step, done, onStep }: { step: number; done: boolean[];
           );
         })}
       </ol>
+      {more && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-bg to-transparent" data-testid="steps-fade" />}
     </nav>
   );
 }
@@ -107,6 +123,7 @@ export function StepCard({
   onBack,
   onNext,
   aside,
+  counts,
 }: {
   step: number;
   title: ReactNode;
@@ -115,6 +132,8 @@ export function StepCard({
   onBack: () => void;
   onNext?: () => void;
   aside?: ReactNode;
+  /** What is chosen of what is needed ("2 of 3 cantrips"), kept in view in the bar at the foot of the step. */
+  counts?: ReactNode;
 }) {
   return (
     <section className="panel elev-1 p-4 sm:p-6 print:hidden" aria-labelledby="builder-step-title">
@@ -131,19 +150,31 @@ export function StepCard({
         {aside && <div className="flex flex-wrap items-center gap-2">{aside}</div>}
       </header>
       <div className="space-y-6">{children}</div>
-      <StepNav step={step} onBack={onBack} onNext={onNext} />
+      <StepNav step={step} onBack={onBack} onNext={onNext} counts={counts} />
     </section>
   );
 }
 
-export function StepNav({ step, onBack, onNext }: { step: number; onBack: () => void; onNext?: () => void }) {
+/**
+ * Back and Next, held at the foot of the window while the step scrolls (characters-11, players-11): on a long step (48
+ * peoples, a page of spells) the way on and the counters stay under the thumb.
+ */
+export function StepNav({ step, onBack, onNext, counts }: { step: number; onBack: () => void; onNext?: () => void; counts?: ReactNode }) {
   return (
-    <div className="mt-6 flex gap-2 border-t border-line pt-4 print:hidden">
+    <div
+      className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-6 flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-b-lg border-t border-line bg-panel px-4 py-3 sm:-mx-6 sm:-mb-6 sm:px-6 print:hidden"
+      data-testid="step-nav"
+    >
       <button className="btn min-h-10 sm:min-h-0 justify-center flex-1 sm:flex-none" disabled={step === 0} onClick={onBack}>
         <ArrowLeft size={14} /> Back
       </button>
+      {counts && (
+        <div className="order-first basis-full flex flex-wrap items-center justify-center gap-1.5 sm:order-0 sm:basis-0 sm:min-w-0 sm:grow" aria-live="polite">
+          {counts}
+        </div>
+      )}
       {onNext && step < STEPS.length - 1 && (
-        <button className="btn-primary min-h-10 sm:min-h-0 justify-center flex-2 sm:flex-none sm:ml-auto" onClick={onNext}>
+        <button className={`btn-primary min-h-10 sm:min-h-0 justify-center flex-2 sm:flex-none ${counts ? '' : 'sm:ml-auto'}`} onClick={onNext}>
           Next: {STEPS[step + 1]} <ArrowRight size={14} />
         </button>
       )}
