@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-11 · v1.1.25_
+_Last updated: 2026-12-11 · v1.1.26_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,23 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.26: your own monsters, items and spells
+
+Step 13 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.19; findings homebrew-1, homebrew-2, homebrew-5, homebrew-8, homebrew-9, homebrew-10, homebrew-11, homebrew-12, homebrew-13, homebrew-14, homebrew-15, homebrew-16; homebrew-3, -4, -6, -7 and -17 were done earlier). Two parts in parallel (creatures and stat blocks; items, spells and rules packs), each checked in a running copy of its own, then merged (by hand in `Homebrew.tsx` and `Books.tsx`) and run together: Your own with its three lists and "Add books", `/books?tab=own&new=creature` making "Mire Lurker" and opening its form on "Its own", Settings landing on Rules packs, Treasure and Creatures and hazards. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Your own creatures** (homebrew-1): `client/src/components/OwnCreatures.tsx`; "New creature" makes a Creature record and opens `/e/<id>?statblock=new` (the record page opens the form on "Its own" and drops the parameter). Ctrl+K: "Make a creature with a stat block" first for "monster", "stat block", "creature", "homebrew" (a `first` flag on Go to entries in `shared/goTo.ts`, from four letters).
+- **Own blocks everywhere** (homebrew-2): `/api/books/creatures` includes the GM's own blocks first (id = record id, `own`, source "Your own"; `?own=1` for only those); a short card takes CR, AC, HP and initiative from the book creature it names; counts and `statblockIndex` know them. Encounter ideas use own creatures with a CR (people left out; own creatures live anywhere; prepared ones linked by `entityId`). The tracker's add box lists one once, links a name typed in full, and says what Add did or why not.
+- **The form** (homebrew-8, homebrew-13): a refused save's reason in the sticky footer, the field at fault scrolled to with the cursor in it (server messages for HP, CR and hazards matched too); a book name not found warns with "Did you mean" and "Save as a note anyway" (the server still accepts it); the card says "from your books (SRD 5.2.1)" or "(not in your books: no numbers)". A Creature record's new block starts on "Its own", "A creature"; examples read "e.g. …"; AC/Initiative and HP/Speed two to a row.
+- **Encounter builder** (homebrew-15): level and size from the active campaign's player characters and companions (the most common level, else the average rounded down), "From your party: …" / "Back to your party".
+- **Hazards** (homebrew-16): "Creatures and hazards", a Hazards filter, "CR 2" choices; the server gives the books' hazards kind `hazard`; a hazard card keeps its line breaks; the dialog title follows "A hazard".
+- **Items to characters** (homebrew-5): Treasure's hand entry offers item names (`/api/books/items`), an exact name brings rarity and worth; "Add to the party's treasure" on each own item; the sheet's Inventory has "From the party's treasure, carried by you" (GM sheet from the campaign's treasure, player sheet from what the handbook already sends). Helpers in `client/src/lib/booksWords.ts`.
+- **Spells** (homebrew-11): the picker says how many other spells match and offers "show all spells"; the spell form lists only classes that cast spells and says "No class can learn this yet…" with none ticked; Your own marks such spells.
+- **Item rules** (homebrew-12): the Rules panel finds the record's name in the books (exact) and shows that card with "Write your own" opening the form filled in (`from` prop); the Treasure panel's duplicate rules lines are hidden.
+- **Rules packs** (homebrew-9, homebrew-10, homebrew-14): Settings parts have ids and a row of links; `/settings#<id>` waits for the panel and scrolls the app's own area (this fixes `#updates` too); Rules packs before Modules, its intro shortened. "Add books" on Creatures and Items. Import results: failures in the error box, successes with a tick and a link, counts without zeros, the missing-species list folded; a zip given to the wrong button names the right one (`rulesPacks.ts`, `fivetools.ts`); a failed Open5e import no longer leaves Import disabled. A pack switched off during the visit says what it hides; Creatures and Items says when no pack is on; empty searches say so.
+- **Tests:** `tests/ownCreatures.test.ts`, `tests/booksWords.test.ts`, additions to `tests/fivetools.test.ts` and `tests/goTo.test.ts`. 975 passed, 1 skipped.
+- **Decided without asking:** a misspelt book creature is warned about, not refused, on the server; own creatures count as living anywhere in encounter ideas (about one suggestion in twenty), people's blocks left out; the search row is a Go to entry; "No class can learn this yet" shows while no class is ticked rather than on Save; the spell and item forms say "Say what it does." under an empty text box; switching a pack off is not asked about, the note shows after; carried items are those marked carried that are not coins; an item's book rules are found by exact name only.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the player's own sheet's carried items (the table server not opened); Open5e's messages (no network import); the live page's compact encounter ideas; the Encounters builder at 1024.
 
 ## v1.1.25: characters
 
