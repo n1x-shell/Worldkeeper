@@ -265,7 +265,10 @@ function SpellPicker({ srd, cls, level, have, onPick, onHand }: { srd: SrdSpell[
   const maxLevel = Math.min(9, Math.ceil(level / 2));
   // Opened, the picker is brought into view with its first results (the search box already has the cursor).
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), []);
+  // In braces: a browser's scrollIntoView may give back a promise, which React would take for the effect's clean-up.
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, []);
   const anyList = (srd ?? [])
     .filter((x) => !have.some((h) => h.name.toLowerCase() === x.name.toLowerCase()))
     .filter((x) => (lv === '' ? true : x.level === lv))

@@ -1,14 +1,17 @@
 import { useRecordTypes } from '../components/recordTypes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Columns2, ExternalLink, Eye, EyeOff, Flag, ImagePlus, MapPin, PanelRight, PenLine, Trash2, X } from 'lucide-react';
-import { api, useApi } from '../lib/api';
-import { CampaignChips, useMapReveals } from '../components/MapReveals';
+import { ArrowRight, ArrowUpLeft, BookPlus, Columns2, ExternalLink, Eye, EyeOff, Flag, ImagePlus, MapPin, MonitorPlay, PanelRight, PenLine, Trash2, X } from 'lucide-react';
+import { api, qs, useApi } from '../lib/api';
+import { CampaignChips, shownWords, useMapReveals } from '../components/MapReveals';
+import { makePinRecord, useCampaignWorld } from '../components/map/pinRecord';
+import { useRealms } from '../components/realms';
+import { showOnDisplay } from '../components/TableDisplayControl';
 import { useAppState } from '../lib/store';
 import { displaySections } from '../lib/sections';
 import { useCleaners } from '../lib/packs';
 import { Markdown } from '../components/Markdown';
-import { Badge, Empty, GmOnly, Loading, LoadProblem, RealmBadge, Section, Toggle, TypeBadge, VisibilityBadge, ask } from '../components/ui';
+import { Badge, Check, Empty, GmOnly, Loading, LoadProblem, RealmBadge, Section, Toggle, TypeBadge, VisibilityBadge, ask, toast } from '../components/ui';
 import { usePeek } from '../components/peek/context';
 import { MapView, kindOf, type ViewPin } from '../components/map/MapView';
 import { OutlineEditor, type Pt } from '../components/map/OutlineEditor';
@@ -18,7 +21,7 @@ import { useSidebarSlot } from '../components/sidebarSlot';
 import { JourneyDialog, type JourneyTarget } from '../components/map/JourneyDialog';
 import type { MapLayerSpot } from '../components/map/MapView';
 import { tickStep } from '../lib/gettingStarted';
-import { rememberMap } from '../lib/atlasMaps';
+import { playersSee, rememberMap } from '../lib/atlasMaps';
 import { useStartMap } from '../components/map/useStartMap';
 
 /** Kinds of record that get the region panel (terrain, campaign state, places, encounter tables). */
@@ -40,6 +43,7 @@ interface MapRow {
   /** Miles across (the image's width), for distances and travel times. */
   scale_miles?: number | null;
   realm_id?: string | null;
+  player_visible?: boolean;
 }
 interface MarkerRow {
   id: number;
@@ -51,6 +55,7 @@ interface MarkerRow {
   y: number;
   hidden: boolean;
   child_map_id: number | null;
+  category?: string;
 }
 interface ShapeRow {
   id: number;
@@ -93,6 +98,8 @@ interface Unplaced {
   id: string;
   name: string;
   type: string;
+  /** The other maps it is pinned on. */
+  elsewhere: string[];
 }
 
 function GmCodex({
@@ -106,7 +113,10 @@ function GmCodex({
   onOutline,
   onPick,
   onTravel,
+  localMap,
 }: {
+  /** The map this place's pin opens, and how to go there (ownmap-7). */
+  localMap?: { name: string; open: () => void } | null;
   onPick: (id: string) => void;
   /** Travel to this place (the journey dialog). */
   onTravel: (to: JourneyTarget) => void;
@@ -186,6 +196,11 @@ function GmCodex({
       <div className="px-4 py-3 border-b border-line bg-raised/40">
         <div className="section-title text-[11px] mb-2">On this map</div>
         <div className="flex flex-wrap gap-1.5">
+          {localMap && (
+            <button type="button" className="btn-primary text-xs" onClick={localMap.open}>
+              <ArrowUpLeft size={13} /> Open the map of {localMap.name}
+            </button>
+          )}
           {marker && (
             <button
               type="button"
@@ -199,7 +214,7 @@ function GmCodex({
                 )
               }
             >
-              {marker.hidden ? <EyeOff size={13} /> : <Eye size={13} />} {marker.hidden ? (many ? 'Not shown to everyone' : 'Hidden from players') : many ? 'Shown to everyone' : 'Shown to players'}
+              {marker.hidden ? <EyeOff size={13} /> : <Eye size={13} />} {shownWords(marker.hidden, reveals, 'marker', marker.id)}
             </button>
           )}
           {marker && <CampaignChips reveals={reveals} kind="marker" refId={marker.id} everyone={!marker.hidden} onChange={() => void reloadReveals()} />}
@@ -311,6 +326,125 @@ function GmCodex({
   );
 }
 
+/**
+ * A pin with no record, opened on the full-screen map (ownmap-5): its name, whether players see it, a record made of
+ * it, its local map, and removing it.
+ */
+function PinPanel({
+  marker,
+  mapId,
+  realm,
+  localMap,
+  onClose,
+  onChange,
+  onRecord,
+}: {
+  marker: MarkerRow;
+  mapId: number;
+  realm: string | null;
+  localMap: { name: string; open: () => void } | null;
+  onClose: () => void;
+  onChange: () => void;
+  /** A record was made of it: open the record's panel. */
+  onRecord: (id: string) => void;
+}) {
+  const recordTypes = useRecordTypes();
+  const realms = useRealms();
+  const world = useCampaignWorld();
+  const { reloadIndex } = useAppState();
+  const { data: reveals, reload: reloadReveals } = useMapReveals(mapId);
+  const [name, setName] = useState(marker.label);
+  const [err, setErr] = useState<string | null>(null);
+  const run = async (f: () => Promise<unknown>) => {
+    try {
+      setErr(null);
+      await f();
+    } catch (x) {
+      setErr((x as Error).message);
+    }
+  };
+  const saveName = () => (name.trim() && name.trim() !== marker.label ? run(async () => (await api.patch(`/api/markers/${marker.id}`, { label: name.trim() }), onChange())) : setName(marker.label));
+  return (
+    <div className="flex flex-col h-full" aria-label={marker.label || 'A place on the map'}>
+      <header className="space-y-2 px-4 pt-4 pb-3 border-b border-line">
+        <div className="flex items-start gap-2">
+          <div className="flex flex-1 flex-wrap items-center gap-1 min-w-0">
+            <Badge>A place on the map</Badge>
+            {marker.hidden && (
+              <Badge tone="danger" icon={<EyeOff size={11} />} title="This pin is hidden from players">
+                Pin hidden
+              </Badge>
+            )}
+          </div>
+          <button type="button" onClick={onClose} className="btn-ghost p-1.5 -mr-1.5 -mt-1" aria-label="Close" title="Close (Esc)">
+            <X size={16} />
+          </button>
+        </div>
+        <label className="block">
+          <span className="label">Name</span>
+          <input
+            className="input font-display text-lg text-gold"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => void saveName()}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
+        </label>
+        <p className="text-xs text-dim">Only a name on the map. Make it a record to write about it, reveal it, and travel to it.</p>
+      </header>
+      <div className="px-4 py-3 space-y-2">
+        <div className="flex flex-wrap gap-1.5">
+          {localMap && (
+            <button type="button" className="btn-primary text-xs" onClick={localMap.open}>
+              <ArrowUpLeft size={13} /> Open the map of {localMap.name}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn text-xs"
+            onClick={() =>
+              void run(async () => {
+                if (name.trim() && name.trim() !== marker.label) await api.patch(`/api/markers/${marker.id}`, { label: name.trim() });
+                const e = await makePinRecord({ pinId: marker.id, name: name || marker.label, category: marker.category, realm, world, reg: recordTypes, realms: realms.list });
+                await reloadIndex();
+                toast(`${e.name} is one of your records now, for you only until you reveal it.`, 'ok');
+                onChange();
+                onRecord(e.id);
+              })
+            }
+          >
+            <BookPlus size={13} /> Make a record of it
+          </button>
+          <button
+            type="button"
+            className="btn text-xs"
+            aria-pressed={!marker.hidden}
+            onClick={() => void run(async () => (await api.patch(`/api/markers/${marker.id}`, { hidden: !marker.hidden }), onChange()))}
+          >
+            {marker.hidden ? <EyeOff size={13} /> : <Eye size={13} />} {shownWords(marker.hidden, reveals, 'marker', marker.id)}
+          </button>
+          <button
+            type="button"
+            className="btn text-xs"
+            onClick={async () => {
+              if (await ask({ body: `Remove the pin ${marker.label || 'here'} from this map?`, danger: true, confirmLabel: 'Remove' }))
+                void run(async () => {
+                  await api.del(`/api/markers/${marker.id}`);
+                  onClose();
+                  onChange();
+                });
+            }}
+          >
+            <Trash2 size={13} /> Remove
+          </button>
+        </div>
+        <CampaignChips reveals={reveals} kind="marker" refId={marker.id} everyone={!marker.hidden} onChange={() => void reloadReveals()} />
+        {err && <p className="text-danger text-xs">{err}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function AtlasExplorer() {
   const recordTypes = useRecordTypes();
   const { mapId } = useParams();
@@ -348,12 +482,27 @@ export function AtlasExplorer() {
   const sidebarSlot = useSidebarSlot();
   // The campaign on the map: quests, adventure places, people, prepared encounters.
   const { data: layers } = useApi<MapLayerSpot[]>(current && status?.active_campaign_id ? `/api/map-layers?map_id=${current}` : null);
-  const { data: unplaced, reload: reloadUnplaced } = useApi<Unplaced[]>(data ? `/api/maps/unplaced${data.map.entity_id ? `?scope=${encodeURIComponent(data.map.entity_id)}` : ''}` : null);
+  // Places with no pin on this map (ownmap-9): of its linked record, else of its realm, unless every realm is asked for.
+  const [allRealms, setAllRealms] = useState(false);
+  const scoped = !!data && !allRealms && (!!data.map.entity_id || !!data.map.realm_id);
+  const { data: unplaced, reload: reloadUnplaced } = useApi<Unplaced[]>(
+    data
+      ? `/api/maps/unplaced${qs({ map_id: data.map.id, scope: scoped ? (data.map.entity_id ?? undefined) : undefined, realm: scoped && !data.map.entity_id ? (data.map.realm_id ?? undefined) : undefined })}`
+      : null,
+  );
+  const { data: reveals, reload: reloadReveals } = useMapReveals(data?.map.id);
   const [placing, setPlacing] = useState<{
     prompt: string;
     onPlace: (x: number, y: number) => void;
   } | null>(null);
-  const [showFog, setShowFog] = useState(true);
+  // The party's fog on the GM's map starts off unless a session is live (ownmap-13): players see the map clear until then.
+  const [showFog, setShowFog] = useState(false);
+  const [fogSet, setFogSet] = useState(false);
+  useEffect(() => {
+    if (!status || fogSet) return;
+    setShowFog(!!status.in_play);
+    setFogSet(true);
+  }, [status, fogSet]);
   const [showOutlines, setShowOutlines] = useState(false);
   const [journeyTo, setJourneyTo] = useState<JourneyTarget | null>(null);
   const [outline, setOutline] = useState<Outline | null>(null);
@@ -485,7 +634,16 @@ export function AtlasExplorer() {
           select(u.id);
         }),
     });
-  const marker = selected ? data.markers.find((mk) => mk.entity_id === selected) : undefined;
+  // A pin with no record is chosen as "pin:<id>" (ownmap-5).
+  const pinOnly = selected?.startsWith('pin:') ? data.markers.find((mk) => `pin:${mk.id}` === selected) : undefined;
+  const marker = selected && !pinOnly ? data.markers.find((mk) => mk.entity_id === selected) : undefined;
+  const localMapOf = (mk: MarkerRow | undefined) => {
+    const child = mk?.child_map_id != null ? mapList.find((x) => x.id === mk.child_map_id) : undefined;
+    return child ? { name: child.name, open: () => nav(`/atlas/explore/${child.id}`) } : null;
+  };
+  // What players get of this map (ownmap-2): the map itself, and how many of its pins.
+  const mapShownToSome = !m.player_visible && (reveals?.map[m.id] ?? []).length > 0;
+  const shownPins = data.markers.filter((mk) => !mk.hidden || (reveals?.marker[mk.id] ?? []).length > 0).length;
   const outlineOf = (id: string) => data.shapes.find((sh) => sh.kind === 'region' && sh.entity_id === id);
 
   function startOutline(how: 'draw' | 'edit', name: string) {
@@ -596,6 +754,64 @@ export function AtlasExplorer() {
     </span>
   );
   const live = !!status?.in_play;
+  const fogChip = showFog && ex && (
+    <span>
+      Dimmed where the party has not been.{' '}
+      <button type="button" className="text-gold underline ml-1" onClick={() => setShowFog(false)}>
+        Show clear
+      </button>
+    </span>
+  );
+  const players = (
+    <div className="border-t border-line px-4 py-3 space-y-1.5 text-sm" role="group" aria-label="Players">
+      <div className="section-title text-[11px]">Players</div>
+      <p className="text-xs text-dim" data-testid="explore-players-see">
+        {playersSee({ visible: !!m.player_visible, some: mapShownToSome, shown: shownPins, total: data.markers.length })}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {!m.player_visible && !mapShownToSome ? (
+          <button
+            type="button"
+            className="btn text-xs"
+            onClick={() =>
+              void act(async () => {
+                await api.patch(`/api/maps/${m.id}`, { player_visible: true });
+                await Promise.all([reload(), reloadMaps(), reloadReveals()]);
+              })
+            }
+          >
+            <Eye size={13} /> Show it to players
+          </button>
+        ) : (
+          shownPins < data.markers.length && (
+            <button
+              type="button"
+              className="btn text-xs"
+              onClick={() =>
+                void act(async () => {
+                  const r = await api.post<{ shown: number }>(`/api/maps/${m.id}/show-pins`);
+                  toast(r.shown === 1 ? 'One pin shown to players.' : `${r.shown} pins shown to players.`, 'ok');
+                  await reload();
+                })
+              }
+            >
+              <Eye size={13} /> Show all pins
+            </button>
+          )
+        )}
+        {status?.active_campaign_id && (m.player_visible || mapShownToSome) && (
+          <button
+            type="button"
+            className="btn text-xs"
+            title="Put this map on the screen at the table"
+            onClick={() => void showOnDisplay(status.active_campaign_id!, { kind: 'map', map_id: m.id }, m.name)}
+          >
+            <MonitorPlay size={13} /> Show on the table display
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   // The sidebar, in the order things are used (atlas-13): the party first (travel, the fog), then the legend and the
   // campaign; then the pins still to place and the outlines; then notes; and last the map's settings (its scale).
@@ -604,7 +820,7 @@ export function AtlasExplorer() {
       <div className="section-title text-[11px]">Party</div>
       {status?.active_campaign_id ? (
         <>
-          <div className="text-xs text-dim">{live ? 'A session is live: players see fog of war and the party now.' : 'No session is live: players see the whole map until one starts.'}</div>
+          <div className="text-xs text-dim">{live ? 'A session is live: players see fog of war and the party now.' : 'No session is live, so players see no fog yet.'}</div>
           <Toggle checked={showFog} onChange={setShowFog}>
             Show the party&apos;s fog here
           </Toggle>
@@ -673,12 +889,18 @@ export function AtlasExplorer() {
         </summary>
         <div className="mt-2">
           <div className="text-xs text-dim mb-1">Choose a place, then click the map where it stands. Drag a pin to move it.</div>
+          {(!!data.map.entity_id || !!data.map.realm_id) && (
+            <Check className="flex text-xs mb-1 min-h-6 items-center" checked={allRealms} onChange={setAllRealms}>
+              Show all realms
+            </Check>
+          )}
           {unplaced?.length ? (
             <ul className="text-xs space-y-0.5 max-h-48 overflow-y-auto">
               {unplaced.map((u) => (
                 <li key={u.id}>
                   <button type="button" className="w-full text-left flex items-center gap-1.5 min-h-6 hover:text-gold" onClick={() => placePin(u)}>
                     <MapPin size={12} className="text-dim" /> {u.name} <span className="text-dim">({recordTypes.label(u.type)})</span>
+                    {u.elsewhere.length > 0 && <span className="text-dim truncate">· on {u.elsewhere.join(', ')}</span>}
                   </button>
                 </li>
               ))}
@@ -726,6 +948,10 @@ export function AtlasExplorer() {
           to={journeyTo}
           onClose={() => setJourneyTo(null)}
           onDone={(next) => (setEx(next as Exploration), void reloadEx())}
+          onSetScale={async (miles) => {
+            await api.patch(`/api/maps/${m.id}`, { scale_miles: miles });
+            await reload();
+          }}
         />
       )}
       <MapView
@@ -737,7 +963,7 @@ export function AtlasExplorer() {
           height: m.height,
           imageUrl: m.image_file ? `/api/uploads/${m.image_file}` : null,
         }}
-        maps={mapList.map((x) => ({ id: x.id, name: x.name }))}
+        maps={mapList.map((x) => ({ id: x.id, name: x.name, parent_map_id: x.parent_map_id }))}
         mapHref={(x) => `/atlas/explore/${x}`}
         contained
         back={{ href: `/atlas/${m.id}`, label: 'Manage maps' }}
@@ -747,12 +973,24 @@ export function AtlasExplorer() {
         onSelect={select}
         onChildMap={(x) => nav(`/atlas/explore/${x}`)}
         codex={
-          selected && !outline ? (
+          selected && !outline && pinOnly ? (
+            <PinPanel
+              key={selected}
+              marker={pinOnly}
+              mapId={m.id}
+              realm={m.realm_id ?? null}
+              localMap={localMapOf(pinOnly)}
+              onClose={() => select(null)}
+              onChange={() => void Promise.all([reload(), reloadReveals(), reloadUnplaced()])}
+              onRecord={(id) => select(id)}
+            />
+          ) : selected && !outline && !selected.startsWith('pin:') ? (
             <GmCodex
               key={selected}
               id={selected}
               mapId={m.id}
               marker={marker}
+              localMap={localMapOf(marker)}
               outline={outlineOf(selected)}
               onOutline={startOutline}
               exploration={ex ?? null}
@@ -763,6 +1001,7 @@ export function AtlasExplorer() {
                 if (next) setEx(next);
                 else void reload();
                 void reloadEx();
+                void reloadReveals();
               }}
             />
           ) : null
@@ -775,6 +1014,15 @@ export function AtlasExplorer() {
         onOpenLink={(href) => nav(href)}
         fog="dim"
         notesKey="gm"
+        notesWords={{
+          hint: 'Scratch notes, kept by this app on this computer only: not part of your library, its backups or exports. Never shown to players.',
+          saved: 'Kept on this computer only, not in your library',
+        }}
+        gmPins
+        onSetScale={async (miles) => {
+          await api.patch(`/api/maps/${m.id}`, { scale_miles: miles });
+          await reload();
+        }}
         draggable
         onMovePin={(pin, x, y) =>
           act(async () => {
@@ -786,7 +1034,12 @@ export function AtlasExplorer() {
           })
         }
         placing={placing ? { ...placing, onCancel: () => setPlacing(null) } : null}
-        legendTop={party}
+        legendTop={
+          <>
+            {players}
+            {party}
+          </>
+        }
         legendExtra={tools}
         settingsExtra={scale}
         titleExtra={
@@ -796,7 +1049,7 @@ export function AtlasExplorer() {
             </Link>
           ) : undefined
         }
-        banner={outlineBanner || (live ? <span>Live session: players see fog of war and the party.</span> : undefined)}
+        banner={outlineBanner || (live ? <span>Live session: players see fog of war and the party. {fogChip}</span> : fogChip || undefined)}
         editor={outline ? <OutlineEditor points={outline.points} drawing={outline.drawing || outline.points.length < 3} onChange={changeOutline} onClose={finishDrawing} /> : undefined}
         editingShapeId={outline?.shapeId}
         showOutlines={showOutlines}

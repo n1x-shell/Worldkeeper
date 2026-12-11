@@ -78,7 +78,7 @@ With two or more campaigns, what one group learns stays with that group. A revea
 - **Who learns this:** the Reveal to players tab asks, defaulting to the active campaign; the live session's reveal offers **This campaign** (the session's) or **Everyone**. With one campaign, every reveal goes to everyone, as before.
 - **Who knows what:** each section and fact shows who knows it (Everyone, or the campaigns), and the record's header says "Known to …" when only some campaigns know it. The preview shows exactly what the chosen campaign's players see.
 - **Reveal to everyone** makes what one campaign learned common knowledge. **Only <campaign>** takes a world-wide reveal back to one campaign, after asking, since every other group loses it.
-- **Maps, pins and outlines** work the same way: in the Atlas, beside **Visible to everyone**, a chip per campaign shows the map, pin or outline to that campaign only.
+- **Maps, pins and outlines** work the same way: in the Atlas, when a map, pin or outline is not shown to everyone, a tick box per campaign under **Show only to** shows it to that campaign only. A pin's button says which it is: **Hidden from all players**, **Shown to some campaigns** or **Shown to all players**.
 - The session log names who learned it ("Revealed to Table A: …").
 
 Reveals from before v0.5.3 are to everyone. The published handbook shows what's revealed to everyone.

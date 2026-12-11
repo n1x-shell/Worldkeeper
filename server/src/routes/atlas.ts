@@ -6,7 +6,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { AppContext } from '../context.js';
 import { h, intParam, mountCrud } from './util.js';
-import { mapDetail, maps, markers, setMapImage, shapes, unplacedLocations } from '../repo/maps.js';
+import { joinToPin, mapDetail, maps, markers, parentAllowed, setMapImage, shapes, showAllPins, unplacedLocations } from '../repo/maps.js';
 import { defaultRevealTarget, mapRevealsFor, revealCampaigns, revealMapPart } from '../repo/reveals.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { addImage, deleteImage, listImages, updateImage } from '../repo/entityImages.js';
@@ -59,7 +59,43 @@ export function atlasRoutes(ctx: AppContext) {
 
   r.get(
     '/maps/unplaced',
-    h((req) => unplacedLocations(ctx.db, req.query.scope ? String(req.query.scope) : null)),
+    h((req) =>
+      unplacedLocations(ctx.db, req.query.scope ? String(req.query.scope) : null, {
+        mapId: req.query.map_id ? intParam(String(req.query.map_id), 'map_id') : null,
+        realm: req.query.realm ? String(req.query.realm) : null,
+      }),
+    ),
+  );
+  // A new map, joined to its place's pin on the larger map it is part of (ownmap-7): `joined` says which pin.
+  r.post(
+    '/maps',
+    h((req) =>
+      ctx.db.transaction(() => {
+        const map = maps.create(ctx.db, req.body) as { id: number };
+        const joined = joinToPin(ctx.db, map.id);
+        return { ...(joined ? (maps.get(ctx.db, map.id) as object) : map), joined };
+      })(),
+    ),
+  );
+  // A map's settings (ownmap-3): a map cannot be part of itself or of one of its own local maps; a new larger map or
+  // record joins it to that record's pin there.
+  r.patch(
+    '/maps/:id',
+    h((req) => {
+      const id = intParam(req.params.id);
+      const body = (req.body ?? {}) as { parent_map_id?: unknown; entity_id?: unknown };
+      if (body.parent_map_id != null && !parentAllowed(ctx.db, id, Number(body.parent_map_id))) throw badRequest('A map cannot be part of itself, or of one of its own local maps.');
+      return ctx.db.transaction(() => {
+        const map = maps.update(ctx.db, id, req.body);
+        const joined = 'parent_map_id' in body || 'entity_id' in body ? joinToPin(ctx.db, id) : null;
+        return { ...(map as object), joined };
+      })();
+    }),
+  );
+  // Show every pin on a map to players at once (ownmap-2).
+  r.post(
+    '/maps/:id/show-pins',
+    h((req) => showAllPins(ctx.db, intParam(req.params.id))),
   );
   r.get(
     '/maps/:id/detail',

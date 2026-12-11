@@ -3,11 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import { ImageOverlay, MapContainer, Marker, Polygon, Polyline, Rectangle, Tooltip, useMapEvents, useMap } from 'react-leaflet';
-import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, ArrowUpLeft, Maximize2, PenLine, Grid3x3, ImagePlus } from 'lucide-react';
-import { mapTree, rememberMap } from '../lib/atlasMaps';
+import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, ArrowUpLeft, Maximize2, PenLine, Grid3x3, ImagePlus, BookPlus } from 'lucide-react';
+import { mapTree, playersSee, possibleParents, rememberMap } from '../lib/atlasMaps';
 import { useStartMap } from '../components/map/useStartMap';
 import { api, qs, useApi } from '../lib/api';
-import { CampaignChips, useMapReveals } from '../components/MapReveals';
+import { CampaignChips, shownWords, useMapReveals } from '../components/MapReveals';
+import { makePinRecord, useCampaignWorld } from '../components/map/pinRecord';
+import { useRecordTypes } from '../components/recordTypes';
 import { useAppState } from '../lib/store';
 import { Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, LoadProblem, Modal, PageHeader, Toggle, TypeBadge, ask, toast } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
@@ -29,6 +31,8 @@ interface MapRow {
   layers: string[];
   player_visible: boolean;
   realm_id: string | null;
+  /** Miles across (the picture's width), for distances, the ruler and travel times. */
+  scale_miles?: number | null;
 }
 interface MarkerRow {
   id: number;
@@ -117,15 +121,23 @@ export function AtlasPage() {
   // The map card, brought into view when a place is chosen to pin (atlas-5).
   const mapCard = useRef<HTMLDivElement>(null);
   const [creating, setCreating] = useState(false);
-  const [selected, setSelected] = useState<MarkerRow | null>(null);
+  // The pin open in the Pin card, by id: taken from the map as read again after each change, so a change keeps it open (ownmap-10).
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // A pin just put down with the Label tool: its name box is chosen, ready to type (ownmap-5).
+  const [naming, setNaming] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'view' });
   const [hiddenLayers, setHiddenLayers] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const { reloadIndex } = useAppState();
   useEffect(() => {
-    setSelected(null);
+    setSelectedId(null);
     setMode({ kind: 'view' });
   }, [current]);
+  const selected = (selectedId != null && data?.markers.find((m) => m.id === selectedId)) || null;
+  const setSelected = (m: MarkerRow | null) => {
+    setSelectedId(m?.id ?? null);
+    setNaming(null);
+  };
   // "Add a map picture" (the Atlas sidebar, the New menu) comes here with ?new=1: open the New map form, then drop the flag.
   const [sp, setSp] = useSearchParams();
   useEffect(() => {
@@ -142,9 +154,21 @@ export function AtlasPage() {
     if (!data) return;
     try {
       if (mode.kind === 'place') {
-        await api.post('/api/markers', { map_id: data.map.id, entity_id: mode.entityId, label: mode.label, x, y, layer: 'Locations', category: 'location', hidden: true });
+        const pin = await api.post<MarkerRow>('/api/markers', {
+          map_id: data.map.id,
+          entity_id: mode.entityId,
+          label: mode.label,
+          x,
+          y,
+          layer: 'Locations',
+          category: mode.entityId ? 'location' : 'label',
+          hidden: true,
+        });
         setMode({ kind: 'view' });
-        void reload();
+        await reload();
+        // The new pin opens in the Pin card (ownmap-2, ownmap-5): its name to type, and whether players see it, in view.
+        setSelectedId(pin.id);
+        setNaming(mode.entityId ? null : pin.id);
       } else if (mode.kind === 'draw') setMode({ ...mode, points: [...mode.points, [x, y]] });
     } catch (e) {
       setErr((e as Error).message);
@@ -243,16 +267,23 @@ export function AtlasPage() {
                       </button>
                       <button
                         className={mode.kind === 'place' && !mode.entityId ? 'btn-primary' : 'btn'}
-                        onClick={() => setMode({ kind: 'place', entityId: null, label: 'Label' })}
-                        title="Put a label on the map that is not one of your records"
+                        onClick={() => setMode({ kind: 'place', entityId: null, label: 'New place' })}
+                        title="Put a place on the map that is not one of your records yet: name it, and make it a record if you like"
                       >
                         <MapPin size={14} /> Label
                       </button>
                     </span>
                   </div>
                   {mode.kind !== 'view' && (
-                    <div className="absolute z-1000 top-14 left-1/2 -translate-x-1/2 panel elev-2 px-3 py-2 text-sm flex items-center gap-2">
-                      {mode.kind === 'place' ? `Click the map to place ${mode.label}` : `Click to add points (${mode.points.length})`}
+                    <div className="absolute z-1000 top-14 left-1/2 -translate-x-1/2 panel elev-2 px-3 py-2 text-sm flex items-center gap-2 max-w-[calc(100%-1rem)]">
+                      <span className="whitespace-nowrap">
+                        {mode.kind === 'place' ? `Click the map to place ${mode.label}` : `Click to add points (${mode.points.length}). A click on a pin puts the point there.`}
+                      </span>
+                      {mode.kind === 'draw' && mode.points.length > 0 && (
+                        <button className="btn-ghost text-xs" onClick={() => setMode({ ...mode, points: mode.points.slice(0, -1) })} title="Take back the last point">
+                          Undo
+                        </button>
+                      )}
                       {mode.kind === 'draw' && mode.points.length >= 2 && (
                         <ShapeSave
                           mode={mode}
@@ -290,28 +321,36 @@ export function AtlasPage() {
               <MarkerPanel
                 key={selected.id}
                 marker={selected}
+                map={data.map}
                 maps={mapList}
+                naming={naming === selected.id}
                 onClose={() => setSelected(null)}
                 onChange={async () => {
                   await reload();
+                }}
+                onRemoved={async () => {
                   setSelected(null);
+                  await reload();
                 }}
               />
             )}
             {data && (
               <Unplaced
                 scope={data.map.entity_id}
+                mapId={data.map.id}
+                realm={data.map.realm_id}
                 onPlace={(id, label) => {
                   setMode({ kind: 'place', entityId: id, label });
                   mapCard.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
                   toast(`Click the map to place ${label}.`);
                 }}
-                key={data.markers.length}
+                key={`${data.map.id}-${data.markers.length}`}
               />
             )}
             {data && (
               <MapSettings
                 detail={data}
+                maps={mapList}
                 hiddenLayers={hiddenLayers}
                 setHiddenLayers={setHiddenLayers}
                 onChange={() => {
@@ -335,8 +374,9 @@ export function AtlasPage() {
         <NewMapModal
           maps={mapList}
           onClose={() => setCreating(false)}
-          onCreated={(id) => {
+          onCreated={(id, joined) => {
             setCreating(false);
+            if (joined) toast(`Joined to the ${joined.pin} pin on ${joined.map}.`, 'ok');
             void reloadMaps();
             void reloadIndex();
             void nav(`/atlas/${id}`);
@@ -404,9 +444,10 @@ function MapCanvas({
               key={m.id}
               position={[m.y, m.x]}
               icon={markerIcon(m, selected?.id === m.id)}
-              draggable
+              draggable={mode.kind !== 'draw'}
               eventHandlers={{
-                click: () => onSelect(m),
+                // While drawing, a click on a pin puts the point there: a road can start and end at a town (ownmap-11).
+                click: () => (mode.kind === 'draw' ? onClickMap(m.x, m.y) : onSelect(m)),
                 dragend: (e) => {
                   const ll = (e.target as L.Marker).getLatLng();
                   onMoved(m, ll.lng, ll.lat);
@@ -429,7 +470,7 @@ function ShapeSave({ mode, mapId, onSaved }: { mode: Extract<Mode, { kind: 'draw
     <>
       <input className="input w-36 py-0.5" placeholder="Label" value={label} onChange={(e) => setLabel(e.target.value)} />
       <button
-        className="btn-primary"
+        className="btn-primary whitespace-nowrap"
         onClick={async () => {
           await api.post('/api/shapes', { map_id: mapId, kind: mode.shape, points: mode.points, label, layer: mode.shape === 'region' ? 'Regions' : 'Routes', hidden: true });
           onSaved();
@@ -472,8 +513,19 @@ function MapPicker({ maps, current, onPick }: { maps: MapRow[]; current: number;
   );
 }
 
+type Joined = { pin: string; map: string } | null;
+
+/** Miles across as typed: a number more than 0, or nothing. */
+function milesOf(v: string): number | null {
+  if (v.trim() === '') return null;
+  const n = Number(v);
+  if (!(n > 0)) throw new Error('The scale is a number of miles, more than 0.');
+  return n;
+}
+
 function MapSettings({
   detail,
+  maps,
   hiddenLayers,
   setHiddenLayers,
   onChange,
@@ -481,6 +533,7 @@ function MapSettings({
   onDeleteShape,
 }: {
   detail: Detail;
+  maps: MapRow[];
   hiddenLayers: string[];
   setHiddenLayers: (l: string[]) => void;
   onChange: () => void;
@@ -493,11 +546,56 @@ function MapSettings({
   const [err, setErr] = useState<string | null>(null);
   const { data: reveals, reload: reloadReveals } = useMapReveals(m.id);
   const many = (reveals?.choices.length ?? 0) >= 2;
+  /** Change the map's settings; a new larger map or record may join it to its place's pin there (ownmap-7). */
+  const patch = async (body: Partial<MapRow>) => {
+    try {
+      setErr(null);
+      const r = await api.patch<MapRow & { joined?: Joined }>(`/api/maps/${m.id}`, body);
+      if (r.joined) toast(`Joined to the ${r.joined.pin} pin on ${r.joined.map}.`, 'ok');
+      onChange();
+    } catch (x) {
+      setErr((x as Error).message);
+    }
+  };
+  // What players get of it (ownmap-2): the map, and how many of its pins.
+  const shownPins = detail.markers.filter((x) => !x.hidden || (reveals?.marker[x.id] ?? []).length > 0).length;
+  const someCampaigns = !m.player_visible && (reveals?.map[m.id] ?? []).length > 0;
+  const blank = m.kind === 'abstract' && !m.image_file;
   return (
-    <Card className="space-y-3 text-sm">
+    <Card className="space-y-3 text-sm" title="This map">
       {err && <ErrorBox error={err} />}
+      {/* Its name, the map it is part of, and the record it stands for, changed here at any time (ownmap-3). */}
+      <Field label="Name">
+        <input
+          key={`${m.id}-${m.name}`}
+          className="input"
+          defaultValue={m.name}
+          data-testid="atlas-map-name"
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            if (!v) e.target.value = m.name;
+            else if (v !== m.name) void patch({ name: v });
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        />
+      </Field>
+      <Field label="Part of (a larger map)">
+        <select className="input" value={m.parent_map_id ?? ''} onChange={(e) => void patch({ parent_map_id: e.target.value ? Number(e.target.value) : null })}>
+          <option value="">None (top level)</option>
+          {mapTree(possibleParents(maps, m.id)).map(({ map: x, depth }) => (
+            <option key={x.id} value={x.id}>
+              {'  '.repeat(depth)}
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Linked record" hint="The place it is a map of. On a larger map, that place's pin opens this map.">
+        <EntityPicker value={m.entity_id} onChange={(id) => void patch({ entity_id: id })} />
+      </Field>
+      {blank && <p className="text-xs text-dim">A blank sheet for a diagram: pins and lines, no picture. Adding a picture makes it a picture map.</p>}
       <label className="btn w-full justify-center cursor-pointer">
-        <Upload size={14} /> {m.image_file ? 'Replace image' : 'Upload map image'}
+        <Upload size={14} /> {m.image_file ? 'Replace picture' : 'Add a picture'}
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif"
@@ -524,25 +622,33 @@ function MapSettings({
           }}
         />
       </label>
-      <Toggle
-        checked={m.player_visible}
-        onChange={async (v) => {
-          await api.patch(`/api/maps/${m.id}`, { player_visible: v });
-          onChange();
-        }}
-      >
-        {many ? 'Visible to everyone in player view' : 'Visible in player view'}
-      </Toggle>
-      <CampaignChips reveals={reveals} kind="map" refId={m.id} everyone={m.player_visible} onChange={() => void reloadReveals()} />
-      <Field label="Realm" hint="The world, continent or plane it shows.">
-        <select
-          className="input"
-          value={m.realm_id ?? ''}
-          onChange={async (e) => {
-            await api.patch(`/api/maps/${m.id}`, { realm_id: e.target.value || null });
-            onChange();
-          }}
-        >
+      <div className="space-y-1">
+        <Toggle checked={m.player_visible} onChange={(v) => void patch({ player_visible: v })}>
+          {many ? 'Visible to everyone in player view' : 'Visible in player view'}
+        </Toggle>
+        <CampaignChips reveals={reveals} kind="map" refId={m.id} everyone={m.player_visible} onChange={() => void reloadReveals()} />
+        <p className="text-xs text-dim" data-testid="atlas-players-see">
+          {playersSee({ visible: m.player_visible, some: someCampaigns, shown: shownPins, total: detail.markers.length })}{' '}
+          {(m.player_visible || someCampaigns) && shownPins < detail.markers.length && (
+            <button
+              className="text-gold hover:underline min-h-6"
+              onClick={async () => {
+                try {
+                  const r = await api.post<{ shown: number }>(`/api/maps/${m.id}/show-pins`);
+                  toast(r.shown === 1 ? 'One pin shown to players.' : `${r.shown} pins shown to players.`, 'ok');
+                  onChange();
+                } catch (x) {
+                  setErr((x as Error).message);
+                }
+              }}
+            >
+              Show all pins
+            </button>
+          )}
+        </p>
+      </div>
+      <Field label="Realm" hint="The world, continent or plane it shows. Its places are offered first to pin.">
+        <select className="input" value={m.realm_id ?? ''} onChange={(e) => void patch({ realm_id: e.target.value || null })}>
           <option value="">None</option>
           {realms.list
             .filter((r) => !r.archived || r.id === m.realm_id)
@@ -552,6 +658,25 @@ function MapSettings({
               </option>
             ))}
         </select>
+      </Field>
+      <Field label="Miles across (optional)" hint="From the left edge of the picture to the right. Distances, the ruler and travel times use it.">
+        <input
+          key={`${m.id}-${m.scale_miles ?? ''}`}
+          className="input num"
+          type="number"
+          min={1}
+          defaultValue={m.scale_miles ?? ''}
+          placeholder="miles"
+          onBlur={(e) => {
+            if (e.target.value === String(m.scale_miles ?? '')) return;
+            try {
+              void patch({ scale_miles: milesOf(e.target.value) });
+            } catch (x) {
+              setErr((x as Error).message);
+            }
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        />
       </Field>
       <div>
         <div className="label flex items-center gap-1">
@@ -586,7 +711,7 @@ function MapSettings({
                 </span>
                 <button
                   className="btn-ghost"
-                  title={s.hidden ? (many ? 'Show to everyone' : 'Show to players') : many ? 'Hide from everyone' : 'Hide from players'}
+                  title={s.hidden ? (many ? 'Show to all players' : 'Show to players') : many ? 'Hide from all players' : 'Hide from players'}
                   onClick={async () => {
                     await api.patch(`/api/shapes/${s.id}`, { hidden: !s.hidden });
                     onChange();
@@ -621,19 +746,70 @@ function MapSettings({
   );
 }
 
-function MarkerPanel({ marker, maps, onClose, onChange }: { marker: MarkerRow; maps: MapRow[]; onClose: () => void; onChange: () => void }) {
+function MarkerPanel({
+  marker,
+  map,
+  maps,
+  naming,
+  onClose,
+  onChange,
+  onRemoved,
+}: {
+  marker: MarkerRow;
+  map: MapRow;
+  maps: MapRow[];
+  /** Just put down: its name box is chosen, ready to type over. */
+  naming: boolean;
+  onClose: () => void;
+  onChange: () => void;
+  onRemoved: () => void;
+}) {
   const { data } = useApi<{ entity: Entity }>(marker.entity_id ? `/api/entities/${encodeURIComponent(marker.entity_id)}` : null);
   const [label, setLabel] = useState(marker.label);
+  const [err, setErr] = useState<string | null>(null);
   const nav = useNavigate();
-  const save = (p: Partial<MarkerRow>) => api.patch(`/api/markers/${marker.id}`, p).then(onChange);
+  const recordTypes = useRecordTypes();
+  const realms = useRealms();
+  const world = useCampaignWorld();
+  const { reloadIndex } = useAppState();
+  const save = (p: Partial<MarkerRow>) =>
+    api
+      .patch(`/api/markers/${marker.id}`, p)
+      .then(onChange)
+      .catch((x: Error) => setErr(x.message));
   const debug = useDebug();
   const cleanerFor = useCleaners();
   const overview = data ? displaySections(data.entity.body, debug, cleanerFor(data.entity.pack_id)).find((s) => s.content && !s.secret) : null;
   const { data: reveals, reload: reloadReveals } = useMapReveals(marker.map_id);
-  const many = (reveals?.choices.length ?? 0) >= 2;
-  // A pin clicked on the map opens here, in sight (atlas-5).
+  // A pin clicked on the map opens here, in sight (atlas-5); a pin just put down has its name chosen to type over (ownmap-5).
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), []);
+  const nameBox = useRef<HTMLInputElement>(null);
+  // In braces: a browser's scrollIntoView may give back a promise, which React would take for the effect's clean-up.
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, []);
+  useEffect(() => {
+    if (!naming) return;
+    nameBox.current?.focus({ preventScroll: true });
+    nameBox.current?.select();
+  }, [naming]);
+  /** "Make a record of it": a record called what the pin is called (or what was typed), for the GM only, and the pin joined to it. */
+  const makeRecord = async (name: string) => {
+    try {
+      setErr(null);
+      if (name.trim() && name.trim() !== marker.label) await api.patch(`/api/markers/${marker.id}`, { label: name.trim() });
+      const e = await makePinRecord({ pinId: marker.id, name, category: marker.category, realm: map.realm_id, world, reg: recordTypes, realms: realms.list });
+      await reloadIndex();
+      toast(`${e.name} is one of your records now, for you only until you reveal it.`, 'ok');
+      onChange();
+    } catch (x) {
+      setErr((x as Error).message);
+    }
+  };
+  // The maps this pin can open: this map's own local maps first, then the rest.
+  const others = maps.filter((m) => m.id !== marker.map_id);
+  const ownLocal = others.filter((m) => m.parent_map_id === marker.map_id);
+  const rest = others.filter((m) => m.parent_map_id !== marker.map_id);
   return (
     <div ref={box} className="scroll-mt-3">
       <Card
@@ -645,6 +821,7 @@ function MarkerPanel({ marker, maps, onClose, onChange }: { marker: MarkerRow; m
           </button>
         }
       >
+        {err && <ErrorBox error={err} />}
         {data && (
           <div>
             <Link to={`/e/${data.entity.id}`} className="text-lg font-display text-gold">
@@ -656,34 +833,56 @@ function MarkerPanel({ marker, maps, onClose, onChange }: { marker: MarkerRow; m
             {overview && <Markdown text={overview.content.slice(0, 600)} className="prose-lore text-[14px]" />}
           </div>
         )}
-        <Field label="Label">
-          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} onBlur={() => label !== marker.label && save({ label })} />
+        <Field label="Name on the map">
+          <input
+            ref={nameBox}
+            className="input"
+            value={label}
+            data-testid="atlas-pin-name"
+            onChange={(e) => setLabel(e.target.value)}
+            onBlur={() => label !== marker.label && void save({ label })}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
         </Field>
+        {!marker.entity_id && (
+          <button className="btn w-full justify-center" onClick={() => void makeRecord(label)} title="A record called what this pin is called, for you only, joined to the pin">
+            <BookPlus size={14} /> Make a record of it
+          </button>
+        )}
         <Field label="Linked record">
-          <EntityPicker value={marker.entity_id} onChange={(id) => save({ entity_id: id })} />
+          <EntityPicker value={marker.entity_id} onChange={(id) => void save({ entity_id: id })} onCreate={(name) => void makeRecord(name)} />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Category">
-            <select className="input" value={marker.category} onChange={(e) => save({ category: e.target.value })}>
+            <select className="input" value={marker.category} onChange={(e) => void save({ category: e.target.value })}>
               {CATEGORIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
           </Field>
           <Field label="Layer">
-            <input className="input" defaultValue={marker.layer} onBlur={(e) => e.target.value !== marker.layer && save({ layer: e.target.value || 'Locations' })} />
+            <input className="input" defaultValue={marker.layer} onBlur={(e) => e.target.value !== marker.layer && void save({ layer: e.target.value || 'Locations' })} />
           </Field>
         </div>
         <Field label="Local map (drill-down)">
-          <select className="input" value={marker.child_map_id ?? ''} onChange={(e) => save({ child_map_id: e.target.value ? Number(e.target.value) : null })}>
+          <select className="input" value={marker.child_map_id ?? ''} onChange={(e) => void save({ child_map_id: e.target.value ? Number(e.target.value) : null })}>
             <option value="">None</option>
-            {maps
-              .filter((m) => m.id !== marker.map_id)
-              .map((m) => (
+            {ownLocal.length > 0 && (
+              <optgroup label={`Local maps of ${map.name}`}>
+                {ownLocal.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label={ownLocal.length ? 'Other maps' : 'Maps'}>
+              {rest.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
                 </option>
               ))}
+            </optgroup>
           </select>
         </Field>
         <div className="flex flex-wrap gap-2">
@@ -692,23 +891,15 @@ function MarkerPanel({ marker, maps, onClose, onChange }: { marker: MarkerRow; m
               <ArrowUpLeft size={14} /> Open local map
             </button>
           )}
-          <button className="btn" onClick={() => save({ hidden: !marker.hidden })}>
-            {marker.hidden ? (
-              <>
-                <EyeOff size={14} /> {many ? 'Not shown to everyone' : 'GM only'}
-              </>
-            ) : (
-              <>
-                <Eye size={14} /> {many ? 'Visible to everyone' : 'Visible to players'}
-              </>
-            )}
+          <button className="btn" aria-pressed={!marker.hidden} onClick={() => void save({ hidden: !marker.hidden })}>
+            {marker.hidden ? <EyeOff size={14} /> : <Eye size={14} />} {shownWords(marker.hidden, reveals, 'marker', marker.id)}
           </button>
           <CampaignChips reveals={reveals} kind="marker" refId={marker.id} everyone={!marker.hidden} onChange={() => void reloadReveals()} />
           <button
             className="btn-danger"
             onClick={async () => {
               await api.del(`/api/markers/${marker.id}`);
-              onChange();
+              onRemoved();
             }}
           >
             <Trash2 size={14} /> Remove
@@ -719,15 +910,25 @@ function MarkerPanel({ marker, maps, onClose, onChange }: { marker: MarkerRow; m
   );
 }
 
-function Unplaced({ scope, onPlace }: { scope: string | null; onPlace: (id: string, label: string) => void }) {
-  const [all, setAll] = useState(!scope);
-  const { data } = useApi<{ id: string; name: string; type: string; placement: string[] }[]>(`/api/maps/unplaced${qs({ scope: all ? undefined : scope })}`);
+interface UnplacedRow {
+  id: string;
+  name: string;
+  type: string;
+  placement: string[];
+  /** The other maps it is pinned on. */
+  elsewhere: string[];
+}
+
+/** Places with no pin on this map (ownmap-9): of its linked record or its realm first, those on another map named with it. */
+function Unplaced({ scope, mapId, realm, onPlace }: { scope: string | null; mapId: number; realm: string | null; onPlace: (id: string, label: string) => void }) {
+  const [all, setAll] = useState(!scope && !realm);
+  const { data } = useApi<UnplacedRow[]>(`/api/maps/unplaced${qs({ map_id: mapId, scope: all ? undefined : (scope ?? undefined), realm: all || scope ? undefined : (realm ?? undefined) })}`);
   const [q, setQ] = useState('');
   const rows = useMemo(() => (data ?? []).filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase())), [data, q]);
   return (
     <Card title={`Unplaced locations (${data?.length ?? '…'})`} className="text-sm">
-      <p className="text-xs text-dim mb-2">Where each place is described to be, to help you place it.</p>
-      {scope && (
+      <p className="text-xs text-dim mb-2">Places with no pin on this map, and where each is described to be, to help you place it.</p>
+      {(scope || realm) && (
         <Check className="flex mb-1" checked={all} onChange={setAll}>
           Show all realms
         </Check>
@@ -742,6 +943,7 @@ function Unplaced({ scope, onPlace }: { scope: string | null; onPlace: (id: stri
                 <MapPin size={12} /> Place
               </button>
             </div>
+            {r.elsewhere.length > 0 && <div className="text-[11px] text-dim">on {r.elsewhere.join(', ')}</div>}
             {r.placement.map((p, i) => (
               <div key={i} className="text-[11px] text-dim">
                 {p}
@@ -754,11 +956,17 @@ function Unplaced({ scope, onPlace }: { scope: string | null; onPlace: (id: stri
   );
 }
 
-function NewMapModal({ maps, onClose, onCreated }: { maps: MapRow[]; onClose: () => void; onCreated: (id: number) => void }) {
+function NewMapModal({ maps, onClose, onCreated }: { maps: MapRow[]; onClose: () => void; onCreated: (id: number, joined: Joined) => void }) {
+  const realms = useRealms();
+  // The realm starts as the active campaign's world, so its places are the ones offered to pin (ownmap-9).
+  const campaignWorld = useCampaignWorld();
   // A new map is filed under no other until the GM says it is a part of one (atlas-15).
-  const [form, setForm] = useState({ name: '', kind: 'image', parent_map_id: null as number | null, entity_id: null as string | null });
+  const [form, setForm] = useState({ name: '', kind: 'image', parent_map_id: null as number | null, entity_id: null as string | null, realm_id: undefined as string | null | undefined });
+  const [miles, setMiles] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const world = campaignWorld && realms.list.some((r) => r.id === campaignWorld) ? campaignWorld : null;
+  const realm = form.realm_id === undefined ? world : form.realm_id;
   return (
     <Modal title="New map" onClose={onClose}>
       <div className="space-y-3">
@@ -774,8 +982,8 @@ function NewMapModal({ maps, onClose, onCreated }: { maps: MapRow[]; onClose: ()
         </Field>
         <Field label="Kind">
           <select className="input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-            <option value="image">Geographic map (image)</option>
-            <option value="abstract">Abstract diagram (e.g. Ethereal Realm)</option>
+            <option value="image">A picture of a map</option>
+            <option value="abstract">A blank sheet for a diagram (pins and lines, no picture)</option>
           </select>
         </Field>
         <Field label="Part of (a larger map)">
@@ -783,17 +991,37 @@ function NewMapModal({ maps, onClose, onCreated }: { maps: MapRow[]; onClose: ()
             <option value="">None (top level)</option>
             {mapTree(maps).map(({ map: m, depth }) => (
               <option key={m.id} value={m.id}>
-                {'\u00a0\u00a0'.repeat(depth)}
+                {'  '.repeat(depth)}
                 {m.name}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Linked record (continent, region, settlement…)">
+        <Field label="Linked record (continent, region, settlement…)" hint={form.parent_map_id ? 'Its pin on the larger map will open this map.' : undefined}>
           <EntityPicker value={form.entity_id} onChange={(id) => setForm({ ...form, entity_id: id })} />
         </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Realm">
+            <select className="input" value={realm ?? ''} onChange={(e) => setForm({ ...form, realm_id: e.target.value || null })}>
+              <option value="">None</option>
+              {realms.list
+                .filter((r) => !r.archived)
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Miles across (optional)">
+            <input className="input num" type="number" min={1} value={miles} placeholder="miles" onChange={(e) => setMiles(e.target.value)} aria-describedby="new-map-miles" />
+          </Field>
+        </div>
+        <p id="new-map-miles" className="text-xs text-dim -mt-2">
+          From the left edge to the right. Distances, the ruler and travel times use it; you can set it later.
+        </p>
         {form.kind === 'image' && (
-          <Field label="Image (PNG, JPEG, WEBP, GIF)">
+          <Field label="Picture (PNG, JPEG, WEBP, GIF)">
             <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </Field>
         )}
@@ -803,9 +1031,9 @@ function NewMapModal({ maps, onClose, onCreated }: { maps: MapRow[]; onClose: ()
             disabled={!form.name.trim()}
             onClick={async () => {
               try {
-                const m = await api.post<MapRow>('/api/maps', form);
+                const m = await api.post<MapRow & { joined?: Joined }>('/api/maps', { ...form, realm_id: realm, scale_miles: milesOf(miles) });
                 if (file) await api.upload(`/api/maps/${m.id}/image`, 'image', file);
-                onCreated(m.id);
+                onCreated(m.id, m.joined ?? null);
               } catch (x) {
                 setErr((x as Error).message);
               }

@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-11 · v1.1.28_
+_Last updated: 2026-12-11 · v1.1.29_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,23 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.29: a map picture of your own
+
+Step 16 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.17; findings ownmap-2, ownmap-3, ownmap-5, ownmap-6, ownmap-7, ownmap-9, ownmap-10, ownmap-11, ownmap-13, ownmap-14, ownmap-15, ownmap-16, ownmap-17, ownmap-18; ownmap-1, -4 and -8 checked as mended in 1.1.14; ownmap-12 is step 20). One part, made and checked by a helper with scripted map pictures uploaded on the template and on a fresh own-world library, with `e2e-first-run` own, `e2e-table` and `e2e-a11y` run on empty data dirs, then checked again: `npm test`, `e2e-first-run` setting, Manage maps on The World (three pins clicked in turn, the card closed, "Players see this map with 0 of 60 pins") with no page errors. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **A crash fixed** (on main since before this step): effects written `useEffect(() => el.current?.scrollIntoView(…))` return what `scrollIntoView` returns, which current Chromium makes a promise; React took it for a clean-up and threw ("l is not a function") when the Pin card in Manage maps closed or changed pin. Braced in Atlas.tsx and in `client/src/player/sheet/SpellsTab.tsx`. Worth a search for the pattern elsewhere.
+- **Players' state** (ownmap-2, ownmap-14): the line under "Visible in player view" and a "Players" group in the full-screen GM tools; `POST /api/maps/:id/show-pins`; with two or more campaigns, "Show only to:" tick boxes and a three-state pin button.
+- **Map settings** (ownmap-3, ownmap-6): Name, Part of (not itself or its own local maps; the server refuses a circle with 400) and Linked record in "This map"; "Miles across" in New map and the settings; Measure always present, asking for a scale; a scale box in Travel; New map has Realm, starting on the campaign's world.
+- **Pins** (ownmap-5, ownmap-10, ownmap-11): the Label tool's pin "New place" opens focused; "Make a record of it" makes a GM-only place record (type from the pin's category; realm from the map, else the campaign's world) and links it; the shared record picker says "No record called 'X'. Make one" (`/new?name=` read); a full-screen pin with no record opens a small panel (`?place=pin:<id>`); the Pin card stays open, re-read after a change; a road point on a pin is added at the pin, with Undo for the last point.
+- **Local maps** (ownmap-7): a new map with a parent and a linked record is joined to that record's pin on the parent, also when either is set later; a pin with a local map opens its panel with "Open the map of …"; local maps indented in the full-screen list. `mapTree` moved to `shared/mapTree.ts` (re-exported from `atlasMaps.ts`).
+- **Unplaced** (ownmap-9): places with no pin on this map, from its realm or linked record unless "Show all realms"; places pinned elsewhere last with "on <map>"; empty or "UNDEFINED…" placements left out.
+- **Fog** (ownmap-13): off unless a session is live; when on, "Dimmed where the party has not been. Show clear".
+- **Words** (ownmap-15, ownmap-16): map notes "kept by this app on this computer only"; kinds "A picture of a map" and "A blank sheet for a diagram"; pin names always on a map with no picture; "Add a picture" / "Replace picture". PLAYER_VIEW.md follows the tick boxes.
+- **Display** (ownmap-18): "Show on the table display" in GM tools when a campaign is active and players can see the map.
+- **Tests:** `tests/ownMap.test.ts`, additions to `tests/atlasMaps.test.ts`. 992 passed, 1 skipped.
+- **Decided without asking:** the names above ("New place", "Name on the map", "Add a picture"); where a record made from a pin goes; New map's Realm default; places pinned on other maps still listed, last; Remove on the full-screen pin panel asks. "Show all pins" shows every pin at once, as the review proposed (on Oros's World map that is 60). Left: pin names on the table display over names painted on the picture; ownmap-17 judged done by 1.1.28.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the fog starting on during a live session, what "Show on the table display" puts on the display, the scale box in Travel, "Make one" outside the Pin card (typechecked).
 
 ## v1.1.28: the Atlas's pages
 
