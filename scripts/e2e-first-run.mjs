@@ -385,8 +385,9 @@ try {
     if (starwind?.kind !== 'ship' || starwind.land !== 'void' || starwind.key?.length !== 9)
       throw new Error(`the ship was not kept as drawn: ${JSON.stringify({ kind: starwind?.kind, land: starwind?.land, key: starwind?.key?.length })}`);
     step('a ship drawn for no record: at sea, then among the stars on a black sheet, and kept as a record on that ground');
-    // A world map, drawn (1.1.0 to 1.1.4). The page opens on the map of Oros, drawn by the maker's own means; a new
-    // world is made from a few choices, another on asking; it is saved as a picture and made a map in the Atlas.
+    // A world map, drawn (1.1.0 to 1.1.4). Without the Oros worldbook the page opens on a world made for the GM (1.1.27),
+    // and on the map of Oros on asking; a new world is made from a few choices, another on asking; it is saved as a
+    // picture and made a map in the Atlas.
     await page.goto(`${base}/atlas`);
     await page.getByTestId('atlas-draw-world').click();
     const worldSheet = page.getByTestId('world-drawing');
@@ -399,8 +400,14 @@ try {
         ),
       );
     if ((await drawnSize()) !== '2000x1126') throw new Error(`the world map is ${await drawnSize()}, not 2000x1126`);
+    // Without the Oros worldbook it opens on a world made for the GM, called by their world's name (1.1.27, firstrun-4).
+    if ((await page.getByLabel('Its title').inputValue()) !== 'Ostmark' || (await page.getByTestId('world-name-towns-0').inputValue()) === 'Hollow Refuge')
+      throw new Error('in a world of one’s own the world map page did not open on a world made for it');
+    await page.getByTestId('world-start-own').waitFor();
+    await shot(page, '08c-world-map-own');
+    await page.getByTestId('world-start-oros').click();
     if ((await page.getByTestId('world-name-towns-0').inputValue()) !== 'Hollow Refuge' || !(await page.getByTestId('world-by-hand').isVisible()))
-      throw new Error('the world map page did not open on the map of Oros');
+      throw new Error('"The map of Oros" did not begin on the map of Oros');
     await shot(page, '08d-world-map-oros');
     await page.getByTestId('world-new').click();
     // A new world's names are from the lists of place names, each to suit its ground (1.1.5).
@@ -428,7 +435,9 @@ try {
     const worldMaps = await api('/api/maps');
     const worldMap = worldMaps.find((m) => m.name === 'Ostmark');
     if (worldMaps.length !== mapsBefore + 1 || !worldMap?.image_file || worldMap.player_visible) throw new Error(`the world map in the Atlas: ${JSON.stringify(worldMap)}`);
-    step('the world map page opens on Oros; a new world from a few choices, another on asking, saved as a picture of its size, and made a map in the Atlas for the GM alone');
+    step(
+      'the world map page opens on a world made for this one, and on Oros on asking; a new world from a few choices, another on asking, saved as a picture of its size, and made a map in the Atlas for the GM alone',
+    );
     // Named and kept (1.1.1): the map is opened again from the Atlas with what it was made from, a city is called
     // what the GM calls it in the list beside the sheet, and it is drawn again as the same map, not a second one.
     await page.getByTestId('atlas-change-world').click();
@@ -804,15 +813,28 @@ try {
     await page.getByRole('button', { name: /Add the Oros worldbook/ }).click();
     await page.getByText('Added', { exact: true }).waitFor({ timeout: 180000 });
     await shot(page, '02-installed');
-    await next();
+    // Leaving here loses nothing (1.1.27, firstrun-3): the app says setting up is unfinished, and Continue comes back
+    // at the step after Oros.
+    await page.getByRole('link', { name: 'World Dashboard' }).first().click();
+    await page
+      .getByTestId('setup-unfinished')
+      .getByRole('link', { name: /Continue/ })
+      .click();
+    await page.waitForURL(/\/start$/);
     await page.getByText('Thinning, true names and memories').waitFor();
+    step('Oros added and the wizard left: the dashboard offers to continue, and it comes back at the step after Oros');
     await page.getByText('The Return (a clock)').click();
     await shot(page, '03-rules');
     await next();
     await page.getByLabel('Campaign name').fill('The Loose Thread');
+    // It starts in a place the worldbook writes for a first campaign, not a made-up town (firstrun-10).
+    const starter = page.getByRole('group', { name: 'Where the worldbook suggests starting' }).getByRole('button', { pressed: true });
+    const startName = (await starter.textContent())?.trim();
+    if (!startName) throw new Error('no starting place of the worldbook is chosen');
     await page.getByLabel('Party').fill('Kit');
     await next();
-    await next();
+    // No map step: Oros has its maps.
+    await page.getByText("Oros's maps are in the Atlas.").waitFor();
     await shot(page, '04-finish');
     await page.getByRole('button', { name: /Start playing/ }).click();
     await page.waitForURL(`${base}/campaign`); // the wizard ends on the campaign it made (1.1.21)
@@ -822,7 +844,12 @@ try {
     if ((await api('/api/maps')).length < 2) throw new Error('setting: the maps');
     const mods = (await api('/api/modules')).modules.filter((m) => m.on).map((m) => m.key);
     if (!meta.canonReview || !mods.includes('thinning') || mods.includes('the-return')) throw new Error(`setting: canonReview ${meta.canonReview}, modules ${mods}`);
-    if ((await api(`/api/campaigns/${(await api('/api/campaigns/active')).id}`)).title !== 'The Loose Thread') throw new Error('campaign');
+    const camp = await api(`/api/campaigns/${(await api('/api/campaigns/active')).id}`);
+    if (camp.title !== 'The Loose Thread') throw new Error('campaign');
+    if ((await api(`/api/entities/${camp.starting_location_id}`)).entity?.name !== startName) throw new Error(`the campaign does not start in ${startName}`);
+    // Getting started is about playing Oros, not writing a world.
+    await page.getByRole('link', { name: "Read the GM's introduction to Oros" }).waitFor();
+    if (await page.getByText('Millbrook').count()) throw new Error('a made-up town in Oros');
     await shot(page, '05-dashboard');
     step(`Oros: added whole (${meta.entities} records, its maps), a module unticked, a campaign started, Canon Review on`);
   }

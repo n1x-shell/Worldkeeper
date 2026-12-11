@@ -6,6 +6,7 @@ import { Markdown } from '../Markdown';
 import { StatBlockById } from '../StatBlock';
 import { EntityLink, ErrorBox, GmOnly, KeyValue, Loading, RealmBadge, TypeBadge, VisibilityBadge, Badge } from '../ui';
 import { usePeek, type PeekData } from './context';
+import { tickStep } from '../../lib/gettingStarted';
 
 export function usePeekData(id: string | null) {
   const p = usePeek();
@@ -17,7 +18,12 @@ export function usePeekData(id: string | null) {
     setError(null);
     setData(p.cached(id));
     p.load(id).then(
-      (d) => live && setData(d),
+      (d) => {
+        if (!live) return;
+        setData(d);
+        // The first record opened in the peek ticks its Getting started step (firstrun-15).
+        tickStep('peek');
+      },
       (e: Error) => live && setError(e),
     );
     return () => {

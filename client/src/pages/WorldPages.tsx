@@ -184,7 +184,26 @@ export function RealmPage() {
           </button>
         ))}
       </div>
-      {list && <EntityTable rows={list.filter((e) => !type || e.type === type)} showRealm={false} />}
+      {list && list.length === 0 ? (
+        // Nothing in the realm yet (1.1.27, firstrun-11): the first thing to put in it.
+        <Empty
+          title={inside.length ? `Nothing filed directly in ${info.name}` : `Nothing in ${info.name} yet`}
+          action={
+            <>
+              <Link className="btn-primary" to={`/new${qs({ type: recordTypes.list.some((t) => t.key === 'region') ? 'region' : undefined, realm })}`}>
+                <Plus size={14} /> Add a region here
+              </Link>
+              <Link className="btn" to={`/new${qs({ realm })}`}>
+                <Plus size={14} /> New record
+              </Link>
+            </>
+          }
+        >
+          {inside.length > 0 && 'Most records are in the realms within it, above.'}
+        </Empty>
+      ) : (
+        list && <EntityTable rows={list.filter((e) => !type || e.type === type)} showRealm={false} />
+      )}
     </div>
   );
 }
@@ -402,7 +421,19 @@ export function TimelinePage() {
       {!data ? (
         <Loading />
       ) : !rows.length ? (
-        <Empty title="No timeline rows match">Import the archive, or change the filters.</Empty>
+        realm || eraFilter.length ? (
+          <Empty title="No timeline rows match">Change the filters above.</Empty>
+        ) : (
+          // An empty timeline (1.1.27, firstrun-11): the way to its first event, not an import.
+          <Empty
+            title="Nothing on the timeline yet"
+            action={
+              <button className="btn-primary" onClick={() => setAdding(true)}>
+                <Plus size={14} /> Add event
+              </button>
+            }
+          />
+        )
       ) : (
         groups.map(([era, list]) => (
           <section key={era ?? 'none'}>

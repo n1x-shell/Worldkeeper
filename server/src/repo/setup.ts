@@ -19,7 +19,7 @@ import { listTemplates } from './templates.js';
 import { createRelationship, rebuildDerivedRelationships } from './relationships.js';
 import { types } from './recordTypes.js';
 import { unindexEntities } from './search.js';
-import { isInstalled } from '../packs/registry.js';
+import { findPack, isInstalled, role } from '../packs/registry.js';
 
 const setting = (db: DB, key: string) => (db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined)?.value;
 const put = (db: DB, key: string, value: string) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
@@ -38,7 +38,19 @@ export function setupState(db: DB) {
     count(db, `SELECT COUNT(*) n FROM campaigns`) === 0 &&
     count(db, `SELECT COUNT(*) n FROM setting_packs`) === 0 &&
     count(db, `SELECT COUNT(*) n FROM import_runs WHERE status = 'completed'`) === 0;
-  return { needed: !done && empty, done, settingInstalled: isInstalled(db, 'worldkeeper') };
+  const settingInstalled = isInstalled(db, 'worldkeeper');
+  // Begun in the wizard (the worldbook added from it) and left before Finish (1.1.27, firstrun-3): the dashboard and
+  // the campaign pages offer the way back to the steps that are left. A library that added the worldbook any other
+  // way never began the wizard, so it is never sent there.
+  const unfinished = !done && settingInstalled && !!setting(db, 'setup_started');
+  return { needed: !done && empty, done, settingInstalled, unfinished };
+}
+
+/** The wizard is about to make something before its Finish (it adds the worldbook at its first step): remembered, so that leaving it can be undone. */
+export function beginSetup(db: DB, body: unknown) {
+  const b = z.object({ path: z.enum(['own', 'setting']) }).parse(body ?? {});
+  if (!setting(db, 'setup_done')) put(db, 'setup_started', JSON.stringify({ at: new Date().toISOString(), path: b.path }));
+  return setupState(db);
 }
 
 /** Leave the wizard without making anything (the dashboard's empty states take over). */
@@ -474,15 +486,42 @@ export function gettingStarted(db: DB) {
   // The town the wizard made: written once any of its sections is (each starts as its guidance, waiting).
   const town = setup.town ? (db.prepare('SELECT id, name, body FROM entities WHERE id = ?').get(setup.town) as { id: string; name: string; body: string } | undefined) : undefined;
   const townWritten = (body: string) => splitSections(body).some((s) => s.heading && stripComments(s.content).trim().length > 0);
-  const items: ChecklistItem[] = [
-    ...(start ? [{ key: 'start', label: 'Read Start Here', done: seen(start), to: `/e/${start}` }] : []),
-    ...(town ? [{ key: 'town', label: `Write ${town.name}: fill in a section or two`, done: townWritten(town.body), to: `/e/${town.id}` }] : []),
-    { key: 'peek', label: 'Hover a link to peek at a record, then press ] to open it beside', done: false, to: start ? `/e/${start}` : '/browse/all' },
-    { key: 'new', label: 'Make a record of your own with New', done: own > baseline, to: '/new?type=npc' },
-    { key: 'reveal', label: 'Reveal a section to your players', done: count(db, `SELECT COUNT(*) n FROM entities WHERE revealed = 1`) > 0, to: npc ? `/e/${npc}` : '/browse/all' },
-    { key: 'map', label: 'Add a map of your world in the Atlas', done: count(db, `SELECT COUNT(*) n FROM maps`) > 0, to: '/atlas/explore' },
-    { key: 'session', label: 'Plan your first session', done: count(db, `SELECT COUNT(*) n FROM sessions`) > 0, to: '/campaign/sessions' },
-  ].map((i) => ({ ...i, done: i.done || ticked.has(i.key) }));
+  const sessions = count(db, `SELECT COUNT(*) n FROM sessions`) > 0;
+  const revealed = count(db, `SELECT COUNT(*) n FROM entities WHERE revealed = 1`) > 0;
+  const campaigns = count(db, `SELECT COUNT(*) n FROM campaigns`) > 0;
+  // The party filled in: a sheet with a class (the wizard's party names are blank sheets until then).
+  const characters = count(db, `SELECT COUNT(*) n FROM characters WHERE class_name <> ''`) > 0;
+  // The peek: ticked by the app the first time a record is opened in it (1.1.27, firstrun-15); last, as a tip.
+  const peek = { key: 'peek', label: 'Peek at a linked record without leaving the page (hover its name)', done: false, to: start ? `/e/${start}` : '/browse/all' };
+  const forCharacters = campaigns ? [{ key: 'characters', label: 'Fill in your characters', done: characters, to: '/campaign/party' }] : [];
+  const firstSession = { key: 'session', label: 'Plan your first session', done: sessions, to: '/campaign/sessions' };
+  let items: ChecklistItem[];
+  if (setup.path === 'setting') {
+    // Playing in the setting (1.1.27, firstrun-10): where to begin in a world that is already written, not how to
+    // write one. The setting's own introduction, its maps, an opening adventure, then the table.
+    const intro = role(db, 'world.overview');
+    const name = findPack('worldkeeper')?.manifest.name ?? 'the world';
+    items = [
+      ...(intro ? [{ key: 'intro', label: `Read the GM's introduction to ${name}`, done: seen(intro), to: `/e/${intro}` }] : []),
+      { key: 'map', label: 'Open the map', done: false, to: '/atlas/explore' },
+      { key: 'adventure', label: 'Choose an opening adventure', done: count(db, `SELECT COUNT(*) n FROM adventures WHERE campaign_id IS NOT NULL`) > 0, to: '/campaign/adventures' },
+      ...forCharacters,
+      firstSession,
+      { key: 'reveal', label: 'Reveal a section to your players', done: revealed, to: '/browse/all' },
+      peek,
+    ];
+  } else
+    items = [
+      ...(start ? [{ key: 'start', label: 'Read Start Here', done: seen(start), to: `/e/${start}` }] : []),
+      ...(town ? [{ key: 'town', label: `Write ${town.name}: fill in a section or two`, done: townWritten(town.body), to: `/e/${town.id}` }] : []),
+      { key: 'new', label: 'Make a record of your own with New', done: own > baseline, to: '/new?type=npc' },
+      { key: 'map', label: 'Add a map of your world in the Atlas', done: count(db, `SELECT COUNT(*) n FROM maps`) > 0, to: '/atlas/explore' },
+      ...forCharacters,
+      firstSession,
+      { key: 'reveal', label: 'Reveal a section to your players', done: revealed, to: npc ? `/e/${npc}` : '/browse/all' },
+      peek,
+    ];
+  items = items.map((i) => ({ ...i, done: i.done || ticked.has(i.key) }));
   return {
     show: !!setup.at && setup.path !== 'skipped' && !p.dismissed,
     items,

@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Circle, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, Circle, Compass, Trash2, X } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { Card, Confirm } from './ui';
@@ -39,6 +39,7 @@ export function GettingStarted() {
         </button>
       }
     >
+      <p className="-mt-1 mb-2 text-xs text-dim">Tick a step yourself by clicking its circle.</p>
       <div className="h-1.5 rounded-full bg-raised overflow-hidden mb-3" aria-hidden>
         <div className="h-full bg-gold transition-[width]" style={{ width: `${(done / Math.max(1, data.items.length)) * 100}%` }} />
       </div>
@@ -91,5 +92,23 @@ export function GettingStarted() {
         />
       )}
     </Card>
+  );
+}
+
+/**
+ * Setting up was begun and left (1.1.27, firstrun-3): Oros was added from Start your world, and the rules, the campaign
+ * and its party were never reached. One line, with the way back to the step after Oros.
+ */
+export function SetupUnfinished() {
+  const { data } = useApi<{ unfinished: boolean }>('/api/setup');
+  if (!data?.unfinished) return null;
+  return (
+    <div className="panel elev-1 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm border-gold/50" role="status" data-testid="setup-unfinished">
+      <Compass size={16} className="text-gold shrink-0" aria-hidden />
+      <span className="flex-1 min-w-[16rem]">You have not finished setting up Oros: the rules, a first campaign and its party.</span>
+      <Link to="/start" className="btn-primary">
+        Continue <ArrowRight size={14} />
+      </Link>
+    </div>
   );
 }

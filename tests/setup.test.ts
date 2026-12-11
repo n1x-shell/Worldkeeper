@@ -86,7 +86,8 @@ describe('the first-run wizard', () => {
     let gs = (await request(gm).get('/api/getting-started')).body;
     expect(gs.show).toBe(true);
     expect(gs.tutorial).toBe(5);
-    expect(gs.items.map((i: { key: string }) => i.key)).toEqual(['start', 'town', 'peek', 'new', 'reveal', 'map', 'session']);
+    // In the order a first hour goes (1.1.27, firstrun-15): the peek, a tip, last.
+    expect(gs.items.map((i: { key: string }) => i.key)).toEqual(['start', 'town', 'new', 'map', 'characters', 'session', 'reveal', 'peek']);
     expect(gs.items[1].label).toBe('Write Harrowgate: fill in a section or two');
     // Every step goes to a page the app has ("Plan your first session" went to /sessions, which it has not).
     for (const i of gs.items as { key: string; to: string }[]) expect(appHasPage(i.to), `${i.key}: ${i.to}`).toBe(true);
@@ -101,12 +102,18 @@ describe('the first-run wizard', () => {
     expect(Object.fromEntries(gs.items.map((i: { key: string; done: boolean }) => [i.key, i.done]))).toEqual({
       start: true,
       town: false,
-      peek: true,
       new: true,
-      reveal: true,
       map: false,
+      characters: false,
       session: false,
+      reveal: true,
+      peek: true,
     });
+    // A sheet with a class is a character filled in.
+    const ash = (await request(gm).get(`/api/characters?campaign_id=${made.campaignId}`)).body.find((c: { name: string }) => c.name === 'Ash');
+    await request(gm).patch(`/api/characters/${ash.id}`).send({ class_name: 'Fighter' });
+    gs = (await request(gm).get('/api/getting-started')).body;
+    expect(gs.items.find((i: { key: string }) => i.key === 'characters').done).toBe(true);
     // Writing a section of the town ticks it off.
     const body = (await request(gm).get(`/api/entities/${made.town}`)).body.entity.body as string;
     await request(gm)
@@ -132,7 +139,10 @@ describe('the first-run wizard', () => {
     const ctx = tempContext();
     const gm = createApp(ctx);
     expect((await request(gm).post('/api/setup/finish').send({ path: 'setting' })).status).toBe(400);
+    expect((await request(gm).post('/api/setup/begin').send({ path: 'setting' })).body).toMatchObject({ needed: true, unfinished: false });
     expect((await request(gm).post('/api/setting-packs/worldkeeper/install')).status).toBe(200);
+    // Left here, the wizard is not offered by itself any more (the library has records), but it is unfinished (firstrun-3).
+    expect((await request(gm).get('/api/setup')).body).toMatchObject({ needed: false, done: false, settingInstalled: true, unfinished: true });
     const made = (
       await request(gm)
         .post('/api/setup/finish')
@@ -147,6 +157,20 @@ describe('the first-run wizard', () => {
     expect(on).not.toContain('the-return');
     expect((await request(gm).get('/api/realms')).body.map((r: { id: string }) => r.id)).toEqual(expect.arrayContaining(['world', 'aetheris', 'kaelmar']));
     expect((await request(gm).get(`/api/campaigns/${made.campaignId}`)).body.title).toBe('The Loose Thread');
+    expect(made.state.unfinished).toBe(false);
+    // Getting started for the setting (firstrun-10): where to begin playing it, not how to write a world.
+    const gs = (await request(gm).get('/api/getting-started')).body;
+    expect(gs.show).toBe(true);
+    expect(gs.items.map((i: { key: string }) => i.key)).toEqual(['intro', 'map', 'adventure', 'characters', 'session', 'reveal', 'peek']);
+    expect(gs.items[0].label).toBe("Read the GM's introduction to Oros");
+    for (const i of gs.items as { key: string; to: string }[]) expect(appHasPage(i.to), `${i.key}: ${i.to}`).toBe(true);
+    expect(gs.items.some((i: { label: string }) => /Millbrook|Make a record/.test(i.label))).toBe(false);
+  });
+
+  it('a library that added the worldbook without the wizard is never called unfinished', async () => {
+    const gm = createApp(tempContext());
+    await request(gm).post('/api/setting-packs/worldkeeper/install');
+    expect((await request(gm).get('/api/setup')).body).toMatchObject({ needed: false, settingInstalled: true, unfinished: false });
   });
 
   it('is not offered to a library that has anything in it, and can be skipped', async () => {

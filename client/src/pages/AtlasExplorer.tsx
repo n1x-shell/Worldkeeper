@@ -17,6 +17,7 @@ import { RegionPanel } from '../components/map/RegionPanel';
 import { useSidebarSlot } from '../components/sidebarSlot';
 import { JourneyDialog, type JourneyTarget } from '../components/map/JourneyDialog';
 import type { MapLayerSpot } from '../components/map/MapView';
+import { tickStep } from '../lib/gettingStarted';
 
 /** Kinds of record that get the region panel (terrain, campaign state, places, encounter tables). */
 
@@ -325,6 +326,10 @@ export function AtlasExplorer() {
   }, [pinMap, startPlace, nav]);
   const current = mapId ? Number(mapId) : top;
   const { data, error, reload, setData } = useApi<Detail>(current ? `/api/maps/${current}/detail` : null);
+  // A map opened ticks "Open the map" in Getting started (1.1.27, firstrun-10).
+  useEffect(() => {
+    if (data) tickStep('map');
+  }, [data]);
   const { data: status } = useApi<{
     active_campaign_id: number | null;
     in_play: { campaignId: number; sessionId: number } | null;

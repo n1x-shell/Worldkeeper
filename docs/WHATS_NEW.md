@@ -2,6 +2,28 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.27
+
+The first hour, and Help: the fourteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 14). Starting out, both ways. Nothing in your worlds changes.
+
+**Starting in Oros**
+
+- **Leaving the setup after adding the Oros worldbook no longer ends it**: a bar on the dashboard says setup is not finished, and Continue comes back where you left off, with your answers kept.
+- **The campaign starts in one of Oros's own starting places** (Hollow Refuge, Ashvale, The Nameless Asylum), picked from buttons, instead of a made-up empty town; "Make a town for me" is still there, last. There is no map step: Oros's maps are in the Atlas.
+- **Getting started is written for Oros**: its introduction, opening the map, an opening adventure, your characters, your first session, revealing, and peeking at a record.
+
+**Starting a world of your own**
+
+- **The Rules step offers only what fits any world** (Renown); the eight systems that belong to Oros are named as coming with its worldbook.
+- **"Draw a world map" opens on a world made for you**, with "From your world" to draw it from your records, not on the map of Oros.
+- **Empty pages say what to press**: "No NPCs yet" with "New NPC", "Nothing on the timeline yet" with "Add event", "Add a region here" in an empty realm, and "Clear the filters" only when a filter is on.
+
+**Everywhere**
+
+- **With no campaign, pages offer to make one there and then**: a name and "Create campaign". The dashboard reads "World date: not set" with a link to the calendar, which now shows with no campaign.
+- **Getting started** ticks "Peek at a linked record" when you do, adds "Fill in your characters", and says a step can be ticked by hand.
+- **Help opens on how to use the app**: at its top, with the contents open and links to making a map, running a session and showing things to players. The install commands are gone from the Quick start, and the "?" on Add and Share leads to bringing your own notes.
+
 ## 1.1.26
 
 Your own monsters, items and spells: the thirteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 13). What you make yourself now reaches the table. Nothing in your worlds changes.

@@ -4,7 +4,7 @@
  * describes the version that is installed. (Which files are guides is said in shared/help.ts; the list here has to
  * be written out for the bundler, and tests/help.test.ts checks the two agree.)
  */
-import { GUIDES, nearestHelp, searchHelp, type HelpHit } from '@shared/help';
+import { GUIDES, inTheApp, nearestHelp, searchHelp, type HelpHit } from '@shared/help';
 
 const files = import.meta.glob<string>('../../../docs/{QUICKSTART,FEATURES,PLAYER_VIEW,DATA,RULES_PACKS,WORLDBOOKS,SHORTCUTS,INSTALL,TROUBLESHOOTING,WHATS_NEW}.md', { query: '?raw', import: 'default' });
 
@@ -15,7 +15,7 @@ export function loadGuide(slug: string): Promise<string> {
   const guide = GUIDES.find((g) => g.slug === slug);
   const load = guide && files[`../../../docs/${guide.file}`];
   if (!load) return Promise.reject(new Error('There is no such guide'));
-  if (!loaded.has(slug)) loaded.set(slug, load());
+  if (!loaded.has(slug)) loaded.set(slug, load().then(inTheApp));
   return loaded.get(slug)!;
 }
 

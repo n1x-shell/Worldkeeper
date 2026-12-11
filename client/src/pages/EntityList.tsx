@@ -45,6 +45,13 @@ const PLACE_GROUPS = new Set(['regions', 'landmarks', 'places']);
  * `sort`/`onSort`: the page keeps the sort (in the address). `pick`: the list is in Select mode: a tick box on each
  * row, and a click on a row ticks it.
  */
+/** "Creatures" as "creatures" in a sentence; a word with capitals inside ("NPCs") as it is. */
+const plainWords = (s: string) =>
+  s
+    .split(' ')
+    .map((w) => (/^.+[A-Z]/.test(w) ? w : w.toLowerCase()))
+    .join(' ');
+
 export function EntityTable({
   rows,
   showRealm = true,
@@ -195,6 +202,7 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const url = `/api/entities${qs({ type: type ? [type] : def.types, realm: realm || undefined, canon: canon || undefined, archived: archived ? '1' : undefined })}`;
   const { data, error, loading, reload } = useApi<EntitySummary[]>(url);
+  const filtered = !!(q.trim() || (!fixedRealm && filters.realm) || type || canon || archived);
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();
     return (data ?? []).filter((e) => !n || e.name.toLowerCase().includes(n) || e.id.toLowerCase().includes(n) || e.tags.some((t) => t.includes(n)));
@@ -270,8 +278,25 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
               : undefined
           }
         />
+      ) : filtered ? (
+        <Empty
+          title="No records match"
+          action={
+            <button type="button" className="btn" onClick={() => set({ q: '', realm: fixedRealm ? undefined : '', type: '', canon: '', archived: false })}>
+              Clear the filters
+            </button>
+          }
+        />
       ) : (
-        <Empty title="No records match">Adjust the filters, or import your library.</Empty>
+        // Nothing of this kind yet (1.1.27, firstrun-11): the list's own name and the way to make the first.
+        <Empty
+          title={`No ${plainWords(def.title)} yet`}
+          action={
+            <Link to={`/new${qs({ type: def.types?.[0], realm: realm || undefined })}`} className="btn-primary">
+              <Plus size={14} /> {def.types?.length === 1 ? `New ${plainWords(recordTypes.label(def.types[0]))}` : 'New record'}
+            </Link>
+          }
+        />
       )}
       {selecting && picked.size > 0 && <BulkBar ids={[...picked]} onDone={() => (setPicked(new Set()), void reload())} onClear={() => setPicked(new Set())} />}
       {selecting && picked.size === 0 && <p className="mt-3 text-sm text-dim">Tick the records to change, or the box at the top for all {rows.length} shown.</p>}
