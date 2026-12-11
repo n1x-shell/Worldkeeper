@@ -284,6 +284,23 @@ export function pieceSquares(piece: Piece, x: number, y: number, turns: number):
 }
 
 /**
+ * What a piece would look like set down with its top left corner at a square (planhand-12): the squares of its rooms,
+ * the squares of its passages, and the edges its doors are in, so that the GM sees which way it faces before it is down.
+ */
+export function piecePreview(piece: Piece, x: number, y: number, turns: number): { rooms: Pt[]; passages: Pt[]; doors: { x: number; y: number; side: 'n' | 'w' }[] } {
+  const at = (px: number, py: number): Pt => {
+    const [tx, ty] = turned(px, py, piece.w, piece.h, turns);
+    return [x + tx, y + ty];
+  };
+  const squares = (boxes: [number, number, number, number][]) => boxes.flatMap(([bx, by, bw, bh]) => Array.from({ length: bw * bh }, (_, k) => at(bx + (k % bw), by + Math.floor(k / bw))));
+  const doors = (piece.openings ?? []).map(([ox, oy, side]) => {
+    const [a, b] = side === 'n' ? [at(ox, oy - 1), at(ox, oy)] : [at(ox - 1, oy), at(ox, oy)];
+    return a[0] === b[0] ? { x: a[0], y: Math.max(a[1], b[1]), side: 'n' as const } : { x: Math.max(a[0], b[0]), y: a[1], side: 'w' as const };
+  });
+  return { rooms: squares(piece.rooms.flatMap((r) => r.boxes)), passages: squares(piece.passages ?? []), doors };
+}
+
+/**
  * A piece set down on a plan with its top left corner at a square. Its rooms are new rooms, numbered from `n` on;
  * `names` gives their names back, for the key. Null if any of it would lie on a room already there, or off the sheet.
  */
