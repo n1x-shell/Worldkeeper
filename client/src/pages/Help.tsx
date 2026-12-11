@@ -2,12 +2,12 @@
  * Help (v0.9.21, docs/BETA_PLAN.md A5): the guides, inside the app. Read one, search all of them, or arrive from the
  * "?" in the top bar at the part about the screen you were on.
  */
-import { Children, isValidElement, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { GUIDES, resolveLink, sections, slugify, type HelpHit } from '@shared/help';
+import { COMMON_HELP, GUIDES, resolveLink, sections, slugify, type HelpHit } from '@shared/help';
 import { findInHelp, loadGuide, nearestInHelp } from '../lib/helpDocs';
 import { ErrorBox, Loading, PageHeader } from '../components/ui';
 
@@ -81,6 +81,7 @@ export function HelpPage() {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<HelpHit[] | null>(null);
   const [nearest, setNearest] = useState<HelpHit | null>(null);
+  const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -96,13 +97,14 @@ export function HelpPage() {
     };
   }, [guide]);
 
-  // Arriving at a part of a guide (from the "?", a search result or a link): go to it once the guide is there.
+  // Arriving at a part of a guide (from the "?", a search result or a link): go to it once the guide is there. With no
+  // part named, the page starts at its top, with its heading and the guide's contents in view (1.1.27, layout-15).
   useEffect(() => {
     if (markdown === null) return;
     const id = decodeURIComponent(loc.hash.slice(1));
     const el = id ? document.getElementById(id) : null;
     if (el) el.scrollIntoView({ block: 'start' });
-    else document.querySelector('[data-testid=help-text]')?.scrollIntoView({ block: 'start' });
+    else top.current?.scrollIntoView({ block: 'start' });
   }, [markdown, loc.hash, loc.pathname]);
 
   useEffect(() => {
@@ -129,7 +131,7 @@ export function HelpPage() {
   const parts = useMemo(() => (markdown ? sections(markdown).filter((s) => s.level === 2) : []), [markdown]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 scroll-mt-4" ref={top}>
       <PageHeader title="Help" subtitle="The guides, for the version you have. They work without the internet." />
       <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] items-start">
         <nav aria-label="Guides" className="space-y-3 lg:sticky lg:top-2">
@@ -150,6 +152,15 @@ export function HelpPage() {
               className="flex-1 min-w-0 bg-transparent text-sm outline-hidden"
             />
           </label>
+          <ul className="space-y-1 text-sm" aria-label="Common questions">
+            {COMMON_HELP.map((c) => (
+              <li key={c.to}>
+                <Link to={c.to} onClick={() => setQ('')} className="text-arcane hover:text-gold">
+                  {c.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
           <ul className="space-y-0.5">
             {GUIDES.map((g) => (
               <li key={g.slug}>
@@ -202,7 +213,7 @@ export function HelpPage() {
           ) : (
             <>
               {parts.length > 3 && (
-                <details className="mb-3 text-sm">
+                <details className="mb-3 text-sm" open>
                   <summary className="cursor-pointer text-arcane">In this guide</summary>
                   <ul className="mt-1.5 columns-1 sm:columns-2 gap-6 text-sm">
                     {parts.map((s) => (

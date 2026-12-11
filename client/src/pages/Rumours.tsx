@@ -197,11 +197,17 @@ export function RumoursPage() {
           {data.map((r) => (
             <RumourRow key={`${r.id}-${r.truth}-${r.heard}`} r={r} campaignId={activeCampaignId} onChange={reload} />
           ))}
-          {!data.length && (
-            <Empty compact title="No rumours match.">
-              Press "Update from handbook" to bring in the handbook's rumours.
-            </Empty>
-          )}
+          {!data.length &&
+            (truth || heard || about || q.trim() ? (
+              <Empty compact title="No rumours match.">
+                Change the search or the filters above.
+              </Empty>
+            ) : (
+              // Only the button that is there (1.1.27, firstrun-11).
+              <Empty compact title="No rumours yet.">
+                {wk ? 'Add your first one above, or press "Update from handbook" to bring in the handbook\'s rumours.' : 'Add your first one above, under New rumour.'}
+              </Empty>
+            ))}
         </Card>
       )}
     </div>

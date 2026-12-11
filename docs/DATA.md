@@ -34,27 +34,7 @@ In **Library (the gear, top right) → Add and Share**, select a ZIP archive, pr
 
 **Large archives:** before uploading, the app reads the ZIP's listing (from the end of the file; nothing is unpacked) and checks whether its text is too much to import in one go on this computer, or past an import's limits (300 MB of text, 20,000 files). Only then does it say so, and offer to **import it in parts**: the browser builds each part from the archive's own compressed bytes, so neither it nor the app holds the whole archive. Files stay with their folder, every part is read as the same setting and carries what all parts need (a setting's locator, a Worldkeeper export's realms and reveals), each part is previewed and confirmed like any import, one backup is made before the first, and the links between records in different parts are made after the last. The result is the same library as one import (checked on the Worldkeeper archive: records, links, timeline, source documents and realms identical). A single file over 8 MB can't be imported either way.
 
-The importer understands:
-
-- Record metadata including `ID`, `Name`, aliases, category, parent, realm/continent, canon status, source and tags.
-- Multiple records in one Markdown file.
-- Canonical Entry Locator information for choosing authoritative pages.
-- Legacy redirect IDs and cross-references.
-- `References/` and protected source originals, such as setting bibles.
-- Templates, examples, copied compendium entries and duplicate IDs, which may need to be skipped or resolved.
-
-The preview summarizes records to create, update or retain, duplicate ID resolution, broken references, protected files and conflicts with local edits.
-
-### Import behavior
-
-- A backup is created before confirmation.
-- The database changes are applied in one transaction so a failed commit can roll back the database writes.
-- An unchanged record remains untouched on re-import.
-- Records with local edits are preserved by default where the imported source has also changed, with alternatives retained in history.
-- A record missing from a later archive is not automatically deleted.
-- Original protected source text is preserved rather than overwritten by free-form editing.
-
-A database transaction cannot by itself provide an all-or-nothing guarantee for every external filesystem side effect. Retain independent backups, especially before importing unfamiliar archives.
+The preview says what will be added, updated and left as it is, and anything to look at first (two records with the same ID, links to records that aren't there, your own edits the archive would change). Nothing changes until you confirm, and a backup is made first. How the importer reads an archive is under [For the curious: how adding works](#for-the-curious-how-adding-works).
 
 ### Bringing your own notes (an Obsidian vault or plain Markdown)
 
@@ -147,3 +127,27 @@ The restore flow checks the archive and SQLite integrity before replacing live d
 3. Test restoring a backup before depending on it.
 4. Review player exports as a player would before uploading publicly.
 5. Retain original Markdown sources independently of the application.
+
+## For the curious: how adding works
+
+What the importer reads in an archive:
+
+- Record metadata including `ID`, `Name`, aliases, category, parent, realm/continent, canon status, source and tags.
+- Multiple records in one Markdown file.
+- Canonical Entry Locator information for choosing authoritative pages.
+- Legacy redirect IDs and cross-references.
+- `References/` and protected source originals, such as setting bibles.
+- Templates, examples, copied compendium entries and duplicate IDs, which may need to be skipped or resolved.
+
+The preview summarizes records to create, update or retain, duplicate ID resolution, broken references, protected files and conflicts with local edits.
+
+### What adding does
+
+- A backup is created before confirmation.
+- The database changes are applied in one transaction so a failed commit can roll back the database writes.
+- An unchanged record remains untouched on re-import.
+- Records with local edits are preserved by default where the imported source has also changed, with alternatives retained in history.
+- A record missing from a later archive is not automatically deleted.
+- Original protected source text is preserved rather than overwritten by free-form editing.
+
+A database transaction cannot by itself provide an all-or-nothing guarantee for every external filesystem side effect. Retain independent backups, especially before importing unfamiliar archives.

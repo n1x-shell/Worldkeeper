@@ -218,6 +218,8 @@ export function WorldMapStudio(props: {
   recordName?: (id: string) => string | undefined;
   /** In the app: what else there is to start a new world from (the records of a world). */
   newWorldExtra?: ReactNode;
+  /** In the app (1.1.27, firstrun-4): another way to begin, before the map of Oros (a map of the GM's own world). */
+  beginExtra?: ReactNode;
   /**
    * In the app (1.1.16): how the page draws a map to keep it, from the header, with the lettering and engravings the
    * maker has; empty until they are here.
@@ -951,6 +953,7 @@ export function WorldMapStudio(props: {
               <button type="button" className="btn" onClick={begin(bareLand)} title="A new land with nothing on it, to build up by hand" data-testid="world-start-bare">
                 <PenLine size={14} /> A bare land, by hand
               </button>
+              {props.beginExtra}
               <button type="button" className="btn" onClick={begin(oros)} title="The world that comes with the app, to learn on or to change" data-testid="world-start-oros">
                 <MapIcon size={14} /> The map of Oros
               </button>

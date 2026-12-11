@@ -18,6 +18,7 @@ import { PeekContext, type InspectorTab, type PeekApi, type PeekData, type Pin }
 import { FactValue, PeekBadges } from './RecordPeek';
 import { setAutoOpen } from './panel';
 import { useHoverCards, type HoverTarget } from './hover';
+import { tickStep } from '../../lib/gettingStarted';
 
 const PINS = 'wk.pins';
 const readPins = (): Pin[] => {
@@ -179,7 +180,12 @@ function HoverCard({ card, api: p, onEnter, onLeave, onDone }: { card: Card; api
   useEffect(() => {
     let on = true;
     p.load(card.id).then(
-      (x) => on && setD(x),
+      (x) => {
+        if (!on) return;
+        setD(x);
+        // A record peeked at ticks its Getting started step (1.1.27, firstrun-15).
+        tickStep('peek');
+      },
       () => on && setFailed(true),
     );
     return () => {

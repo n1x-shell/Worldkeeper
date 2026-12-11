@@ -37,7 +37,14 @@ export function CalendarPage() {
   const { data: live } = useApi<unknown[]>(activeCampaignId ? `/api/sessions?campaign_id=${activeCampaignId}&status=live` : null);
   const [adding, setAdding] = useState<number | null>(null);
   const [setting, setSetting] = useState(false);
-  if (!activeCampaignId) return <NeedCampaign />;
+  // With no campaign the world's calendar can still be set (1.1.27, firstrun-17: the dashboard's "Set the calendar").
+  if (!activeCampaignId)
+    return (
+      <div className="space-y-4">
+        <NeedCampaign />
+        <WorldCalendar onChanged={() => undefined} />
+      </div>
+    );
   if (error) return <ErrorBox error={error} />;
   if (!data || !events) return <Loading />;
   const move = async (days: number) => {

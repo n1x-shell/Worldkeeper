@@ -5,11 +5,12 @@
  * the page for trying it in a browser also is; this page gives it the records and the Atlas.
  *
  * It opens on the map of Oros, drawn by the maker's own means (1.1.4), unless a map was being drawn on this device or
- * one is opened from the Atlas.
+ * one is opened from the Atlas. In a library without the Oros worldbook it opens instead on a world made for the GM,
+ * with their world's name for its title (1.1.27, firstrun-4): not somebody else's world, already drawn and named.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowUpLeft, FilePlus2, LayoutGrid, Map as MapIcon, PenLine, Save, Wand2, ZoomIn } from 'lucide-react';
+import { ArrowUpLeft, FilePlus2, Globe2, LayoutGrid, Map as MapIcon, PenLine, Save, Wand2, ZoomIn } from 'lucide-react';
 import {
   AMOUNTS,
   LAYOUTS,
@@ -49,7 +50,8 @@ import { toPng } from '../lib/planPicture';
 import { saveFile } from '../lib/saveFile';
 import { EntityPicker } from '../components/EntityPicker';
 import { WorldMapStudio } from '../components/WorldMapStudio';
-import { Field, PageHeader, ask, askChoice, askText, toast } from '../components/ui';
+import { Field, Loading, PageHeader, ask, askChoice, askText, toast } from '../components/ui';
+import { usePacks } from '../lib/packs';
 import { askToLeave, useLeaveGuard } from '../lib/leaveGuard';
 import type { Entity } from '../lib/types';
 import type { PlanSettings } from '@shared/plan/index';
@@ -96,6 +98,14 @@ function partsWord(parts: Unrecorded[]) {
   return words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : (words[0] ?? '');
 }
 
+/** Whether a drawing not kept is remembered on this device. */
+function anyRemembered(): boolean {
+  try {
+    return !!localStorage.getItem(KEY);
+  } catch {
+    return false;
+  }
+}
 /** What was being drawn last time on this device, if it still makes sense; otherwise the map of Oros. */
 function remembered(): KeptWorld {
   try {
@@ -174,6 +184,24 @@ export function WorldMapMaker() {
   /** A drawing not kept is on this device (1.1.16): the page opens on a choice, to go on with it or begin another. */
   const [choosing, setChoosing] = useState(() => (mapId == null ? looseTitle() : null));
   const [startWith, setStartWith] = useState<'made' | 'bare' | 'oros'>();
+  /**
+   * Nothing remembered and no map opened: what to begin on waits for knowing whether the Oros worldbook is in the
+   * library (firstrun-4). Without it, a world made for the GM, called by their world's name.
+   */
+  const packs = usePacks();
+  const [fresh] = useState(() => mapId == null && !anyRemembered());
+  const [decided, setDecided] = useState(!fresh);
+  useEffect(() => {
+    if (decided || !packs.loaded) return;
+    if (!packs.has('worldkeeper')) {
+      const own = realms.find((r) => r.kind === 'world' && !r.archived)?.name.trim();
+      setKept({ ...OROS_WORLD, title: (own || FIRST_TITLE).slice(0, 40) });
+      setStartWith('made');
+    }
+    setDecided(true);
+    // Once, when the packs are known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packs.loaded, decided]);
   /** Which map in the Atlas the map in hand is, as far as its changes on this device go. */
   const keptAs = useRef<number | null>(mapId);
   /** How the maker draws a map, for keeping it from the header. */
@@ -307,8 +335,11 @@ export function WorldMapMaker() {
       towns: cities.map((e) => ({ id: e.id, name: e.name, under: e.parent_id, land: landOf(e.realm) })),
     };
   };
-  const fill = () => {
-    const records = recordsOf(chosen);
+  // The GM's own world, to begin a map from its records (firstrun-4): when it has places on record to draw.
+  const hasPlaces = useMemo(() => [...index.values()].some((e) => !e.archived && !e.redirect_to && recordTypes.find((t) => t.key === e.type)?.traits?.place), [index, recordTypes]);
+  const ownWorld = hasPlaces ? (places.find((r) => r.kind === 'world') ?? null) : null;
+  const fill = (root = chosen) => {
+    const records = recordsOf(root);
     if (!records.realms.length && !records.towns.length && !records.lands.length) {
       setSaid('That world has no regions or settlements on record yet.');
       return;
@@ -693,9 +724,24 @@ export function WorldMapMaker() {
             </button>
           </div>
         </div>
+      ) : !decided ? (
+        <Loading />
       ) : (
         <WorldMapStudio
           key={sheet}
+          beginExtra={
+            ownWorld && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void askBegin().then((go) => go && fill(ownWorld.id))}
+                title="A new map: your world's continents become its lands, its regions the map's regions, its settlements the cities"
+                data-testid="world-start-own"
+              >
+                <Globe2 size={14} /> From your world: {ownWorld.name}
+              </button>
+            )
+          }
           renderDown={(of, map) => (
             <span className="inline-flex flex-wrap items-center gap-2" data-testid="world-down">
               {of.what === 'town' && (
@@ -758,7 +804,7 @@ export function WorldMapMaker() {
                     ))}
                   </select>
                 </Field>
-                <button type="button" className="btn" onClick={fill} data-testid="world-fill">
+                <button type="button" className="btn" onClick={() => fill()} data-testid="world-fill">
                   <Wand2 size={14} /> Make a map of its records
                 </button>
               </div>

@@ -6,8 +6,11 @@
  * - **Play in Oros:** add the Oros worldbook (the whole world: it ships with the app), see
  *   what came in, then the shared steps.
  * - The shared steps: rules and modules, a first campaign (its starting place, a town made for you, the party), an
- *   optional map, and Finish, which shows what will be made (with the records that teach, ticked by default for your
- *   own world) and makes it all at once. Each step can be skipped, and everything can be changed later.
+ *   optional map (your own world only: Oros has its maps), and Finish, which shows what will be made (with the records
+ *   that teach, ticked by default for your own world) and makes it all at once. Each step can be skipped, and
+ *   everything can be changed later.
+ * - Leaving it loses nothing (1.1.27, firstrun-3): the answers are kept for this window (sessionStorage), and a wizard
+ *   left after adding Oros is offered again from the dashboard and the campaign pages, at the step after Oros.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -26,7 +29,8 @@ type Path = 'own' | 'setting';
 type Step = 'welcome' | 'world' | 'shape' | 'setting' | 'rules' | 'campaign' | 'map' | 'finish';
 const STEPS: Record<Path, Step[]> = {
   own: ['welcome', 'world', 'shape', 'rules', 'campaign', 'map', 'finish'],
-  setting: ['welcome', 'setting', 'rules', 'campaign', 'map', 'finish'],
+  // No map step: Oros comes with its maps (1.1.27, firstrun-10).
+  setting: ['welcome', 'setting', 'rules', 'campaign', 'finish'],
 };
 const STEP_LABEL: Record<Step, string> = {
   welcome: 'Welcome',
@@ -69,6 +73,39 @@ const SHAPES: { key: Shape; label: string; about: string; rows: Row[] }[] = [
   { key: 'empty', label: 'Start empty', about: 'No continents or planes yet: add them when you need them.', rows: [] },
 ];
 
+/** The one module that means something without the Oros worldbook (1.1.27, firstrun-9), in the GM's words. */
+const OWN_WORLD_MODULES: Record<string, string> = { renown: "track the party's standing with each faction" };
+/** The town the wizard makes when it is not given a name. */
+const TOWN = 'Millbrook';
+/** The wizard's answers, kept for this window so that leaving it and coming back loses nothing (firstrun-3). */
+const ANSWERS = 'wk.start.answers';
+interface Answers {
+  path: Path | null;
+  step: Step;
+  world: { name: string; pitch: string; appName: string };
+  calendar: { later: boolean; preset: string; year: string; era: string };
+  shape: Shape;
+  rows: Row[];
+  settingRules: boolean;
+  campaign: { skip: boolean; title: string; start: 'none' | 'town' | 'pick'; town: string; startId: string | null; party: string };
+  tutorial: boolean;
+}
+function keptAnswers(): Answers | null {
+  try {
+    const a = JSON.parse(sessionStorage.getItem(ANSWERS) ?? 'null') as Answers | null;
+    return a && typeof a === 'object' && a.world && a.campaign ? a : null;
+  } catch {
+    return null;
+  }
+}
+function forgetAnswers() {
+  try {
+    sessionStorage.removeItem(ANSWERS);
+  } catch {
+    /* nothing kept */
+  }
+}
+
 interface ModuleRow {
   key: string;
   label: string;
@@ -98,11 +135,62 @@ export function StartWorld() {
   const [modules, setModules] = useState<ModuleRow[]>([]);
   const [settingRules, setSettingRules] = useState(true);
   // A first campaign.
-  const [campaign, setCampaign] = useState({ skip: false, title: '', start: 'town' as 'none' | 'town' | 'pick', town: '', startId: null as string | null, party: '' });
+  const [campaign, setCampaign] = useState({ skip: false, title: '', start: 'town' as 'none' | 'town' | 'pick', town: TOWN, startId: null as string | null, party: '' });
   // A map.
   const [map, setMap] = useState<File | null>(null);
   // Finish.
   const [tutorial, setTutorial] = useState(true);
+  // What the library already has: the worldbook added, by this wizard and left before Finish (firstrun-3).
+  const [ready, setReady] = useState(false);
+  const [hasSetting, setHasSetting] = useState(false);
+
+  /** What came in with the worldbook, read from the library (when it was added before this visit). */
+  const readInstalled = async (fromBooks: { book: string; n: number }[] = []) => {
+    const meta = await api.get<{ entities: number }>('/api/meta');
+    const realms = await api.get<{ name: string }[]>('/api/realms');
+    setInstalled({ records: meta.entities, realms: realms.map((r) => r.name), fromBooks });
+  };
+
+  // Coming back: the answers given in this window, or, with Oros added by a wizard that was left, the step after it.
+  useEffect(() => {
+    let live = true;
+    void api.get<{ needed: boolean; settingInstalled: boolean; unfinished: boolean }>('/api/setup').then(async (st) => {
+      if (!live) return;
+      setHasSetting(st.settingInstalled);
+      const kept = st.needed || st.unfinished ? keptAnswers() : null;
+      // Answers for the way this library can still go: Oros only once it is added, your own world only without it.
+      if (kept?.path && (kept.path === 'setting') === st.settingInstalled) {
+        setPath(kept.path);
+        // Left at Oros, added: back at the step after it.
+        setStep(kept.step === 'setting' ? 'rules' : STEPS[kept.path].includes(kept.step) ? kept.step : STEPS[kept.path][1]);
+        setWorld(kept.world);
+        setCalendar(kept.calendar);
+        setShape(kept.shape);
+        setRows(kept.rows);
+        setSettingRules(kept.settingRules);
+        setCampaign(kept.campaign);
+        setTutorial(kept.tutorial);
+      } else if (st.unfinished) {
+        setPath('setting');
+        setTutorial(false);
+        setCampaign((c) => ({ ...c, start: 'pick' }));
+        setStep('rules');
+      }
+      if (st.settingInstalled) await readInstalled();
+      if (live) setReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      sessionStorage.setItem(ANSWERS, JSON.stringify({ path, step, world, calendar, shape, rows, settingRules, campaign, tutorial } satisfies Answers));
+    } catch {
+      /* not kept */
+    }
+  }, [ready, path, step, world, calendar, shape, rows, settingRules, campaign, tutorial]);
 
   const steps = path ? STEPS[path] : (['welcome'] as Step[]);
   const at = steps.indexOf(step);
@@ -116,18 +204,23 @@ export function StartWorld() {
     const m = await api.get<{ modules: ModuleRow[] }>('/api/modules');
     setModules(m.modules.map((x) => ({ key: x.key, label: x.label, about: x.about, on: x.on })));
   };
+  // Read once a way is chosen (or come back to), and again after the worldbook is added.
   useEffect(() => {
-    if (step === 'rules' && !modules.length) void loadModules();
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (ready && path && !modules.length) void loadModules();
+  }, [ready, path, modules.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = (p: Path) => {
     setPath(p);
     setTutorial(p === 'own');
-    setStep(STEPS[p][1]);
+    // In Oros the campaign starts in one of its places; a town is made for a world of your own (firstrun-10).
+    setCampaign((c) => ({ ...c, start: p === 'setting' ? 'pick' : 'town' }));
+    // Oros already added: straight on to the step after it.
+    setStep(p === 'setting' && installed ? 'rules' : STEPS[p][1]);
   };
 
   const skip = async () => {
     await api.post('/api/setup/skip');
+    forgetAnswers();
     void nav('/', { replace: true });
   };
 
@@ -135,11 +228,12 @@ export function StartWorld() {
     setErr(null);
     setBusy(true);
     try {
+      // Remembered first, so that a wizard left after this is offered again (firstrun-3).
+      await api.post('/api/setup/begin', { path: 'setting' });
       const added = await api.post<{ books?: { missing: { book: string; things: unknown[] }[] } }>('/api/setting-packs/worldkeeper/install');
       await Promise.all([reloadIndex(), reloadRealms(), reloadTypes(), reloadMeta(), packsChanged(), reloadModules()]);
-      const meta = await api.get<{ entities: number }>('/api/meta');
-      const realms = await api.get<{ name: string }[]>('/api/realms');
-      setInstalled({ records: meta.entities, realms: realms.map((r) => r.name), fromBooks: (added.books?.missing ?? []).map((m) => ({ book: m.book, n: m.things.length })) });
+      await readInstalled((added.books?.missing ?? []).map((m) => ({ book: m.book, n: m.things.length })));
+      setHasSetting(true);
       setModules([]);
     } catch (x) {
       setErr((x as Error).message);
@@ -181,7 +275,7 @@ export function StartWorld() {
           : {
               title: campaign.title.trim() || `${path === 'own' ? worldName : 'Oros'}: the first campaign`,
               startId: campaign.start === 'pick' ? campaign.startId : null,
-              town: campaign.start === 'town' ? campaign.town.trim() || 'Millbrook' : null,
+              town: campaign.start === 'town' ? campaign.town.trim() || TOWN : null,
               party,
             },
         tutorial: path === 'own' && tutorial,
@@ -194,6 +288,7 @@ export function StartWorld() {
         if (tower) await api.post('/api/markers', { map_id: m.id, entity_id: tower, label: 'The Old Watchtower', x: Math.round((up.width ?? 2000) / 2), y: Math.round((up.height ?? 1400) / 2) });
       }
       await Promise.all([reloadIndex(), reloadRealms(), reloadTypes(), reloadMeta(), packsChanged(), reloadModules()]);
+      forgetAnswers();
       // The page the app opens on from now on (1.1.21, firstrun-14): the campaign's front page when one was made.
       void nav(made.campaignId != null ? '/campaign' : '/', { replace: true });
     } catch (x) {
@@ -207,6 +302,22 @@ export function StartWorld() {
     const place = new Set(recordTypes.with('place'));
     return [...index.values()].filter((e) => place.has(e.type)).length;
   }, [index, recordTypes]);
+  // Where a worldbook says to begin (firstrun-10): the places its "Starting in …" guides are written for, in its order.
+  const starters = useMemo(() => {
+    const place = new Set(recordTypes.with('place'));
+    const out: { id: string; name: string }[] = [];
+    for (const e of [...index.values()].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))) {
+      if (e.archived || !/^Starting in /i.test(e.name) || !e.parent_id) continue;
+      const at = index.get(e.parent_id);
+      if (at && place.has(at.type) && !out.some((o) => o.id === at.id)) out.push({ id: at.id, name: at.name });
+    }
+    return out.slice(0, 6);
+  }, [index, recordTypes]);
+  // In Oros the campaign starts in the first of them unless another is chosen.
+  useEffect(() => {
+    if (path === 'setting' && campaign.start === 'pick' && !campaign.startId && starters.length) setCampaign((c) => ({ ...c, startId: starters[0].id }));
+  }, [path, campaign.start, campaign.startId, starters]);
+  const bookThings = installed?.fromBooks.reduce((n, b) => n + b.n, 0) ?? 0;
 
   return (
     <div className="max-w-3xl mx-auto space-y-5">
@@ -229,7 +340,19 @@ export function StartWorld() {
       </header>
       {err && <ErrorBox error={err} />}
 
-      {step === 'welcome' && (
+      {step === 'welcome' && ready && hasSetting && (
+        <div className="space-y-3">
+          {/* Oros is already in this library (firstrun-3): go on with it, not build another world on top of it. */}
+          <button type="button" className="panel elev-1 p-5 text-left hover:border-gold/60 w-full" onClick={() => choose('setting')}>
+            <Sparkles className="text-gold" size={22} />
+            <div className="mt-2 font-display text-lg text-ink">Oros is added: continue</div>
+            <p className="mt-1 text-sm text-dim">The rules, a first campaign and its party are left to set up.</p>
+          </button>
+          <p className="text-sm text-dim">The whole of Oros is in this library. For a world of your own, start a new library: Library menu (the gear) → New library…</p>
+        </div>
+      )}
+
+      {step === 'welcome' && ready && !hasSetting && (
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" className="panel elev-1 p-5 text-left hover:border-gold/60" onClick={() => choose('own')}>
@@ -378,10 +501,9 @@ export function StartWorld() {
               </div>
               <div>{installed.records.toLocaleString()} records.</div>
               <div>Realms: {installed.realms.join(', ')}.</div>
-              {!!installed.fromBooks.length && (
+              {bookThings > 0 && (
                 <div className="text-dim">
-                  Some things come from books you haven&apos;t imported, and show by name only until you do (Settings → Rules packs):{' '}
-                  {installed.fromBooks.map((b) => `${b.book === 'Not in your rules' ? 'other books' : b.book} (${b.n})`).join(', ')}.
+                  {bookThings.toLocaleString()} {bookThings === 1 ? 'thing comes from a book' : 'things come from books'} you have not added; they show by name only. Details in Settings → Rules packs.
                 </div>
               )}
             </div>
@@ -400,27 +522,28 @@ export function StartWorld() {
                 The worldbook's rules: its creatures, hazards and items
               </Toggle>
             )}
-            <p className="text-dim">
-              Have the books? <b>Import your books</b> (5etools) or <b>add open content</b> (Open5e) now, in{' '}
-              <a href="/settings" target="_blank" rel="noreferrer" className="text-arcane underline">
-                Settings
-              </a>{' '}
-              (it opens in a new tab), or later at any time. Encounters, treasure, stat blocks and character options all use what's on.
-            </p>
+            <p className="text-dim">The free D&D 2024 rules are built in. If you own the books you can add them later in Settings → Rules packs.</p>
           </Card>
           <Card title="Modules" className="space-y-2 text-sm">
             <p className="text-dim">
-              Optional systems. {path === 'setting' ? "The worldbook's are on: untick any you won't use." : 'All off for a world of your own: switch on any you want.'} Change them in Settings at any
-              time.
+              Optional systems. {path === 'setting' ? "The worldbook's are on: untick any you won't use." : 'Off unless you switch it on.'} Change them in Settings at any time.
             </p>
-            {modules.map((m) => (
-              <Toggle key={m.key} className="flex" checked={m.on} onChange={(v) => setModules(modules.map((x) => (x.key === m.key ? { ...x, on: v } : x)))}>
-                <span>
-                  <span className="font-medium">{m.label}</span> <span className="text-dim">{m.about}</span>
-                </span>
-              </Toggle>
-            ))}
-            {!modules.length && <p className="text-dim">{MODULES.length} modules…</p>}
+            {modules
+              .filter((m) => path === 'setting' || m.key in OWN_WORLD_MODULES)
+              .map((m) => (
+                <Toggle key={m.key} className="flex" checked={m.on} onChange={(v) => setModules(modules.map((x) => (x.key === m.key ? { ...x, on: v } : x)))}>
+                  <span>
+                    <span className="font-medium">{m.label}</span>
+                    {path === 'setting' ? <span className="text-dim"> {m.about}</span> : <span className="text-dim">: {OWN_WORLD_MODULES[m.key]}</span>}
+                  </span>
+                </Toggle>
+              ))}
+            {path === 'own' && modules.length > 0 && (
+              <p className="text-dim">
+                {modules.length - Object.keys(OWN_WORLD_MODULES).length} more systems come with the Oros worldbook; they appear in Settings → Modules if you add it.
+              </p>
+            )}
+            {!modules.length && <p className="text-dim">{path === 'setting' ? MODULES.length : Object.keys(OWN_WORLD_MODULES).length} modules…</p>}
           </Card>
         </>
       )}
@@ -447,7 +570,11 @@ export function StartWorld() {
                   label="Starting place"
                   value={campaign.start}
                   onChange={(v) => setCampaign({ ...campaign, start: v })}
-                  options={[{ value: 'town', label: 'Make a town for me' }, ...(places > 0 ? [{ value: 'pick' as const, label: 'Pick a place' }] : []), { value: 'none', label: 'Decide later' }]}
+                  options={
+                    path === 'setting'
+                      ? [{ value: 'pick' as const, label: 'Pick a place' }, { value: 'none' as const, label: 'Decide later' }, { value: 'town' as const, label: 'Make a town for me' }]
+                      : [{ value: 'town' as const, label: 'Make a town for me' }, ...(places > 0 ? [{ value: 'pick' as const, label: 'Pick a place' }] : []), { value: 'none' as const, label: 'Decide later' }]
+                  }
                 />
                 {campaign.start === 'town' && (
                   <div className="mt-2">
@@ -455,14 +582,30 @@ export function StartWorld() {
                       className="input"
                       value={campaign.town}
                       onChange={(e) => setCampaign({ ...campaign, town: e.target.value })}
-                      placeholder="The town's name, e.g. Harrowgate"
+                      placeholder={`The town's name, e.g. ${TOWN}`}
                       aria-label="Town name"
                     />
                     <p className="text-xs text-dim mt-1">It's made from the Settlement template, with each section's guidance waiting for you to write.</p>
                   </div>
                 )}
                 {campaign.start === 'pick' && (
-                  <div className="mt-2">
+                  <div className="mt-2 space-y-2">
+                    {starters.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Where the worldbook suggests starting">
+                        <span className="text-xs text-dim">Written for a first campaign:</span>
+                        {starters.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            aria-pressed={campaign.startId === p.id}
+                            className={`chip ${campaign.startId === p.id ? 'border-gold bg-gold/10 text-gold' : 'border-line text-ink hover:border-gold/50'}`}
+                            onClick={() => setCampaign({ ...campaign, startId: p.id })}
+                          >
+                            {p.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <EntityPicker value={campaign.startId} onChange={(id) => setCampaign({ ...campaign, startId: id })} types={['@place']} placeholder="Search the places in your library…" />
                   </div>
                 )}
@@ -514,7 +657,10 @@ export function StartWorld() {
                 <li>New records are Canon at once (Settings → Canon).</li>
               </>
             ) : (
-              <li>The Oros worldbook{installed ? `, added: ${installed.records.toLocaleString()} records` : ''}. New records wait for you in Canon Review.</li>
+              <>
+                <li>The Oros worldbook{installed ? `, added: ${installed.records.toLocaleString()} records` : ''}. New records wait for you in Canon Review.</li>
+                <li>Oros&apos;s maps are in the Atlas.</li>
+              </>
             )}
             <li>
               Rules: the SRD{path === 'setting' && settingRules ? " and the worldbook's rules" : ''}. Modules:{' '}
@@ -528,7 +674,7 @@ export function StartWorld() {
               <li>
                 A campaign, <b>{campaign.title.trim() || `${path === 'own' ? worldName : 'Oros'}: the first campaign`}</b>
                 {campaign.start === 'town'
-                  ? `, starting in a new town, ${campaign.town.trim() || 'Millbrook'}`
+                  ? `, starting in a new town, ${campaign.town.trim() || TOWN}`
                   : campaign.start === 'pick' && campaign.startId
                     ? `, starting in ${index.get(campaign.startId)?.name}`
                     : ''}

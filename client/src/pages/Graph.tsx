@@ -320,7 +320,7 @@ export function GraphPage() {
             <Controls />
           </ReactFlow>
         ) : !focus ? (
-          <Empty title="Pick a record to start from">Open any record and choose Graph, or add your world's own record first.</Empty>
+          <Empty title="Pick a record to start from">Pick a record in Focus above, or open a record and choose More → Graph.</Empty>
         ) : null}
       </Card>
       </div>

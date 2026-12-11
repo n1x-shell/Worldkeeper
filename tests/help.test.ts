@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { tempContext } from './helpers.js';
 import { createApp } from '../server/src/app.js';
-import { GUIDES, HELP_FOR_PAGE, helpFor, nearestHelp, resolveLink, searchHelp, sections, slugify } from '../shared/help.js';
+import { COMMON_HELP, GUIDES, HELP_FOR_PAGE, helpFor, inTheApp, nearestHelp, resolveLink, searchHelp, sections, slugify } from '../shared/help.js';
 import { updatedNote, updatedNoteSeen } from '../server/src/whatsNew.js';
 import { APP_VERSION } from '../shared/version.js';
 
@@ -40,7 +40,7 @@ describe('the guides in the app', () => {
     // As GitHub addresses them, so a link written for the repository lands in the same place in the app.
     expect(slugify('Bringing your own notes (an Obsidian vault or plain Markdown)')).toBe('bringing-your-own-notes-an-obsidian-vault-or-plain-markdown');
     expect(slugify('Worlds & Realms')).toBe('worlds--realms');
-    expect(slugify('2. Start your world')).toBe('2-start-your-world');
+    expect(slugify('1. Start your world')).toBe('1-start-your-world');
     expect(slugify('`pack.json`')).toBe('packjson');
     // The guides that show whole files: their examples' headings are not parts of the guide.
     expect([...ids.get('worldbooks')!]).not.toContain('the-lamp');
@@ -75,6 +75,22 @@ describe('the guides in the app', () => {
 });
 
 describe('help for the screen you are on', () => {
+  it('opens on how to use the app, not on installing it from source (1.1.27, firstrun-6, library-5, layout-15)', () => {
+    const start = inTheApp(read('QUICKSTART.md'));
+    for (const word of ['git clone', 'npm ci', 'npm run', 'Node.js']) expect(start, word).not.toContain(word);
+    expect(sections(start)[1].id).toBe('1-start-your-world');
+    // The row of links to the project's files is not shown in the app, in any guide that has one.
+    for (const d of docs) expect(inTheApp(d.markdown), d.file).not.toMatch(/^\[← README\]/m);
+    expect(inTheApp('# Title\n\n[← README](../README.md) · [Quick Start](QUICKSTART.md)\n\nText.')).toBe('# Title\n\nText.');
+    // The three common questions above the list go to headings that exist; the "?" on Add and Share to bringing notes in.
+    for (const c of COMMON_HELP) {
+      const [slug, anchor] = c.to.replace('/help/', '').split('#');
+      expect(ids.get(slug)?.has(anchor), c.to).toBe(true);
+    }
+    expect(helpFor('/import')).toEqual({ slug: 'data', anchor: 'bringing-your-own-notes-an-obsidian-vault-or-plain-markdown' });
+    expect(helpFor('/open-questions').slug).toBe('features');
+  });
+
   it('names a heading that exists, for every screen it knows', () => {
     for (const [prefix, slug, anchor] of HELP_FOR_PAGE) {
       expect(ids.has(slug), `${prefix}: the guide "${slug}"`).toBe(true);

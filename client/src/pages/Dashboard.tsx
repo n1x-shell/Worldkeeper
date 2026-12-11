@@ -1,7 +1,7 @@
 import { realmClass, realmStyle, useRealms } from '../components/realms';
 import type { ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { GettingStarted } from '../components/GettingStarted';
+import { GettingStarted, SetupUnfinished } from '../components/GettingStarted';
 import {
   ArrowRight,
   BadgeCheck,
@@ -199,7 +199,8 @@ export function Dashboard() {
     );
 
   const party = partyLevel(overview?.characters);
-  const date = a?.campaign.current_date || data.worldDate || 'UNDEFINED';
+  // No date is "not set", never a raw word (1.1.27, firstrun-17).
+  const date = a?.campaign.current_date || data.worldDate || null;
   const realmCards = data.branches.map((b) => ({
     key: b.realm,
     name: b.name,
@@ -226,7 +227,17 @@ export function Dashboard() {
             <p className="mt-3 flex items-start gap-2 text-sm text-dim">
               <CalendarDays size={15} className="text-gold/80 shrink-0 mt-0.5" aria-hidden />
               <span>
-                {a ? 'Campaign date' : 'World date'}: <strong className="text-ink font-medium">{date}</strong>
+                {a ? 'Campaign date' : 'World date'}:{' '}
+                {date ? (
+                  <strong className="text-ink font-medium">{date}</strong>
+                ) : (
+                  <>
+                    not set ·{' '}
+                    <Link to="/campaign/calendar" className="text-arcane hover:underline">
+                      Set the calendar
+                    </Link>
+                  </>
+                )}
               </span>
               {debug && (
                 <span className="num text-xs">
@@ -250,6 +261,7 @@ export function Dashboard() {
         </div>
       </header>
 
+      <SetupUnfinished />
       <GettingStarted />
 
       {/* The active campaign, and where the GM left off. */}
@@ -359,14 +371,14 @@ export function Dashboard() {
           ) : (
             <Empty
               compact
-              title="No active campaign"
+              title={data.counts.campaigns ? 'No active campaign' : 'No campaign yet'}
               action={
-                <Link className="btn" to="/campaigns">
-                  Create or choose one
+                <Link className="btn-primary" to="/campaigns">
+                  {data.counts.campaigns ? 'Choose a campaign' : 'Start a campaign'}
                 </Link>
               }
             >
-              No campaign events are shown until sessions are recorded.
+              A campaign holds your sessions, party and quests for one group of players.
             </Empty>
           )}
         </Card>

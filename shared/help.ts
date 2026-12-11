@@ -32,6 +32,19 @@ export const GUIDES: Guide[] = [
 
 export const PROJECT_PAGE = 'https://github.com/n1x-shell/Worldkeeper';
 
+/** The three things a GM most often comes to Help for (1.1.27, firstrun-6), above the list of guides. */
+export const COMMON_HELP: { label: string; to: string }[] = [
+  { label: 'Make a map', to: '/help/features#world-atlas' },
+  { label: 'Plan and run a session', to: '/help/start#4-prepare-and-run-a-session' },
+  { label: 'Show things to players', to: '/help/players#what-players-can-see' },
+];
+
+/**
+ * A guide as the app shows it: without the row of links to the project's files a guide starts with for readers on
+ * GitHub ("← README · …"), which in the app would only lead out of it (1.1.27, firstrun-6, library-5).
+ */
+export const inTheApp = (markdown: string) => markdown.replace(/^(#[^\n]*\r?\n)\s*\[← README\][^\n]*\r?\n/, '$1');
+
 /** A heading's address within its page, as GitHub makes it (so a link written for the repository works here too). */
 export function slugify(heading: string): string {
   return heading
@@ -211,7 +224,7 @@ export function nearestHelp(docs: { slug: string; markdown: string }[], query: s
  * one of its headings (tests/help.test.ts checks that every heading named here exists).
  */
 export const HELP_FOR_PAGE: [prefix: string, slug: string, anchor: string][] = [
-  ['/start', 'start', '2-start-your-world'],
+  ['/start', 'start', '1-start-your-world'],
   ['/atlas', 'features', 'the-map-for-the-gm'],
   ['/e', 'features', 'encyclopedia'],
   ['/browse', 'features', 'encyclopedia'],
@@ -239,8 +252,9 @@ export const HELP_FOR_PAGE: [prefix: string, slug: string, anchor: string][] = [
   ['/generators', 'features', 'session-preparation-and-play'],
   ['/libraries', 'features', 'libraries-more-than-one-world'],
   ['/backups', 'data', 'backups'],
-  ['/import', 'data', 'importing-markdown-lore'],
+  ['/import', 'data', 'bringing-your-own-notes-an-obsidian-vault-or-plain-markdown'],
   ['/history', 'features', 'library-management'],
+  ['/open-questions', 'features', 'library-management'],
   ['/review', 'features', 'library-management'],
   ['/consistency', 'features', 'library-management'],
   ['/broken', 'features', 'library-management'],

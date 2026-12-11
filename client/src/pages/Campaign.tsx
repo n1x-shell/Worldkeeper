@@ -12,7 +12,7 @@ import { useAppState } from '../lib/store';
 import type { Campaign, Session, StateRow } from '../lib/types';
 import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, Folded, GmOnly, HpBar, KeyValue, Loading, LoadProblem, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
 import { DatePicker } from '../components/DatePicker';
-import { GettingStarted } from '../components/GettingStarted';
+import { GettingStarted, SetupUnfinished } from '../components/GettingStarted';
 import { HandbookAddress } from '../components/HandbookAddress';
 import { PlayerLinkBar, PlayersLinksCard, RecapPublishedLine, TableClosedNotice } from '../components/TableLinks';
 import { sayLiveChanged } from '../lib/table';
@@ -131,14 +131,60 @@ export function useEditedCopy<T extends { id: number }>(base: T | null | undefin
   return { value, set, auto };
 }
 
+/**
+ * A page that needs a campaign, with none active (1.1.27, nav-14, firstrun-17): what a campaign is for, and the making
+ * of one in the card itself (it becomes active and the page opens); or the choice of one already made.
+ */
 export function NeedCampaign() {
+  const { setActiveCampaignId } = useAppState();
+  const { data: list } = useApi<Campaign[]>('/api/campaigns');
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const some = !!list?.length;
+  const create = async () => {
+    if (!title.trim()) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const c = await api.post<Campaign>('/api/campaigns', { title: title.trim() });
+      await setActiveCampaignId(c.id);
+    } catch (x) {
+      setErr((x as Error).message);
+      setBusy(false);
+    }
+  };
   return (
-    <Empty title="No active campaign">
-      <Link to="/campaigns" className="text-arcane underline">
-        Create or choose a campaign
-      </Link>{' '}
-      first. Campaigns never change the world encyclopedia directly.
-    </Empty>
+    <div className="space-y-3">
+      <SetupUnfinished />
+      <Empty title={some ? 'No campaign chosen' : 'No campaign yet'}>
+        <p>A campaign holds your sessions, party and quests for one group of players.</p>
+        <form
+          className="mt-4 flex flex-wrap items-end justify-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void create();
+          }}
+        >
+          <label className="text-left">
+            <span className="label">Name your campaign</span>
+            <input className="input w-64" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. The Iron Crown" aria-label="Name your campaign" />
+          </label>
+          <button type="submit" className="btn-primary" disabled={busy || !title.trim()}>
+            <Plus size={14} /> {busy ? 'Creating…' : 'Create campaign'}
+          </button>
+        </form>
+        {err && <p className="mt-2 text-danger">{err}</p>}
+        {some && (
+          <p className="mt-3">
+            or{' '}
+            <Link to="/campaigns" className="text-arcane underline">
+              choose one in All Campaigns
+            </Link>
+          </p>
+        )}
+      </Empty>
+    </div>
   );
 }
 
@@ -176,7 +222,8 @@ export function CampaignsPage() {
         }
       />
       {(err || error) && <ErrorBox error={(err ?? error?.message)!} />}
-      <Card className="grid gap-2 md:grid-cols-[1fr_1fr_220px_180px_auto] items-end">
+      <Card title="Start a new campaign">
+      <div className="grid gap-2 md:grid-cols-[1fr_1fr_220px_180px_auto] items-end">
         <Field label="Title">
           <input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         </Field>
@@ -200,13 +247,14 @@ export function CampaignsPage() {
             }
           }}
         >
-          <Plus size={14} /> Create
+          <Plus size={14} /> Create campaign
         </button>
+      </div>
       </Card>
       {!data ? (
         <Loading />
       ) : !data.length ? (
-        <Empty title="No campaigns yet">Give your first campaign a title above and press Create.</Empty>
+        <Empty title="No campaigns yet">Give your first campaign a title above and press Create campaign.</Empty>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data.map((c) => (
