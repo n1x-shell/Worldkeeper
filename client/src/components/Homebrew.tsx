@@ -7,6 +7,7 @@ import { Pencil, Plus, ScrollText, Sparkles } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { Badge, Card, Check, Empty, ErrorBox, Field, Modal, Segmented, ask, askDiscard } from './ui';
 import { ItemCard, type BookItem } from './ItemRules';
+import { OwnCreatures, useNewCreature, useOwnCreatures } from './OwnCreatures';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact'];
 const SCHOOLS = ['Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation'];
@@ -283,33 +284,49 @@ export function HomebrewEditor({
   );
 }
 
-/** On Your Books: the GM's own items and spells, with a way to make more. */
-export function YourOwn() {
+/** On Your Books: the GM's own creatures (homebrew-1), items and spells, with a way to make more. */
+export function YourOwn({ newCreature, onNewCreatureAsked }: { newCreature?: boolean; onNewCreatureAsked?: () => void }) {
   const { data, reload } = useApi<Homebrew[]>('/api/homebrew');
-  const [kind, setKind] = useState<'item' | 'spell'>('item');
+  const { data: creatures } = useOwnCreatures();
+  const makeCreature = useNewCreature();
+  const [creatureErr, setCreatureErr] = useState<string | null>(null);
+  const [kind, setKind] = useState<'creature' | 'item' | 'spell'>(newCreature ? 'creature' : 'item');
   const [editing, setEditing] = useState<{ kind: 'item' | 'spell'; start: Homebrew | null } | null>(null);
-  const list = (data ?? []).filter((h) => h.kind === kind);
+  const list = kind === 'creature' ? [] : (data ?? []).filter((h) => h.kind === kind);
   return (
     <div className="space-y-3 max-w-3xl" data-testid="your-own">
       <p className="text-sm text-dim">
-        Magic items and spells you made. They are kept in this library and travel with its backups and shared worldbooks. An item shows in treasure and on sheets by its name; a spell shows in the spell lists of
-        the classes you give it.
+        Creatures, items and spells you made. They are kept in this library and travel with its backups and shared worldbooks. A creature&apos;s stat block goes into the encounter tracker and encounter ideas; an item
+        shows in treasure and on sheets by its name; a spell shows in the spell lists of the classes you give it.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Segmented
-          label="Items or spells"
+          label="Creatures, items or spells"
           value={kind}
           onChange={setKind}
           options={[
+            { value: 'creature', label: `Creatures (${creatures?.length ?? 0})` },
             { value: 'item', label: `Items (${(data ?? []).filter((h) => h.kind === 'item').length})` },
             { value: 'spell', label: `Spells (${(data ?? []).filter((h) => h.kind === 'spell').length})` },
           ]}
         />
-        <button className="btn-primary ml-auto" onClick={() => setEditing({ kind, start: null })}>
-          <Plus size={14} /> {kind === 'item' ? 'New item' : 'New spell'}
-        </button>
+        {kind === 'creature' ? (
+          <button className="btn-primary ml-auto" onClick={() => void makeCreature().then(setCreatureErr)}>
+            <Plus size={14} /> New creature
+          </button>
+        ) : (
+          <button className="btn-primary ml-auto" onClick={() => setEditing({ kind, start: null })}>
+            <Plus size={14} /> {kind === 'item' ? 'New item' : 'New spell'}
+          </button>
+        )}
       </div>
-      {data && !list.length && (
+      {kind === 'creature' && (
+        <>
+          {creatureErr && <ErrorBox error={creatureErr} />}
+          <OwnCreatures list={creatures} newCreature={newCreature} onNewCreatureAsked={onNewCreatureAsked} />
+        </>
+      )}
+      {data && kind !== 'creature' && !list.length && (
         <Empty compact title={kind === 'item' ? 'No items of your own yet.' : 'No spells of your own yet.'}>
           {kind === 'item' ? 'Make one here, or give an item record rules from its page.' : 'Make one and tick the classes that can learn it.'}
         </Empty>

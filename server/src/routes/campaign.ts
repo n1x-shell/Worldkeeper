@@ -321,14 +321,15 @@ export function campaignRoutes(ctx: AppContext) {
       return { ok: true };
     }),
   );
-  // The GM's books: creatures and items to browse, and an item's rules by the name it goes by.
+  // The GM's books: creatures and items to browse (with the GM's own stat blocks; ?own=1 for those alone), and an
+  // item's rules by the name it goes by.
   r.get(
     '/books',
     h(() => bookCounts(ctx.db)),
   );
   r.get(
     '/books/creatures',
-    h((req) => bookCreatures(ctx.db, String(req.query.q ?? ''), Number(req.query.limit ?? 2000))),
+    h((req) => bookCreatures(ctx.db, String(req.query.q ?? ''), Number(req.query.limit ?? 2000), req.query.own === '1')),
   );
   r.get(
     '/books/creatures/:id',

@@ -108,7 +108,7 @@ export function StatBlock({ s, onRoll }: { s: StatBlockData; onRoll?: BlockRolle
         ).map(
           ([k, v]) =>
             v && (
-              <p key={k}>
+              <p key={k} className="whitespace-pre-line">
                 <b>{k}.</b> {v}
               </p>
             ),
@@ -166,7 +166,16 @@ export function StatBlock({ s, onRoll }: { s: StatBlockData; onRoll?: BlockRolle
           </p>
         )}
         <p>
-          {s.fights === false ? 'If it comes to it, use' : 'Use'} the <b>{s.base}</b> stat block from the Monster Manual{s.changes ? ', with these changes:' : '.'}
+          {s.fights === false ? 'If it comes to it, use' : 'Use'} the <b>{s.base}</b> stat block
+          {s.baseBlock ? (
+            <> from your books{s.baseBlock.source ? ` (${s.baseBlock.source})` : ''}</>
+          ) : s.baseBlock === null ? (
+            <>
+              {' '}
+              <span className="text-danger">(not in your books: no numbers)</span>
+            </>
+          ) : null}
+          {s.changes ? ', with these changes:' : '.'}
         </p>
         {s.changes && <p>{s.changes}</p>}
         {s.baseBlock && (
@@ -310,7 +319,24 @@ export function StatBlockById({ id, onRoll }: { id: string; onRoll?: BlockRoller
  * `note` is the record's "Stat block" fact, written on the new-record form: with no stat block yet, the panel offers
  * to start one from it (homebrew-7).
  */
-export function StatBlockPanel({ entityId, name, fights, asked, onClosed, note }: { entityId: string; name: string; fights: boolean; asked: boolean; onClosed: () => void; note?: string }) {
+export function StatBlockPanel({
+  entityId,
+  name,
+  fights,
+  creature,
+  asked,
+  onClosed,
+  note,
+}: {
+  entityId: string;
+  name: string;
+  fights: boolean;
+  /** A Creature record: a new block is a creature's, written as its own (homebrew-13). */
+  creature?: boolean;
+  asked: boolean;
+  onClosed: () => void;
+  note?: string;
+}) {
   const { data, reload } = useApi<(StatBlockData & { own?: boolean; overWorldbook?: boolean }) | null>(`/api/statblocks/${encodeURIComponent(entityId)}`);
   const [editing, setEditing] = useState(false);
   const [fromNote, setFromNote] = useState(false);
@@ -329,6 +355,7 @@ export function StatBlockPanel({ entityId, name, fights, asked, onClosed, note }
       mine={has && !!data.own}
       overWorldbook={has && !!data.overWorldbook}
       hazardFirst={!fights}
+      creature={creature}
       seed={fromNote ? seed : undefined}
       onClose={close}
       onSaved={() => {

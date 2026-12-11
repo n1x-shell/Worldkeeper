@@ -2,7 +2,7 @@ import { useRecordTypes } from '../components/recordTypes';
 import { RecordPictures } from '../components/RecordPictures';
 import { PlanPanel, type PlanInfo } from './PlacePlan';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MergeDialog } from './BulkTools';
 import { Archive, ArchiveRestore, Copy, Download, Network, Pencil, Star, AlertTriangle, ChevronRight, Undo2, Plus, Trash2, MoreHorizontal, Lock, History, Swords, Merge, Map as MapIcon, MapPin } from 'lucide-react';
 import {
@@ -100,8 +100,21 @@ export function EntityPage() {
   const [tab, setTab] = useState<Tab>('record');
   const { toast, node: toastNode } = useToast();
   const [confirmArchive, setConfirmArchive] = useState(false);
-  // A stat block or hazard asked for from More, on a record that isn't a creature or a person.
-  const [askedBlock, setAskedBlock] = useState(false);
+  // A stat block or hazard asked for from More, on a record that isn't a creature or a person; or, as ?statblock=new,
+  // by Your own > New creature (homebrew-1), which opens the form at once. The address loses it once read.
+  const [params, setParams] = useSearchParams();
+  const [askedBlock, setAskedBlock] = useState(() => params.get('statblock') === 'new');
+  useEffect(() => {
+    if (params.get('statblock') !== 'new') return;
+    setAskedBlock(true);
+    setParams(
+      (p) => {
+        p.delete('statblock');
+        return p;
+      },
+      { replace: true },
+    );
+  }, [params, setParams]);
   const [merging, setMerging] = useState(false);
   // The record's details (links, mentions, revisions) go to the inspector while it is docked beside the page.
   const inspector = useInspectorPanel('Record details');
@@ -527,7 +540,7 @@ function RecordTab({
   const item = e.type === 'item' || e.type === 'artifact';
   // The "Stat block" fact the new-record form asks a creature for: the panel offers to start a real one from it (homebrew-7).
   const note = e.fields.find(([k, v]) => k.trim().toLowerCase() === 'stat block' && v.trim() && !/^\s*UNDEFINED\b/i.test(v))?.[1];
-  const statBlock = <StatBlockPanel entityId={e.id} name={e.name} fights={fights} asked={askedBlock} onClosed={onBlockClosed} note={note} />;
+  const statBlock = <StatBlockPanel entityId={e.id} name={e.name} fights={fights} creature={e.type === 'creature'} asked={askedBlock} onClosed={onBlockClosed} note={note} />;
   const lead = place ? (
     <>
       <PlanPanel entityId={e.id} name={e.name} info={planInfo} />
