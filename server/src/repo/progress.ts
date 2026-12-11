@@ -102,10 +102,12 @@ export function listAwards(db: DB, campaignId: number): Award[] {
 }
 
 /**
- * Take an award back. Experience is taken off again. A milestone's level is not: what the sheet took at that level
- * (hit points, features, choices) can't be un-taken for the player, so the GM lowers the level by hand if they mean to.
+ * Take an award back. Experience is taken off again. A milestone's level goes too when `level` is asked for
+ * (characters-7): one level lower, and the sheet's mark of what it has taken comes down with it. What the sheet already
+ * took at that level (hit points, features, choices) stays for the GM to remove by hand; without `level` only the note
+ * of the award goes and the level stays.
  */
-export function removeAward(db: DB, campaignId: number, batch: string): Award[] {
+export function removeAward(db: DB, campaignId: number, batch: string, opts: { level?: boolean } = {}): Award[] {
   const rows = db.prepare('SELECT id, character_id, kind, amount FROM progress_awards WHERE campaign_id = ? AND batch = ?').all(campaignId, batch) as {
     id: number;
     character_id: number;
@@ -127,6 +129,12 @@ export function removeAward(db: DB, campaignId: number, batch: string): Award[] 
     for (const r of rows) {
       const c = sheetOf(db, r.character_id);
       if (c && r.kind === 'xp') logged(db, r.character_id, 'gm', () => saveSheet(db, r.character_id, { ...c.sheet, xp: Math.max(0, (typeof c.sheet.xp === 'number' ? c.sheet.xp : 0) - r.amount) }));
+      if (c && r.kind === 'milestone' && opts.level && c.level > 1) {
+        const level = c.level - 1;
+        const sheet = { ...c.sheet };
+        if (typeof sheet.builtLevel === 'number') sheet.builtLevel = Math.min(sheet.builtLevel, level);
+        logged(db, r.character_id, 'gm', () => saveSheet(db, r.character_id, sheet, level));
+      }
       db.prepare('DELETE FROM progress_awards WHERE id = ?').run(r.id);
     }
   })();

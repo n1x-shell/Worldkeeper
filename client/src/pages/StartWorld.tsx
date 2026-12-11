@@ -467,7 +467,7 @@ export function StartWorld() {
                   </div>
                 )}
               </div>
-              <Field label="The party (optional)" hint="One name per line. Each becomes a blank character, ready for the builder.">
+              <Field label="The party (optional)" hint="One name per line. Each becomes a blank sheet in Characters → Party and Characters, to build step by step or fill in there.">
                 <textarea className="input" rows={4} value={campaign.party} onChange={(e) => setCampaign({ ...campaign, party: e.target.value })} aria-label="Party" />
               </Field>
             </>

@@ -3,9 +3,9 @@ import { useModules } from '../lib/modules';
 import { briefingFill, type Briefing } from './Briefing';
 import { formatDay, prepChecklist, prepProgress } from '@shared/sessionPrep';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ReactFlow, Background, Controls, MarkerType, type Connection, type Edge, type Node, type NodeChangeset } from '@xyflow/react';
-import { BookOpen, CalendarDays, Check, Compass, Copy, Dices, Download, Eye, FileText, Flag, Hourglass, MapPin, Play, Plus, ScrollText, Search, Shield as ShieldIcon, Sun, Swords, Trash2, Upload, UserPlus, Users, Wand2, ArrowUp, ArrowDown, Undo2, X } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, Compass, Copy, Dices, Download, Eye, FileText, Flag, Hourglass, MapPin, Play, Plus, ScrollText, Search, Shield as ShieldIcon, Sun, Swords, Trash2, Upload, Users, Wand2, ArrowUp, ArrowDown, Undo2, X } from 'lucide-react';
 import { api, useApi, useAutosave } from '../lib/api';
 import { useFieldSave, type FieldSaveOptions } from '../lib/saving';
 import { useAppState } from '../lib/store';
@@ -624,6 +624,8 @@ export function StateTable({
 // ------------------------------------------------------------------ party
 const ABILS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 const KIND_LABEL: Record<string, string> = { pc: 'PC', companion: 'Companion', retired: 'Retired', dead: 'Dead' };
+/** A character's status in plain words, for the GM's choice (characters-16). */
+const STATUS_LABEL: Record<string, string> = { pc: 'Player character', companion: 'Companion', retired: 'Retired', dead: 'Dead' };
 const KIND_TONE: Record<string, Tone> = { pc: 'gold', companion: 'arcane', retired: 'dim', dead: 'danger' };
 
 /** The numbers the roster and the summary strip show, where the sheet has them. */
@@ -698,12 +700,15 @@ function PartySummary({ chars }: { chars: Character[] }) {
 
 function RosterCard({ c, selected, onSelect }: { c: Character; selected: boolean; onSelect: () => void }) {
   const v = vitals(c);
+  // A blank sheet (the first-run wizard's party) can be built step by step, into this character (firstrun-8).
+  const blank = !c.class_name;
   return (
+    <div className={`panel elev-1 flex flex-col transition-colors ${selected ? 'border-gold bg-gold/10 ring-1 ring-gold/40' : 'hover:border-gold/50 hover:bg-raised'}`}>
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`panel elev-1 w-full p-3 text-left transition-colors focus-visible:outline-gold ${selected ? 'border-gold bg-gold/10 ring-1 ring-gold/40' : 'hover:border-gold/50 hover:bg-raised'}`}
+      className="w-full grow p-3 text-left focus-visible:outline-gold"
     >
       <div className="flex items-start gap-3">
         <Medallion name={c.name} url={v.portrait} />
@@ -733,12 +738,71 @@ function RosterCard({ c, selected, onSelect }: { c: Character; selected: boolean
         </span>
       </div>
     </button>
+    {blank && (
+      <Link to={`/player/builder?character=${c.id}`} className="flex items-center gap-1.5 border-t border-line px-3 py-2 text-sm text-arcane hover:underline" aria-label={`Build ${c.name || 'this character'} step by step`}>
+        <Wand2 size={13} aria-hidden /> Build step by step
+      </Link>
+    )}
+    </div>
+  );
+}
+
+/**
+ * "Add character" as two choices (characters-3): the step-by-step builder first, opening in this window with a way
+ * back, then a blank sheet to fill in here.
+ */
+function AddCharacter({ onBlank, busy }: { onBlank: () => void; busy: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => !box.current?.contains(e.target as HTMLElement) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const item = 'flex w-full items-start gap-2.5 px-3 py-2 text-left text-sm text-ink hover:bg-raised hover:text-gold focus:bg-raised focus:text-gold focus:outline-hidden';
+  return (
+    <div ref={box} className="relative">
+      <button className="btn-primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} disabled={busy}>
+        <Plus size={14} /> Add character
+      </button>
+      {open && (
+        <div role="menu" aria-label="Add character" className="absolute right-0 top-full z-50 mt-1 w-72 panel elev-2 py-1">
+          <Link role="menuitem" to="/player/builder" className={item} autoFocus>
+            <Wand2 size={14} className="mt-0.5 text-dim" aria-hidden />
+            <span>
+              <span className="block">Build step by step</span>
+              <span className="block text-xs text-dim">Species, class, background and the rest, with the sheet filled in as you go.</span>
+            </span>
+          </Link>
+          <button
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setOpen(false);
+              onBlank();
+            }}
+          >
+            <Plus size={14} className="mt-0.5 text-dim" aria-hidden />
+            <span>
+              <span className="block">Blank sheet</span>
+              <span className="block text-xs text-dim">A sheet named “New character” to fill in here.</span>
+            </span>
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
 export function PartyPage() {
   const { data, reload, activeCampaignId } = useActiveOverview();
-  // "?character=" opens that character (the builder's "Save to Party and Characters" comes here).
+  // "?character=" opens that character (the builder's "Save to the party" comes here).
   const [sp, setSp] = useSearchParams();
   const [sel, setSelState] = useState<number | null>(Number(sp.get('character')) || null);
   // Edits made on the sheet, so the roster and the summary follow them before the next reload.
@@ -747,10 +811,36 @@ export function PartyPage() {
   // An award changes characters on the server: the open sheet saves what's on its way first, then is read afresh.
   const flushSheet = useRef<() => Promise<void>>(async () => {});
   const [fresh, setFresh] = useState(0);
+  // Choosing a character, adding one or arriving with one chosen brings its sheet into view (characters-2, layout-6);
+  // a blank sheet just added puts the cursor in its name.
+  const sheetTop = useRef<HTMLDivElement>(null);
+  const [jump, setJump] = useState<{ focus?: boolean } | null>(sp.get('character') ? {} : null);
+  const location = useLocation();
+  const navigate = useNavigate();
   // Players change their own sheets: the party is read again when the server says something changed.
   useEffect(() => onServerChange('/api/events', () => void reload()), [reload]);
-  const setSel = (id: number) => {
+  useEffect(() => {
+    const el = sheetTop.current;
+    if (!jump || !el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.45) el.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    if (jump.focus) {
+      const name = el.querySelector<HTMLInputElement>('input[aria-label="Character name"]');
+      name?.focus({ preventScroll: true });
+      name?.select();
+    }
+    setJump(null);
+  }, [jump, data]);
+  // Back from the builder with a character saved: said once, here (characters-4).
+  useEffect(() => {
+    const st = location.state as { built?: string; filled?: boolean } | null;
+    if (!st?.built) return;
+    flash(st.filled ? `${st.built}'s sheet is filled in.` : `${st.built} was added to the party.`, 'ok');
+    void navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location, navigate]);
+  const setSel = (id: number, focus = false) => {
     setSelState(id);
+    setJump({ focus });
     setSp(
       (cur) => {
         const n = new URLSearchParams(cur);
@@ -773,7 +863,7 @@ export function PartyPage() {
     try {
       const c = await api.post<Character>('/api/characters', { campaign_id: activeCampaignId, name: 'New character', sheet: { abilities: Object.fromEntries(ABILS.map((a) => [a, 10])) } });
       await reload();
-      setSel(c.id);
+      setSel(c.id, true);
     } finally {
       setAdding(false);
     }
@@ -786,14 +876,11 @@ export function PartyPage() {
         note="D&D 2024 basics. Modifiers and proficiency bonus are calculated; everything else is what you enter."
         actions={
           <>
+            {/* The players' page of what they know (characters-18), as the Campaign sidebar names it. */}
             <Link to="/campaign/party-export" className="btn">
-              <FileText size={14} /> Party summary
+              <FileText size={14} /> What the Party Knows
             </Link>
-            {chars.length > 0 && (
-              <button className="btn-primary" onClick={() => void add()} disabled={adding}>
-                <Plus size={14} /> Add character
-              </button>
-            )}
+            {chars.length > 0 && <AddCharacter onBlank={() => void add()} busy={adding} />}
           </>
         }
       />
@@ -803,20 +890,43 @@ export function PartyPage() {
           title="No characters yet"
           action={
             <>
-              <button className="btn-primary" onClick={() => void add()} disabled={adding}>
-                <Plus size={14} /> Add character
+              <Link className="btn-primary" to="/player/builder">
+                <Wand2 size={14} /> Build step by step
+              </Link>
+              <button className="btn" onClick={() => void add()} disabled={adding}>
+                <Plus size={14} /> Blank sheet
               </button>
-              <a className="btn" href="/player/builder" target="_blank" rel="noreferrer">
-                <UserPlus size={14} /> Make a Character
-              </a>
             </>
           }
         >
-          Add a blank sheet and fill it in here, or build one step by step in Make a Character and save it to the party.
+          Build a character step by step, with the sheet filled in as you go, or start a blank sheet and fill it in here.
         </Empty>
       ) : (
         <>
           <PartySummary chars={chars} />
+          <section aria-label="The party">
+            <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
+              {chars.map((c) => (
+                <RosterCard key={c.id} c={c} selected={ch?.id === c.id} onSelect={() => setSel(c.id)} />
+              ))}
+            </div>
+          </section>
+          {ch && (
+            <div ref={sheetTop} className="scroll-mt-4">
+              <CharacterSheet
+                key={`${ch.id}:${fresh}`}
+                ch={ch}
+                server={data.characters.find((c) => c.id === ch.id)}
+                flushRef={flushSheet}
+                onEdited={(c) => setEdited((m) => ({ ...m, [c.id]: c }))}
+                onDeleted={() => {
+                  setSelState(null);
+                  void reload();
+                }}
+              />
+            </div>
+          )}
+          {/* Used once every few sessions: below the sheet, not above it (layout-6). */}
           <PartyProgress
             campaign={data.campaign}
             chars={chars}
@@ -828,26 +938,6 @@ export function PartyPage() {
               setFresh((n) => n + 1);
             }}
           />
-          <section aria-label="The party">
-            <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
-              {chars.map((c) => (
-                <RosterCard key={c.id} c={c} selected={ch?.id === c.id} onSelect={() => setSel(c.id)} />
-              ))}
-            </div>
-          </section>
-          {ch && (
-            <CharacterSheet
-              key={`${ch.id}:${fresh}`}
-              ch={ch}
-              server={data.characters.find((c) => c.id === ch.id)}
-              flushRef={flushSheet}
-              onEdited={(c) => setEdited((m) => ({ ...m, [c.id]: c }))}
-              onDeleted={() => {
-                setSelState(null);
-                void reload();
-              }}
-            />
-          )}
         </>
       )}
     </div>
@@ -931,11 +1021,13 @@ function CharacterSheet({
             <input className="input" value={ch.player} onChange={(e) => set({ player: e.target.value })} />
           </Field>
         </div>
-        <div className="w-36">
+        <div className="w-44">
           <Field label="Status">
             <select className="input" value={ch.kind} onChange={(e) => set({ kind: e.target.value })}>
-              {['pc', 'companion', 'retired', 'dead'].map((k) => (
-                <option key={k}>{k}</option>
+              {Object.entries(STATUS_LABEL).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
               ))}
             </select>
           </Field>
@@ -955,6 +1047,8 @@ function CharacterSheet({
         >
           <Trash2 size={14} /> <span className="hidden sm:inline">Delete</span>
         </button>
+        {/* What is shared and what is the GM's alone, said once on the sheet (characters-16). */}
+        <p className="basis-full text-xs opacity-80">The player sees and edits this sheet too. Only this band and the GM only tab are yours alone.</p>
       </div>
       <FullSheet
         value={{ name: ch.name, species: ch.species, class_name: ch.class_name, level: ch.level, sheet: sh }}
@@ -976,14 +1070,14 @@ function CharacterSheet({
         hpNote={hpElsewhere.note}
         extraTabs={[
           ...(page.data && mech.has('thinning') ? [{ id: 'thinning', label: 'Thinning', content: <ThinningTab gm page={page.data} onChange={(t, now) => page.set(t, now)} /> }] : []),
-          ...(page.data ? [{ id: 'notes', label: 'Player notes', content: <NotesTab gm notes={page.data.notes} onChange={(notes) => page.set({ ...page.data!, notes })} /> }] : []),
+          ...(page.data ? [{ id: 'notes', label: "Player's notes", content: <NotesTab gm notes={page.data.notes} onChange={(notes) => page.set({ ...page.data!, notes })} /> }] : []),
           {
             id: 'gm',
             label: 'GM only',
             content: (
               <GmOnly className="space-y-6">
                 {page.data && <PlayerLink characterId={ch.id} code={page.data.code} updatedAt={page.data.updated_at} onNewCode={page.reload} />}
-                <Field label="Setting mechanics (GM only, HOMEBREW)">
+                <Field label="Your rulings for this character (house rules, setting effects)">
                   <AutoTextarea minRows={2} value={sh.shardscarred ?? ''} onChange={(e) => setSheet({ shardscarred: e.target.value })} />
                 </Field>
                 <WorldTies hometown={sh.hometown ?? null} ties={sh.ties ?? []} onChange={(p) => setSheet(p)} />

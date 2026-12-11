@@ -4,9 +4,9 @@
  */
 import { useEffect, useState } from 'react';
 import { ArrowUpCircle, Award as AwardIcon, Undo2 } from 'lucide-react';
-import { levelForXp, readyToLevel, xpForNext, type Advancement } from '@shared/progression';
+import { levelForXp, pendingLevels, readyToLevel, xpForNext, type Advancement } from '@shared/progression';
 import { api, useApi } from '../lib/api';
-import { Badge, Card, Check, ErrorBox, Field, Modal, Segmented, ask, useToast } from '../components/ui';
+import { Badge, Card, Check, ErrorBox, Field, Modal, Segmented, ask, askChoice, toast } from '../components/ui';
 
 interface Char {
   id: number;
@@ -55,7 +55,6 @@ export function PartyProgress({
   const mode: Advancement = campaign.advancement ?? 'milestone';
   const { data, reload } = useApi<Progress>(`/api/campaigns/${campaign.id}/awards`);
   const [giving, setGiving] = useState<'xp' | 'milestone' | null>(null);
-  const { toast, node } = useToast();
   const party = chars.filter((c) => c.kind === 'pc' || c.kind === 'companion');
   const done = () => {
     void reload();
@@ -65,17 +64,65 @@ export function PartyProgress({
     await api.patch(`/api/campaigns/${campaign.id}`, { advancement });
     onChanged();
   };
-  const levelUp = async (c: Char) => {
+  // A level given by a slip is undone from the notice (characters-7): the level goes with its note.
+  const giveLevel = async (c: Char) => {
     await beforeChange();
-    await api.post(`/api/campaigns/${campaign.id}/awards`, { kind: 'milestone', character_ids: [c.id], reason: mode === 'xp' ? `Enough experience for level ${c.level + 1}` : '' });
-    toast(`${c.name} is level ${c.level + 1}. Their sheet offers what the level gives.`);
+    const awards = await api.post<Award[]>(`/api/campaigns/${campaign.id}/awards`, {
+      kind: 'milestone',
+      character_ids: [c.id],
+      reason: mode === 'xp' ? `Enough experience for level ${c.level + 1}` : '',
+    });
+    const batch = awards[0]?.batch;
+    toast(
+      `${c.name} is level ${c.level + 1}. Their sheet offers what the level gives.`,
+      undefined,
+      batch
+        ? {
+            label: 'Undo',
+            run: () =>
+              void (async () => {
+                await beforeChange();
+                await api.del(`/api/campaigns/${campaign.id}/awards/${batch}?level=1`);
+                done();
+              })(),
+          }
+        : undefined,
+    );
     done();
   };
   const takeBack = async (a: Award) => {
-    const what = a.kind === 'xp' ? `${a.amount.toLocaleString()} XP from ${names(a.characters)}` : `the note of this milestone (the level itself stays: lower it on the sheet if you mean to)`;
-    if (!(await ask({ body: `Take back ${what}?`, confirmLabel: 'Take back', danger: true }))) return;
+    let level = false;
+    if (a.kind === 'xp') {
+      if (!(await ask({ body: `Take back ${a.amount.toLocaleString()} XP from ${names(a.characters)}?`, confirmLabel: 'Take back', danger: true }))) return;
+    } else {
+      // The level goes too unless its choices were taken on the sheet: hit points and features stay there to undo by hand.
+      const taken = a.characters.filter((x) => {
+        const c = chars.find((y) => y.id === x.id);
+        return c && !pendingLevels(c.level, typeof c.sheet.builtLevel === 'number' ? c.sheet.builtLevel : undefined).length;
+      });
+      const k = await askChoice({
+        title: `Take back a level from ${names(a.characters) || 'these characters'}?`,
+        body: taken.length
+          ? `${names(taken)} already took what the level gives (hit points, features, choices). Taking the level back lowers it by one; remove what it gave on the sheet by hand.`
+          : 'Taking the level back lowers it by one. Nothing the level gives was taken on the sheet yet.',
+        choices: taken.length
+          ? [
+              { key: 'cancel', label: 'Cancel' },
+              { key: 'level', label: 'Take back the level too', danger: true },
+              { key: 'note', label: 'Only remove the note', primary: true },
+            ]
+          : [
+              { key: 'cancel', label: 'Cancel' },
+              { key: 'note', label: 'Only remove the note' },
+              { key: 'level', label: 'Take back the level too', primary: true },
+            ],
+        cancel: 'cancel',
+      });
+      if (k === 'cancel') return;
+      level = k === 'level';
+    }
     await beforeChange();
-    await api.del(`/api/campaigns/${campaign.id}/awards/${a.batch}`);
+    await api.del(`/api/campaigns/${campaign.id}/awards/${a.batch}${level ? '?level=1' : ''}`);
     done();
   };
 
@@ -115,8 +162,8 @@ export function PartyProgress({
                 {ready && <Badge tone="gold">Has earned level {levelForXp(xp)}</Badge>}
                 {sat && <span className="text-xs text-dim">at {sat}</span>}
                 {c.level < 20 && (mode === 'milestone' || ready) && (
-                  <button className={`${ready ? 'btn-primary' : 'btn-ghost'} ml-auto text-xs`} onClick={() => void levelUp(c)} aria-label={`Level up ${c.name} to ${c.level + 1}`}>
-                    <ArrowUpCircle size={13} /> Level up
+                  <button className={`${ready ? 'btn-primary' : 'btn-ghost'} ml-auto text-xs`} onClick={() => void giveLevel(c)} aria-label={`Give ${c.name} level ${c.level + 1}`}>
+                    <ArrowUpCircle size={13} /> Give a level
                   </button>
                 )}
               </li>
@@ -130,7 +177,7 @@ export function PartyProgress({
               <AwardIcon size={14} /> Award experience
             </button>
           )}
-          <button className={mode === 'milestone' ? 'btn-primary' : 'btn'} disabled={!party.length} onClick={() => setGiving('milestone')}>
+          <button className="btn" disabled={!party.length} onClick={() => setGiving('milestone')}>
             <ArrowUpCircle size={14} /> A milestone: the party levels up
           </button>
         </div>
@@ -153,7 +200,6 @@ export function PartyProgress({
           </details>
         )}
       </div>
-      {node}
       {giving && (
         <GiveAward
           kind={giving}

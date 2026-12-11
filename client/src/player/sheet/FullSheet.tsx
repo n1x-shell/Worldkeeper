@@ -22,12 +22,13 @@ import {
   type Sheet,
   type SheetChar,
 } from '@shared/sheet';
-import { ABILITY_NAMES, ARMOR, BACKGROUNDS, CLASSES, WEAPONS, armorClass, attackFor, backgroundInfo, classInfo, masteryCount, resourcesFor, weaponInfo } from '@shared/rules2024';
+import { ABILITY_NAMES, ARMOR, BACKGROUNDS, CLASSES, WEAPONS, armorClass, attackFor, classInfo, masteryCount, resourcesFor, weaponInfo } from '@shared/rules2024';
 import { ChoiceSelect, Diamond, Field, LABEL, NO_SPIN, Pips, Rule, STAT_INPUT, Stat, Tabs, num, type Tab } from './parts';
 import { SpellsTab } from './SpellsTab';
 import { FeaturesTab } from './FeaturesTab';
 import { LogTab, type LogEntry } from './LogTab';
 import { LevelUpBanner } from './LevelUp';
+import { classBasics, classBasicsList, needsClassBasics } from './basics';
 import { RollBar, RollProvider, Rollable, attackDice, d20, damageDice, useCanRoll, type Roller } from './rolls';
 import { levelForXp, readyToLevel, xpForNext } from '@shared/progression';
 import { loadRulesText, portraitFromFile, subclassChoices, useLoaded, useSheetOptions } from './options';
@@ -107,6 +108,7 @@ export function FullSheet(props: FullSheetProps) {
     <div className="ledger">
       <Band value={value} set={set} put={put} readOnly={readOnly} status={props.status} portraitUrl={props.portraitUrl ?? null} onPortrait={readOnly ? undefined : props.onPortrait} offline={props.offline} hpNote={props.hpNote} />
       {!readOnly && <LevelUpBanner value={value} onChange={onChange} speciesRules={speciesRules} />}
+      {!readOnly && <FillInBar value={value} put={put} />}
       <RollBar />
       <div className="grid gap-6 p-4 sm:p-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
         {/* On a phone the tabs come straight after the band; this side column follows them. */}
@@ -390,20 +392,6 @@ function Identity({
   const sub = subs.find((x) => x.name === s.subclass);
   const worldBgs = options?.backgrounds ?? [];
   const [open, setOpen] = useState(useWide());
-  const needsBasics = !!info && !readOnly && (!(s.saves ?? []).length || s.hitDie !== `d${info.hitDie}`);
-  const applyBasics = () => {
-    if (!info) return;
-    const bgi = backgroundInfo(s.background);
-    put({
-      saves: info.saves,
-      hitDie: `d${info.hitDie}`,
-      armorTraining: info.armor,
-      weaponProf: info.weapons,
-      toolProf: [info.tools, bgi?.tool].filter(Boolean).join('; ') || s.toolProf,
-      spellAbility: info.spellAbility ?? s.spellAbility,
-      resources: resourcesFor(info.name, value.level, s),
-    });
-  };
   return (
     <details className="group rounded-md border border-line bg-raised/30" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
@@ -466,19 +454,19 @@ function Identity({
                 <option key={i + 1}>{i + 1}</option>
               ))}
             </select>
-            {!readOnly && !levelLocked && value.level < 20 && (
-              <button
-                type="button"
-                className="btn mt-1 w-full justify-center text-xs max-sm:min-h-10"
-                title={`Raise the level to ${value.level + 1}; the sheet then offers what the new level gives`}
-                aria-label={`Level up to ${value.level + 1}`}
-                onClick={() => set({ level: value.level + 1, sheet: { ...s, builtLevel: Math.min(s.builtLevel ?? value.level, value.level) } })}
-              >
-                <ArrowUpCircle size={13} /> Level up
-              </button>
-            )}
           </Field>
         </div>
+        {!readOnly && !levelLocked && value.level < 20 && (
+          <button
+            type="button"
+            className="btn -mt-1.5 w-full justify-center text-xs max-sm:min-h-10"
+            title={`Raise the level to ${value.level + 1}; the sheet then offers what the new level gives`}
+            aria-label={`Give a level: level ${value.level + 1}`}
+            onClick={() => set({ level: value.level + 1, sheet: { ...s, builtLevel: Math.min(s.builtLevel ?? value.level, value.level) } })}
+          >
+            <ArrowUpCircle size={13} /> Give level {value.level + 1}
+          </button>
+        )}
         <Field label="Subclass" hint={sub?.known ? `Known in the world as a ${sub.known}` : value.level < 3 && info ? 'Chosen at level 3' : undefined}>
           <ChoiceSelect
             label="Subclass"
@@ -523,17 +511,33 @@ function Identity({
             <input type="number" min={0} className="input num max-sm:min-h-10" value={s.xp ?? ''} disabled={readOnly} onChange={(e) => put({ xp: num(e.target.value) })} />
           </Field>
         </div>
-        {needsBasics && (
-          <button
-            className="btn w-full justify-center text-xs max-sm:min-h-10"
-            onClick={applyBasics}
-            title="Saving throws, Hit Die, armor and weapon training, tools, spellcasting ability and class resources"
-          >
-            <Wand2 size={13} /> Fill in {info.name} basics
-          </button>
-        )}
       </div>
     </details>
+  );
+}
+
+/**
+ * A class chosen on a sheet that lacks its basics (a blank sheet): one bar under the header, where the level-up bar
+ * goes, fills in everything the class gives at this level (characters-6). The Features and Spells tabs keep their own
+ * links for redoing one part later.
+ */
+function FillInBar({ value, put }: { value: SheetChar; put: (p: Partial<Sheet>) => void }) {
+  const rules = useLoaded(loadRulesText);
+  const info = classInfo(value.class_name);
+  if (!info || !needsClassBasics(value)) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-gold/40 bg-gold/10 px-4 py-2 text-sm" role="status" data-testid="fill-in-bar">
+      <Wand2 size={16} className="text-gold" aria-hidden />
+      <span>
+        <b>
+          Fill in {info.name} {value.level}
+        </b>
+        : {classBasicsList(value, rules).join(', ')}.
+      </span>
+      <button className="btn-primary ml-auto max-sm:min-h-10" onClick={() => put(classBasics(value, rules))} aria-label={`Fill in ${info.name} ${value.level}`}>
+        <Wand2 size={14} /> Fill in
+      </button>
+    </div>
   );
 }
 

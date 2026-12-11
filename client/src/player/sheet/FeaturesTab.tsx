@@ -5,9 +5,7 @@ import type { Feature, Sheet } from '@shared/sheet';
 import { classInfo, ORIGIN_FEATS } from '@shared/rules2024';
 import { LABEL, Rule } from './parts';
 import { classFeaturesFor, featFor, hasClassRules, loadRulesText, speciesTraitsFor, useLoaded } from './options';
-
-/** Add features that aren't there yet (by name and source), keeping the ones the player wrote or changed. */
-const merge = (have: Feature[], add: Feature[]) => [...have, ...add.filter((a) => !have.some((h) => h.name === a.name && h.source === a.source))];
+import { mergeFeatures as merge } from './basics';
 
 function FeatureList({
   title,

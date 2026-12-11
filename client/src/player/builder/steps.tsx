@@ -620,9 +620,22 @@ export function DetailsStep({ b, set, canSuggest, suggestTitle, onSuggest, nav }
   );
 }
 
-export function TiesStep({ b, set, starts, factions, nav }: { b: Build; set: SetB; starts: { where: string; what: string }[]; factions: PEntity[]; nav: Nav }) {
+/**
+ * For the GM making a character in their own app (characters-10): the builder reads the players' handbook, so what
+ * isn't revealed yet isn't offered.
+ */
+export function GmRevealNote() {
+  return (
+    <p className="rounded-md border border-arcane/40 bg-arcane/10 px-3 py-2 text-sm text-ink max-w-[72ch]" data-testid="gm-reveal-note">
+      You see what your players see. Peoples, factions and starting places appear here once you reveal them (Codex → Cultures and Peoples).
+    </p>
+  );
+}
+
+export function TiesStep({ b, set, starts, factions, nav, gm }: { b: Build; set: SetB; starts: { where: string; what: string }[]; factions: PEntity[]; nav: Nav; gm?: boolean }) {
   return (
     <StepCard {...nav} title="Ties to the world" note="Where the story starts, and who your character knows. All of it is optional.">
+      {gm && <GmRevealNote />}
       <Group title="Where you start" note="The whole group starts together. Agree on this one with the others.">
         {starts.length ? (
           <div className="grid gap-2.5 md:grid-cols-3">
@@ -631,7 +644,7 @@ export function TiesStep({ b, set, starts, factions, nav }: { b: Build; set: Set
             ))}
           </div>
         ) : (
-          <Empty compact title="The handbook doesn't list starting places. Ask your GM where you begin." />
+          <Empty compact title={gm ? 'The handbook shows players no starting places yet.' : "The handbook doesn't list starting places. Ask your GM where you begin."} />
         )}
       </Group>
       <Group title="People and places">

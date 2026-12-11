@@ -197,7 +197,8 @@ export const WORKSPACES: Workspace[] = [
         title: 'Party',
         items: [
           { to: '/campaign/party', label: 'Party and Characters', icon: Shield },
-          { to: '/player/builder', label: 'Make a Character', icon: UserPlus, external: true },
+          // The builder opens in the same window, with a way back to the party (characters-3).
+          { to: '/player/builder', label: 'Make a Character', icon: UserPlus },
         ],
       },
       {
