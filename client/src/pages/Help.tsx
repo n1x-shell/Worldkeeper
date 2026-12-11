@@ -218,7 +218,7 @@ export function HelpPage() {
                   <ul className="mt-1.5 columns-1 sm:columns-2 gap-6 text-sm">
                     {parts.map((s) => (
                       <li key={s.id}>
-                        <Link to={{ hash: `#${s.id}` }} className="text-ink hover:text-gold">
+                        <Link to={{ hash: `#${s.id}` }} className="inline-block py-1 text-ink hover:text-gold">
                           {s.title}
                         </Link>
                       </li>
