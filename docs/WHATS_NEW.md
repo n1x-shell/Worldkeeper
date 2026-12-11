@@ -2,6 +2,29 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.28
+
+The Atlas's pages: the fifteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 15). The map and what acts on it, side by side. Nothing in your worlds changes.
+
+**Opening a map**
+
+- **The Atlas opens on the map you last looked at** on this device, else the map of your campaign's world, and its lists of maps are in one order.
+- **A drawn map on the full-screen view has "Change this map"**, and "Manage maps" opens the map you are on.
+- **The full-screen map's sidebar puts the GM's tools first**: the party, the fog and travel, then the legend and the campaign, the pins (folded), your notes, and the map's settings last.
+
+**Manage maps**
+
+- **The places to pin are beside the map**, not two screens below; clicking a pin shows its card there, and "Place" brings the map into view and says what to do.
+- **One list of maps**, a menu above the map that keeps larger maps' parts under them and marks maps hidden from players. The map takes the picture's shape and room, and its tools are named Region, Route and Label.
+
+**Drawing a world map**
+
+- **The sheet stays still** as you change tools or pick something, and fits the window once you scroll to it; two columns down to 1024 wide.
+- **A picked thing's controls open in its line of the list**; the ways to begin a map are under "Start a new map".
+- **After adding a town, type its name at once**: the box has the cursor, and Add stays on for the next.
+- **"Open its battle map" says it leaves the page**, says when it makes the town a record, and the battle map has "Back to the world map".
+- **Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) redoes**; Undo, Redo and Clear sit together.
+
 ## 1.1.27
 
 The first hour, and Help: the fourteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 14). Starting out, both ways. Nothing in your worlds changes.
