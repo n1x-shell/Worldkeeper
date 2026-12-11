@@ -96,18 +96,35 @@ export function mapDetail(db: DB, id: number) {
   return { map, markers: ms, shapes: ss, children, drawn };
 }
 
+/** A written placement worth showing: not an empty field, and not the worldbook's own filler ("UNDEFINED unless described above"). */
+export const usefulPlacement = (value: string) => value.trim() !== '' && !/^undefined\b/i.test(value.trim());
+
 /**
- * Place-type records with no marker on any map. Scoped to descendants of the map's linked record when given.
- * Includes the source's written placement fields so the DM can position them by hand. No coordinates are invented.
+ * Place-type records to pin. With `mapId`, those with no pin on that map: a place pinned on another map is listed after
+ * the rest, with the maps it is on (`elsewhere`), so a town on the world map can be pinned on a regional map too.
+ * Without, those with no pin on any map. Scoped to descendants of the map's linked record when `scopeEntityId` is given,
+ * else to a realm when `realm` is. Includes the source's written placement fields so the GM can position them by hand.
+ * No coordinates are invented.
  */
-export function unplacedLocations(db: DB, scopeEntityId?: string | null) {
+export function unplacedLocations(db: DB, scopeEntityId?: string | null, opts: { mapId?: number | null; realm?: string | null } = {}) {
   const placeTypes = TYPE_GROUPS.places;
+  const mapId = opts.mapId ?? null;
   const rows = db
     .prepare(
       `SELECT id, name, type, realm, parent_id, fields FROM entities WHERE archived = 0 AND type IN (${placeTypes.map(() => '?').join(',')})
-       AND id NOT IN (SELECT entity_id FROM map_markers WHERE entity_id IS NOT NULL) ORDER BY id`,
+       AND id NOT IN (SELECT entity_id FROM map_markers WHERE entity_id IS NOT NULL${mapId != null ? ' AND map_id = ?' : ''}) ORDER BY id`,
     )
-    .all(...placeTypes) as { id: string; name: string; type: string; realm: string; parent_id: string | null; fields: string }[];
+    .all(...placeTypes, ...(mapId != null ? [mapId] : [])) as { id: string; name: string; type: string; realm: string; parent_id: string | null; fields: string }[];
+  // The other maps each place is pinned on, by name.
+  const elsewhere = new Map<string, string[]>();
+  if (mapId != null)
+    for (const r of db
+      .prepare('SELECT DISTINCT mk.entity_id AS id, m.name FROM map_markers mk JOIN maps m ON m.id = mk.map_id WHERE mk.entity_id IS NOT NULL AND mk.map_id != ? ORDER BY m.name')
+      .all(mapId) as { id: string; name: string }[]) {
+      const list = elsewhere.get(r.id) ?? [];
+      list.push(r.name);
+      elsewhere.set(r.id, list);
+    }
   let allowed: Set<string> | null = null;
   if (scopeEntityId) {
     const scope = db.prepare('SELECT realm, type FROM entities WHERE id = ?').get(scopeEntityId) as { realm: string; type: string } | undefined;
@@ -126,12 +143,54 @@ export function unplacedLocations(db: DB, scopeEntityId?: string | null) {
     }
     // Continents/realms: also include everything recorded in that realm.
     if (scope && (scope.type === 'continent' || scope.type === 'realm')) for (const r of rows) if (r.realm === scope.realm) allowed.add(r.id);
+  } else if (opts.realm) {
+    allowed = new Set(rows.filter((r) => r.realm === opts.realm).map((r) => r.id));
   }
-  return rows
+  const out = rows
     .filter((r) => !allowed || allowed.has(r.id))
     .map((r) => {
       const fields = parseJson<[string, string][]>(r.fields, []);
-      const placement = fields.filter(([k]) => /placement|compass|position|region|travel|location/i.test(k)).map(([k, v]) => `${k}: ${v}`);
-      return { id: r.id, name: r.name, type: r.type, realm: r.realm, parent_id: r.parent_id, placement };
+      const placement = fields.filter(([k, v]) => /placement|compass|position|region|travel|location/i.test(k) && usefulPlacement(String(v ?? ''))).map(([k, v]) => `${k}: ${v}`);
+      return { id: r.id, name: r.name, type: r.type, realm: r.realm, parent_id: r.parent_id, placement, elsewhere: elsewhere.get(r.id) ?? [] };
     });
+  // Places on no map yet first; those already pinned on another map after them.
+  return [...out.filter((r) => !r.elsewhere.length), ...out.filter((r) => r.elsewhere.length)];
+}
+
+/**
+ * A local map joined to its place's pin (ownmap-7): when the map is part of a larger one and stands for a record, and
+ * the larger map has a pin for that record with no local map yet, the pin opens this map. Returns the pin's name and
+ * the larger map's, or null when nothing was joined.
+ */
+export function joinToPin(db: DB, mapId: number): { pin: string; map: string } | null {
+  const m = db.prepare('SELECT parent_map_id, entity_id FROM maps WHERE id = ?').get(mapId) as { parent_map_id: number | null; entity_id: string | null } | undefined;
+  if (!m?.parent_map_id || !m.entity_id) return null;
+  const pin = db
+    .prepare(
+      `SELECT mk.id, COALESCE(NULLIF(mk.label, ''), e.name, '') AS name, p.name AS map FROM map_markers mk JOIN maps p ON p.id = mk.map_id LEFT JOIN entities e ON e.id = mk.entity_id
+       WHERE mk.map_id = ? AND mk.entity_id = ? AND mk.child_map_id IS NULL ORDER BY mk.id LIMIT 1`,
+    )
+    .get(m.parent_map_id, m.entity_id) as { id: number; name: string; map: string } | undefined;
+  if (!pin) return null;
+  db.prepare('UPDATE map_markers SET child_map_id = ? WHERE id = ?').run(mapId, pin.id);
+  return { pin: pin.name, map: pin.map };
+}
+
+/** Whether `parentId` may be the larger map of map `id`: not the map itself, and not one of its own local maps (a circle). */
+export function parentAllowed(db: DB, id: number, parentId: number | null): boolean {
+  let p = parentId;
+  const seen = new Set<number>();
+  while (p != null) {
+    if (p === id || seen.has(p)) return false;
+    seen.add(p);
+    p = (db.prepare('SELECT parent_map_id FROM maps WHERE id = ?').get(p) as { parent_map_id: number | null } | undefined)?.parent_map_id ?? null;
+  }
+  return true;
+}
+
+/** Show every pin on a map to players (ownmap-2): how many were hidden. */
+export function showAllPins(db: DB, mapId: number): { shown: number } {
+  maps.get(db, mapId);
+  const r = db.prepare('UPDATE map_markers SET hidden = 0 WHERE map_id = ? AND hidden = 1').run(mapId);
+  return { shown: r.changes };
 }

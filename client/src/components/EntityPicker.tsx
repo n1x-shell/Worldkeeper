@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { useAppState } from '../lib/store';
 import { useRecordTypes } from './recordTypes';
@@ -21,12 +22,15 @@ export function EntityPicker({
   types,
   placeholder = 'Search records…',
   allowClear = true,
+  onCreate,
 }: {
   value: string | null | undefined;
   onChange: (id: string | null) => void;
   types?: string[];
   placeholder?: string;
   allowClear?: boolean;
+  /** When no record has the name typed: make one of that name here. Without it, a link to the New record page with the name filled in. */
+  onCreate?: (name: string) => void;
 }) {
   const recordTypes = useRecordTypes();
   const { index, debug } = useAppState();
@@ -87,6 +91,30 @@ export function EntityPicker({
           } else if (e.key === 'Escape') setOpen(false);
         }}
       />
+      {/* No record of that name (ownmap-5): say so, and offer to make one. */}
+      {open && q.trim().length > 1 && !results.length && (
+        <div className="absolute z-1500 mt-1 w-full panel elev-2 px-3 py-2 text-sm" role="status">
+          No record called “{q.trim()}”.{' '}
+          {onCreate ? (
+            <button
+              type="button"
+              className="text-gold hover:underline min-h-6"
+              onMouseDown={(ev) => {
+                ev.preventDefault();
+                onCreate(q.trim());
+                setQ('');
+                setOpen(false);
+              }}
+            >
+              Make one
+            </button>
+          ) : (
+            <Link to={`/new?name=${encodeURIComponent(q.trim())}`} className="text-gold hover:underline" onMouseDown={(ev) => ev.preventDefault()}>
+              Make one
+            </Link>
+          )}
+        </div>
+      )}
       {open && results.length > 0 && (
         <ul role="listbox" className="absolute z-1500 mt-1 max-h-64 w-full overflow-auto panel elev-2">
           {results.map((e, i) => (

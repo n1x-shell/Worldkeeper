@@ -37,7 +37,10 @@ export function JourneyDialog({
   to,
   onClose,
   onDone,
+  onSetScale,
 }: {
+  /** Set the map's scale here, while it has none, so the distance can be measured (ownmap-6). */
+  onSetScale?: (miles: number) => Promise<void>;
   campaignId: number;
   map: { id: number; width: number; scale_miles?: number | null };
   from: { x: number; y: number; label: string } | null;
@@ -57,6 +60,7 @@ export function JourneyDialog({
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [logged, setLogged] = useState<number[]>([]);
+  const [scale, setScale] = useState('');
   const logRoll = async (r: Result['rolls'][number]) => {
     if (!result?.session_id) return;
     try {
@@ -147,9 +151,33 @@ export function JourneyDialog({
           {!from
             ? 'The party has no position on this map yet, so there is no distance to measure.'
             : miles == null
-              ? `From ${from.label || 'where the party is'}. Set the map's scale (GM tools) to measure the distance.`
+              ? `From ${from.label || 'where the party is'}. ${onSetScale ? 'This map has no scale yet, so the distance cannot be measured.' : "Set the map's scale (Map settings) to measure the distance."}`
               : `From ${from.label || 'where the party is'}: ${formatMiles(miles)} as the crow flies.`}
         </p>
+        {from && miles == null && onSetScale && (
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const v = Number(scale);
+              if (!(v > 0)) return setErr('The scale is a number of miles, more than 0.');
+              try {
+                setErr(null);
+                await onSetScale(v);
+              } catch (x) {
+                setErr((x as Error).message);
+              }
+            }}
+          >
+            <label>
+              <span className="label">Miles across the map, edge to edge</span>
+              <input className="input w-28 num" type="number" min={1} value={scale} onChange={(e) => setScale(e.target.value)} />
+            </label>
+            <button type="submit" className="btn">
+              Set the scale
+            </button>
+          </form>
+        )}
         <div className="flex flex-wrap items-end gap-3">
           <label>
             <span className="label">Pace</span>

@@ -3,7 +3,7 @@
  * library, the Atlas offers each campaign beside the "everyone" switch.
  */
 import { api, useApi } from '../lib/api';
-import { toast } from './ui';
+import { Check, toast } from './ui';
 
 export type MapPart = 'map' | 'marker' | 'shape';
 
@@ -19,36 +19,47 @@ export function useMapReveals(mapId: number | null | undefined) {
   return useApi<MapReveals>(mapId ? `/api/maps/${mapId}/reveals` : null);
 }
 
-/** Chips to show a map part to each campaign, besides everyone. Nothing with fewer than two campaigns. */
+/**
+ * Tick boxes to show a map part to some campaigns only, when it is not shown to everyone (1.1.29, ownmap-14: the
+ * campaigns are ticked, not listed as if they saw it). Nothing with fewer than two campaigns.
+ */
 export function CampaignChips({ reveals, kind, refId, everyone, onChange }: { reveals: MapReveals | undefined; kind: MapPart; refId: number; everyone: boolean; onChange: () => void }) {
-  if (!reveals || reveals.choices.length < 2) return null;
+  if (!reveals || reveals.choices.length < 2 || everyone) return null;
   const shown = new Set(reveals[kind][refId] ?? []);
   return (
-    <div className="flex flex-wrap items-center gap-1 text-xs" aria-label="Shown to campaigns">
-      <span className="text-dim">{everyone ? 'Shown to everyone.' : 'Shown to:'}</span>
-      {!everyone &&
-        reveals.choices.map((c) => {
-          const on = shown.has(c.id);
-          return (
-            <button
-              key={c.id}
-              aria-pressed={on}
-              title={on ? `Hide from ${c.title}` : `Show to ${c.title}`}
-              className={`chip min-h-7 px-2 ${on ? 'border-ok/60 text-ok' : 'border-line text-dim hover:border-gold'}`}
-              onClick={async () => {
-                try {
-                  await api.post('/api/map-reveals', { kind, ref_id: refId, campaign_id: c.id, on: !on });
-                  onChange();
-                } catch (x) {
-                  toast((x as Error).message, 'danger');
-                }
-              }}
-            >
-              {on ? '✓ ' : ''}
-              {c.title}
-            </button>
-          );
-        })}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" role="group" aria-label="Show only to these campaigns">
+      <span className="text-dim">Show only to:</span>
+      {reveals.choices.map((c) => {
+        const on = shown.has(c.id);
+        return (
+          <Check
+            key={c.id}
+            className="min-h-6 items-center text-xs"
+            checked={on}
+            onChange={async () => {
+              try {
+                await api.post('/api/map-reveals', { kind, ref_id: refId, campaign_id: c.id, on: !on });
+                onChange();
+              } catch (x) {
+                toast((x as Error).message, 'danger');
+              }
+            }}
+          >
+            {c.title}
+          </Check>
+        );
+      })}
     </div>
   );
+}
+
+/**
+ * A pin's, an outline's or a map's state for players in words (ownmap-14). With one campaign: hidden or shown. With two
+ * or more: hidden from all, shown to some campaigns (ticked below), or shown to all.
+ */
+export function shownWords(hidden: boolean, reveals: MapReveals | undefined, kind: MapPart, refId: number): string {
+  const many = (reveals?.choices.length ?? 0) >= 2;
+  if (!hidden) return many ? 'Shown to all players' : 'Shown to players';
+  if (!many) return 'Hidden from players';
+  return (reveals?.[kind][refId] ?? []).length ? 'Shown to some campaigns' : 'Hidden from all players';
 }

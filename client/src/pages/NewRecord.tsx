@@ -70,7 +70,8 @@ export function NewRecord() {
   const parentParam = sp.get('parent');
   const parent = parentParam ? index.get(parentParam) : undefined;
   const [basics, setBasics] = useState<Basics>(() => ({
-    name: '',
+    // A name typed where no record had it ("No record called … Make one"), filled in (1.1.29).
+    name: sp.get('name') ?? '',
     type: sp.get('type') || 'custom',
     realm: sp.get('realm') || 'world',
     parent_id: parentParam,

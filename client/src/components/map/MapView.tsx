@@ -7,6 +7,7 @@ import { CircleMarker, ImageOverlay, MapContainer, Marker, Polygon, Polyline, Po
 import { PACES, formatMiles, niceMiles, pathMiles, travelDays, type Pace } from '../../../../shared/travel';
 import { ArrowLeft, Eye, EyeOff, Layers, LocateFixed, NotebookPen, Plus, Ruler, Trash2, Undo2, X } from 'lucide-react';
 import { groupByDistance } from './grouping';
+import { mapTree } from '@shared/mapTree';
 import { Check, Segmented } from '../ui/inputs';
 
 /**
@@ -145,6 +146,9 @@ export interface ViewPin {
   /** GM only: hidden from players. */
   hidden?: boolean;
 }
+/** What selects a pin: its record, or (GM, a pin with no record) "pin:<id>". */
+export const pinKey = (pin: { id: number; entity_id: string | null }) => pin.entity_id ?? `pin:${pin.id}`;
+
 export interface ViewShape {
   id: number;
   kind: string;
@@ -382,7 +386,8 @@ export interface MapViewProps {
     height: number;
     imageUrl: string | null;
   };
-  maps: { id: number; name: string }[];
+  /** The maps to switch to; with their larger maps, local maps are listed under them (ownmap-7). */
+  maps: { id: number; name: string; parent_map_id?: number | null }[];
   mapHref: (id: number) => string;
   back: { href: string; label: string };
   pins: ViewPin[];
@@ -397,6 +402,12 @@ export interface MapViewProps {
   fog?: 'hide' | 'dim';
   /** Where this reader's own notes are kept (on this device only). */
   notesKey: string;
+  /** What the notes say about where they are kept: the GM's are told they are not in the library (ownmap-15). */
+  notesWords?: { hint: string; saved: string };
+  /** GM: every pin opens its panel, a pin with no record (selected as "pin:<id>") and a pin with a local map too (ownmap-5, ownmap-7). */
+  gmPins?: boolean;
+  /** GM: set the map's scale from the Measure button while it has none (ownmap-6). */
+  onSetScale?: (miles: number) => Promise<void>;
   /** GM: pins can be dragged, and the map can be clicked to place something. */
   draggable?: boolean;
   onMovePin?: (pin: ViewPin, x: number, y: number) => void;
@@ -507,7 +518,7 @@ export function MapView(p: MapViewProps) {
 
   // Arriving with a place already chosen: fly to it.
   useEffect(() => {
-    const pin = p.selected ? p.pins.find((x) => x.entity_id === p.selected) : null;
+    const pin = p.selected ? p.pins.find((x) => pinKey(x) === p.selected) : null;
     if (pin) setFocus({ at: [pin.y, pin.x], n: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.selected]);
@@ -535,14 +546,14 @@ export function MapView(p: MapViewProps) {
   for (const pin of p.pins) if (fogMode === 'dim' || known(pin)) counts[pin.kind] = (counts[pin.kind] ?? 0) + 1;
   const gmOnlyCount = p.pins.filter((pin) => pin.hidden).length;
   const visible = p.pins.filter(
-    (pin) => !hidden.has(pin.kind) && !(pin.hidden && hidden.has('gmonly')) && (rel >= SHOW_FROM[pin.kind] || pin.entity_id === p.selected || p.draggable) && (fogMode === 'dim' || known(pin)),
+    (pin) => !hidden.has(pin.kind) && !(pin.hidden && hidden.has('gmonly')) && (rel >= SHOW_FROM[pin.kind] || pinKey(pin) === p.selected || p.draggable) && (fogMode === 'dim' || known(pin)),
   );
   const discoverable = p.pins.filter((x) => x.kind !== 'region' && x.entity_id);
   // Grouped pins: places close together on screen at this zoom are one numbered group (not regions, the chosen
   // place, or while drawing an outline; never at the closest zoom).
   const groups = useMemo(() => {
     if (!lmap || editing || zoom >= lmap.getMaxZoom()) return null;
-    const placed = visible.filter((pin) => pin.kind !== 'region' && pin.entity_id !== p.selected).map((pin) => ({ at: lmap.project([pin.y, pin.x], zoom), item: pin }));
+    const placed = visible.filter((pin) => pin.kind !== 'region' && pinKey(pin) !== p.selected).map((pin) => ({ at: lmap.project([pin.y, pin.x], zoom), item: pin }));
     return groupByDistance(placed, CLUSTER_PX)
       .filter((g) => g.items.length > 1)
       .map((g) => ({ at: L.point(g.at.x, g.at.y), pins: g.items }));
@@ -565,12 +576,17 @@ export function MapView(p: MapViewProps) {
   };
   const select = (entityId: string | null) => {
     p.onSelect(entityId);
-    const pin = entityId ? p.pins.find((x) => x.entity_id === entityId) : null;
+    const pin = entityId ? p.pins.find((x) => pinKey(x) === entityId) : null;
     if (pin) setFocus({ at: [pin.y, pin.x], n: Date.now() });
+  };
+  /** A found place chosen: its panel opens (any pin, for the GM), else the map moves to it. */
+  const choose = (f: ViewPin) => {
+    if (f.entity_id || p.gmPins) select(pinKey(f));
+    else setFocus({ at: [f.y, f.x], n: Date.now() });
   };
   const mapClick = editing
     ? null
-    : measuring
+    : measuring && milesPerUnit
       ? (x: number, y: number) => setRuler((r) => [...r, [x, y]])
       : p.placing
         ? p.placing.onPlace
@@ -601,9 +617,7 @@ export function MapView(p: MapViewProps) {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && found[0]) {
-              const f = found[0];
-              if (f.entity_id) select(f.entity_id);
-              else setFocus({ at: [f.y, f.x], n: Date.now() });
+              choose(found[0]);
               setQuery('');
             }
           }}
@@ -618,8 +632,7 @@ export function MapView(p: MapViewProps) {
                   type="button"
                   className="w-full text-left px-2 py-1 hover:bg-gold/10 hover:text-gold flex items-center gap-2"
                   onClick={() => {
-                    if (f.entity_id) select(f.entity_id);
-                    else setFocus({ at: [f.y, f.x], n: Date.now() });
+                    choose(f);
                     setQuery('');
                   }}
                 >
@@ -739,7 +752,7 @@ export function MapView(p: MapViewProps) {
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-dim mt-1">Pin your own notes to the map. Only this device keeps them.</p>
+          <p className="text-xs text-dim mt-1">{p.notesWords?.hint ?? 'Pin your own notes to the map. Only this device keeps them.'}</p>
         )}
       </div>
       {/* Last, what is set once: the map's own settings (the GM's), and how it looks, kept on this device. */}
@@ -877,20 +890,19 @@ export function MapView(p: MapViewProps) {
           const undiscovered = fogMode === 'dim' && !known(pin);
           // A record's pin peeks (its hover card) rather than showing the name card too.
           const peeks = !!p.peekPins && !!pin.entity_id && !editing;
+          const active = pinKey(pin) === p.selected;
           return (
             <Marker
               key={pin.id}
               position={[pin.y, pin.x]}
               draggable={!!p.draggable && !editing}
-              icon={pinIcon(
-                pin.kind,
-                `${pin.entity_id === p.selected ? ' wk-pin-active' : ''}${undiscovered ? ' wk-pin-undiscovered' : ''}${pin.hidden ? ' wk-pin-gmonly' : ''}`,
-                peeks ? pin.entity_id : null,
-              )}
-              zIndexOffset={pin.entity_id === p.selected ? 1000 : pin.kind === 'region' ? -100 : 0}
+              icon={pinIcon(pin.kind, `${active ? ' wk-pin-active' : ''}${undiscovered ? ' wk-pin-undiscovered' : ''}${pin.hidden ? ' wk-pin-gmonly' : ''}`, peeks ? pin.entity_id : null)}
+              zIndexOffset={active ? 1000 : pin.kind === 'region' ? -100 : 0}
               eventHandlers={{
                 click: () => {
-                  if (pin.child_map_id) p.onChildMap(pin.child_map_id);
+                  // The GM's map opens every pin's panel, which offers the way down to a local map (ownmap-7).
+                  if (p.gmPins) select(pinKey(pin));
+                  else if (pin.child_map_id) p.onChildMap(pin.child_map_id);
                   else if (pin.entity_id) select(pin.entity_id);
                 },
                 mouseover: (ev) => {
@@ -905,17 +917,24 @@ export function MapView(p: MapViewProps) {
                 },
               }}
             >
-              {!peeks && (
-                <Tooltip direction="top" offset={[0, -12]} className="wk-map-tip">
-                  <div className="font-display text-[13px]">{pin.label}</div>
-                  {pin.typeLabel && (
-                    <div className="text-[10px] uppercase tracking-wider opacity-70">
-                      {pin.typeLabel}
-                      {undiscovered ? ' · not yet discovered' : ''}
-                      {pin.hidden ? ' · hidden from players' : ''}
-                    </div>
-                  )}
+              {/* A blank sheet has no names painted on it: its pins' names are always shown (ownmap-16). */}
+              {!m.imageUrl ? (
+                <Tooltip direction="bottom" offset={[0, 12]} permanent className="wk-map-tip">
+                  <div className="font-display text-[12px]">{pin.label}</div>
                 </Tooltip>
+              ) : (
+                !peeks && (
+                  <Tooltip direction="top" offset={[0, -12]} className="wk-map-tip">
+                    <div className="font-display text-[13px]">{pin.label}</div>
+                    {pin.typeLabel && (
+                      <div className="text-[10px] uppercase tracking-wider opacity-70">
+                        {pin.typeLabel}
+                        {undiscovered ? ' · not yet discovered' : ''}
+                        {pin.hidden ? ' · hidden from players' : ''}
+                      </div>
+                    )}
+                  </Tooltip>
+                )
               )}
             </Marker>
           );
@@ -983,6 +1002,7 @@ export function MapView(p: MapViewProps) {
             onClose={() => setOpenNote((cur) => (cur === n.id ? null : cur))}
             onSave={(text) => saveNotes(notes.map((x) => (x.id === n.id ? { ...x, text } : x)))}
             onDelete={() => (saveNotes(notes.filter((x) => x.id !== n.id)), setOpenNote(null))}
+            saved={p.notesWords?.saved}
           />
         ))}
         {milesPerUnit && <ScaleWatch onChange={setPxPerUnit} />}
@@ -1005,10 +1025,11 @@ export function MapView(p: MapViewProps) {
         {overview && lmap && rel > 0.6 && <Overview map={lmap} m={m} />}
       </div>
 
-      {/* Scale bar and ruler (bottom left), when the map has a scale. */}
-      {milesPerUnit && (
+      {/* Scale bar and ruler (bottom left), when the map has a scale; for the GM, the Measure button asks for one first (ownmap-6). */}
+      {(milesPerUnit || p.onSetScale) && (
         <div className="absolute left-3 bottom-3 z-1000 flex flex-col items-start gap-2 pointer-events-none">
-          {measuring && (
+          {measuring && !milesPerUnit && p.onSetScale && <ScaleAsk onSet={p.onSetScale} onClose={() => setMeasuring(false)} />}
+          {measuring && milesPerUnit && (
             <div className="wk-map-btn pointer-events-auto flex-col items-start gap-1 text-sm max-w-xs" role="status">
               <div className="flex items-center gap-2 w-full">
                 <Ruler size={14} className="text-gold" />
@@ -1037,7 +1058,7 @@ export function MapView(p: MapViewProps) {
               type="button"
               className={`wk-map-btn pointer-events-auto ${measuring ? 'text-gold border-gold/60' : ''}`}
               onClick={() => (measuring ? setMeasuring(false) : (setRuler([]), setMeasuring(true)))}
-              title="Measure a distance (click points on the map)"
+              title={milesPerUnit ? 'Measure a distance (click points on the map)' : 'Measure a distance: first say how many miles the map is across'}
             >
               <Ruler size={15} /> <span className="hidden sm:inline">Measure</span>
             </button>
@@ -1119,13 +1140,20 @@ export function MapView(p: MapViewProps) {
             {p.maps.length > 1 && (
               <nav aria-label="Maps" className="px-2 pt-3 pb-1">
                 <div className="px-2 pb-1 text-[10px] uppercase tracking-[0.2em] text-dim">Maps</div>
-                {p.maps.map((x) => (
+                {/* Local maps under the map they are part of (ownmap-7): the way up is the map above. */}
+                {mapTree(p.maps.map((x) => ({ ...x, parent_map_id: x.parent_map_id ?? null }))).map(({ map: x, depth }) => (
                   <Link
                     key={x.id}
                     to={p.mapHref(x.id)}
                     aria-current={x.id === m.id ? 'page' : undefined}
+                    style={depth ? { paddingLeft: `${0.5 + depth * 0.9}rem` } : undefined}
                     className={`block mx-0 px-2 py-1.5 rounded-md text-[13px] ${x.id === m.id ? 'bg-gold/10 text-gold font-medium' : 'text-ink/80 hover:bg-raised hover:text-ink'}`}
                   >
+                    {depth > 0 && (
+                      <span className="text-dim mr-1" aria-hidden>
+                        └
+                      </span>
+                    )}
                     {x.name}
                   </Link>
                 ))}
@@ -1151,8 +1179,48 @@ export function MapView(p: MapViewProps) {
   );
 }
 
+/** The Measure button on a map with no scale yet: how many miles it is across, asked once (ownmap-6). */
+function ScaleAsk({ onSet, onClose }: { onSet: (miles: number) => Promise<void>; onClose: () => void }) {
+  const [v, setV] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const set = async () => {
+    const n = Number(v);
+    if (!(n > 0)) return setErr('The scale is a number of miles, more than 0.');
+    try {
+      await onSet(n);
+    } catch (x) {
+      setErr((x as Error).message);
+    }
+  };
+  return (
+    <form
+      className="wk-map-btn pointer-events-auto flex-col items-start gap-1.5 text-sm max-w-xs"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void set();
+      }}
+    >
+      <div className="flex items-center gap-2 w-full">
+        <Ruler size={14} className="text-gold" />
+        <span className="flex-1">This map has no scale yet.</span>
+        <button type="button" className="p-0.5 hover:text-gold min-w-6 min-h-6" aria-label="Close" onClick={onClose}>
+          <X size={14} />
+        </button>
+      </div>
+      <label className="flex items-center gap-2 text-xs">
+        <span>How many miles across, edge to edge?</span>
+        <input autoFocus className="input w-20 py-0.5 num" type="number" min={1} value={v} onChange={(e) => (setV(e.target.value), setErr(null))} aria-label="Miles across" />
+      </label>
+      {err && <span className="text-danger text-xs">{err}</span>}
+      <button type="submit" className="btn-primary text-xs">
+        Set the scale and measure
+      </button>
+    </form>
+  );
+}
+
 /** One of the reader's notes. Its editor opens when the note is chosen (or has just been placed). */
-function NoteMarker(p: { note: Note; open: boolean; onOpen: () => void; onClose: () => void; onSave: (text: string) => void; onDelete: () => void }) {
+function NoteMarker(p: { note: Note; open: boolean; onOpen: () => void; onClose: () => void; onSave: (text: string) => void; onDelete: () => void; saved?: string }) {
   const ref = useRef<L.Marker>(null);
   useEffect(() => {
     if (p.open) ref.current?.openPopup();
@@ -1160,7 +1228,7 @@ function NoteMarker(p: { note: Note; open: boolean; onOpen: () => void; onClose:
   return (
     <Marker ref={ref} position={[p.note.y, p.note.x]} icon={pinIcon('note')} zIndexOffset={1500} eventHandlers={{ click: p.onOpen, popupclose: p.onClose }}>
       <Popup className="wk-note-popup" autoClose={false}>
-        <NoteEditor note={p.note} onSave={p.onSave} onDelete={p.onDelete} />
+        <NoteEditor note={p.note} onSave={p.onSave} onDelete={p.onDelete} saved={p.saved} />
       </Popup>
       {!p.open && p.note.text && (
         <Tooltip direction="top" offset={[0, -12]} className="wk-map-tip">
@@ -1171,7 +1239,7 @@ function NoteMarker(p: { note: Note; open: boolean; onOpen: () => void; onClose:
   );
 }
 
-function NoteEditor({ note, onSave, onDelete }: { note: Note; onSave: (text: string) => void; onDelete: () => void }) {
+function NoteEditor({ note, onSave, onDelete, saved = 'Saved on this device' }: { note: Note; onSave: (text: string) => void; onDelete: () => void; saved?: string }) {
   const [text, setText] = useState(note.text);
   return (
     <div className="w-56 space-y-2">
@@ -1180,7 +1248,7 @@ function NoteEditor({ note, onSave, onDelete }: { note: Note; onSave: (text: str
         <button type="button" className="btn-ghost text-xs text-danger" onClick={onDelete}>
           <Trash2 size={12} /> Delete
         </button>
-        <span className="text-[11px] text-dim self-center">Saved on this device</span>
+        <span className="text-[11px] text-dim self-center text-right">{saved}</span>
       </div>
     </div>
   );
