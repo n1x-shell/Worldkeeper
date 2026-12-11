@@ -38,7 +38,7 @@ export function goToEntries(rules: GoToRules): GoToEntry[] {
     // Hidden by the same rules as the sidebar (the page it opens has a hidden item, or its module is off).
     if (hidden.has(path) || !rules.visible({ to: path, label: extra.label } as Item) || !rules.isPage(path)) continue;
     const ws = workspaceFor(path);
-    out.push({ to, label: extra.label, where: ws === 'library' ? LIBRARY_LABEL : (WORKSPACES.find((w) => w.id === ws)?.label ?? ''), hint: extra.hint, words: extra.words });
+    out.push({ to, label: extra.label, where: ws === 'library' ? LIBRARY_LABEL : (WORKSPACES.find((w) => w.id === ws)?.label ?? ''), hint: extra.hint, words: extra.words, first: extra.first });
   }
   return out;
 }

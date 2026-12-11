@@ -17,7 +17,7 @@ import { RecentChanges } from '../components/RecentChanges';
 import { ask, askText, AutoTextarea, Badge, CanonFlags, Card, ConditionChips, ConditionName, DataTable, Empty, EntityLink, Field, HpBar, HpStepper, Loading, LoadProblem, PageHeader, SaveStatus, Section, Segmented, toast, Toggle } from '../components/ui';
 import { EntityPicker, useTypeFilter } from '../components/EntityPicker';
 import { useRecordTypes } from '../components/recordTypes';
-import { findCombatants, type CombatantMatch } from '@shared/combatantSearch';
+import { exactCombatant, findCombatants, type CombatantMatch } from '@shared/combatantSearch';
 import { StatBlockById } from '../components/StatBlock';
 import { Markdown } from '../components/Markdown';
 import { Dev } from '../components/Dev';
@@ -132,6 +132,8 @@ function AddCombatant({ boxRef, onAdd }: { boxRef: RefObject<HTMLInputElement | 
   const [ac, setAc] = useState('');
   const [bonus, setBonus] = useState(0);
   const [count, setCount] = useState('1');
+  // What the last Add did, or why it did nothing (homebrew-2).
+  const [said, setSaid] = useState<{ text: string; warn?: boolean } | null>(null);
   const listId = useId();
   const records = useMemo(() => [...index.values()].filter((e) => e.type !== 'redirect' && (!allowed || allowed.has(e.type))), [index, allowed]);
   const matches = useMemo(() => (picked ? [] : findCombatants(text, bookList ?? [], records)), [text, picked, bookList, records]);
@@ -141,26 +143,28 @@ function AddCombatant({ boxRef, onAdd }: { boxRef: RefObject<HTMLInputElement | 
   const options = matches.length + (plain ? 1 : 0);
   const showList = open && !picked && name.length >= 2 && options > 0;
 
+  /** A choice's numbers: a book creature's from the list, a record's from its stat block (if it has one). */
+  const numbersOf = async (m: CombatantMatch): Promise<{ hp: string; ac: string; bonus: number }> => {
+    if (m.from === 'book') {
+      const c = bookList?.find((x) => x.id === m.id);
+      return { hp: c?.hp ? String(c.hp) : '', ac: c?.ac ? String(c.ac) : '', bonus: c?.init ?? 0 };
+    }
+    const sb = await api.get<{ ac?: number; hpAvg?: number; init?: number; kind?: string } | null>(`/api/statblocks/${encodeURIComponent(m.id)}`).catch(() => null);
+    if (!sb || sb.kind === 'hazard') return { hp: '', ac: '', bonus: 0 };
+    return { hp: sb.hpAvg ? String(sb.hpAvg) : '', ac: sb.ac ? String(sb.ac) : '', bonus: sb.init ?? 0 };
+  };
   const choose = async (m: CombatantMatch) => {
     setPicked({ from: m.from, id: m.id, name: m.name });
     setText(m.name);
     setOpen(false);
-    if (m.from === 'book') {
-      const c = bookList?.find((x) => x.id === m.id);
-      setHp(c?.hp ? String(c.hp) : '');
-      setAc(c?.ac ? String(c.ac) : '');
-      setBonus(c?.init ?? 0);
-      return;
-    }
-    // A person or creature of the GM's own: its stat block, if it has one, says the numbers.
+    setSaid(null);
     setHp('');
     setAc('');
     setBonus(0);
-    const sb = await api.get<{ ac?: number; hpAvg?: number; init?: number; kind?: string } | null>(`/api/statblocks/${encodeURIComponent(m.id)}`).catch(() => null);
-    if (!sb || sb.kind === 'hazard') return;
-    if (sb.hpAvg) setHp(String(sb.hpAvg));
-    if (sb.ac) setAc(String(sb.ac));
-    setBonus(sb.init ?? 0);
+    const n = await numbersOf(m);
+    setHp(n.hp);
+    setAc(n.ac);
+    setBonus(n.bonus);
   };
   const clear = () => {
     setText('');
@@ -172,8 +176,24 @@ function AddCombatant({ boxRef, onAdd }: { boxRef: RefObject<HTMLInputElement | 
     setCount('1');
   };
   const add = async (asTyped = false) => {
-    if (!name) return boxRef.current?.focus();
-    await onAdd({ name, picked: asTyped ? null : picked, init, hp, ac, bonus, count: Math.max(1, Math.min(20, Number(count) || 1)) });
+    if (!name) {
+      setSaid({ text: 'Give it a name first: type one, or choose from the list.', warn: true });
+      return boxRef.current?.focus();
+    }
+    const n = Math.max(1, Math.min(20, Number(count) || 1));
+    // Add pressed on a name typed in full: the one creature or record of that very name is linked, with its numbers.
+    let link = asTyped ? null : picked;
+    let nums = { hp, ac, bonus };
+    const exact = !asTyped && !picked ? exactCombatant(name, matches) : null;
+    if (exact) {
+      link = { from: exact.from, id: exact.id, name: exact.name };
+      const found = await numbersOf(exact);
+      nums = { hp: hp || found.hp, ac: ac || found.ac, bonus: found.bonus };
+    }
+    const shownName = link?.name ?? name;
+    await onAdd({ name: shownName, picked: link, init, ...nums, count: n });
+    const who = n > 1 ? `${shownName} 1 to ${n}` : shownName;
+    setSaid({ text: `Added ${who}${link ? `, with ${n > 1 ? 'their' : 'its'} stat block` : nums.hp || nums.ac ? ', with the numbers you gave' : ': just the name, no stat block'}.` });
     clear();
     boxRef.current?.focus();
   };
@@ -199,6 +219,7 @@ function AddCombatant({ boxRef, onAdd }: { boxRef: RefObject<HTMLInputElement | 
                 setText(e.target.value);
                 setHi(0);
                 setOpen(true);
+                setSaid(null);
                 if (picked) {
                   // Typed over a choice: it no longer says what this is.
                   setPicked(null);
@@ -292,10 +313,12 @@ function AddCombatant({ boxRef, onAdd }: { boxRef: RefObject<HTMLInputElement | 
           </button>
         </div>
       </div>
-      <p className="text-xs text-dim" aria-live="polite">
+      <p className={`text-xs ${said?.warn ? 'text-danger' : 'text-dim'}`} aria-live="polite" data-testid="add-combatant-said">
         {picked
           ? `${picked.name}: ${picked.from === 'book' ? 'from your books' : 'your record'}, with its stat block. ${enterAdds}.`
-          : 'Type a name: creatures from your books and your own people and creatures are offered. A name that fits none is added as it is.'}
+          : said
+            ? said.text
+            : 'Type a name: creatures from your books and your own people and creatures are offered. A name that fits none is added as it is.'}
       </p>
     </div>
   );

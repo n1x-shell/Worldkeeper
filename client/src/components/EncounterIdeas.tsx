@@ -15,7 +15,8 @@ import { Empty } from './ui';
 
 interface Idea {
   label: string;
-  creatures: { id: string; name: string; cr: string; xp: number; count: number }[];
+  /** `own`: one of the GM's own stat blocks, by its record's id (homebrew-2). */
+  creatures: { id: string; name: string; cr: string; xp: number; count: number; own?: boolean }[];
   xp: number;
   budget: number;
 }
@@ -49,7 +50,8 @@ async function makeEncounter(idea: Idea, campaignId: number) {
     Array.from({ length: c.count }, (_, n) =>
       newCombatant({
         name: c.count > 1 ? `${c.name} ${n + 1}` : c.name,
-        statblockId: c.id,
+        // One of the GM's own is linked to its record, as the tracker's add box links it.
+        ...(c.own ? { entityId: c.id } : { statblockId: c.id }),
         hp: blocks[i]?.hpAvg ?? 0,
         maxHp: blocks[i]?.hpAvg ?? 0,
         ac: blocks[i]?.ac ?? null,
@@ -64,10 +66,26 @@ async function makeEncounter(idea: Idea, campaignId: number) {
   });
 }
 
-export function EncounterIdeas({ level, terrain, region, campaignId, compact = false }: { level: number; terrain?: string[]; region?: string; campaignId?: number | null; compact?: boolean }) {
+export function EncounterIdeas({
+  level,
+  size: partySize,
+  terrain,
+  region,
+  campaignId,
+  compact = false,
+}: {
+  level: number;
+  /** The party's size, when the page asks for it beside the level (Your Books, homebrew-15); else asked here. */
+  size?: number;
+  terrain?: string[];
+  region?: string;
+  campaignId?: number | null;
+  compact?: boolean;
+}) {
   const [held] = useState(() => readHeld(compact));
   const [difficulty, setDifficulty] = useState<Difficulty>(held?.difficulty ?? 'moderate');
-  const [size, setSize] = useState(held?.size ?? 4);
+  const [ownSize, setSize] = useState(held?.size ?? 4);
+  const size = partySize ?? ownSize;
   const [res, setRes] = useState<Held['res']>(held?.res ?? null);
   const [prepared, setPrepared] = useState<Held['prepared']>(held?.prepared ?? {});
   const [busy, setBusy] = useState<number | null>(null);
@@ -114,7 +132,7 @@ export function EncounterIdeas({ level, terrain, region, campaignId, compact = f
           <option value="moderate">Moderate</option>
           <option value="high">High</option>
         </select>
-        {!compact && (
+        {!compact && partySize === undefined && (
           <label className="flex items-center gap-1">
             Party of
             <input type="number" min={1} max={10} className="input w-16 py-1" value={size} onChange={(e) => setSize(Number(e.target.value) || 4)} aria-label="Party size" />
@@ -148,7 +166,7 @@ export function EncounterIdeas({ level, terrain, region, campaignId, compact = f
               </button>
             )}
           </div>
-          <CreatureLinks creatures={idea.creatures.map((c) => ({ id: c.id, name: `${c.name} (CR ${c.cr})`, count: c.count }))} label="Creatures" />
+          <CreatureLinks creatures={idea.creatures.map((c) => ({ id: c.id, name: `${c.name} (CR ${c.cr}${c.own ? ', your own' : ''})`, count: c.count }))} label="Creatures" />
           {prepared[i] && (
             <p className="flex flex-wrap items-center gap-1 text-xs" role="status">
               <Check size={12} className="text-ok" aria-hidden /> Prepared: {prepared[i].title}.

@@ -184,6 +184,21 @@ describe('importing from 5etools', () => {
     ).toBe(400);
   });
 
+  it('points a zip given to the wrong button to the right one (homebrew-10)', async () => {
+    const gm = createApp(tempContext({ settingRealms: true }));
+    const asPack = await request(gm).post('/api/rules/packs').attach('pack', fakeFivetools(), 'f.zip');
+    expect(asPack.status).toBe(400);
+    expect(asPack.body.error).toBe('This looks like a 5etools copy. Use Import your books from 5etools.');
+    const pack = new AdmZip();
+    pack.addFile('pack.md', Buffer.from('Pack: Mine\n'));
+    const asFivetools = await request(gm).post('/api/rules/5etools/scan').attach('data', pack.toBuffer(), 'p.zip');
+    expect(asFivetools.status).toBe(400);
+    expect(asFivetools.body.error).toBe('This looks like a rules pack. Use Import a rules pack.');
+    const other = new AdmZip();
+    other.addFile('readme.txt', Buffer.from('hi'));
+    expect((await request(gm).post('/api/rules/packs').attach('pack', other.toBuffer(), 'x.zip')).body.error).toMatch(/isn’t a rules pack/);
+  });
+
   it('keeps a score given in words as a note, not as a number', () => {
     // As a shape-change form gives its scores (synthetic, not from a book).
     const words = { special: 'Equal to your {@b Wisdom} score.' };

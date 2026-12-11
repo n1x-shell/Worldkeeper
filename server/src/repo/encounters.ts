@@ -5,7 +5,7 @@
  */
 import type Database from 'better-sqlite3';
 import { badRequest } from '../lib/errors.js';
-import { bookCreatureData } from './bookData.js';
+import { bookCreatureData, encounterCreatureData } from './bookData.js';
 
 type DB = Database.Database;
 
@@ -43,7 +43,8 @@ export function xpBudget(level: number, size: number, difficulty: Difficulty) {
 
 export interface EncounterIdea {
   label: string;
-  creatures: { id: string; name: string; cr: string; xp: number; count: number }[];
+  /** `own`: one of the GM's own (the id is its record's). */
+  creatures: { id: string; name: string; cr: string; xp: number; count: number; own?: boolean }[];
   xp: number;
   budget: number;
 }
@@ -61,13 +62,13 @@ export function suggestEncounters(
   if (!DIFFICULTIES.includes(difficulty)) throw badRequest('Difficulty is low, moderate or high');
   const budget = xpBudget(opts.level, opts.size ?? 4, difficulty);
   const terrain = opts.terrain ?? [];
-  const fits = bookCreatureData(db).filter((c) => (c.xp as number) > 0 && (c.xp as number) <= budget);
+  const fits = encounterCreatureData(db).filter((c) => (c.xp as number) > 0 && (c.xp as number) <= budget);
   // Creatures of the terrain; those found anywhere (mostly people) only when too few belong there.
   const local = fits.filter((c) => livesIn((c.environment as string[]) ?? [], terrain));
   const pool = local.length >= 12 || !terrain.length ? local : [...local, ...fits.filter((c) => ((c.environment as string[]) ?? []).includes('any'))];
   const pick = <T>(l: T[]) => l[Math.floor(rng() * l.length)];
   const within = (lo: number, hi: number) => pool.filter((c) => (c.xp as number) >= lo * budget && (c.xp as number) <= hi * budget);
-  const entry = (c: Record<string, unknown>, count: number) => ({ id: c.id as string, name: c.name as string, cr: c.cr as string, xp: c.xp as number, count });
+  const entry = (c: Record<string, unknown>, count: number) => ({ id: c.id as string, name: c.name as string, cr: c.cr as string, xp: c.xp as number, count, ...(c.own ? { own: true } : {}) });
   const ideas: EncounterIdea[] = [];
   const seen = new Set<string>();
   for (let tries = 0; ideas.length < (opts.count ?? 3) && tries < 30; tries++) {

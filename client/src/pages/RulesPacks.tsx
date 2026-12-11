@@ -4,10 +4,12 @@
  * stay in this library and are never published, exported for players, or part of the app itself.
  */
 import { useRef, useState } from 'react';
-import { BookOpen, Trash2, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { BookOpen, CircleCheck, Trash2, Upload } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { reloadRules } from '../player/sheet/options';
-import { Badge, Card, Check, Loading, Toggle, ask } from '../components/ui';
+import { Badge, Card, Check, ErrorBox, Loading, Toggle, ask } from '../components/ui';
+import { countWords, importSummary, packOffNote } from '../lib/booksWords';
 
 interface Pack {
   id: string;
@@ -32,6 +34,49 @@ const KINDS: [string, string][] = [
   ['creature', 'creatures'],
   ['item', 'items'],
 ];
+
+/**
+ * What an import said (homebrew-10): a failure in the app's error box, a success with a tick and a way to Your Books,
+ * and the species the world names that the books did not have, folded away.
+ */
+interface ImportNote {
+  tone: 'busy' | 'ok' | 'error';
+  text: string;
+  /** Species the world's peoples name that the imported books don't have. */
+  missing?: string[];
+}
+
+function ImportMessage({ note }: { note: ImportNote }) {
+  if (note.tone === 'error') return <ErrorBox error={note.text} />;
+  if (note.tone === 'busy')
+    return (
+      <p className="text-sm text-dim" aria-live="polite">
+        {note.text}
+      </p>
+    );
+  return (
+    <div className="rounded-md border border-ok/50 bg-ok/10 p-3 text-sm space-y-1" role="status" data-testid="import-done">
+      <p className="flex items-start gap-2">
+        <CircleCheck size={16} className="mt-0.5 shrink-0 text-ok" />
+        <span>
+          {note.text}{' '}
+          <Link to="/books" className="text-gold underline underline-offset-2">
+            See them in Your Books.
+          </Link>
+        </span>
+      </p>
+      {!!note.missing?.length && (
+        <details className="text-xs text-dim pl-6">
+          <summary className="cursor-pointer">
+            {note.missing.length} species your world names {note.missing.length === 1 ? 'is' : 'are'} not in these books
+          </summary>
+          <p className="mt-1">They show by name only on sheets. Nothing needs doing.</p>
+          <p className="mt-1">{note.missing.join(', ')}</p>
+        </details>
+      )}
+    </div>
+  );
+}
 
 interface BooksOnlyState {
   on: boolean;
@@ -84,7 +129,11 @@ export function RulesPacksPanel() {
   const { data, setData } = useApi<Pack[]>('/api/rules/packs');
   const input = useRef<HTMLInputElement>(null);
   const ft = useRef<HTMLInputElement>(null);
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<ImportNote | null>(null);
+  const busy = (text: string) => setMsg({ tone: 'busy', text });
+  const failed = (x: unknown) => setMsg({ tone: 'error', text: (x as Error).message });
+  // Packs switched off while this page is open: each says what it took away (homebrew-14).
+  const [turnedOff, setTurnedOff] = useState<Set<string>>(new Set());
   const [problems, setProblems] = useState<string[]>([]);
   const [scan, setScan] = useState<{ token: string; books: ScannedBook[]; chosen: string[] } | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -96,12 +145,19 @@ export function RulesPacksPanel() {
   return (
     <Card title="Rules packs" icon={<BookOpen size={14} />} className="space-y-3">
       <p className="text-sm text-dim">
-        The rules the character sheets and the builder use: spells, species, class and subclass features, backgrounds and feats. Packs from your books also bring creatures (in Creatures and Items, the
-        encounter tracker and NPC cards; only you see them) and items (their rules show in treasure and on sheets). Import a pack made from your own books, or your homebrew, as a zip of Markdown
-        files: it can hold creatures, hazards and items of your own too. A pack is imported once for all your libraries and switched on in this one; your other libraries leave it off until you tick it
-        there. Each library also chooses whether it publishes a pack. Packs reach your sheets and your table server, never a player export or a campaign export, and never the published handbook unless
-        a pack is openly licensed (CC BY, OGL, CC0, ORC) and you choose Publish to players. Where packs overlap, the newest wins, and any pack wins over the SRD.
+        The rules the character sheets and the builder use, and the creatures and items in Your Books. The SRD 5.2.1 is built in; bring in your own books from 5etools, a pack of your own, or open
+        content from Open5e.
       </p>
+      <details className="text-sm text-dim">
+        <summary className="cursor-pointer">More</summary>
+        <p className="mt-1">
+          Packs bring spells, species, class and subclass features, backgrounds and feats, and from your books also creatures (in Your Books, the encounter tracker and NPC cards; only you see them)
+          and items (their rules show in treasure and on sheets). A pack of your own is a zip of Markdown files, and can hold creatures, hazards and items of your own too. A pack is imported once for
+          all your libraries and switched on in this one; your other libraries leave it off until you tick it there. Each library also chooses whether it publishes a pack. Packs reach your sheets and
+          your table server, never a player export or a campaign export, and never the published handbook unless a pack is openly licensed (CC BY, OGL, CC0, ORC) and you choose Publish to players.
+          Where packs overlap, the newest wins, and any pack wins over the SRD.
+        </p>
+      </details>
       {/* Read again when the packs change: a book imported or switched off changes what the books cover. */}
       <BooksOnlySwitch key={(data ?? []).map((p) => `${p.id}:${p.enabled}`).join()} onChange={reloadRules} />
       <ul className="divide-y divide-line/60">
@@ -111,22 +167,27 @@ export function RulesPacksPanel() {
               className="flex flex-1 min-w-56"
               checked={p.enabled}
               label={`Use ${p.name}`}
-              onChange={async (v) => changed(await api.patch<Pack[]>(`/api/rules/packs/${encodeURIComponent(p.id)}`, { enabled: v }))}
+              onChange={async (v) => {
+                changed(await api.patch<Pack[]>(`/api/rules/packs/${encodeURIComponent(p.id)}`, { enabled: v }));
+                setTurnedOff((cur) => {
+                  const next = new Set(cur);
+                  if (v) next.delete(p.id);
+                  else next.add(p.id);
+                  return next;
+                });
+              }}
             >
               <span>
                 <span className="font-medium">{p.name}</span>
                 {p.builtin && <Badge className="ml-2">built in</Badge>}
                 <span className="block text-xs text-dim">
-                  {[
-                    p.source,
-                    KINDS.filter(([k]) => p.counts[k])
-                      .map(([k, label]) => `${p.counts[k]} ${label}`)
-                      .join(', '),
-                    p.imported_at && `imported ${new Date(p.imported_at).toLocaleDateString()}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {[p.source, countWords(p.counts), p.imported_at && `imported ${new Date(p.imported_at).toLocaleDateString()}`].filter(Boolean).join(' · ')}
                 </span>
+                {!p.enabled && turnedOff.has(p.id) && (
+                  <span className="block text-xs text-warn" data-testid="pack-off-note">
+                    {packOffNote(p.counts)}
+                  </span>
+                )}
               </span>
             </Check>
             {p.open && p.enabled && (
@@ -169,7 +230,13 @@ export function RulesPacksPanel() {
         <button className="btn" onClick={() => setOpen5e(true)} title="Openly licensed fifth-edition content: Level Up A5E, Kobold Press and more">
           <Upload size={14} /> Add open content from Open5e
         </button>
-        <span className="text-xs text-dim">The format is in docs/RULES_PACKS.md. Importing a pack with the same name replaces it.</span>
+        <span className="text-xs text-dim">
+          How to make a pack of your own:{' '}
+          <Link to="/help/rules" className="text-gold underline underline-offset-2">
+            Rules and your books
+          </Link>
+          . Importing a pack with the same name replaces it.
+        </span>
       </div>
       <input
         ref={ft}
@@ -182,24 +249,24 @@ export function RulesPacksPanel() {
           const f = e.target.files?.[0];
           e.target.value = '';
           if (!f) return;
-          setMsg('Reading your 5etools copy… (a large file takes a moment to upload)');
+          busy('Reading your 5etools copy… (a large file takes a moment to upload)');
           setProblems([]);
           try {
             const r = await api.upload<{ token: string; books: ScannedBook[]; chosen: string[] }>('/api/rules/5etools/scan', 'data', f);
             setScan(r);
             setPicked(new Set(r.chosen.filter((id) => r.books.some((b) => b.id === id))));
-            setMsg('');
+            setMsg(null);
           } catch (x) {
-            setMsg((x as Error).message);
+            failed(x);
           }
         }}
       />
       {open5e && (
         <Open5ePicker
           onCancel={() => setOpen5e(false)}
-          onDone={(msg, packs) => {
+          onDone={(text, packs) => {
             setOpen5e(false);
-            setMsg(msg);
+            setMsg({ tone: 'ok', text });
             changed(packs);
           }}
         />
@@ -211,22 +278,21 @@ export function RulesPacksPanel() {
           setPicked={setPicked}
           onCancel={() => setScan(null)}
           onImport={async () => {
-            setMsg('Importing your books…');
+            busy('Importing your books…');
             try {
               const r = await api.post<{ pack: Pack; result: { counts: Record<string, number>; legacySpecies: string[]; missingSpecies: string[] } }>('/api/rules/5etools/import', {
                 token: scan.token,
                 books: [...picked],
               });
-              const c = r.result.counts;
-              setMsg(
-                `Imported from ${picked.size} book${picked.size === 1 ? '' : 's'}: ${c.spell ?? 0} spells, ${c.species ?? 0} species, ${c.class ?? 0} classes, ${c.subclass ?? 0} subclasses, ${c.background ?? 0} backgrounds, ${c.feat ?? 0} feats, ${c.creature ?? 0} creatures, ${c.item ?? 0} items.` +
-                  (r.result.legacySpecies.length ? ` From other books, because your peoples name them: ${r.result.legacySpecies.join(', ')}.` : '') +
-                  (r.result.missingSpecies.length ? ` Not found: ${r.result.missingSpecies.join(', ')}.` : ''),
-              );
+              setMsg({
+                tone: 'ok',
+                text: importSummary(picked.size, r.result.counts) + (r.result.legacySpecies.length ? ` From other books, because your peoples name them: ${r.result.legacySpecies.join(', ')}.` : ''),
+                missing: r.result.missingSpecies,
+              });
               setScan(null);
               changed(await api.get<Pack[]>('/api/rules/packs'));
             } catch (x) {
-              setMsg((x as Error).message);
+              failed(x);
             }
           }}
         />
@@ -242,23 +308,20 @@ export function RulesPacksPanel() {
           const f = e.target.files?.[0];
           e.target.value = '';
           if (!f) return;
-          setMsg('Importing…');
+          busy('Importing…');
           setProblems([]);
           try {
             const r = await api.upload<{ pack: Pack; problems: string[] }>('/api/rules/packs', 'pack', f);
-            setMsg(`Imported ${r.pack.name}.`);
+            const what = countWords(r.pack.counts);
+            setMsg({ tone: 'ok', text: `Imported ${r.pack.name}${what ? `: ${what}` : ''}.` });
             setProblems(r.problems);
             changed(await api.get<Pack[]>('/api/rules/packs'));
           } catch (x) {
-            setMsg((x as Error).message);
+            failed(x);
           }
         }}
       />
-      {msg && (
-        <p className="text-sm" aria-live="polite">
-          {msg}
-        </p>
-      )}
+      {msg && <ImportMessage note={msg} />}
       {problems.length > 0 && (
         <details className="text-xs text-dim">
           <summary>
@@ -310,10 +373,7 @@ function BookPicker({
   const chosenFirst = [...scan.books].sort((a, b) => Number(scan.chosen.includes(b.id)) - Number(scan.chosen.includes(a.id)));
   const shown = chosenFirst.filter((b) => (showAll || !b.unofficial || picked.has(b.id)) && (!q || `${b.name} ${b.id}`.toLowerCase().includes(q.toLowerCase())));
   const unofficial = scan.books.filter((b) => b.unofficial).length;
-  const summary = (c: Record<string, number>) =>
-    KINDS.filter(([k]) => c[k])
-      .map(([k, label]) => `${c[k]} ${label}`)
-      .join(', ');
+  const summary = (c: Record<string, number>) => countWords(c);
   return (
     <div className="rounded-sm border border-gold/40 p-3 space-y-2">
       <div className="text-sm font-medium">Choose the books to import</div>
@@ -369,6 +429,7 @@ function Open5ePicker({ onCancel, onDone }: { onCancel: () => void; onDone: (msg
   const { data, error } = useApi<Open5eDoc[]>('/api/rules/open5e/documents');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState('');
+  const [failure, setFailure] = useState('');
   const toggle = (k: string) => {
     const n = new Set(picked);
     if (n.has(k)) n.delete(k);
@@ -376,22 +437,14 @@ function Open5ePicker({ onCancel, onDone }: { onCancel: () => void; onDone: (msg
     setPicked(n);
   };
   const go = async () => {
+    setFailure('');
     setBusy(`Importing ${picked.size} source${picked.size === 1 ? '' : 's'} from Open5e… (a large one takes half a minute)`);
     try {
       const r = await api.post<{ packs: Pack[]; results: { name: string; counts: Record<string, number> }[] }>('/api/rules/open5e/import', { documents: [...picked] });
-      onDone(
-        r.results
-          .map(
-            (x) =>
-              `${x.name}: ${KINDS.filter(([k]) => x.counts[k])
-                .map(([k, label]) => `${x.counts[k]} ${label}`)
-                .join(', ')}`,
-          )
-          .join('. ') + '.',
-        r.packs,
-      );
+      onDone(r.results.map((x) => `Imported ${x.name}${countWords(x.counts) ? `: ${countWords(x.counts)}` : ''}`).join('. ') + '.', r.packs);
     } catch (x) {
-      setBusy((x as Error).message);
+      setBusy('');
+      setFailure((x as Error).message);
     }
   };
   return (
@@ -401,7 +454,7 @@ function Open5ePicker({ onCancel, onDone }: { onCancel: () => void; onDone: (msg
         Openly licensed fifth-edition material, from api.open5e.com. Each source comes in as its own pack, named with its publisher and licence, and stays in this library like any other. Some were
         written for the 2014 rules: check them before your players use them. Creatures and items come in with their rules; species and classes from these sources aren&apos;t imported yet.
       </p>
-      {error && <p className="text-danger text-sm">Couldn&apos;t reach Open5e: {error.message}</p>}
+      {error && <ErrorBox error={`Couldn’t reach Open5e: ${error.message}`} />}
       {!data && !error && <Loading inline label="Asking Open5e what it has…" />}
       <ul className="max-h-80 overflow-auto divide-y divide-line/50">
         {(data ?? []).map((d) => (
@@ -419,10 +472,11 @@ function Open5ePicker({ onCancel, onDone }: { onCancel: () => void; onDone: (msg
         ))}
       </ul>
       {busy && (
-        <p className="text-sm" aria-live="polite">
+        <p className="text-sm text-dim" aria-live="polite">
           {busy}
         </p>
       )}
+      {failure && <ErrorBox error={failure} />}
       <div className="flex gap-2">
         <button className="btn-primary" disabled={!picked.size || !!busy} onClick={go}>
           Import {picked.size} source{picked.size === 1 ? '' : 's'}

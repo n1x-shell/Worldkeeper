@@ -121,15 +121,20 @@ export function statblockFor(db: DB, id: string): StatBlock | null {
   return pack ?? null;
 }
 
-/** A short list for pickers and the tracker. */
+/** Every stat block of the GM's own (kept in the library), on records that still exist. */
+export function libraryStatblocks(db: DB): StatBlock[] {
+  try {
+    return (db.prepare('SELECT s.entity_id FROM statblocks s JOIN entities e ON e.id = s.entity_id').all() as { entity_id: string }[])
+      .map((r) => libraryStatblock(db, r.entity_id))
+      .filter((s): s is StatBlock => !!s);
+  } catch {
+    return [];
+  }
+}
+
+/** A short list for pickers and the tracker; `own` marks the GM's own (Your Books > Your own > Creatures, homebrew-1). */
 export function statblockIndex(db: DB) {
-  const own = (() => {
-    try {
-      return (db.prepare('SELECT entity_id FROM statblocks').all() as { entity_id: string }[]).map((r) => libraryStatblock(db, r.entity_id)!).filter(Boolean);
-    } catch {
-      return [];
-    }
-  })();
+  const own = libraryStatblocks(db);
   const ids = new Set(own.map((s) => s.id));
   return [...own, ...Object.values(packBlocks(db)).filter((s) => !ids.has(s.id))].map((s) => ({
     id: s.id,
@@ -139,6 +144,7 @@ export function statblockIndex(db: DB) {
     ac: s.ac ?? null,
     hp: s.hpAvg ?? null,
     init: s.init ?? null,
+    own: !!s.own,
   }));
 }
 

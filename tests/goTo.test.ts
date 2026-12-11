@@ -72,7 +72,8 @@ describe('Go to', () => {
     expect(go('handout')[0]).toBe('/campaign/handouts');
     expect(go('qr')[0]).toBe('/campaign');
     expect(go('upload map')[0]).toBe('/atlas?new=1');
-    expect(go('monster')[0]).toBe('/books');
+    // A way to make one first (homebrew-1), then the page that lists them.
+    expect(go('monster').slice(0, 2)).toEqual(['/books?tab=own&new=creature', '/books']);
     expect(go('random table')[0]).toBe('/tables');
     expect(go('fight')[0]).toBe('/tracker');
     expect(go('prep')).toContain('/campaign/sessions');

@@ -46,3 +46,19 @@ export function encounterWhere(e: Pick<EncounterLike, 'session_id'>, sessionNumb
   const n = sessionNumber(e.session_id);
   return n == null ? 'a session' : `session ${n}`;
 }
+
+/**
+ * The party the encounter builder starts from (homebrew-15): the campaign's player characters and companions, at the
+ * level most of them have (on a tie, the average rounded down). Null with nobody in the party.
+ */
+export function partyForEncounters(characters: { kind: string; level: number | null | undefined }[]): { level: number; size: number } | null {
+  const party = characters.filter((c) => c.kind === 'pc' || c.kind === 'companion');
+  if (!party.length) return null;
+  const levels = party.map((c) => Math.max(1, Math.min(20, Math.round(c.level || 1))));
+  const counts = new Map<number, number>();
+  for (const l of levels) counts.set(l, (counts.get(l) ?? 0) + 1);
+  const most = Math.max(...counts.values());
+  const top = [...counts].filter(([, n]) => n === most).map(([l]) => l);
+  const level = top.length === 1 ? top[0] : Math.max(1, Math.floor(levels.reduce((a, b) => a + b, 0) / levels.length));
+  return { level, size: party.length };
+}

@@ -12,6 +12,8 @@ export interface GoToWords {
   hint?: string;
   /** Other words a GM might type for it. */
   words: string[];
+  /** Listed first whenever it fits: a way to make something, above the pages that only show it (homebrew-1). */
+  first?: boolean;
 }
 
 /** The extra words, by address. An address with a query string (`/atlas?new=1`) is its own entry. */
@@ -29,6 +31,13 @@ export const GO_TO_WORDS: Record<string, GoToWords> = {
   '/campaign/sessions': { words: ['session', 'prepare', 'prep', 'next session'] },
   '/dice': { words: ['dice', 'roll'] },
   '/backups': { words: ['backup', 'restore'] },
+  // "Your own" > Creatures > New creature: a Creature record, with its stat block form open on "Its own" (homebrew-1).
+  '/books?tab=own&new=creature': {
+    label: 'Make a creature with a stat block',
+    hint: 'Your own monster: a new Creature record with its stat block form open',
+    words: ['monster', 'make a monster', 'new monster', 'own monster', 'homebrew', 'homebrew monster', 'stat block', 'new stat block', 'creature', 'new creature', 'make a creature'],
+    first: true,
+  },
   '/books': { label: 'Creatures and Items', words: ['monster', 'bestiary', 'stat block', 'items', 'magic items', 'creatures'] },
   '/generators': { words: ['npc generator', 'generator', 'shop', 'people'] },
   '/names': { words: ['names', 'name generator'] },
@@ -45,6 +54,7 @@ export interface GoToEntry {
   hint?: string;
   words?: string[];
   external?: boolean;
+  first?: boolean;
 }
 
 /** Lower case, "battle-map" and "battlemap" as "battle map", no marks: what is compared. */
@@ -85,8 +95,10 @@ export function goToMatches(entries: GoToEntry[], query: string, limit = 6): (Go
     const was = best.get(e.to);
     if (!was || score > was.score) best.set(e.to, { e, score, order, byName: byName >= score });
   });
+  // A "first" entry goes to the top once a whole word or more is typed ("monster", not "ma" for "Maps").
+  const lead = (x: { e: GoToEntry }) => Number(!!x.e.first && asked.length >= 4);
   return [...best.values()]
-    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .sort((a, b) => lead(b) - lead(a) || b.score - a.score || a.order - b.order)
     .slice(0, limit)
     .map((x) => ({ ...x.e, byName: x.byName }));
 }

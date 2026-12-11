@@ -13,6 +13,7 @@ import { moduleOn } from './modules.js';
 import { booksOnly, isOpenSource, openRulesFor } from './booksOnly.js';
 import { standIns, standInSource } from './standIns.js';
 import { homebrewItems, homebrewStamp } from './homebrew.js';
+import { libraryStatblocks } from './statblocks.js';
 
 type DB = Database.Database;
 type J = Record<string, unknown>;
@@ -84,7 +85,7 @@ export function bookCreatureIndex(db: DB) {
   return data(db).creatures.map((c) => ({
     id: c.id as string,
     name: c.name as string,
-    kind: 'creature',
+    kind: (c.kind as string) ?? 'creature',
     cr: (c.cr as string) ?? null,
     ac: (c.ac as number) ?? null,
     hp: (c.hpAvg as number) ?? null,
@@ -94,6 +95,51 @@ export function bookCreatureIndex(db: DB) {
     book: true,
   }));
 }
+
+/** What Your Books and the tracker call the GM's own stat blocks, in place of a book's name. */
+export const OWN_SOURCE = 'Your own';
+
+/**
+ * The GM's own stat blocks (on their records), as the books' creatures are listed (homebrew-2): the id is the record's,
+ * which /api/statblocks/:id serves. A short card takes the numbers it doesn't give from the book creature it names.
+ */
+export function ownCreatures(db: DB): J[] {
+  const own = libraryStatblocks(db);
+  if (!own.length) return [];
+  const creatureRecords = new Set((db.prepare(`SELECT s.entity_id id FROM statblocks s JOIN entities e ON e.id = s.entity_id WHERE e.type = 'creature'`).all() as { id: string }[]).map((r) => r.id));
+  return own.map((s) => {
+    const base = s.base ? creatureByName(db, s.base) : null;
+    const cr = s.cr ?? (base?.cr as string | undefined);
+    return {
+      ...s,
+      // Blocks kept before 1.1.26 on a Creature record were filed as a person (homebrew-13): the record says what it is.
+      kind: s.kind === 'npc' && creatureRecords.has(s.id) ? 'creature' : (s.kind ?? 'creature'),
+      cr,
+      xp: s.xp ?? (base?.xp as number | undefined),
+      ac: s.ac ?? base?.ac,
+      hpAvg: s.hpAvg ?? base?.hpAvg,
+      init: s.init ?? base?.init,
+      // The GM's own belong to their world, wherever the party is: encounter ideas may use them in any terrain.
+      environment: ['any'],
+      source: OWN_SOURCE,
+      own: true,
+    };
+  });
+}
+
+const ownIndex = (db: DB) =>
+  ownCreatures(db).map((c) => ({
+    id: c.id as string,
+    name: c.name as string,
+    kind: c.kind as string,
+    cr: (c.cr as string) ?? null,
+    ac: (c.ac as number) ?? null,
+    hp: (c.hpAvg as number) ?? null,
+    init: (c.init as number) ?? null,
+    meta: (c.meta as string) ?? '',
+    source: OWN_SOURCE,
+    own: true,
+  }));
 
 export const bookCreature = (db: DB, id: string) => data(db).creatures.find((c) => c.id === id) ?? null;
 
@@ -188,11 +234,10 @@ export function bookItems(db: DB, q = '', limit = 200) {
     .slice(0, limit);
 }
 
-export function bookCreatures(db: DB, q = '', limit = 200) {
+/** The creatures and hazards for Your Books and the tracker: the GM's own first (marked `own`), then the books' (unless `onlyOwn`). */
+export function bookCreatures(db: DB, q = '', limit = 200, onlyOwn = false) {
   const n = norm(q);
-  return bookCreatureIndex(db)
-    .filter((c) => !n || norm(c.name).includes(n) || norm(c.meta ?? '').includes(n))
-    .slice(0, limit);
+  return [...ownIndex(db), ...(onlyOwn ? [] : bookCreatureIndex(db))].filter((c) => !n || norm(c.name).includes(n) || norm(c.meta ?? '').includes(n)).slice(0, limit);
 }
 
 export function requireBookCreature(db: DB, id: string) {
@@ -202,7 +247,7 @@ export function requireBookCreature(db: DB, id: string) {
 }
 
 /** How much of each the enabled packs hold. */
-export const bookCounts = (db: DB) => ({ creatures: data(db).creatures.length, items: data(db).items.length });
+export const bookCounts = (db: DB) => ({ creatures: data(db).creatures.length + libraryStatblocks(db).length, items: data(db).items.length });
 
 /**
  * What the Treasure tool can roll from the books: magic items with a set rarity (not artifacts or ones whose rarity
@@ -218,3 +263,6 @@ export function bookTreasure(db: DB) {
 
 /** Every book creature, in full (for the encounter generator). */
 export const bookCreatureData = (db: DB) => data(db).creatures;
+
+/** What encounter ideas draw on: the books' creatures and the GM's own creatures that have a Challenge Rating (not people). */
+export const encounterCreatureData = (db: DB) => [...data(db).creatures, ...ownCreatures(db).filter((c) => c.kind === 'creature' && (c.xp as number) > 0)];

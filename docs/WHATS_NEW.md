@@ -2,6 +2,31 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.26
+
+Your own monsters, items and spells: the thirteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 13). What you make yourself now reaches the table. Nothing in your worlds changes.
+
+**Your own creatures**
+
+- **"Your own" has a third list, Creatures**, with "New creature": it asks for a name, makes the record and opens its stat block form on "Its own". Searching "monster" or "stat block" finds it.
+- **Your creatures are wherever creatures are offered**: in Creatures and Items (marked "Your own"), in the tracker's add box, and in encounter ideas. Adding to the tracker says what was added.
+- **The stat block form** starts a new creature on the right choices, keeps Hit Points and Speed in view, and shows why a save was refused beside Save, with the cursor in the field. A book creature's name spelt wrong offers the nearest names before saving it as a note.
+- **Hazards are apart from creatures**: the tab is "Creatures and hazards", with a Hazards filter, and a hazard's text keeps its lines.
+- **The encounter builder starts from your party's** level and size.
+
+**Items and spells**
+
+- **Adding treasure by hand offers item names** from your books and your own, with rarity and worth filled in; each of your own items has "Add to the party's treasure".
+- **What the party's treasure says a character carries shows on their sheet**, with the item's rules.
+- **An item record that a book already gives rules shows them**, with "Write your own" opening them filled in.
+- **A spell on no class's list can still be found**: the sheet's picker says how many other spells match and offers to show them all, and the spell form says when no class can learn it.
+
+**Your books**
+
+- **"Add books" on Creatures and Items** goes straight to Settings, Rules packs, and Settings has links to each of its parts.
+- **Imports say plainly whether they worked**, and a file given to the wrong button says which one to use.
+- **Switching a rules pack off says what it hides**, and empty lists say why they are empty.
+
 ## 1.1.25
 
 Characters: the twelfth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 12). Making and keeping the party's characters. Nothing in your worlds changes.
