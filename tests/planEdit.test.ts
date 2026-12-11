@@ -32,6 +32,8 @@ import {
   pack,
   paint,
   pieceSize,
+  piecePreview,
+  pieceSquares,
   pinThings,
   putThing,
   regionAt,
@@ -55,6 +57,8 @@ import {
   turnThing,
   unnumber,
   unpack,
+  trimmed,
+  wallAt,
   withShift,
   type GridPlan,
   type PlanSettings,
@@ -290,6 +294,52 @@ describe('a dungeon changed by hand', () => {
     const [back, bx, by] = withShift(() => rubOut(made!, [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]]));
     expect([bx, by]).toEqual([-2, -2]);
     expect([back.w, back.h]).toEqual([d.w, d.h]);
+  });
+
+  it('while the GM is at work only grows the sheet, and cuts it back to its margins when done (planhand-11)', () => {
+    const d = dungeon(5, 6);
+    const [made, dx, dy] = withShift(() => addRoom(d, 0, 0, 2, 1, 7, 'Closet'), true);
+    expect([dx, dy]).toEqual([2, 2]);
+    // Rubbing the new room out again leaves the sheet as large as it grew: nothing on it moves or shrinks.
+    const [back, bx, by] = withShift(() => rubOut(made!, [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]]), true);
+    expect([bx, by]).toEqual([0, 0]);
+    expect([back.w, back.h]).toEqual([made!.w, made!.h]);
+    d.areas.forEach((a, i) => expect([back.areas[i].x - a.x, back.areas[i].y - a.y]).toEqual([2, 2]));
+    // Done: the sheet is cut back, and it is the plan it was.
+    const cut = trimmed(back) as GridPlan;
+    expect([cut.w, cut.h]).toEqual([d.w, d.h]);
+    d.areas.forEach((a, i) => expect([cut.areas[i].x, cut.areas[i].y]).toEqual([a.x, a.y]));
+    // A change made the ordinary way afterwards cuts it back as before; a settlement has no sheet to cut.
+    expect(withShift(() => rubOut(made!, [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]]))[0].w).toBe(d.w);
+    const town = makePlan({ ...base, kind: 'settlement', names: ['Inn'] });
+    expect(trimmed(town)).toBe(town);
+  });
+
+  it('knows a wall from the open floor of one room, so that Rub out leaves walls alone (planhand-6)', () => {
+    const p = blank();
+    [p.cells[4 * p.w + 4], p.cells[4 * p.w + 5], p.cells[4 * p.w + 6]] = [2, 2, 3];
+    // Between two squares of one room: no wall. Between two rooms, or a room and the rock: a wall.
+    expect(wallAt(p, { x: 5, y: 4, side: 'w' })).toBe(false);
+    expect(wallAt(p, { x: 6, y: 4, side: 'w' })).toBe(true);
+    expect(wallAt(p, { x: 4, y: 4, side: 'n' })).toBe(true);
+    expect(wallAt(p, { x: 0, y: 0, side: 'w' })).toBe(false);
+  });
+
+  it('shows a piece before it is set down: its rooms, its passage and its doors, turned (planhand-12)', () => {
+    const guard = PIECES.find((x) => x.key === 'guard-post')!;
+    const look = piecePreview(guard, 10, 10, 0);
+    expect(look.rooms).toHaveLength(12);
+    expect(look.passages).toEqual([
+      [11, 13],
+      [11, 14],
+    ]);
+    expect(look.doors).toEqual([{ x: 11, y: 13, side: 'n' }]);
+    // A quarter turn: the passage runs off to the west, and the door is in the room's west wall.
+    const turned = piecePreview(guard, 10, 10, 1);
+    expect(turned.passages.every(([x]) => x < 12)).toBe(true);
+    expect(turned.doors[0].side).toBe('w');
+    // The same squares as the piece covers when it is set down.
+    expect([...turned.rooms, ...turned.passages].sort()).toEqual(pieceSquares(guard, 10, 10, 1).sort());
   });
 
   it('finds the wall nearest a point in a square, and the one crossed in stepping from it', () => {
