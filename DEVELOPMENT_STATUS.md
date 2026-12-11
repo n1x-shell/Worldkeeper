@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-10 · v1.1.24_
+_Last updated: 2026-12-11 · v1.1.25_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,24 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.25: characters
+
+Step 12 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.9; findings characters-2, layout-6, characters-3, firstrun-8, characters-4, characters-6, characters-7, characters-10, characters-15, characters-16, characters-17, characters-18). One part, made and checked by a helper in a running copy, then checked again: a card chosen bringing its sheet into view, the Add character menu, and "Build step by step" on a blank character opening `/player/builder?character=4` in the same window with "Filling in Tomas Reed's sheet". The data template for checks was made again in a new container, through the setup wizard (`scripts/e2e-first-run.mjs` setting mode) plus three characters, two sessions and an encounter by the API. What changed is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Party page** (characters-2, layout-6): summary strip, roster, "For the GM" band, sheet, then Progress; a chosen card, a new character or `?character=` scrolls the sheet into view when its top is off screen or low. "A milestone: the party levels up" is a plain button.
+- **Add character** (characters-3): a menu, "Build step by step" then "Blank sheet" (also in the empty state). The sidebar's "Make a Character" opens in the same window (`external` dropped in `navigation.ts`; the `external` handling in Layout, the palette and `goToEntries.ts` is now unused). The builder in the GM app has a bar back to the party.
+- **Building into a character** (firstrun-8): a card with no class links to `/player/builder?character=<id>`; the builder starts with its name and level and saving PATCHes it (`gmCharacter`, `gmSaveCharacter(…, into)`), keeping player, status, notes and page; asks "Replace X's sheet?" only when it has a class; a saved build per target character in the browser. The wizard's hint says so.
+- **Saving** (characters-4): "Save to the party" first and gold in the GM app ("Send to my sheet" hidden there); the build cleared after; a notice on the party page; "Start again" in the builder's header.
+- **Fill in** (characters-6): one "Fill in <Class> <level>" bar under the sheet header (`client/src/player/sheet/basics.ts`): saves, Hit Die, training, class features, spell slots (keeping spent ones), fixed hit points only if none.
+- **Levels** (characters-7): Progress's "Give a level" with Undo on its notice; the sheet's "Give level N" under the Level box; "Level up" only on the banner. Taking back a milestone asks "Take back the level too" or "Only remove the note" (the default flips, with a warning, once the level's choices were taken); `DELETE /campaigns/:id/awards/:batch?level=1` lowers each character by one (not below 1) with the sheet's built-level mark.
+- **Species** (characters-10): cards from the rules show size, speed and traits with a source badge; "Species" when no peoples are shown; the GM is told what players see on steps 1 and 9.
+- **Spells** (characters-15): slot boxes only for levels with slots, "+ another level", "No spell slots. Add some"; the picker scrolled into view.
+- **GM's parts** (characters-16): a line saying what the player sees; Status words; "Player's notes"; the GM-only field named for rulings. The sheet's ten tabs still wrap at 1024 (and "Log" at 1440 with the sidebar open): not done.
+- **Progress count** (characters-17): steps seen kept in the saved build; Ties optional and out of the count (`client/src/player/builder/progress.ts`). **characters-18**: "What the Party Knows".
+- **Tests:** `tests/partyBuilding.test.ts`, additions to `tests/progression.test.ts`. 959 passed, 1 skipped.
+- **Decided without asking:** a build saved before all six scores are placed now saves (only placed scores are sent; it used to fail with "Invalid data"), though its hit points and Armor Class are still worked out with the rest as 0; the summary strip stays at the top; the wording "Give a level" and "Give level N"; Undo on the notice rather than a question; the builder stays in the handbook's frame with a bar, not moved into the GM app's layout; "Build step by step" is shown only on cards with no class.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet (the party page at 390), in dark mode; the Take back dialog when the level's choices were taken (server tested); the campaign chooser with more than one campaign.
 
 ## v1.1.24: the handbook on a phone
 

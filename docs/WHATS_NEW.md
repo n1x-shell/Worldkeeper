@@ -2,6 +2,31 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.25
+
+Characters: the twelfth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 12). Making and keeping the party's characters. Nothing in your worlds changes.
+
+**Party and Characters**
+
+- **The roster comes first, then the chosen character's sheet**, with the party's Progress below it. Choosing a character brings its sheet into view.
+- **"Add character" offers two ways**: "Build step by step" (the guided builder) or "Blank sheet". The builder now opens in the same window, with "Back to Party and Characters".
+- **A character with no class has "Build step by step" on its card**: the builder fills that character's sheet instead of making another, so the names given when the world was set up can be built. It asks before replacing a sheet that has a class.
+- **On the builder's last step "Save to the party" comes first**; after saving, the party page says so with the sheet in view, and the builder starts clean.
+- **"What the Party Knows"** is the button's name (it was "Party summary").
+
+**The sheet**
+
+- **Choosing a class on a blank sheet offers one "Fill in" bar** that sets saving throws, the Hit Die, training, class features, spell slots and, if none, hit points.
+- **"Give a level" has Undo**, and taking back a milestone asks whether to lower the level too. "Level up" is the name of one button only.
+- **Spell slots show only the levels a character has**, with "+ another level"; "Add a spell" opens its picker in view.
+- **The GM's band says what the player sees**; Status reads Player character, Companion, Retired, Dead; the tab is "Player's notes".
+
+**The builder**
+
+- **Species cards say what a species gives** ("Medium, 30 ft. Darkvision, …") with where it comes from, and the GM is told that players see only what has been revealed.
+- **The step count is honest**: Equipment is ticked once opened, Ties is optional, and a finished character reads "9 of 9 steps".
+- **A build saved before every score is placed** no longer fails.
+
 ## 1.1.24
 
 The handbook on a phone: the eleventh release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 11). What players see on their phones and tablets. Nothing in your worlds changes.
