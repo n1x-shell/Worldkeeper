@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-11 · v1.1.26_
+_Last updated: 2026-12-11 · v1.1.27_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,23 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.27: the first hour, and Help
+
+Step 14 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.10; findings firstrun-3, firstrun-4, firstrun-9, firstrun-10, firstrun-11, firstrun-15, firstrun-17, nav-14, firstrun-6, library-5, layout-15). One part, made and checked by a helper on fresh libraries both ways and on the template, then checked again: `npm test`, `scripts/e2e-first-run.mjs` in setting mode on an empty data dir (leaving after Oros and continuing), the Oros campaign's Getting started, and Help. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Leaving setup** (firstrun-3): `POST /api/setup/begin` stores `setup_started` before Oros is added; `/api/setup` gives `unfinished` (started, Oros in, not finished; a library that added Oros otherwise is never unfinished). `SetupUnfinished` bar on the dashboard and every campaign page; `/start` resumes on Rules with "Added" on Back; answers in sessionStorage, cleared on Finish or Skip; with Oros in the library the welcome offers only "Oros is added: continue". No "Leave setup?" question.
+- **World map** (firstrun-4): with no Oros worldbook and nothing remembered, the maker opens on "A world made for you", titled with the world's name, with "From your world: <name>" before "The map of Oros". The three-card chooser is not done.
+- **Own-world Rules** (firstrun-9): Renown only, with a line on the eight Oros systems; no link out of the wizard.
+- **Play in Oros** (firstrun-10): no map step; the campaign's starting place from the worldbook's records named "Starting in …" whose parent is a place (ID order, at most six; no ids in app code), first chosen, "Make a town for me" last; a short books line; an Oros checklist (introduction, Open the map ticked when a map opens in the Atlas, opening adventure, characters, first session, Reveal to /browse/all, peek).
+- **Empty pages** (firstrun-11): record lists "No <list> yet" with "New <type>", "No records match" with "Clear the filters" only with a filter on; Timeline "Add event"; Rumours names its button only when present; Graph and empty realm wording.
+- **Getting started** (firstrun-15): reordered, the peek last and ticked on the first hover card, inspector or split view; "Fill in your characters" (a sheet with a class); "Tick a step yourself by clicking its circle."
+- **No campaign** (nav-14, firstrun-17): "No campaign yet" with a name box and "Create campaign" (made active in place), "or choose one in All Campaigns" when there are some; /campaigns' form headed "Start a new campaign"; the dashboard's "World date: not set · Set the calendar"; the Calendar shows the world's calendar without a campaign.
+- **Help** (firstrun-6, library-5, layout-15): QUICKSTART.md without install steps, README row or command block (a pointer to Installing and updating; the `/start` anchor is `1-start-your-world`); the "← README" row hidden in the app (`inTheApp` in `shared/help.ts`); Help opens at its top unless there is a `#part`, contents open, three common links; "?" on Add and Share to bringing your own notes; `/open-questions` has a Help entry; DATA.md's importer internals under "For the curious".
+- **e2e**: `scripts/e2e-first-run.mjs` own mode checks the map maker opens on the made world with "From your world"; setting mode leaves after Oros, continues from the dashboard, and checks the starting place, no map step and the Oros checklist.
+- **Tests:** additions to `tests/setup.test.ts` and `tests/help.test.ts`. 977 passed, 1 skipped.
+- **Decided without asking:** starting places found by name as above; with Oros in a library, a world of your own means a new library; the wizard's map picture is not kept across a reload; modules are read as soon as a way is chosen; "World date" will mostly read "not set" with no campaign (nothing sets a world date; the link leads to the calendar). Not done: the Live and Characters tabs opening on their tools with no campaign.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the Rumours empty state with the worldbook in, /campaigns at 1024, the "No campaign chosen" wording (typechecked).
 
 ## v1.1.26: your own monsters, items and spells
 
