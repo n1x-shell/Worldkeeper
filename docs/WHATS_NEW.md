@@ -2,6 +2,22 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.29
+
+A map picture of your own: the sixteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 16). For the GM who arrives with a map already made. Nothing in your worlds changes.
+
+- **What players see is said in one place**: under "Visible in player view", "Players see this map with 0 of 5 pins. Show all pins" (or "Players cannot see this map yet"), and the same in the full-screen map's GM tools, which no longer claim players see the whole map.
+- **A map's name, larger map and linked record can be changed** in its settings, and its scale too ("Miles across") — also asked for when the map is made. Measure is always there and asks for the scale if it has none.
+- **A new pin opens for naming**, called "New place", and a pin with no record has "Make a record of it". The record picker everywhere offers "No record called '…'. Make one".
+- **The pin's card stays open** while you change it; a road can start and end on a pin.
+- **A town's map is joined to its pin** on the larger map when it is made, and the full-screen map opens a pin's local map from its panel, with local maps listed under their map.
+- **The places to pin are the ones with no pin on this map**, from this map's realm (or all realms on asking), without "UNDEFINED" placements.
+- **No fog while no session is live**: your map opens clear; with the fog on it says so, with "Show clear".
+- **With two campaigns**, "Show only to:" has tick boxes, and a pin reads "Hidden from all players", "Shown to some campaigns" or "Shown to all players".
+- **Map notes say plainly** that they are kept on this computer only, not in your library or its backups.
+- **A blank sheet for a diagram** says what it is and shows its pins' names; "Show on the table display" is in the full-screen map's GM tools.
+- **Fixed**: in current Chrome and Edge, closing a pin's card in Manage maps (or moving to another pin) could stop the page; the same fault in the character sheet's spell picker.
+
 ## 1.1.28
 
 The Atlas's pages: the fifteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 15). The map and what acts on it, side by side. Nothing in your worlds changes.
