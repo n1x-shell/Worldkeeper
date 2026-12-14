@@ -1,11 +1,13 @@
 import { handbookCode } from '../repo/handbookCodes.js';
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
+import { portableName, uniqueNames } from '../lib/fileNames.js';
 import path from 'node:path';
 import { renewCharacterCode } from '../repo/characterPages.js';
 import AdmZip from 'adm-zip';
 import type { DB } from '../db/connection.js';
 import type { Paths } from '../config.js';
-import { schemaVersion } from '../db/migrations.js';
+import { LATEST_SCHEMA, schemaVersion } from '../db/migrations.js';
 import { rowToEntity, type EntityRow } from '../repo/entities.js';
 import { parseJson } from '../lib/json.js';
 import { playerSnapshot } from '../player/projection.js';
@@ -22,6 +24,11 @@ import { normalizeRealm, normalizeType } from '../import/normalize.js';
 import { buildSidecar, SIDECAR_PATH } from './sidecar.js';
 import { setModuleData } from '../repo/modules.js';
 import { modulesFromMechanics } from '../../../shared/modules.js';
+
+/** What a file made by a newer version of the app is told (1.1.36): nothing is brought in, and what to do. */
+export const NEWER_FILE = 'This file was made by a newer version of The Worldkeeper. Nothing has been brought in. Install the newest version, then open the file again.';
+/** The campaign export's format: a file in a later one was made by a newer version. */
+const CAMPAIGN_FORMAT = 2;
 
 /** Tables included in a full JSON export, in dependency order. */
 export const TABLES = [
@@ -137,6 +144,8 @@ export function exportJson(db: DB) {
 /** Load a full JSON export into an EMPTY installation (use backup restore to replace existing data). */
 export function importJson(db: DB, data: ReturnType<typeof exportJson>) {
   if (data?.app !== 'worldkeeper' || typeof data.tables !== 'object') throw badRequest('Not a Worldkeeper JSON export');
+  // From a newer version: what it has that this version doesn't know would be dropped without a word. Refused instead.
+  if (Number(data.schemaVersion) > LATEST_SCHEMA()) throw badRequest(NEWER_FILE);
   const n = (db.prepare('SELECT COUNT(*) n FROM entities').get() as { n: number }).n + (db.prepare('SELECT COUNT(*) n FROM campaigns').get() as { n: number }).n;
   if (n > 0) throw badRequest('JSON import requires an empty library. Restore a backup archive to replace existing data.');
   const tx = db.transaction(() => {
@@ -170,7 +179,7 @@ export function exportMarkdownZip(db: DB): Buffer {
   const rows = db.prepare('SELECT * FROM entities ORDER BY id').all() as EntityRow[];
   for (const r of rows) {
     const e = rowToEntity(r);
-    zip.addFile(`Worldkeeper_Library/${e.realm}/${e.type}/${e.id}_${slug(e.name)}.md`, Buffer.from(entityToMarkdown(e, db), 'utf8'));
+    zip.addFile(`Worldkeeper_Library/${portableName(e.realm)}/${portableName(e.type)}/${e.id}_${slug(e.name)}.md`, Buffer.from(entityToMarkdown(e, db), 'utf8'));
   }
   // The realms as they are, the GM's templates, and each record's canon flags and reveals (sidecar.ts).
   zip.addFile(`Worldkeeper_Library/${SIDECAR_PATH}`, Buffer.from(JSON.stringify(buildSidecar(db), null, 1), 'utf8'));
@@ -186,8 +195,24 @@ export function exportMarkdownZip(db: DB): Buffer {
 export function exportFullWorldZip(db: DB, paths: Paths): Buffer {
   const zip = new AdmZip(exportMarkdownZip(db));
   zip.addFile('worldkeeper.json', Buffer.from(JSON.stringify(exportJson(db))));
-  for (const d of db.prepare('SELECT path, content FROM source_documents').all() as { path: string; content: string }[]) {
-    zip.addFile(`Original_Sources/${d.path.replace(/@/g, '_at_')}`, Buffer.from(d.content, 'utf8'));
+  // Each part of the path one that every system can unpack, and no two the same whatever the case (1.1.36).
+  const namers = new Map<string, ReturnType<typeof uniqueNames>>();
+  const named = new Map<string, string>();
+  for (const d of db.prepare('SELECT path, content FROM source_documents ORDER BY path').all() as { path: string; content: string }[]) {
+    const parts = d.path.replace(/@/g, '_at_').split('/');
+    let at = 'Original_Sources';
+    for (const [i, part] of parts.entries()) {
+      const key = `${at}/${part}`;
+      let name = named.get(key);
+      if (!name) {
+        if (!namers.has(at)) namers.set(at, uniqueNames());
+        const ending = i === parts.length - 1 ? (/\.[A-Za-z0-9]{1,8}$/.exec(part)?.[0] ?? '') : '';
+        name = namers.get(at)!(part.slice(0, part.length - ending.length), ending);
+        named.set(key, name);
+      }
+      at = `${at}/${name}`;
+    }
+    zip.addFile(at, Buffer.from(d.content, 'utf8'));
   }
   if (fs.existsSync(paths.uploadsDir)) for (const f of fs.readdirSync(paths.uploadsDir)) zip.addLocalFile(path.join(paths.uploadsDir, f), 'uploads');
   return zip.toBuffer();
@@ -212,7 +237,7 @@ export function importFullWorldZip(db: DB, paths: Paths, buffer: Buffer) {
   for (const e of zip.getEntries()) {
     const m = /^uploads\/([\w.-]+\.(?:png|jpg|jpeg|webp|gif))$/i.exec(e.entryName);
     if (!m || e.isDirectory || e.header.size > 60 * 1024 * 1024) continue;
-    fs.writeFileSync(path.join(paths.uploadsDir, m[1]), e.getData());
+    writeFileSafely(path.join(paths.uploadsDir, m[1]), e.getData());
     pictures++;
   }
   return { pictures };
@@ -299,7 +324,7 @@ export function exportCampaign(db: DB, campaignId: number, uploadsDir?: string) 
     session_attendance: db.prepare(`SELECT * FROM session_attendance WHERE session_id IN (${inList(sesIds)})`).all(),
     ...more,
   };
-  return { app: 'worldkeeper-campaign' as const, format: 2, exported_at: new Date().toISOString(), needs: campaignNeeds(db, base), ...base };
+  return { app: 'worldkeeper-campaign' as const, format: CAMPAIGN_FORMAT, exported_at: new Date().toISOString(), needs: campaignNeeds(db, base), ...base };
 }
 
 /** Campaign tables kept by campaign (besides those exportCampaign reads itself), all copied to an imported campaign. */
@@ -383,6 +408,7 @@ export function importCampaignWithReport(db: DB, data: ReturnType<typeof exportC
 /** Import a campaign export as a NEW campaign (all ids remapped). World records are referenced, never copied. */
 export function importCampaign(db: DB, data: ReturnType<typeof exportCampaign>, uploadsDir?: string): number {
   if (data?.app !== 'worldkeeper-campaign') throw badRequest('Not a Worldkeeper campaign export');
+  if (Number(data.format) > CAMPAIGN_FORMAT) throw badRequest(NEWER_FILE);
   const tx = db.transaction(() => {
     const insert = (table: string, row: Record<string, unknown>, overrides: Record<string, unknown>) => {
       const cols = (db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]).map((c) => c.name);
@@ -475,7 +501,7 @@ export function importCampaign(db: DB, data: ReturnType<typeof exportCampaign>, 
       if (pic && uploadsDir) {
         const file = `handout-${id}-${Date.now().toString(36)}.${pic[1] === 'jpeg' ? 'jpg' : pic[1]}`;
         fs.mkdirSync(uploadsDir, { recursive: true });
-        fs.writeFileSync(path.join(uploadsDir, file), Buffer.from(pic[2], 'base64'));
+        writeFileSafely(path.join(uploadsDir, file), Buffer.from(pic[2], 'base64'));
         db.prepare('UPDATE handouts SET image_file = ? WHERE id = ?').run(file, id);
       }
     }
@@ -532,6 +558,8 @@ export function exportPlayerZip(db: DB): Buffer {
   const snap = playerSnapshot(db);
   const zip = new AdmZip();
   zip.addFile('player_snapshot.json', Buffer.from(JSON.stringify(snap, null, 2)));
+  // Two records of one name (or names that differ only by case) each keep their page; Windows takes every name.
+  const name = uniqueNames();
   for (const e of snap.entities) {
     const md = [
       `# ${e.name}`,
@@ -541,11 +569,11 @@ export function exportPlayerZip(db: DB): Buffer {
       ...(e.facts.length ? ['', '## Known facts', ...e.facts.map((f) => `- ${f}`)] : []),
       ...e.sections.flatMap((s) => ['', `## ${s.heading}`, s.content]),
     ].join('\n');
-    zip.addFile(`Player_Handbook/${slug(e.name)}.md`, Buffer.from(md, 'utf8'));
+    zip.addFile(`Player_Handbook/${name(slug(e.name), '.md')}`, Buffer.from(md, 'utf8'));
   }
   for (const c of snap.campaigns) {
     const md = [`# ${c.title}`, `Current date: ${c.current_date}`, '', '## Quest journal', ...c.quests.map((q) => `- **${q.title}** (${q.status}) ${q.description}`), '', '## Session recaps', ...c.recaps.map((r) => `### Session ${r.number}: ${r.title}\n${r.recap}`)].join('\n');
-    zip.addFile(`Player_Handbook/Campaign_${slug(c.title)}.md`, Buffer.from(md, 'utf8'));
+    zip.addFile(`Player_Handbook/${name(`Campaign_${slug(c.title)}`, '.md')}`, Buffer.from(md, 'utf8'));
   }
   return zip.toBuffer();
 }

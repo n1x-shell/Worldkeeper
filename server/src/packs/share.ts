@@ -14,6 +14,7 @@
  * worldbooks that ship with the app have those.
  */
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import type { DB } from '../db/connection.js';
@@ -431,10 +432,15 @@ export function addWorldbookFile(buf: Buffer): SharedManifest {
     // Belt and braces: every file lands inside the worldbook's own folder.
     if (!out.startsWith(staging + path.sep)) throw badRequest(`That worldbook has a file in a place it can't: ${f.path}`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, f.path === 'pack.json' ? JSON.stringify(manifest, null, 1) : f.data);
+    writeFileSafely(out, f.path === 'pack.json' ? JSON.stringify(manifest, null, 1) : f.data);
   }
-  fs.rmSync(dir, { recursive: true, force: true });
+  // The earlier version is moved aside, not deleted, until the new one is in its place: stopped in between, the
+  // worldbook is still on the computer (packs/registry.ts puts the earlier one back).
+  const earlier = `${dir}.replaced`;
+  fs.rmSync(earlier, { recursive: true, force: true });
+  if (fs.existsSync(dir)) fs.renameSync(dir, earlier);
   fs.renameSync(staging, dir);
+  fs.rmSync(earlier, { recursive: true, force: true });
   forgetPacks();
   return manifest;
 }

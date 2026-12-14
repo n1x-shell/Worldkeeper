@@ -6,7 +6,7 @@
  * pictures. The result is written in the library's own file convention and goes through the same preview, checks and
  * confirmation as any other import (importer.ts), so nothing is written until the GM has seen it.
  */
-import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import AdmZip from 'adm-zip';
@@ -284,11 +284,17 @@ export function convertNotes(db: DB, a: NotesArchive, opts: NotesOptions, reg: T
   }
   for (const e of existing) put(e.name, e);
 
+  // Looked up as written first, then whatever the case (as Obsidian does): two pictures whose names differ only by case,
+  // which a Linux folder can hold, each go to the note that names it (1.1.36).
   const pictureByName = new Map<string, string>();
+  const pictureExact = new Map<string, string>();
   for (const p of a.pictures.keys()) {
-    pictureByName.set(p.toLowerCase(), p);
+    pictureExact.set(p, p);
+    if (!pictureExact.has(path.posix.basename(p))) pictureExact.set(path.posix.basename(p), p);
+    if (!pictureByName.has(p.toLowerCase())) pictureByName.set(p.toLowerCase(), p);
     if (!pictureByName.has(path.posix.basename(p).toLowerCase())) pictureByName.set(path.posix.basename(p).toLowerCase(), p);
   }
+  const lookUp = (key: string) => pictureExact.get(key) ?? pictureByName.get(key.toLowerCase());
 
   const pictures: ConvertedNotes['pictures'] = [];
   let unresolved = 0;
@@ -296,8 +302,8 @@ export function convertNotes(db: DB, a: NotesArchive, opts: NotesOptions, reg: T
   for (const p of planned) {
     const findPicture = (ref: string) => {
       const clean = decodeURIComponent(ref.split('|')[0].split('#')[0].trim()).replace(/^\.\//, '');
-      const beside = path.posix.normalize(path.posix.join(folderOf(p.note.path), clean)).toLowerCase();
-      return pictureByName.get(beside) ?? pictureByName.get(clean.toLowerCase()) ?? pictureByName.get(path.posix.basename(clean).toLowerCase());
+      const beside = path.posix.normalize(path.posix.join(folderOf(p.note.path), clean));
+      return lookUp(beside) ?? lookUp(clean) ?? lookUp(path.posix.basename(clean));
     };
     const attach = (ref: string): boolean => {
       const found = findPicture(ref);
@@ -368,7 +374,7 @@ export function attachNotePictures(db: DB, uploadsDir: string, pictures: { entit
     const ext = sniffImage(p.data);
     if (!ext || !exists.get(p.entity_id) || have.get(p.entity_id, origin)) continue;
     const name = `record-${p.entity_id.replace(/[^\w-]/g, '')}-${randomBytes(6).toString('hex')}${ext}`;
-    fs.writeFileSync(path.join(uploadsDir, name), p.data);
+    writeFileSafely(path.join(uploadsDir, name), p.data);
     addImage(db, p.entity_id, name, { caption: '', origin });
     added++;
   }

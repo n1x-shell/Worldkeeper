@@ -2,6 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { handouts } from '../repo/handouts.js';
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { AppContext } from '../context.js';
@@ -112,7 +113,7 @@ export function atlasRoutes(ctx: AppContext) {
       const ext = sniffImage(req.file.buffer);
       if (!ext) throw badRequest('The file is not a valid image');
       const name = `handout-${id}-${randomBytes(6).toString('hex')}${ext}`;
-      fs.writeFileSync(path.join(ctx.paths.uploadsDir, name), req.file.buffer);
+      writeFileSafely(path.join(ctx.paths.uploadsDir, name), req.file.buffer);
       return handouts.update(ctx.db, id, { image_file: name });
     }),
   );
@@ -128,7 +129,7 @@ export function atlasRoutes(ctx: AppContext) {
       if (!ext) throw badRequest('The file is not a valid image');
       const size = imageSize(req.file.buffer) ?? { width: 2000, height: 1400 };
       const name = `map-${id}-${randomBytes(6).toString('hex')}${ext}`;
-      fs.writeFileSync(path.join(ctx.paths.uploadsDir, name), req.file.buffer);
+      writeFileSafely(path.join(ctx.paths.uploadsDir, name), req.file.buffer);
       return setMapImage(ctx.db, id, name, size);
     }),
   );
@@ -183,7 +184,13 @@ export function atlasRoutes(ctx: AppContext) {
       const body = (req.body ?? {}) as { caption?: unknown; player_visible?: unknown };
       // The row first: an unknown record is refused before anything is written.
       const image = addImage(ctx.db, id, name, { caption: typeof body.caption === 'string' ? body.caption : '', player_visible: body.player_visible === 'true' || body.player_visible === true });
-      fs.writeFileSync(path.join(ctx.paths.uploadsDir, name), req.file.buffer);
+      try {
+        writeFileSafely(path.join(ctx.paths.uploadsDir, name), req.file.buffer);
+      } catch (e) {
+        // The disk full, say: no picture is left listed that isn't there.
+        deleteImage(ctx.db, image.id, ctx.paths.uploadsDir);
+        throw e;
+      }
       return image;
     }),
   );

@@ -454,22 +454,23 @@ export function WorldMapStudio(props: {
     };
   }, []);
   const map = useMemo(() => makeWorld(settings), [settings]);
-  const drawing = useMemo(() => drawWorld(map, { title, borders, roads, px, fonts, art: art ?? undefined }), [map, title, borders, roads, px, fonts, art]);
+  // Not drawn until the engravings are in hand (or known to be missing): a sheet drawn before then is never shown (1.1.36).
+  const drawing = useMemo(() => (art === undefined ? null : drawWorld(map, { title, borders, roads, px, fonts, art: art ?? undefined })), [map, title, borders, roads, px, fonts, art]);
   // The page keeps the map from its header: it is drawn as it is here, once the lettering and engravings are in hand.
   const drawerRef = props.drawerRef;
   useEffect(() => {
     if (!drawerRef) return;
     drawerRef.current =
-      art === undefined ? null : (k) => (k === kept ? drawing : drawWorld(makeWorld(k.settings), { title: k.title, borders: k.borders, roads: k.roads, px, fonts, art: art ?? undefined }));
+      art === undefined || !drawing ? null : (k) => (k === kept ? drawing : drawWorld(makeWorld(k.settings), { title: k.title, borders: k.borders, roads: k.roads, px, fonts, art: art ?? undefined }));
   }, [drawerRef, kept, drawing, px, fonts, art]);
   // Shown from a file of its own in the browser's keeping: a sheet is a couple of megabytes, too long for an address.
   const [src, setSrc] = useState('');
   useEffect(() => {
-    if (art === undefined) return;
+    if (!drawing) return;
     const url = URL.createObjectURL(new Blob([drawing.svg], { type: 'image/svg+xml' }));
     setSrc(url);
     return () => URL.revokeObjectURL(url);
-  }, [drawing, art]);
+  }, [drawing]);
 
   // ---- Everything on the map, each with what it is called -----------------------------------------------------------------
   const tidy = (text: string) => text.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
@@ -1134,8 +1135,8 @@ export function WorldMapStudio(props: {
               <button
                 type="button"
                 className="btn"
-                disabled={!!busy}
-                onClick={() => void run('png', async () => props.save(await toPng(drawing.svg, drawing.width, drawing.height), `${file}.png`))}
+                disabled={!!busy || !drawing}
+                onClick={() => drawing && void run('png', async () => props.save(await toPng(drawing.svg, drawing.width, drawing.height), `${file}.png`))}
                 data-testid="world-png"
               >
                 <Download size={14} /> {busy === 'png' ? 'Making it…' : 'Picture (PNG)'}
@@ -1143,15 +1144,15 @@ export function WorldMapStudio(props: {
               <button
                 type="button"
                 className="btn"
-                disabled={!!busy}
-                onClick={() => void run('svg', () => props.save(new Blob([drawing.svg], { type: 'image/svg+xml' }), `${file}.svg`))}
+                disabled={!!busy || !drawing}
+                onClick={() => drawing && void run('svg', () => props.save(new Blob([drawing.svg], { type: 'image/svg+xml' }), `${file}.svg`))}
                 data-testid="world-svg"
               >
                 <Download size={14} /> Drawing (SVG)
               </button>
             </div>
             <p className="text-xs text-dim" data-testid="world-note">
-              {props.note || `The picture is ${drawing.width} × ${drawing.height} pixels. What you draw here is yours to use as you like.`}
+              {props.note || (drawing ? `The picture is ${drawing.width} × ${drawing.height} pixels. What you draw here is yours to use as you like.` : '')}
             </p>
           </div>
         </Card>

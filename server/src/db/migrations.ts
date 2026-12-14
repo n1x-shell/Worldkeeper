@@ -1273,8 +1273,19 @@ export class UpgradeError extends Error {
 /** A library last opened by a newer version of the app: this version must not touch it. */
 export class NewerLibraryError extends Error {
   constructor(public info: { library: number; app: number }) {
-    super(`This library was last opened with a newer version of The Worldkeeper (its data is at step ${info.library}; this version knows up to step ${info.app}). Install the newest version to open it. Nothing has been changed.`);
+    super('This library was last opened with a newer version of The Worldkeeper. Install the newest version to open it. Nothing has been changed.');
   }
+}
+
+/**
+ * Refuse a library from a newer version before anything is written to it (1.1.36): only read, so the file is left
+ * exactly as the newer version left it, for that version to open again.
+ */
+export function newerThanThisApp(db: Database.Database) {
+  const has = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'`).get();
+  if (!has) return;
+  const have = (db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number | null }).v ?? 0;
+  if (have > LATEST_SCHEMA()) throw new NewerLibraryError({ library: have, app: LATEST_SCHEMA() });
 }
 
 /**

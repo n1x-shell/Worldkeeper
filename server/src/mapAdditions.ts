@@ -12,6 +12,7 @@
  */
 import { realmExists } from './repo/realms.js';
 import fs from 'node:fs';
+import { writeFileSafely } from './lib/safeWrite.js';
 import path from 'node:path';
 import type { DB } from './db/connection.js';
 import { maps, markers, shapes } from './repo/maps.js';
@@ -84,7 +85,7 @@ export function applyMaps(db: DB, uploadsDir: string, mapsDir: string, opts: { o
     if (existing) mapId = existing.id;
     else {
       const file = `map-${base}-${img.length.toString(16)}${path.extname(spec.image)}`;
-      fs.writeFileSync(path.join(uploadsDir, file), img);
+      writeFileSafely(path.join(uploadsDir, file), img);
       const layers = ['Locations', ...(fs.existsSync(routesFile) ? ['Routes'] : []), ...(fs.existsSync(regionsFile) ? ['Regions'] : [])];
       mapId = (
         maps.create(db, {

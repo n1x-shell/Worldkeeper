@@ -9,6 +9,7 @@
  * The answer is kept for the whole installation (`shared/update.json`), not per library.
  */
 import fs from 'node:fs';
+import { writeFileSafely } from './lib/safeWrite.js';
 import path from 'node:path';
 import type { Paths } from './config.js';
 import { APP_VERSION } from '../../shared/version.js';
@@ -39,9 +40,7 @@ function read(paths: Paths): Stored {
 }
 function write(paths: Paths, s: Stored) {
   fs.mkdirSync(paths.sharedDir, { recursive: true });
-  const tmp = `${file(paths)}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
-  fs.renameSync(tmp, file(paths));
+  writeFileSafely(file(paths), JSON.stringify(s, null, 2));
 }
 
 /** "v0.10.2" or "0.10.2-beta.1" as numbers to compare; null if it isn't a version. */

@@ -4,6 +4,7 @@
  * WebP, JPEG or PNG pictures are kept, up to 2 MB.
  */
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
@@ -44,7 +45,7 @@ export function savePortrait(db: DB, uploadsDir: string, characterId: number, da
   const { data, ext } = decodePicture(dataUrl);
   const file = `portrait-${characterId}-${randomBytes(6).toString('hex')}.${ext}`;
   fs.mkdirSync(uploadsDir, { recursive: true });
-  fs.writeFileSync(path.join(uploadsDir, file), data);
+  writeFileSafely(path.join(uploadsDir, file), data);
   const old = sheet.portrait;
   writeSheet(db, characterId, { ...sheet, portrait: file });
   if (isPortraitFile(old)) fs.rmSync(path.join(uploadsDir, old), { force: true });

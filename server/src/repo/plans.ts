@@ -4,6 +4,7 @@
  * made from it. The laying out and the drawing are in shared/plan.
  */
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -423,7 +424,7 @@ export function planToMap(db: DB, id: string, uploadsDir: string, image: { buffe
   const existing = row.map_id ? (db.prepare('SELECT id, image_file FROM maps WHERE id = ?').get(row.map_id) as { id: number; image_file: string | null } | undefined) : undefined;
   const px = image.width / o.squares;
   const file = `map-plan-${id.replace(/[^\w-]/g, '')}${kept.success ? `-v${mapPrint(kept.data)}` : ''}-${randomBytes(6).toString('hex')}${image.ext}`;
-  fs.writeFileSync(path.join(uploadsDir, file), image.buffer);
+  writeFileSafely(path.join(uploadsDir, file), image.buffer);
   const data = { image_file: file, kind: 'image' as const, width: image.width, height: image.height, scale_miles: (o.squares * o.feet) / 5280 };
   let mapId: number;
   try {

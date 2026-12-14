@@ -169,6 +169,7 @@ export function EntityTable({
         rows={rows}
         rowKey={(e) => e.id}
         initialSort={{ key: 'name' }}
+        showAtFirst={500}
         {...(onSort ? { sort, onSort } : {})}
         onRowClick={(e) => (pick ? pick.toggle(e.id) : nav(`/e/${encodeURIComponent(e.id)}`))} rowClassName={pick ? (e) => (pick.picked.has(e.id) ? 'bg-gold/10' : '') : undefined} />
     </Card>

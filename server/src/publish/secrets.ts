@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import type { Paths } from '../config.js';
 
@@ -25,9 +26,7 @@ export function setSecret(paths: Paths, key: string, value: string | null) {
   const all = readAll(paths);
   if (value) all[key] = value;
   else delete all[key];
-  const tmp = file(paths) + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(all), { mode: 0o600 });
-  fs.renameSync(tmp, file(paths));
+  writeFileSafely(file(paths), JSON.stringify(all), { mode: 0o600 });
   try {
     fs.chmodSync(file(paths), 0o600);
   } catch {

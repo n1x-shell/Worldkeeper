@@ -99,7 +99,9 @@ function dailyBackup() {
     logError('the automatic backup failed', e);
   }
 }
-dailyBackup();
+// Not before the app answers (1.1.36): with a large library and its pictures, a backup takes seconds, and the app
+// waited for it before it would open.
+setTimeout(dailyBackup, 20 * 1000).unref();
 setInterval(dailyBackup, 3600 * 1000).unref();
 
 // Once a day, ask whether a newer version exists (switchable off in Settings; nothing about the GM is sent).

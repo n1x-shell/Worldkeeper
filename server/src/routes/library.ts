@@ -11,6 +11,7 @@ import { assessImport } from '../import/largeImport.js';
 import { packForFiles } from '../import/importer.js';
 import { rebuildAllDerivedRelationships } from '../repo/relationships.js';
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { AppContext } from '../context.js';
@@ -309,7 +310,7 @@ export function libraryRoutes(ctx: AppContext) {
       const token = randomBytes(12).toString('hex');
       for (const f of fs.readdirSync(ctx.paths.stagingDir))
         if (f.startsWith('5etools-') && Date.now() - fs.statSync(path.join(ctx.paths.stagingDir, f)).mtimeMs > 3600_000) fs.rmSync(path.join(ctx.paths.stagingDir, f), { force: true });
-      fs.writeFileSync(path.join(ctx.paths.stagingDir, `5etools-${token}.zip`), req.file.buffer);
+      writeFileSafely(path.join(ctx.paths.stagingDir, `5etools-${token}.zip`), req.file.buffer);
       return { token, books, chosen: chosenBooks(ctx.db) };
     }),
   );
@@ -493,8 +494,9 @@ export function libraryRoutes(ctx: AppContext) {
   const restore = (buf: Buffer) => {
     const staged = stageRestore(ctx.paths, buf);
     const safety = createBackup(ctx.db, ctx.paths, 'pre-restore');
+    // The pictures first, then the database that names them: stopped in between, nothing points at a missing picture.
+    for (const u of staged.uploads) writeFileSafely(path.join(ctx.paths.uploadsDir, u.name), u.data);
     ctx.replaceDatabase(staged.dbFile);
-    for (const u of staged.uploads) fs.writeFileSync(path.join(ctx.paths.uploadsDir, u.name), u.data);
     return { ok: true, safetyBackup: safety.file, manifest: staged.manifest };
   };
   r.post(

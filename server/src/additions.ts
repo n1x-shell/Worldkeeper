@@ -10,6 +10,7 @@
  */
 import { keepTimelineReveals } from './repo/timeline.js';
 import fs from 'node:fs';
+import { copyFileSafely } from './lib/safeWrite.js';
 import { randomBytes } from 'node:crypto';
 import { addImage } from './repo/entityImages.js';
 import path from 'node:path';
@@ -174,7 +175,7 @@ export function applyPictures(db: DB, dir: string, uploadsDir: string): number {
     const from = path.join(folder, p.file);
     if (!fs.existsSync(from)) continue;
     const name = `record-${String(p.id).replace(/[^\w-]/g, '')}-${randomBytes(6).toString('hex')}${path.extname(p.file).toLowerCase()}`;
-    fs.copyFileSync(from, path.join(uploadsDir, name));
+    copyFileSafely(from, path.join(uploadsDir, name));
     addImage(db, p.id, name, { caption: typeof p.caption === 'string' ? p.caption : '', player_visible: !!p.player_visible, origin: p.file });
     added++;
   }

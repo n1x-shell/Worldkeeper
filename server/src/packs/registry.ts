@@ -33,6 +33,23 @@ export function readManifest(dir: string): PackManifest | null {
   }
 }
 
+/** A worldbook whose replacement was stopped half-way (packs/share.ts, addWorldbookFile): the earlier copy goes back. */
+function putBackReplaced(base: string) {
+  for (const d of fs.readdirSync(base)) {
+    const m = /^(.+)\.replaced$/.exec(d);
+    if (!m) continue;
+    try {
+      if (fs.existsSync(path.join(base, m[1], 'pack.json'))) fs.rmSync(path.join(base, d), { recursive: true, force: true });
+      else {
+        fs.rmSync(path.join(base, m[1]), { recursive: true, force: true });
+        fs.renameSync(path.join(base, d), path.join(base, m[1]));
+      }
+    } catch {
+      /* left for the next start */
+    }
+  }
+}
+
 // Manifests are read once per process (a pack's folder doesn't change while the app runs; installing one clears it).
 let cache: AvailablePack[] | null = null;
 export const forgetPacks = () => void (cache = null);
@@ -43,6 +60,7 @@ export function availablePacks(): AvailablePack[] {
   const out = new Map<string, AvailablePack>();
   const scan = (base: string | null, source: AvailablePack['source']) => {
     if (!base || !fs.existsSync(base)) return;
+    if (source === 'installed') putBackReplaced(base);
     for (const d of fs.readdirSync(base, { withFileTypes: true })) {
       if (!d.isDirectory() || out.has(d.name)) continue;
       const m = readManifest(path.join(base, d.name));
