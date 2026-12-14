@@ -2,6 +2,19 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.31
+
+The battle map's hand editor: the eighteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 18). For the GM who changes a battle map by hand. Nothing in your worlds changes.
+
+- **The tools stay in view**: the tool bar, the tool's options, what it says back and the buttons for the chosen room sit at the top of the window while you draw, and the drawing takes the space under them.
+- **Zoom**: smaller, larger, Fit and 100% in the tool bar, and Ctrl with the wheel (or a pinch) zooms around the pointer, so a city's numbers can be read and a large dungeon fits.
+- **The drawing holds still**: choosing a tool no longer pushes it down, and drawing near an edge grows the sheet without shrinking or moving what is on it; the sheet is cut back to its margins on Done.
+- **"Place a number"** (was "Number") says how to renumber, and a chosen room has **Earlier** and **Later**.
+- **Rub out leaves walls alone** and says how to open one (a door, or Open archway) instead of filling a square of floor.
+- **"Ready-made rooms"** (was "Piece") is offered only in dungeons, and its preview shows the rooms, passages and doors, red where it won't fit. Thing shows its footprint before you place it.
+- **In a cave**, the help says what a cave can do.
+- **"Keep" means saving only**: a room is now "Lock in place", and the dungeon's button is "Redraw the rest around locked rooms".
+
 ## 1.1.30
 
 From the inn to the table: the seventeenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 17). For the GM who draws a battle map and wants it in front of the players. Nothing in your worlds changes.

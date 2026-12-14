@@ -108,6 +108,12 @@ export function standsInWall(p: GridPlan, o: Opening): boolean {
   return (a !== 0 && b !== 0) || p.kind === 'building' || p.kind === 'ship';
 }
 
+/** Whether there is a wall on an edge between two squares: the two sides are not the same floor (planhand-6). */
+export function wallAt(p: GridPlan, e: { x: number; y: number; side: 'n' | 'w' }): boolean {
+  const [a, b] = across(e).map(([x, y]) => regionAt(p, x, y));
+  return a !== b;
+}
+
 /** The middle of the square a thing stands on. */
 const footOf = (f: Feature): Pt => [Math.floor(f.x + f.w / 2), Math.floor(f.y + f.h / 2)];
 /** The thing on a square, if any: its place in the list. */
@@ -206,11 +212,12 @@ export function fit(plan: GridPlan): GridPlan {
     if (o.side === 'w' && o.x === plan.w) open.e = true;
   }
   const top = plan.captions.length ? 3 : 2;
-  // How far each edge of the sheet moves outward (inward if negative).
-  const left = open.w ? 0 : 2 - x0;
-  const up = open.n ? 0 : top - y0;
-  const right = open.e ? 0 : 2 - (plan.w - 1 - x1);
-  const down = open.s ? 0 : 3 - (plan.h - 1 - y1);
+  // How far each edge of the sheet moves outward (inward if negative). While the GM is at work on it, outward only.
+  const most = (v: number) => (growOnly ? Math.max(0, v) : v);
+  const left = open.w ? 0 : most(2 - x0);
+  const up = open.n ? 0 : most(top - y0);
+  const right = open.e ? 0 : most(2 - (plan.w - 1 - x1));
+  const down = open.s ? 0 : most(3 - (plan.h - 1 - y1));
   if (!left && !up && !right && !down) return plan;
   shift = [shift[0] + left, shift[1] + up];
   const [w, h] = [plan.w + left + right, plan.h + up + down];
@@ -250,11 +257,26 @@ const inSheet = (p: GridPlan, x: number, y: number) => x >= 0 && y >= 0 && x < p
 // How far the drawing has been moved on its sheet by the change being made: a sheet that grows on its left or at its
 // top moves everything on it. Whoever shows a cursor on the plan moves it by as much (see `withShift`).
 let shift: [number, number] = [0, 0];
-/** A change made, and how far it moved what was already drawn: so many squares across and down. */
-export function withShift<T>(work: () => T): [T, number, number] {
+// While a change is made by hand (planhand-11) the sheet grows where it must and is never cut back, so that the
+// drawing does not move or shrink under the pointer; it is cut to its margins when the GM is done (`trimmed`).
+let growOnly = false;
+/**
+ * A change made, and how far it moved what was already drawn: so many squares across and down. `still`: the sheet only
+ * grows, and is not cut back to its margins.
+ */
+export function withShift<T>(work: () => T, still = false): [T, number, number] {
   shift = [0, 0];
-  const made = work();
-  return [made, shift[0], shift[1]];
+  growOnly = still;
+  try {
+    const made = work();
+    return [made, shift[0], shift[1]];
+  } finally {
+    growOnly = false;
+  }
+}
+/** A plan's sheet cut back to its margins, as it is after any change but one made with `withShift(…, true)`. */
+export function trimmed(plan: Plan): Plan {
+  return plan.kind === 'settlement' ? plan : fit(plan);
 }
 
 /** The largest sheet a hand can draw: 200 squares each way (a thousand feet). */

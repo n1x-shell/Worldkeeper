@@ -68,6 +68,7 @@ import {
   suggestPlaceName,
   storeyNamed,
   syncRooms,
+  trimmed,
   unnumber,
   unpack,
   withWards,
@@ -84,6 +85,7 @@ import {
 } from '@shared/plan/index';
 import { PlanKey } from '../components/PlanKey';
 import { PlanEditor } from '../components/PlanEditor';
+import { usePlanZoom } from '../components/PlanZoom';
 import { PlanDistricts, PlanJoins, planOf, type Joined } from '../components/PlanJoins';
 import type { Entity } from '../lib/types';
 
@@ -280,8 +282,6 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
   const [future, setFuture] = useState<Snap[]>([]);
   const [view, setView] = useState<View>(readView);
   const [busy, setBusy] = useState('');
-  // The whole plan on the screen at once, or as wide as the page allows.
-  const [whole, setWhole] = useState(true);
   // For a plan with no record, or a record that names no places: what it is called, and how many rooms.
   const [called, setCalled] = useState(first.called);
   // The names already suggested for this plan: the next is none of them, nor like one.
@@ -365,6 +365,8 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     [view, name, rooms, painted, art],
   );
   const drawing = useMemo(() => drawPlan(plan, options), [plan, options]);
+  // How large it is shown: fitted to the window, or at a size of the GM's choosing (planhand-13).
+  const zoom = usePlanZoom(drawing.width, drawing.height, editing);
   const key = useMemo(() => planKey(plan, names), [plan, names]);
   // On the page the place being worked on is ringed; a picture taken away never is.
   // While it is being changed by hand it is shown whole: numbers, secret doors, traps and furnishings, whatever is
@@ -631,6 +633,10 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     const r = el.getBoundingClientRect();
     if (r.bottom < 120 || r.top > window.innerHeight - 120) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [reveal]);
+  // The tools opened: the drawing and the tools over it brought up to the top of the window, where they fit (planhand-5).
+  useEffect(() => {
+    if (editing) drawingRef.current?.scrollIntoView({ block: 'start' });
+  }, [editing]);
   const redrawForNames = () => keyed && setKeyed(keyed.map((r) => ({ ...r, drawnAs: r.name.trim() || r.drawnAs })));
   // Set when the places have been taken from the text, so that the way back to the plan kept is offered there.
   const [tookText, setTookText] = useState(false);
@@ -817,7 +823,22 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
     // From here on the key is the GM's own: what is drawn by hand has its places in it.
     if (!keyed) changeRooms(rooms, false);
     setEditing(true);
-    setWhole(false);
+  };
+  /** Done with the tools: the sheet, grown as it was worked on, is cut back to its margins (planhand-11). */
+  const doneEditing = () => {
+    setEditing(false);
+    const cut = drawn ? trimmed(plan) : plan;
+    if (cut !== plan) setDrawn(pack(cut));
+    void auto.flush();
+  };
+  /** A numbered place moved one place earlier or later in the key, from the tools (planhand-7): as the key's own arrows do. */
+  const moveInKey = (n: number, by: -1 | 1) => {
+    const [i, j] = [n - 1, n - 1 + by];
+    if (j < 0 || j >= rooms.length) return;
+    const next = [...rooms];
+    [next[i], next[j]] = [next[j], next[i]];
+    changeRooms(next, true);
+    setSelected(j);
   };
 
   /**
@@ -978,8 +999,15 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
       src={shown}
       width={drawing.width}
       height={drawing.height}
-      className={`block h-auto w-auto max-w-full rounded-sm ${whole ? 'max-h-[62vh]' : ''}`}
-      style={{ background: view.paper === 'clear' && !painted ? 'repeating-conic-gradient(#e9e6df 0% 25%, #ffffff 0% 50%) 50% / 20px 20px' : undefined }}
+      ref={zoom.picture}
+      onLoad={zoom.onLoad}
+      className={`block h-auto w-auto max-w-full rounded-sm ${editing ? '' : 'max-h-[62vh]'}`}
+      style={{
+        // Fitted while it is changed by hand, it fills what the tools leave of the window.
+        ...(editing ? { maxHeight: 'calc(var(--plan-view, 62vh) - 1.25rem)' } : {}),
+        ...zoom.style,
+        background: view.paper === 'clear' && !painted ? 'repeating-conic-gradient(#e9e6df 0% 25%, #ffffff 0% 50%) 50% / 20px 20px' : undefined,
+      }}
       alt={`${name ? `Battle map of ${name}` : 'The battle map'}: a ${PLAN_LABELS[settings.kind].toLowerCase()} with ${key.length} numbered ${key.length === 1 ? 'place' : 'places'}, listed in the key below.`}
       data-testid="plan-drawing"
     />
@@ -1025,7 +1053,8 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
             )}
             {drawn && (
               <p className="rounded-sm border border-line bg-raised/40 p-2 text-xs" data-testid="plan-by-hand-note">
-                This battle map has been changed by hand, so it is its own drawing now: these choices no longer redraw it. They are used when you redraw around the rooms you have kept, or start again.
+                This battle map has been changed by hand, so it is its own drawing now: these choices no longer redraw it. They are used when you{' '}
+                {settings.kind === 'dungeon' ? 'redraw the rest around the rooms you have locked, or ' : ''}start again.
               </p>
             )}
             {settings.kind === 'settlement' ? (
@@ -1376,10 +1405,10 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
               canRedo={future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onDone={() => {
-                setEditing(false);
-                void auto.flush();
-              }}
+              onDone={doneEditing}
+              onMoveInKey={moveInKey}
+              zoom={zoom.controls}
+              scroller={zoom.scroller}
               kept={info ? keptWord : undefined}
               doneLabel={info ? 'Done' : 'Done (not kept yet)'}
               beside={
@@ -1393,7 +1422,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
               {sheet}
             </PlanEditor>
           ) : (
-            <div className="panel elev-1 overflow-auto p-2">
+            <div ref={zoom.scroller} className={`panel elev-1 overflow-auto p-2 ${zoom.zoom == null ? '' : 'max-h-[80vh]'}`}>
               {/* The picture, and over each number on it a button that opens that place in the key. */}
               <div className="relative mx-auto w-fit">
                 {sheet}
@@ -1438,9 +1467,7 @@ export function PlanMaker({ info, onInfo }: { info?: PlanInfo; onInfo?: (i: Plan
               <Pencil size={13} /> Change it by hand
             </button>
           )}
-          <button type="button" className={`btn-ghost text-xs ${editing ? 'ml-auto' : ''}`} aria-pressed={!whole} onClick={() => setWhole((w) => !w)}>
-            {whole ? 'Show it larger' : 'Fit it on the screen'}
-          </button>
+          {!editing && zoom.controls}
         </div>
       </div>
 

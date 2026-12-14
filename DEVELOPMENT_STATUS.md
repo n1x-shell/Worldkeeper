@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-11 · v1.1.30_
+_Last updated: 2026-12-11 · v1.1.31_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,21 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.31: the plan's hand editor
+
+Step 18 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.18's hand-editor parts; findings planhand-5, planhand-6, planhand-7, planhand-11, planhand-12, planhand-13, planhand-14, planhand-15). One part, made and checked by a helper at 1440 and 1024 on the template (a building, a dungeon, a cave and a settlement), with `e2e-first-run` own, `e2e-table` and `e2e-a11y` run on empty data dirs, then checked again: `npm test`, the build, and The Warlord's Rest opened in the hand editor, zoomed, and put on the table display, with no page errors. What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Tool block** (planhand-5): `client/src/components/PlanEditor.tsx` has a sticky block: tools; a fixed-height row of the tool's options, Undo/Redo and zoom; a fixed two-line row where the tool's reply replaces its help; a fixed row for the chosen room ("No room chosen…" otherwise). The drawing's box takes the height left; the editor opens fitted (`setWhole(false)` gone).
+- **Zoom** (planhand-13): pure step rules in `client/src/lib/planZoom.ts` (25% steps to 300%, the fitted size a stop, capped at 16,000 px across), the hook in `client/src/components/PlanZoom.tsx`; Ctrl+wheel / pinch around the pointer; the buttons replace "Show it larger" / "Fit it on the screen" outside the editor too.
+- **Still drawing** (planhand-11): options in their own row; while editing the sheet only grows (`withShift(work, true)`, a grow-only flag in `fit`), keeping its scale and scrolling by the growth; `trimmed()` cuts it back on Done, not as an undo step.
+- **Rub out** (planhand-6): a click by a wall with no door changes nothing and says how to open it (`wallAt` in `shared/plan/edit.ts`); a door near the pointer is taken before a thing. Joining two rooms by taking a wall away is not done.
+- **Numbers** (planhand-7): "Place a number"; Earlier / Later on the chosen room (and a settlement's building) through `moveInKey` in `PlacePlan.tsx`.
+- **Ready-made rooms** (planhand-12): renamed from "Piece", left out of a building's tools; `piecePreview` in `shared/plan/pieces.ts` draws rooms, passages and doors, red when it won't fit; Thing shows its footprint, red off the floor.
+- **Words** (planhand-14, planhand-15): cave lines for Choose and Rub out; "Lock in place" / "Locked" (testid `plan-lock-room`), "Redraw the rest around locked rooms", messages say "locked"; the by-hand note offers the redraw only for a dungeon. FEATURES.md follows.
+- **Tests:** `tests/planZoom.test.ts`, additions to `tests/planEdit.test.ts` (grow-only, `trimmed`, `wallAt`, `piecePreview`). 1005 passed, 1 skipped.
+- **Decided without asking:** Undo and Redo moved to the options row so the tool bar fits at 1440 (in a dungeon it still takes two rows); after a growth while fitted the size reads as a percentage until Fit is pressed; on a narrow window the chosen-room row scrolls sideways and long names are cut short; Rub out takes a door before a thing.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the trim on Done after a real growth (unit-tested), a settlement building's Earlier/Later (read).
 
 ## v1.1.30: from the inn to the table
 
