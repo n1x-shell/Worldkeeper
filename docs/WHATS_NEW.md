@@ -2,6 +2,18 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.37
+
+The remainders: the last part of the fourth step on the road to the release ([RELEASE_PLAN.md](RELEASE_PLAN.md), step 4). Every "not done" left in the notes since 1.0.0 was sorted: done, written down as a limit, left for a person to try, or dropped ([REMAINDERS.md](REMAINDERS.md)). Nothing in your worlds changes.
+
+- **"What it does not do"** is a new page in Help: the app's limits in plain words, by part of the app, including that drawing on the maps needs a mouse and keyboard and which systems are supported.
+- **More forms ask before closing with changes**: adding a calendar event, a realm, "Travel to here", a new map, a player's level up, and a template's own Cancel.
+- **A worldbook made by a newer version** is refused whole, with the same words as a newer library.
+- **Help names the version you have.**
+- **The wrong file given to "Restore from a backup file"** says what it is and where it goes, with a button to go there.
+- **The table display's map list** says only maps your players can see are listed, with a link to the Atlas.
+- **On a phone during a fight**, the turn order no longer covers a map place's "Open its page in the handbook".
+
 ## 1.1.36
 
 Hardening: the fourth step on the road to the release ([RELEASE_PLAN.md](RELEASE_PLAN.md), step 4), on data safety, size, security and licences. Nothing in your worlds changes.
