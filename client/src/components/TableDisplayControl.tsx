@@ -144,6 +144,14 @@ export function TableDisplayControl({ campaignId }: { campaignId: number }) {
           ))}
         </select>
       </div>
+      {/* A map hidden from players is not offered at all (1.1.30 left it unsaid): where to show one. */}
+      <p className="text-xs text-dim" data-testid="display-maps-note">
+        Only maps players can see are listed. To list another, show it to players in the{' '}
+        <Link className="text-arcane underline" to="/atlas">
+          Atlas
+        </Link>
+        .
+      </p>
       {book && (
         <div className="text-xs text-dim space-y-1">
           <p>For a screen with its own browser{tableOpen ? '' : ', once the table is open'}:</p>

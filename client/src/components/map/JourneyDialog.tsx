@@ -141,7 +141,7 @@ export function JourneyDialog({
     );
 
   return (
-    <Modal title="Travel to here" onClose={onClose}>
+    <Modal title="Travel to here" onClose={onClose} dirty={label !== to.label || days !== '' || scale !== ''} discardWhat="this journey">
       <div className="space-y-3 text-sm">
         <label className="block">
           <span className="label">Where</span>

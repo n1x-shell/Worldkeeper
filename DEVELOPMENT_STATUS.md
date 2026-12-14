@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-14 · v1.1.36_
+_Last updated: 2026-12-14 · v1.1.37_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,20 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.37: the remainders
+
+The last part of step 4 of [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md). One part, made by a helper from every "Left", "Not done", "Not verified" and "Decided without asking" note from 1.0.0 to 1.1.36 and docs/UX_REVIEW.md's leftovers, with each "already done" checked in the code; `e2e-first-run` own, `e2e-table` and `e2e-a11y` on empty data dirs; then checked again: `npm test`, the build, and a skim of the 41 dropped items (two reasons read in full). For a maintainer:
+
+- **`docs/REMAINDERS.md`**: 77 items, each with where it came from, its verdict and why: 7 Do, 17 Limit, 11 Owner, 1 Larger, 41 Drop (most of them done by later releases).
+- **`docs/LIMITS.md`**: "What it does not do", a Help guide (slug `limits`, registered in `shared/help.ts` and `helpDocs.ts` the way CREDITS was; a block in `tests/help.test.ts`), grouped by part of the app.
+- **Done:** `WORLDBOOK_FORMAT` (1) in `server/src/packs/share.ts`, a worldbook with a higher `shared.format` refused whole (test in `tests/dataSafety.test.ts`; later versions must raise it when a worldbook's contents change); `dirty`/`discardWhat` on the Calendar event, realm (and its Cancel), Travel to here, New map and players' level-up dialogs, and the template editor's Cancel; Help's subtitle names the version; the Backups page keeps the error object, so a wrong file shows its "Go to …" button; a line under the table display's map list; the live card publishes `--wk-live-card` and the place panel's foot pads for it on a phone.
+- **Larger, for the owner:** #37, a region left without its record by "Put down records" on a made world map, seen once in a local run in 1.1.21, never reproduced, about half a day to hunt.
+- **Owner:** eleven items, for release plan steps 1 and 2 (Mac, Safari, phones, tablets, dark mode; Windows unpacking, restores, long names, antivirus; a modest laptop; real fingers and a pen; a real update from 1.0.0; the iOS line work and the Mac desktop's PNG; printing; the builder on a real phone; one Open5e import; republishing the demonstration site; rows a to k).
+- **`scripts/e2e-smoke.mjs`** (not in CI): two stale steps fixed; it still stops at the live reveal, which moved in 1.1.20, and later steps are older; dropped as a developer's chore.
+- **Tests:** 1088 passed, 1 skipped.
+- **Decided without asking:** the level-up dialog's "Not now" still closes at once (its X, Escape and a click outside ask); the worldbook guard checks the format number, not the app version; the drops listed with reasons in REMAINDERS.md.
+- **Not verified:** the level-up and "Travel to here" questions, and the template editor's Cancel (typechecked and read; no editable template in the test data).
 
 ## v1.1.36: hardening (data safety, size, security, licences)
 

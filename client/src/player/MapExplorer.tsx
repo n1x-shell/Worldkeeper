@@ -76,7 +76,8 @@ function Codex({ id, fallback, onClose, onPlace, pinned }: { id: string; fallbac
           <div key={s.heading}>{md(`## ${s.heading}\n\n${s.content}`)}</div>
         ))}
       </div>
-      <div className="p-3 border-t border-line">
+      {/* On a phone the panel fills the screen: its button stays above the live turn order (1.1.37). */}
+      <div className="p-3 border-t border-line max-sm:pb-[calc(0.75rem+var(--wk-live-card,0px))]">
         <Link to={`${base}/e/${encodeURIComponent(e.id)}`} className="btn w-full justify-center min-h-[40px]">
           <BookOpen size={14} /> Open its page in the handbook
         </Link>

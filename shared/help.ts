@@ -28,6 +28,7 @@ export const GUIDES: Guide[] = [
   { slug: 'install', file: 'INSTALL.md', title: 'Installing and updating', about: 'The installers, updating, and where the app keeps things.' },
   { slug: 'trouble', file: 'TROUBLESHOOTING.md', title: 'When something goes wrong', about: 'Reporting a bug, the log, and getting your world back.' },
   { slug: 'whats-new', file: 'WHATS_NEW.md', title: 'What’s new', about: 'What changed in each version.' },
+  { slug: 'limits', file: 'LIMITS.md', title: 'What it does not do', about: 'The limits a GM should know of before a session, part by part.' },
   { slug: 'credits', file: 'CREDITS.md', title: 'Credits and licences', about: 'Who made the rules, pictures and fonts that come with the app, and their terms.' },
 ];
 

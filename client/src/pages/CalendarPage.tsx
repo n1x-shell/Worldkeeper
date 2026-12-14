@@ -166,7 +166,7 @@ export function CalendarPage() {
 function AddEvent({ def, day, year, campaignId, onClose, onAdded }: { def: CalendarDef; day: number; year: number; campaignId: number; onClose: () => void; onAdded: () => void }) {
   const [f, setF] = useState({ title: '', notes: '', yearly: false, player_visible: false, year });
   return (
-    <Modal title={`Add an event: ${dayName(def, day)}`} onClose={onClose}>
+    <Modal title={`Add an event: ${dayName(def, day)}`} onClose={onClose} dirty={!!(f.title.trim() || f.notes.trim())} discardWhat="this event">
       <form
         className="space-y-3"
         onSubmit={async (e) => {

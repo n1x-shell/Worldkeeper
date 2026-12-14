@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, ChevronDown, Compass, Dices, Gift, Shield, Swords, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -86,7 +86,28 @@ function TableRollsCard({ rolls, me }: { rolls: PRoll[]; me: string | null }) {
  * a note when the GM hands them something. Made to be read at arm's length: whose turn it is, large, and your own
  * turn called out.
  */
+/**
+ * The card's height, as `--wk-live-card` on the page (1.1.37): a panel that fills a phone's screen keeps its last
+ * button above the card (the map's "Open its page in the handbook" was under the one-line turn order).
+ */
+function useCardHeight() {
+  const seen = useRef<ResizeObserver | null>(null);
+  return useCallback((el: HTMLDivElement | null) => {
+    seen.current?.disconnect();
+    seen.current = null;
+    const root = document.documentElement.style;
+    if (!el) {
+      root.removeProperty('--wk-live-card');
+      return;
+    }
+    const say = () => root.setProperty('--wk-live-card', `${Math.ceil(el.getBoundingClientRect().height) + 12}px`);
+    say();
+    if (typeof ResizeObserver !== 'undefined') (seen.current = new ResizeObserver(say)).observe(el);
+  }, []);
+}
+
 export function PlayerLiveCard() {
+  const cardRef = useCardHeight();
   const { live } = usePlayerIndex();
   const { base } = usePlayer();
   const me = useMyName();
@@ -121,7 +142,7 @@ export function PlayerLiveCard() {
   if ((!live?.live || (!fight && !fresh)) && !rolls.length) return null;
   const next = fight ? fight.order[(fight.order.findIndex((c) => c.current) + 1) % fight.order.length] : undefined;
   return (
-    <div className="fixed inset-x-3 bottom-3 z-1400 space-y-2 sm:left-auto sm:w-96" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div ref={cardRef} className="fixed inset-x-3 bottom-3 z-1400 space-y-2 sm:left-auto sm:w-96" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <TableRollsCard rolls={rolls} me={me} />
       {fresh && (
         <Link

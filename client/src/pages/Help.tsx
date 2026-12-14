@@ -8,6 +8,7 @@ import remarkGfm from 'remark-gfm';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { COMMON_HELP, GUIDES, resolveLink, sections, slugify, type HelpHit } from '@shared/help';
+import { APP_VERSION } from '@shared/version';
 import { findInHelp, loadGuide, nearestInHelp } from '../lib/helpDocs';
 import { ErrorBox, Loading, PageHeader } from '../components/ui';
 
@@ -132,7 +133,7 @@ export function HelpPage() {
 
   return (
     <div className="space-y-4 scroll-mt-4" ref={top}>
-      <PageHeader title="Help" subtitle="The guides, for the version you have. They work without the internet." />
+      <PageHeader title="Help" subtitle={`The guides, for the version you have (${APP_VERSION}). They work without the internet.`} />
       <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] items-start">
         <nav aria-label="Guides" className="space-y-3 lg:sticky lg:top-2">
           <label className="flex items-center gap-2 panel px-2.5 py-1.5">
