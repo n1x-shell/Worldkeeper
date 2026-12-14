@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-14 · v1.1.32_
+_Last updated: 2026-12-14 · v1.1.33_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,22 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.33: Undoing
+
+Step 20 of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (section 2.20; findings trouble-10, trouble-11, trouble-12, trouble-13, trouble-14, trouble-15, trouble-17, ownmap-12, after-8; trouble-8 checked as done in 1.1.17: `closeTableAsked` asks, and PlayerMe shows "Lost the table…"). One part, made and checked by a helper at 1440 and 1024 on the template, with `e2e-first-run` own, `e2e-table` and `e2e-a11y` run on empty data dirs, then checked again: `npm test`, the build, and in a running copy two records archived together through `/api/entities/bulk`, read archived in the database, put back by `/api/entities/bulk/undo`, and the same key refused (410). What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **Bulk undo** (trouble-10, trouble-11): `bulkEdit` (`server/src/repo/bulk.ts`) keeps each changed record's earlier tags, realm, canon, parent, archived, revealed and campaign reveal row, and returns an `undo` key; `POST /api/entities/bulk/undo` restores them, passing over (and naming) records changed since; a key works once, 410 when unknown, used or expired. A no-op reveal or archive no longer counts or makes a version. The list's `archived=only|both` (old `archived=1` read as both); "Unarchive" when all ticked are archived; ticks kept after a change. History labels "bulk" as "Changed with others".
+- **Put inside** (trouble-12): the list opens on typing and leaves out the ticked and archived; "Change N records" disabled until a record is chosen or "Take them out of wherever they are instead" is ticked.
+- **Replace and restore** (trouble-13): the replace result says how to put it back and links Backups; "Undo this replace" uses the same undo store; `restoreQuestion` in `shared/backups.ts` words both restore questions.
+- **Delete questions** (trouble-14): `askDelete` and `toastDeleted` in `overlays.tsx` ("Delete <name>?", what goes, "This cannot be undone.", "<name> deleted."), used for character (with "Retire instead"), quest, session, scene, note, handout, map and log entry.
+- **Versions** (trouble-15): numbered History rows; "<name> as it was on <date, time>" with "Restore version N"; a notice afterwards and the Record tab; changed words marked within lines (`client/src/lib/textDiff.ts`).
+- **Libraries** (trouble-17): "Put back in the list"; a hint for removing an archived library for good, and the server leaves out an archived library whose folder is gone.
+- **Maps** (ownmap-12): pin (Manage maps and Explore), region and route removal with Undo that makes them again from the copy held, shown to the same campaigns; "Delete map" names its pins, regions, routes, trail and discoveries, keeps local maps and records.
+- **Session log** (after-8): asks before deleting, quoting the entry; entries rendered as Markdown with record codes as linked names.
+- **Tests:** `tests/textDiff.test.ts`, bulk undo and `restoreQuestion` tests, the archived-library listing. 1030 passed, 1 skipped.
+- **Decided without asking:** undo keys are held in server memory for 30 minutes, 20 at most, and a restart forgets them; a pin or region brought back gets a new id and loses its `pack_id` (a later worldbook update may treat it as the GM's own); the Explore pin question replaced by Undo; "Undo this replace" added though the review called it a new feature; adventure delete (backup first) and the encounter Undo left as they were.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the scene and session delete questions and the restore-from-file question (read and typechecked).
 
 ## v1.1.32: the Library menu, Settings and upkeep
 
