@@ -130,6 +130,14 @@ describe('searching the guides', () => {
     expect(find('worldbook')[0].title.toLowerCase()).toContain('worldbook');
   });
 
+  it('puts the words typed together before the same words scattered (1.1.39)', () => {
+    const hits = find('open the table');
+    const together = hits.findIndex((h) => h.slug === 'players' && h.id === 'player-only-lan-server');
+    const scattered = hits.findIndex((h) => h.slug === 'features' && h.id === 'encounter-and-initiative-tracker');
+    expect(together).toBeGreaterThanOrEqual(0);
+    if (scattered >= 0) expect(together).toBeLessThan(scattered);
+  });
+
   it('needs every word, ignores what is too short to mean anything, and says where the words are', () => {
     expect(find('backup zzzznothing')).toEqual([]);
     expect(find('a')).toEqual([]);
@@ -205,6 +213,34 @@ describe('what’s new', () => {
     // A newer version ran here and this older one was put back: not news.
     fs.writeFileSync(file, JSON.stringify({ version: '99.0.0', from: null, pending: false }));
     expect((await request(app).get('/api/meta')).body.updated).toBeNull();
+  });
+});
+
+describe('what is supported (1.1.39, release plan step 6)', () => {
+  const support = docs.find((d) => d.slug === 'support')!;
+  it('is a guide in the app, saying the systems, the versions, the promise, touch, signing and where to ask', () => {
+    expect(support.file).toBe('SUPPORT.md');
+    expect(sections(support.markdown)[0].title).toBe('What is supported');
+    const text = support.markdown.replace(/\s+/g, ' ');
+    // The owner's decisions (docs/RELEASE_PLAN.md, section 6): the systems, unsigned, pinching only.
+    expect(text).toContain('Windows 10 or 11');
+    expect(text).toContain('macOS 12 Monterey or newer');
+    expect(text).toContain('Linux');
+    expect(text).toContain('Only the newest version gets fixes.');
+    expect(text).toContain('Every 2.x version opens every library made since 0.5.0');
+    expect(text).toContain('A library made or opened by 2.x needs 2.x.');
+    expect(text).toContain('Pinching works');
+    expect(text).toContain('Drawing needs a mouse and keyboard');
+    expect(text).toContain('The installers are not signed');
+    expect(text).toContain('**Something went wrong**');
+    // It leads to the promise, the install guide and the bug report, and the README and the install guide lead to it.
+    for (const link of ['DATA.md#the-upgrade-promise', 'INSTALL.md#the-installers-are-not-signed', 'TROUBLESHOOTING.md#reporting-a-bug']) expect(support.markdown).toContain(`(${link})`);
+    expect(read('INSTALL.md')).toContain('(SUPPORT.md)');
+    expect(fs.readFileSync(path.join(root, 'README.md'), 'utf8')).toContain('(docs/SUPPORT.md)');
+    // The bug report template it names is the one the project has.
+    expect(fs.readFileSync(path.join(root, '.github/ISSUE_TEMPLATE/bug_report.yml'), 'utf8')).toMatch(/^name: Something went wrong$/m);
+    // Written for a GM: no "DM", no programmer's words.
+    expect(text).not.toMatch(/\bDM\b|\bAPI\b|localStorage|sessionStorage|\bschema\b/);
   });
 });
 

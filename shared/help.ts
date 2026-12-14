@@ -28,6 +28,7 @@ export const GUIDES: Guide[] = [
   { slug: 'install', file: 'INSTALL.md', title: 'Installing and updating', about: 'The installers, updating, and where the app keeps things.' },
   { slug: 'trouble', file: 'TROUBLESHOOTING.md', title: 'When something goes wrong', about: 'Reporting a bug, the log, and getting your world back.' },
   { slug: 'whats-new', file: 'WHATS_NEW.md', title: 'What’s new', about: 'What changed in each version.' },
+  { slug: 'support', file: 'SUPPORT.md', title: 'What is supported', about: 'The computers it runs on, which versions get fixes, the promise about your worlds, and where to ask.' },
   { slug: 'limits', file: 'LIMITS.md', title: 'What it does not do', about: 'The limits a GM should know of before a session, part by part.' },
   { slug: 'credits', file: 'CREDITS.md', title: 'Credits and licences', about: 'Who made the rules, pictures and fonts that come with the app, and their terms.' },
 ];
@@ -177,6 +178,8 @@ export function searchHelp(docs: { slug: string; markdown: string }[], query: st
         }
         score += (inTitle ? 10 : 0) + (at >= 0 ? 1 + Math.min(3, lower.split(w).length - 1) * 0.5 : 0);
       }
+      // The words as typed, together ("open the table"), say more than the same words scattered over a section (1.1.39).
+      if (score && words.length > 1 && (title.includes(asked) || lower.includes(asked))) score += 5;
       // The guides' own word for it in the heading ("Plans of places" for a battle map): as good as every word there.
       const byOwnWord = also.some((w) => new RegExp(`\\b${w}s?\\b`).test(title));
       if (byOwnWord) score = Math.max(score, words.length * 10 + 1);

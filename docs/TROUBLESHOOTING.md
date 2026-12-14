@@ -10,7 +10,9 @@ Your worlds are files on your own computer, and the app keeps copies of them. Wh
 A bug report with the app's details is the fastest way to get something fixed.
 
 1. In the app, open **Settings → Help and bug reports** and press **Copy details for a bug report**. If a screen broke and shows "This screen hit an error", the same button is on that screen.
-2. Open a [new issue](https://github.com/n1x-shell/Worldkeeper/issues/new/choose), choose **Something went wrong**, say what happened and what you were doing, and paste the details where the form asks for them.
+2. Open a [new issue](https://github.com/n1x-shell/Worldkeeper/issues/new/choose), choose **Something went wrong**, say what happened and what you were doing, and paste the details where the form asks for them. (You need a free GitHub account to open an issue.)
+
+Only the newest version gets fixes, so if you can, update first and see whether it still happens ([What is supported](SUPPORT.md)). For a security fault, don't open a public issue: follow [the security policy](../SECURITY.md).
 
 **What the details hold:** the app's version, your system (Windows, macOS or Linux and its version), how big the library is (how many records, campaigns, pictures and backups, as numbers), which parts are switched on, and the newest lines of the app's log. Press **See what is copied** to read them before you send anything.
 
@@ -42,7 +44,7 @@ The log is not part of any backup, export or worldbook.
 The window says the local server did not answer, and names the log folder. Open `server.log` and `worldkeeper.log` there: the last lines say why.
 
 - Another copy of the app may still be running from before. Close it (or restart the computer) and open the app again.
-- Security software may be blocking the app's own server (it is a program called `worldkeeper-server` beside the app, and only ever answers on your own computer). Allow it.
+- Security software may be blocking the app's own server (it is a program called `worldkeeper-node` beside the app, and only ever answers on your own computer). Allow it.
 - If neither helps, [report it](#reporting-a-bug) with the last lines of both files. The app can't copy the details for you when it hasn't started.
 
 ## "This library could not be updated" or "could not be opened"
@@ -63,10 +65,10 @@ In the app: **Library → Backups** lists every backup of the open library with 
 If the library won't open at all:
 
 1. Find the backups of the library that won't open. They are files ending in `.wkbackup.zip`, in your data folder under `libraries/<the library's folder>/backups/`. The page the app shows names the library's folder.
-2. Make a new, empty library to restore into (**Library → Manage libraries → New library**) and open it. If the app has no library it can open, the page it shows offers your other libraries; if there are none, close the app, move the broken library's folder out of `libraries/` to somewhere safe (its backups are inside it), and open the app again: it opens an empty library in its place.
+2. Make a new, empty library to restore into (**Library → New library…**, or **New library** in **Library → Manage libraries**) and open it. If the app has no library it can open, the page it shows offers your other libraries; if there are none, close the app, move the broken library's folder out of `libraries/` to somewhere safe (its backups are inside it), and open the app again: it opens an empty library in its place.
 3. In the new library, open **Library → Backups**, and under **Restore from a backup file** pick the newest backup from before the problem.
 
-A backup made before an update is marked "before an update". If you went back to an older version of the app, that is the one to restore.
+A backup made before an update says "Made before an update of the app changed this library" in the list (its file's name has `pre-update-step` in it). If you went back to an older version of the app, that is the one to restore.
 
 ## "Update and restart" didn't work
 

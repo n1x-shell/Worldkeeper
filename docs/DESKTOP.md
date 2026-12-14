@@ -2,6 +2,8 @@
 
 The desktop app is the same Worldkeeper you get from `npm start`, packaged as a normal application window. You don't need a terminal or a browser to use it.
 
+This page is for building and packaging the app. To install it, see [Installing The Worldkeeper](INSTALL.md); for the systems it supports, [What is supported](SUPPORT.md).
+
 ## How it works
 
 ```
@@ -43,7 +45,7 @@ That folder contains:
 
 To keep your data somewhere else, such as a synced folder, start the app with `WORLDKEEPER_DATA_DIR` set.
 
-**Moving from the web version:** in the web version, use **Backups → Back up this library** and download the backup file. Then, in the desktop app, use **Backups → Restore from a backup file**.
+**Moving from the web version:** in the web version, use **Library → Backups → Back up this library**, then **Save a copy**. Then, in the desktop app, open **Library → Backups** and give that file to **Restore from a backup file**. To move every library at once, use **Back up everything** and, in the desktop app, **Library → Manage libraries → Open everything from a file**.
 
 ## Building
 
@@ -174,7 +176,7 @@ How it was checked (1.1.13): on Linux, the files of the released 1.0.0 and 0.6.0
 
 ### Signing
 
-The released installers are unsigned (the owner's decision, `docs/BETA_PLAN.md` §5); [Installing The Worldkeeper](INSTALL.md) tells GMs how to open them.
+The released installers are unsigned (the owner's decision, `docs/BETA_PLAN.md` §5, confirmed for 2.0.0 in `docs/RELEASE_PLAN.md` §6); [Installing The Worldkeeper](INSTALL.md) tells GMs how to open them.
 
 Unsigned builds work, but:
 - **macOS** Gatekeeper and **Windows** SmartScreen will show warnings.
@@ -185,5 +187,5 @@ Unsigned builds work, but:
 - **The window shows "could not start":** open `logs/server.log` and `logs/worldkeeper.log` in the data folder. Common causes:
   - the app was built without `npm run desktop:prepare` — rebuild with it
 - **A page says a library could not be opened or updated:** see [When something goes wrong](TROUBLESHOOTING.md).
-- **Two windows open at once:** both use the same database. SQLite handles this safely, but stick to one window to avoid confusion.
-- **Players on your network:** the desktop app only listens on this computer. Run `npm run start:player` from the repository for a LAN player server. A desktop toggle for this is planned.
+- **Two windows open at once:** both use the same database. SQLite handles this safely, and a page that changed in another window offers **Keep mine** or **Take theirs**, but one window is less confusing.
+- **Players on your network:** the GM's app only listens on this computer; the table is a separate server. Open it from a campaign's overview (**Open the table**), as under [Your table](#your-table) above. See [Players can't open the table](TROUBLESHOOTING.md#players-cant-open-the-table) if their phones can't reach it.

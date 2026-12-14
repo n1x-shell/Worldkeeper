@@ -32,9 +32,9 @@ A worldbook that carries them, or a handbook that publishes them, carries that l
 
 They are drawn into every world map the app makes, and go with any picture of one you take away.
 
-### The painted grounds of plans
+### The painted grounds of battle maps
 
-Six textures in `client/src/assets/plan/`: `stone.jpg`, `earth.jpg`, `rock.jpg`, `wood.jpg`, `grass.jpg` and `dirt.jpg`. Each is cut from a texture of **Poly Haven** (https://polyhaven.com), whose textures are in the public domain under **CC0**. No credit is asked; it is given. They go into every plan drawn in the painted style.
+Six textures in `client/src/assets/plan/`: `stone.jpg`, `earth.jpg`, `rock.jpg`, `wood.jpg`, `grass.jpg` and `dirt.jpg`. Each is cut from a texture of **Poly Haven** (https://polyhaven.com), whose textures are in the public domain under **CC0**. No credit is asked; it is given. They go into every battle map drawn in the painted style.
 
 ### The maps of Oros
 
