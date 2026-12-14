@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { isUnfinishedWrite, writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
+import { budget, entryBytes, LARGEST_LIBRARY, MB } from '../lib/zip.js';
 import Database from 'better-sqlite3';
 import type { DB } from '../db/connection.js';
 import type { Paths } from '../config.js';
@@ -99,12 +100,13 @@ export function stageRestore(paths: Paths, zipBuffer: Buffer): { dbFile: string;
   const manifestEntry = zip.getEntry('manifest.json');
   const dbEntry = zip.getEntry('worldkeeper.db');
   if (!manifestEntry || !dbEntry) throw new Error('That file is not a Worldkeeper backup. A backup is made in Backups, with Back up now.');
-  const manifest = JSON.parse(manifestEntry.getData().toString('utf8')) as Record<string, unknown>;
+  // What each part of a backup can honestly be (a ZIP can claim anything: lib/zip.ts).
+  const manifest = JSON.parse(entryBytes(manifestEntry, MB, 'That backup').toString('utf8')) as Record<string, unknown>;
   if (manifest.app !== 'worldkeeper') throw new Error('Not a Worldkeeper backup');
   if (Number(manifest.schemaVersion) > MIGRATIONS[MIGRATIONS.length - 1].version)
     throw new Error('This backup was made by a newer version of The Worldkeeper. Nothing has been changed. Install the newest version, then restore it.');
   const staged = path.join(paths.stagingDir, `restore-${stamp()}.db`);
-  writeFileSafely(staged, dbEntry.getData());
+  writeFileSafely(staged, entryBytes(dbEntry, LARGEST_LIBRARY, 'That backup'));
   // Integrity check before anything is replaced.
   const test = new Database(staged, { readonly: true });
   try {
@@ -114,10 +116,10 @@ export function stageRestore(paths: Paths, zipBuffer: Buffer): { dbFile: string;
   } finally {
     test.close();
   }
+  const pictures = budget(LARGEST_LIBRARY, 'That backup');
   const uploads = zip
     .getEntries()
-    .filter((e) => e.entryName.startsWith('uploads/') && !e.isDirectory)
-    .map((e) => ({ name: path.basename(e.entryName), data: e.getData() }))
-    .filter((u) => /^[\w.-]+$/.test(u.name));
+    .filter((e) => e.entryName.startsWith('uploads/') && !e.isDirectory && /^[\w-][\w.-]*$/.test(path.basename(e.entryName)))
+    .map((e) => ({ name: path.basename(e.entryName), data: pictures(e, 60 * MB) }));
   return { dbFile: staged, uploads, manifest };
 }

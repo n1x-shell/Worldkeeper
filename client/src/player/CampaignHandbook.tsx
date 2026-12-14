@@ -12,15 +12,29 @@ export function CampaignHandbook() {
   const api = `/api/player/c/${encodeURIComponent(code)}`;
   const source = useMemo(() => makeApiSource(api), [api]);
   const [known, setKnown] = useState<boolean | null>(null);
+  // Too many wrong codes from this device: the table's own words, to wait (server/src/player/codeGuesses.ts).
+  const [wait, setWait] = useState('');
   useEffect(() => {
     let live = true;
     fetch(`${api}/info`)
-      .then((r) => live && setKnown(r.ok))
+      .then(async (r) => {
+        if (live && r.status === 429) setWait(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Too many wrong codes from this device. Wait ten minutes.');
+        if (live) setKnown(r.ok);
+      })
       .catch(() => live && setKnown(false));
     return () => {
       live = false;
     };
   }, [api]);
+  if (wait)
+    return (
+      <main className="min-h-screen grid place-items-center bg-bg p-6">
+        <div className="max-w-md text-center space-y-3">
+          <h1 className="font-display text-2xl text-gold">Wait a little</h1>
+          <p className="text-dim">{wait}</p>
+        </div>
+      </main>
+    );
   if (known === false)
     return (
       <main className="min-h-screen grid place-items-center bg-bg p-6">

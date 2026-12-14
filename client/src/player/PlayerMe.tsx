@@ -93,6 +93,8 @@ function MyPage({ code }: { code: string }) {
   const { campaigns } = usePlayerIndex();
   const navigate = useNavigate();
   const [page, setPage] = useState<PCharacterPage | null | undefined>(undefined);
+  // Set when the table makes this device wait, after too many wrong codes.
+  const [wait, setWait] = useState('');
   const [status, setStatus] = useState('');
   const timer = useRef<number | undefined>(undefined);
   // The page as the server last gave it (edits are sent as what changed since), and whether an edit is on its way.
@@ -126,23 +128,29 @@ function MyPage({ code }: { code: string }) {
   }, [held]);
 
   useEffect(() => {
-    void source.myPage!(code).then((p) => {
-      setPage(p);
-      known.current = p;
-      if (p) remember(code);
-    });
+    source.myPage!(code).then(
+      (p) => {
+        setPage(p);
+        known.current = p;
+        if (p) remember(code);
+      },
+      (e: Error) => setWait(e.message),
+    );
   }, [code, source]);
   // What the GM changes (damage dealt, experience awarded, a level given) shows at once, without a reload: the server
   // says when something changed. Not while an edit of the player's is on its way: its answer brings the rest.
   useEffect(() => {
     const look = () => {
       if (document.hidden || busy()) return;
-      void source.myPage!(code).then((p) => {
-        if (!p || busy() || p.sheet_at === known.current?.sheet_at) return;
-        known.current = p;
-        setPage(p);
-        arrived(p.sheet);
-      });
+      source.myPage!(code).then(
+        (p) => {
+          if (!p || busy() || p.sheet_at === known.current?.sheet_at) return;
+          known.current = p;
+          setPage(p);
+          arrived(p.sheet);
+        },
+        () => undefined,
+      );
     };
     if (source.changes) return onServerChange(source.changes, look);
     const every = window.setInterval(look, 20000);
@@ -218,6 +226,14 @@ function MyPage({ code }: { code: string }) {
   const loadLog = useCallback(() => source.myLog!(code), [source, code]);
   const mech = useModules();
 
+  if (wait)
+    return (
+      <Welcome title="My Character">
+        <p className="text-sm text-ink/85" role="alert">
+          {wait}
+        </p>
+      </Welcome>
+    );
   if (page === undefined) return <Loading label="Opening your character…" />;
   if (page === null)
     return (

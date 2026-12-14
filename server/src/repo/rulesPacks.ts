@@ -25,6 +25,7 @@ import { standIns, standInSource } from './standIns.js';
 import { byName } from '../../../shared/rulesView.js';
 import { HOMEBREW_SOURCE, homebrewSpells } from './homebrew.js';
 import { XP_BY_CR, abilityMod, crPb, hitPoints } from '../../../shared/statblock.js';
+import { budget, MB } from '../lib/zip.js';
 
 type DB = Database.Database;
 export const RULE_KINDS = ['spell', 'species', 'class', 'subclass', 'background', 'feat'] as const;
@@ -284,13 +285,16 @@ export function readPack(buf: Buffer) {
     throw badRequest('That file is not a zip.');
   }
   const files = zip.getEntries().filter((e) => !e.isDirectory && /\.md$/i.test(e.entryName) && !/(^|\/)(__MACOSX|\.)/.test(e.entryName));
+  if (files.length > 20_000) throw badRequest('That pack holds more than 20,000 files.');
+  // No entry larger than a page of rules ever is, nor more than a whole book together (lib/zip.ts).
+  const read = budget(300 * MB, 'That pack');
   const head = files.find((f) => /(^|\/)pack\.md$/i.test(f.entryName));
   if (!head) {
     // A 5etools copy given to this button: point to the one beside it (homebrew-10).
     if (zip.getEntries().some((e) => /(^|\/)data\/races\.json$/.test(e.entryName))) throw badRequest('This looks like a 5etools copy. Use Import your books from 5etools.');
     throw badRequest('This zip isn’t a rules pack: a pack has a file called pack.md that names it. See Help, Rules and your books, for how to make one.');
   }
-  const meta = parseEntry(head.getData().toString('utf8')).fields;
+  const meta = parseEntry(read(head, 8 * MB).toString('utf8')).fields;
   const name = meta.pack ?? meta.name;
   if (!name) throw badRequest('pack.md needs a "Pack:" line with the pack\'s name.');
   const entries: ReturnType<typeof entryData>[] = [];
@@ -299,7 +303,7 @@ export function readPack(buf: Buffer) {
     if (f === head) continue;
     const folder = f.entryName.split('/').slice(-2, -1)[0]?.toLowerCase() ?? '';
     try {
-      const e = parseEntry(f.getData().toString('utf8'), FOLDER_KIND[folder]);
+      const e = parseEntry(read(f, 8 * MB).toString('utf8'), FOLDER_KIND[folder]);
       entries.push(entryData(e.kind, e.fields, e.body));
     } catch (x) {
       problems.push(`${f.entryName} ${(x as Error).message}`);

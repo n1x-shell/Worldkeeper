@@ -111,11 +111,15 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
           path: source
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            src-tauri
       # latest.json tells the app which file is each system's update and carries its signature. The signatures go
-      # into it, so the .sig files themselves aren't published.
+      # into it, so the .sig files themselves aren't published. First, every signature is checked against the key the
+      # app trusts (src-tauri/tauri.conf.json): a release the app would refuse to install is not published.
       - name: Update manifest
         run: |
+          node source/scripts/verify-update.mjs installers source/src-tauri/tauri.conf.json
           if node source/scripts/updater-manifest.mjs installers "${{ inputs.tag || github.ref_name }}" > latest.json; then
             mv latest.json installers/latest.json
           else

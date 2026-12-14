@@ -30,6 +30,7 @@ Every campaign has its own address on the table server, `http://<your-computer>:
 
 - **New code** makes a fresh address; the old one and its QR code stop working (for an address shared too widely).
 - An archived campaign's address stops working. An unknown code shows "This handbook address isn't open".
+- A phone that gives 30 wrong codes in ten minutes (a campaign's or a character's) is told to wait ten minutes before it may try any code again, so that no one on the network can find a code by trying them all. Closing the table and opening it again lets it try at once.
 - On a campaign's address, a character page opens only for that campaign's characters. A character's page links to its campaign's handbook.
 - The plain address, `http://<your-computer>:4320/player`, keeps showing the active campaign, as before. With two groups playing at once, tick **Only campaign addresses on the table** on the card: the plain address then shows no campaign, only a box for a campaign's code; a character's link still goes on to its campaign's address. The GM's own preview in the app is never limited.
 - If the table server runs on another port, set `WORLDKEEPER_TABLE_PORT` for the GM app so the address and QR code match.

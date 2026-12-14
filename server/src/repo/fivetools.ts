@@ -8,6 +8,7 @@
  */
 import { saveRulesPack } from './sharedRules.js';
 import AdmZip from 'adm-zip';
+import { budget, MB } from '../lib/zip.js';
 import type Database from 'better-sqlite3';
 import { badRequest } from '../lib/errors.js';
 import { rulesSpeciesName } from '../../../shared/rulesView.js';
@@ -172,15 +173,18 @@ function openData(buf: Buffer) {
     throw badRequest('This zip doesn’t look like a copy of 5etools: it has no data/races.json in it. Choose the zip of your 5etools copy.');
   }
   const base = races.entryName.slice(0, -'races.json'.length);
+  // No data file larger than 5etools' own largest ever is, nor more than a whole copy together (lib/zip.ts).
+  const bytes = budget(1024 * MB, 'That copy of 5etools');
+  const json = (e: AdmZip.IZipEntry) => JSON.parse(bytes(e, 64 * MB).toString('utf8')) as J;
   const read = (path: string): J => {
     const e = zip.getEntry(base + path);
-    return e ? (JSON.parse(e.getData().toString('utf8')) as J) : {};
+    return e ? json(e) : {};
   };
   const all = (dir: string, prefix: string, key: string): J[] =>
     zip
       .getEntries()
       .filter((e) => e.entryName.startsWith(`${base}${dir}/${prefix}`) && e.entryName.endsWith('.json'))
-      .flatMap((e) => ((JSON.parse(e.getData().toString('utf8')) as J)[key] as J[]) ?? []);
+      .flatMap((e) => (json(e)[key] as J[]) ?? []);
   return { read, all };
 }
 

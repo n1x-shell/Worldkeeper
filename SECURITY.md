@@ -19,7 +19,7 @@ The Worldkeeper is a program on the GM's own computer. It has three doors, and e
 **What follows from that:**
 
 - **Anyone who can use the GM's computer as the GM can read and change the world.** The app does not defend against other programs or other people on that account. Nor does it encrypt the library: protect the disk and your backups as you would any private file.
-- **The table's codes are addresses, not passwords.** They keep one group's handbook apart from another's and stop a guess from landing; they are not meant to keep out someone on your network who has been given, or has seen, the address. Everything the table serves is something you chose to show players.
+- **The table's codes are addresses, not passwords.** They keep one group's handbook apart from another's and stop a guess from landing (a device that gives many wrong codes is made to wait, from 1.1.36); they are not meant to keep out someone on your network who has been given, or has seen, the address. Everything the table serves is something you chose to show players.
 - **The table and the GM's app on another device speak plain HTTP.** Use them on a network you trust (your home, a phone's hotspot), not on public Wi-Fi, and do not forward their ports to the internet. A snapshot for players who are elsewhere is what [publishing a handbook](docs/PLAYER_VIEW.md#static-handbook-on-github-pages) is for.
 
 ## Other websites, open in the same browser
@@ -38,6 +38,8 @@ Also:
 - Archives (backups, worldbooks, notes, rules packs) are read entry by entry with every path checked; none is unpacked onto the disk as it stands.
 - The desktop app's window only ever shows the app's own pages. A link elsewhere opens in your browser.
 - The only requests the app makes by itself are the daily check for a newer version (switchable off) and, when you ask, publishing a handbook and fetching open content. See [Installing](docs/INSTALL.md#updating).
+
+What was reviewed in 1.1.36, what was found and what is left: [the security review](docs/SECURITY.md).
 
 ## Publishing a handbook
 

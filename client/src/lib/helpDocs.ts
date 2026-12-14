@@ -6,7 +6,7 @@
  */
 import { GUIDES, inTheApp, nearestHelp, searchHelp, type HelpHit } from '@shared/help';
 
-const files = import.meta.glob<string>('../../../docs/{QUICKSTART,FEATURES,PLAYER_VIEW,DATA,RULES_PACKS,WORLDBOOKS,SHORTCUTS,INSTALL,TROUBLESHOOTING,WHATS_NEW}.md', { query: '?raw', import: 'default' });
+const files = import.meta.glob<string>('../../../docs/{QUICKSTART,FEATURES,PLAYER_VIEW,DATA,RULES_PACKS,WORLDBOOKS,SHORTCUTS,INSTALL,TROUBLESHOOTING,WHATS_NEW,CREDITS}.md', { query: '?raw', import: 'default' });
 
 const loaded = new Map<string, Promise<string>>();
 

@@ -17,6 +17,7 @@ import path from 'node:path';
 import type { DB } from './db/connection.js';
 import { maps, markers, shapes } from './repo/maps.js';
 import { imageSize } from './routes/atlas.js';
+import { sniffImage } from './lib/images.js';
 
 interface PinsSpec {
   name: string;
@@ -63,9 +64,12 @@ export function applyMaps(db: DB, uploadsDir: string, mapsDir: string, opts: { o
   const regionName = db.prepare('SELECT name FROM entities WHERE id = ?');
   for (const base of mapSpecs(mapsDir)) {
     const spec = JSON.parse(fs.readFileSync(path.join(mapsDir, `${base}.pins.json`), 'utf8')) as PinsSpec;
+    // The picture is one beside it in the worldbook's maps folder, never a file anywhere else on the computer.
+    if (typeof spec.image !== 'string' || !/^\w[\w.-]*$/.test(spec.image)) throw new Error(`${base}.pins.json names a picture that isn't in its folder`);
     const img = fs.readFileSync(path.join(mapsDir, spec.image));
     const size = imageSize(img);
-    if (!size) throw new Error(`Could not read the size of ${spec.image}`);
+    const ext = sniffImage(img);
+    if (!size || !ext) throw new Error(`Could not read the size of ${spec.image}`);
     const routesFile = path.join(mapsDir, `${base}.routes.json`);
     const regionsFile = path.join(mapsDir, `${base}.regions.json`);
     let mapId: number;
@@ -84,7 +88,7 @@ export function applyMaps(db: DB, uploadsDir: string, mapsDir: string, opts: { o
     }
     if (existing) mapId = existing.id;
     else {
-      const file = `map-${base}-${img.length.toString(16)}${path.extname(spec.image)}`;
+      const file = `map-${base.replace(/[^\w-]/g, '')}-${img.length.toString(16)}${ext}`;
       writeFileSafely(path.join(uploadsDir, file), img);
       const layers = ['Locations', ...(fs.existsSync(routesFile) ? ['Routes'] : []), ...(fs.existsSync(regionsFile) ? ['Regions'] : [])];
       mapId = (
