@@ -15,6 +15,7 @@ import { campaignByHandbookCode } from '../repo/handbookCodes.js';
 import { streamChanges } from '../live/feed.js';
 import { makeRoll } from '../repo/tableRolls.js';
 import { playerDisplay } from '../repo/tableDisplay.js';
+import { noteWrongCode, refuseGuessers } from '../player/codeGuesses.js';
 
 const appName = (ctx: AppContext) => (ctx.db.prepare(`SELECT value FROM settings WHERE key = 'app_name'`).get() as { value: string } | undefined)?.value ?? 'The Worldkeeper';
 /** Whether the table answers only campaign addresses (Settings, per library). */
@@ -29,12 +30,18 @@ const codedCampaign = new WeakMap<Request, number>();
  */
 export function playerRoutes(ctx: AppContext) {
   const r = Router();
+  // On the table, an address that has tried too many wrong codes waits before it may try another (player/codeGuesses.ts).
+  const onTable = ctx.mode === 'player';
+  if (onTable) r.use(refuseGuessers());
   // Each campaign's own handbook address (docs/LIBRARIES_PLAN.md §2.3): everything as that campaign knows it, and
   // nothing of any other campaign. An unknown code, or an archived campaign's, is not found.
   const coded = Router({ mergeParams: true });
   coded.use((req, _res, next) => {
     const id = campaignByHandbookCode(ctx.db, String((req.params as { handbook?: string }).handbook ?? ''));
-    if (id == null) return next(notFound('Handbook'));
+    if (id == null) {
+      if (onTable) noteWrongCode(req);
+      return next(notFound('Handbook'));
+    }
     codedCampaign.set(req, id);
     next();
   });
@@ -69,9 +76,14 @@ function mountPlayerRoutes(ctx: AppContext, r: Router, campaignOf: (req: Request
   const scope = (req: Request) => campaignOf(req);
   /** A character's page by its private code; on a campaign's own address, only that campaign's characters. */
   const characterOf = (req: Request) => {
-    const id = characterIdByCode(ctx.db, String(req.params.code));
-    if (only && (ctx.db.prepare('SELECT campaign_id FROM characters WHERE id = ?').get(id) as { campaign_id: number } | undefined)?.campaign_id !== campaignOf(req)) throw notFound('Character page');
-    return id;
+    try {
+      const id = characterIdByCode(ctx.db, String(req.params.code));
+      if (only && (ctx.db.prepare('SELECT campaign_id FROM characters WHERE id = ?').get(id) as { campaign_id: number } | undefined)?.campaign_id !== campaignOf(req)) throw notFound('Character page');
+      return id;
+    } catch (e) {
+      if (ctx.mode === 'player') noteWrongCode(req);
+      throw e;
+    }
   };
   r.get(
     '/info',

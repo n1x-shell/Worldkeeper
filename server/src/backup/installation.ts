@@ -9,6 +9,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
+import { entryBytes, LARGEST_LIBRARY, MB } from '../lib/zip.js';
+import { bundledIds } from '../packs/paths.js';
 import Database from 'better-sqlite3';
 import type { AppContext } from '../context.js';
 import { badRequest } from '../lib/errors.js';
@@ -72,7 +74,7 @@ export function importInstallation(ctx: AppContext, buffer: Buffer) {
     throw badRequest('Not a ZIP file');
   }
   const manifest = zip.getEntry('manifest.json');
-  const m = manifest ? (JSON.parse(manifest.getData().toString('utf8')) as { app?: string; libraries?: (Pick<LibraryEntry, 'name' | 'folder'> & { archived?: boolean })[] }) : null;
+  const m = manifest ? (JSON.parse(entryBytes(manifest, MB, 'That file').toString('utf8')) as { app?: string; libraries?: (Pick<LibraryEntry, 'name' | 'folder'> & { archived?: boolean })[] }) : null;
   if (m?.app !== 'worldkeeper-installation' || !Array.isArray(m.libraries)) throw badRequest('Not a "back up everything" file. A single library opens from Libraries → Open a library from a file.');
   const root = ctx.paths.rootDir;
   const names = new Set(readIndex(root)!.libraries.map((l) => l.name));
@@ -88,7 +90,7 @@ export function importInstallation(ctx: AppContext, buffer: Buffer) {
     names.add(name);
     const e = createLibrary(root, name);
     const dir = libraryDir(root, e);
-    if (dbEntry) fs.writeFileSync(path.join(dir, 'worldkeeper.db'), dbEntry.getData());
+    if (dbEntry) fs.writeFileSync(path.join(dir, 'worldkeeper.db'), entryBytes(dbEntry, LARGEST_LIBRARY, 'That file'));
     for (const z of zip.getEntries()) {
       const pic = z.entryName.startsWith(`libraries/${lib.folder}/uploads/`) ? z.entryName.slice(`libraries/${lib.folder}/uploads/`.length) : null;
       if (pic && PICTURE.test(pic) && !z.isDirectory && z.header.size <= 60 * 1024 * 1024) fs.writeFileSync(path.join(dir, 'uploads', pic), z.getData());
@@ -107,7 +109,7 @@ export function importInstallation(ctx: AppContext, buffer: Buffer) {
   const rulesEntry = zip.getEntry('shared/rules.db');
   if (rulesEntry) {
     const t = tmpFile(ctx, 'incoming-rules.db');
-    fs.writeFileSync(t, rulesEntry.getData());
+    fs.writeFileSync(t, entryBytes(rulesEntry, LARGEST_LIBRARY, 'That file'));
     const incoming = new Database(t, { readonly: true });
     try {
       const packs = incoming.prepare('SELECT id, name, source, imported_at FROM rules_packs').all() as { id: string; name: string; source: string; imported_at: string }[];
@@ -130,14 +132,15 @@ export function importInstallation(ctx: AppContext, buffer: Buffer) {
   // Setting packs this installation doesn't have.
   const packsDir = path.join(ctx.paths.sharedDir, 'packs');
   const newPacks = new Set<string>();
-  const existing = new Set(fs.existsSync(packsDir) ? fs.readdirSync(packsDir) : []);
+  // Never one with the id of a pack that comes with the app: an installed copy would stand in for it.
+  const existing = new Set([...(fs.existsSync(packsDir) ? fs.readdirSync(packsDir) : []), ...bundledIds()]);
   for (const z of zip.getEntries()) {
     const mm = PACK_PATH.exec(z.entryName);
     if (!mm || z.isDirectory || existing.has(mm[1]) || mm[2].split('/').includes('..')) continue;
     const to = path.join(packsDir, mm[1], mm[2]);
     if (!to.startsWith(path.join(packsDir, mm[1]) + path.sep)) continue;
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, z.getData());
+    fs.writeFileSync(to, entryBytes(z, 50 * MB, 'That file'));
     newPacks.add(mm[1]);
   }
   return { libraries: added, rules, packs: [...newPacks] };

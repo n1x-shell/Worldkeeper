@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renewCharacterCode } from '../repo/characterPages.js';
 import AdmZip from 'adm-zip';
+import { entryBytes, MB } from '../lib/zip.js';
 import type { DB } from '../db/connection.js';
 import type { Paths } from '../config.js';
 import { schemaVersion } from '../db/migrations.js';
@@ -206,7 +207,7 @@ export function importFullWorldZip(db: DB, paths: Paths, buffer: Buffer) {
   }
   const json = zip.getEntry('worldkeeper.json');
   if (!json) throw badRequest('That is not a whole world shared from The Worldkeeper (Add and Share, Share, Full world ZIP).');
-  importJson(db, JSON.parse(json.getData().toString('utf8')));
+  importJson(db, JSON.parse(entryBytes(json, 512 * MB, 'That file').toString('utf8')));
   let pictures = 0;
   fs.mkdirSync(paths.uploadsDir, { recursive: true });
   for (const e of zip.getEntries()) {

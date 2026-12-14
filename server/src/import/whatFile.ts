@@ -5,6 +5,7 @@
  * it is and where it goes, in the app's words (never the names of the files inside it).
  */
 import AdmZip from 'adm-zip';
+import { entryBytes, MB } from '../lib/zip.js';
 import { badRequest } from '../lib/errors.js';
 
 export type FileKind =
@@ -55,7 +56,7 @@ export function whatFile(buf: Buffer): FileKind {
   if (has('manifest.json')) {
     let app = '';
     try {
-      app = String((JSON.parse(zip.getEntry('manifest.json')!.getData().toString('utf8')) as { app?: string }).app ?? '');
+      app = String((JSON.parse(entryBytes(zip.getEntry('manifest.json')!, MB).toString('utf8')) as { app?: string }).app ?? '');
     } catch {
       /* unreadable manifest */
     }

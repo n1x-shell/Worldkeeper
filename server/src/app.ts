@@ -32,16 +32,22 @@ export function createApp(
 ) {
   const app = express();
   app.disable('x-powered-by');
+  // On every answer, refusals included: nothing is read as other than what it says it is, no address is passed on to
+  // another site, and no page of the app is shown inside another site's (as the content policy below says, for browsers
+  // that read only this).
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
+    next();
+  });
   // First of all: only the app's own pages, at the app's own address, are listened to (server/src/guard.ts).
   app.use(guard());
   // Before anything is read: without a session, the network listener takes in no more than a password.
   if (opts.gate) app.use(opts.gate);
-  app.use(express.json({ limit: '25mb' }));
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    next();
-  });
+  // The table takes no more from a player than a portrait (2 MB, a third more as text) and a sheet; the GM's app takes
+  // a whole campaign.
+  app.use(express.json({ limit: ctx.mode === 'player' ? '4mb' : '25mb' }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, mode: ctx.mode }));
 
@@ -115,8 +121,11 @@ export function createApp(
     const e = err as { type?: string; message?: string; code?: string };
     if (e?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON' });
     if (e?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'File is too large' });
+    if (e?.type === 'entity.too.large') return res.status(413).json({ error: 'That is more than can be sent at once.' });
     // Unexpected: into the log, with the kind of request it was (never what was sent).
     logError(`${req.method} ${req.path} failed`, err);
+    // A player is told only that something went wrong: what went wrong (a file's place, the library's tables) is the GM's.
+    if (ctx.mode === 'player') return res.status(500).json({ error: 'Something went wrong on the GM’s computer. Try again, or tell your GM.' });
     return res.status(500).json({ error: e?.message ?? 'Unexpected server error' });
   });
   return app;

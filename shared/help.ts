@@ -28,6 +28,7 @@ export const GUIDES: Guide[] = [
   { slug: 'install', file: 'INSTALL.md', title: 'Installing and updating', about: 'The installers, updating, and where the app keeps things.' },
   { slug: 'trouble', file: 'TROUBLESHOOTING.md', title: 'When something goes wrong', about: 'Reporting a bug, the log, and getting your world back.' },
   { slug: 'whats-new', file: 'WHATS_NEW.md', title: 'What’s new', about: 'What changed in each version.' },
+  { slug: 'credits', file: 'CREDITS.md', title: 'Credits and licences', about: 'Who made the rules, pictures and fonts that come with the app, and their terms.' },
 ];
 
 export const PROJECT_PAGE = 'https://github.com/n1x-shell/Worldkeeper';
@@ -136,8 +137,8 @@ const plain = (md: string) =>
  */
 export const HELP_WORDS: [RegExp, string][] = [[/\bbattle maps?\b/, 'plan']];
 
-/** The release notes and the installing guide: found, but after the guides that say how to do a thing. */
-const LESS = new Set(['whats-new', 'install']);
+/** The release notes, the installing guide and the credits: found, but after the guides that say how to do a thing. */
+const LESS = new Set(['whats-new', 'install', 'credits']);
 
 /** What is typed, as the words searched for: lower case, and "battle-map" or "battlemap" as two words. */
 const askWords = (query: string) =>

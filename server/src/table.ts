@@ -9,6 +9,7 @@ import { networkInterfaces } from 'node:os';
 import type { AppContext } from './context.js';
 import { createApp } from './app.js';
 import { HttpError } from './lib/errors.js';
+import { forgetWrongCodes } from './player/codeGuesses.js';
 
 let server: http.Server | null = null;
 let openedAt: string | null = null;
@@ -67,6 +68,8 @@ export function closeTable(): Promise<ReturnType<typeof tableStatus>> {
   if (!s) return Promise.resolve(tableStatus());
   server = null;
   openedAt = null;
+  // Closing the table forgives every wrong code (a GM whose player was told to wait can close and open it).
+  forgetWrongCodes();
   return new Promise((resolve) => {
     s.close(() => resolve(tableStatus()));
     s.closeAllConnections?.();
