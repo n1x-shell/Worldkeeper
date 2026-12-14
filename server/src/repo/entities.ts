@@ -487,6 +487,20 @@ export function revertToRevision(db: DB, id: string, revisionId: number, reason:
   );
 }
 
+/**
+ * The current content of an imported record becomes its reviewed baseline because the app put it there (a worldbook's
+ * correction), not the GM: no "approved" entry, an "import" one, so Change History leaves it out unless asked.
+ */
+export function takeAsBaseline(db: DB, id: string, reason: string) {
+  const e = getEntity(db, id);
+  if (e.origin !== 'import') return;
+  db.prepare('UPDATE entities SET import_content_hash = ? WHERE id = ?').run(contentHash(e), id);
+  saveRevision(db, e, 'import', reason);
+}
+
+/** Changes the app makes, not the GM: Change History and the dashboard's recent edits leave them out unless asked. */
+export const APP_CHANGE_TYPES = ['import', 'pre-import', 'worldbook'] as const;
+
 /** Accept the current content of an imported record as the new reviewed baseline. */
 export function acceptAsBaseline(db: DB, id: string, note: string) {
   const e = getEntity(db, id);
@@ -543,7 +557,7 @@ export function recentlyEdited(db: DB, limit = 10) {
   return db
     .prepare(
       `SELECT r.entity_id, r.change_type, r.reason, MAX(r.created_at) AS created_at, e.name, e.type, e.realm FROM entity_revisions r
-       JOIN entities e ON e.id = r.entity_id WHERE r.change_type NOT IN ('import','pre-import') GROUP BY r.entity_id ORDER BY MAX(r.id) DESC LIMIT ?`,
+       JOIN entities e ON e.id = r.entity_id WHERE r.change_type NOT IN (${APP_CHANGE_TYPES.map((t) => `'${t}'`).join(',')}) GROUP BY r.entity_id ORDER BY MAX(r.id) DESC LIMIT ?`,
     )
     .all(limit);
 }

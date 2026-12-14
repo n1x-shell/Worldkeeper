@@ -1,7 +1,7 @@
 import { APP_VERSION } from '../../../shared/version.js';
 import { parseJson } from '../lib/json.js';
 import { Router } from 'express';
-import { canonReview } from '../repo/entities.js';
+import { APP_CHANGE_TYPES, canonReview } from '../repo/entities.js';
 import { beginSetup, finishSetup, gettingStarted, removeTutorial, setupState, skipSetup, updateGettingStarted } from '../repo/setup.js';
 import { consistencyReport } from '../repo/consistency.js';
 import { openQuestions } from '../repo/openQuestions.js';
@@ -39,6 +39,7 @@ import { z } from 'zod';
 import { types } from '../repo/recordTypes.js';
 import { listRealms } from '../repo/realms.js';
 import { attachNotePictures, convertNotes, looksLikeNotes, readNotesZip, scanNotes, type NotesArchive } from '../import/notes.js';
+import { refuseWrongFile } from '../import/whatFile.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024, files: 1 } });
 
@@ -82,6 +83,7 @@ export function libraryRoutes(ctx: AppContext) {
     h((req) => {
       sweep();
       if (!req.file) throw badRequest('Choose a ZIP archive of Markdown files');
+      refuseWrongFile(req.file.buffer, ['markdown', 'world']);
       let files: SourceFile[];
       // A part of a large archive (v0.6.7) names the whole archive's root folder and which part it is.
       const root = typeof req.query.root === 'string' ? req.query.root.slice(0, 300) : undefined;
@@ -91,7 +93,7 @@ export function libraryRoutes(ctx: AppContext) {
       } catch (e) {
         throw badRequest(`Could not read archive: ${(e as Error).message}`);
       }
-      if (!files.length) throw badRequest('No Markdown (.md) files were found in the archive');
+      if (!files.length) throw badRequest('No records were found in it: a ZIP of Markdown (.md) files is added here.');
       const source = req.file.originalname.replace(/[^\w. -]/g, '_') + (part ? ` (part ${part[1]} of ${part[2]})` : '');
       // A part names the setting the whole archive belongs to (the check found it), so every part reads the same way.
       const pack = typeof req.query.pack === 'string' && req.query.pack ? req.query.pack : undefined;
@@ -126,7 +128,13 @@ export function libraryRoutes(ctx: AppContext) {
       const restored = staged.sidecar ? applySidecarState(ctx.db, staged.sidecar) : null;
       const pictures = staged.notePictures?.length ? attachNotePictures(ctx.db, ctx.paths.uploadsDir, staged.notePictures) : 0;
       staging.delete(String(req.body.token));
-      return { result, backup, ...(restored ? { restored } : {}), ...(staged.notePictures ? { pictures } : {}) };
+      // What was made or changed, by name, for the answer to say and link to (UX review library-8): the first few, and
+      // how many of them wait as Proposed.
+      const touched = staged.plan.entities.filter((p) => p.action === 'create' || p.action === 'update' || (p.action === 'conflict' && req.body?.resolutions?.[p.draft.id] === 'take-source'));
+      const statusOf = ctx.db.prepare('SELECT canon_status FROM entities WHERE id = ?');
+      const proposed = touched.filter((p) => (statusOf.get(p.draft.id) as { canon_status: string } | undefined)?.canon_status === 'PROPOSED').length;
+      const records = touched.slice(0, 8).map((p) => ({ id: p.draft.id, name: p.draft.name, created: p.action === 'create' }));
+      return { result, backup, records, proposed, ...(restored ? { restored } : {}), ...(staged.notePictures ? { pictures } : {}) };
     }),
   );
   // ---- Bring your notes: an Obsidian vault or a folder of plain Markdown, as a ZIP -----------------------------------
@@ -140,6 +148,7 @@ export function libraryRoutes(ctx: AppContext) {
       sweep();
       for (const [k, v] of noteArchives) if (Date.now() - v.created > 60 * 60 * 1000) noteArchives.delete(k);
       if (!req.file) throw badRequest('Choose a ZIP of your notes');
+      refuseWrongFile(req.file.buffer, ['markdown']);
       let archive: NotesArchive;
       try {
         archive = readNotesZip(req.file.buffer);
@@ -253,7 +262,8 @@ export function libraryRoutes(ctx: AppContext) {
     '/import/json',
     upload.single('file'),
     h((req) => {
-      if (!req.file) throw badRequest('Choose a JSON export');
+      if (!req.file) throw badRequest('Choose a file someone shared');
+      refuseWrongFile(req.file.buffer, ['world', 'world-json', 'campaign']);
       const zipped = req.file.buffer.subarray(0, 2).toString('latin1') === 'PK';
       const data = zipped ? null : JSON.parse(req.file.buffer.toString('utf8'));
       // A full-world ZIP (its JSON, maps and pictures) into an empty library.
@@ -284,6 +294,7 @@ export function libraryRoutes(ctx: AppContext) {
     upload.single('pack'),
     h((req) => {
       if (!req.file) throw badRequest('Choose a rules pack (.zip)');
+      refuseWrongFile(req.file.buffer, ['rules', '5etools']);
       return importPack(ctx.db, req.file.buffer);
     }),
   );
@@ -421,6 +432,18 @@ export function libraryRoutes(ctx: AppContext) {
       res.send(file);
     }),
   );
+  // What a .worldbook made now would hold (UX review library-18): its counts, the worldbooks this library has added
+  // (never in the file), and the worldbook the library's own world belongs to, if it does.
+  r.get(
+    '/worldbooks/share/contents',
+    h((req) => {
+      const { manifest } = buildWorldbook(ctx.db, ctx.paths.uploadsDir, { name: 'contents', leaveOutGmOnly: req.query.gmOnly === 'leave-out', books: 'optional', swaps: {} });
+      const added = (ctx.db.prepare('SELECT id, name FROM setting_packs ORDER BY name').all() as { id: string; name: string }[]).map((p) => p.name);
+      // The world realm itself is never a worldbook's, but its lands are when the library plays in one.
+      const world = ctx.db.prepare(`SELECT s.name FROM realms r JOIN setting_packs s ON s.id = r.pack_id WHERE r.parent_id = 'world' LIMIT 1`).get() as { name: string } | undefined;
+      return { counts: manifest.shared?.counts ?? {}, added, worldFrom: world?.name ?? null };
+    }),
+  );
   // What sharing asks about: the books the world draws on, and safe mode's stand-ins.
   r.get(
     '/worldbooks/share/books',
@@ -432,6 +455,7 @@ export function libraryRoutes(ctx: AppContext) {
     upload.single('file'),
     h((req) => {
       if (!req.file) throw badRequest('Choose a .worldbook file');
+      refuseWrongFile(req.file.buffer, ['worldbook']);
       const manifest = addWorldbookFile(req.file.buffer);
       return { worldbook: { id: manifest.id, name: manifest.name, version: manifest.version, description: manifest.description, counts: manifest.shared?.counts ?? {} }, packs: listSettingPacks(ctx.db) };
     }),
@@ -477,6 +501,7 @@ export function libraryRoutes(ctx: AppContext) {
     upload.single('backup'),
     h((req) => {
       if (!req.file) throw badRequest('Choose a .wkbackup.zip file');
+      refuseWrongFile(req.file.buffer, ['backup']);
       try {
         return restore(req.file.buffer);
       } catch (e) {
@@ -618,7 +643,7 @@ export function libraryRoutes(ctx: AppContext) {
       return ctx.db
         .prepare(
           `SELECT r.id, r.entity_id, r.version, r.change_type, r.reason, r.created_at, e.name FROM entity_revisions r LEFT JOIN entities e ON e.id = r.entity_id
-           ${req.query.all === '1' ? '' : "WHERE r.change_type != 'import'"} ORDER BY r.id DESC LIMIT ?`,
+           ${req.query.all === '1' ? '' : `WHERE r.change_type NOT IN (${APP_CHANGE_TYPES.map((t) => `'${t}'`).join(',')})`} ORDER BY r.id DESC LIMIT ?`,
         )
         .all(limit);
     }),

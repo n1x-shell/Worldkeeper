@@ -13,6 +13,7 @@ import { parseTables } from '../tableAdditions.js';
 import { mapSpecs } from '../mapAdditions.js';
 import { itemTables, treasureData } from '../repo/treasure.js';
 import { findPack, installPack } from './registry.js';
+import { settleBaselines } from '../repo/review.js';
 
 /** Install a pack if needed, then bring its content into the library. Returns what changed, with any ID clashes. */
 export function updatePack(db: DB, id: string, uploadsDir?: string) {
@@ -21,6 +22,7 @@ export function updatePack(db: DB, id: string, uploadsDir?: string) {
   installPack(db, id);
   const result = applyAdditions(db, path.join(found.dir, 'lore'), uploadsDir, id);
   const marked = markPackRows(db, id, found.dir);
+  settleBaselines(db);
   db.prepare('UPDATE setting_packs SET version = ?, updated_at = ? WHERE id = ?').run(found.manifest.version, new Date().toISOString(), id);
   return { ...result, marked };
 }

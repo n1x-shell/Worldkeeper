@@ -1,5 +1,5 @@
 import { buildPart, commonRoot, listZip, measure, planParts, type ZipEntry, type ZipSource } from '@shared/zipParts';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Archive, Check, Download, RotateCcw, Upload, AlertTriangle, X, Pencil } from 'lucide-react';
 import { packsChanged, usePacks } from '../lib/packs';
@@ -66,9 +66,11 @@ export function ImportExportPage() {
   const [large, setLarge] = useState<{ check: ImportCheck; entries: ZipEntry[]; root: string } | null>(null);
   const [run, setRun] = useState<PartsRun | null>(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<Error | string | null>(null);
   const [resolutions, setResolutions] = useState<Record<string, 'keep-local' | 'take-source'>>({});
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<ReactNode | null>(null);
+  // Bumped after an addition is confirmed: the forms start empty again, so nothing is added twice by mistake.
+  const [formKey, setFormKey] = useState(0);
   // A preview that came from the GM's own notes: what the conversion left out, shown with it.
   const [notesReport, setNotesReport] = useState<NotesReport | null>(null);
   const [tab, setTab] = useState<'import' | 'export'>('import');
@@ -94,12 +96,31 @@ export function ImportExportPage() {
         ]}
       />
       {err && <ErrorBox error={err} />}
-      {done && <Card className="border-ok/50 bg-ok/10 text-sm text-ok">{done}</Card>}
+      {done && (
+        <div data-testid="import-done">
+          <Card className="border-ok/50 bg-ok/10 text-sm">{done}</Card>
+        </div>
+      )}
       {tab === 'import' && (
         <div className="space-y-4">
-          <Card className="flex flex-wrap items-end gap-3">
+          <p className="text-sm text-dim" data-testid="import-doors">
+            A backup? Restore it in{' '}
+            <Link to="/backups" className="text-arcane underline">
+              Backups
+            </Link>
+            . A .worldbook? Add it in{' '}
+            <Link to="/worldbooks" className="text-arcane underline">
+              Worldbooks
+            </Link>
+            . Your books&apos; rules?{' '}
+            <Link to="/settings#rules" className="text-arcane underline">
+              Settings, Rules packs
+            </Link>
+            .
+          </p>
+          <Card className="flex flex-wrap items-end gap-3" key={`records-${formKey}`}>
             <Field label="Records from files (a .zip of Markdown files)">
-              <input type="file" accept=".zip,application/zip" onChange={(e) => (setFile(e.target.files?.[0] ?? null), setPreview(null), setNotesReport(null), setDone(null), setLarge(null), setRun(null))} />
+              <input type="file" accept=".zip,application/zip" onChange={(e) => (setFile(e.target.files?.[0] ?? null), setPreview(null), setNotesReport(null), setDone(null), setErr(null), setLarge(null), setRun(null))} />
             </Field>
             <button
               className="btn-primary"
@@ -127,7 +148,7 @@ export function ImportExportPage() {
                   setNotesReport(null);
                   setPreview(await api.upload<PreviewResp>('/api/import/preview', 'archive', file!));
                 } catch (x) {
-                  setErr((x as Error).message);
+                  setErr(x as Error);
                 } finally {
                   setBusy(false);
                 }
@@ -140,6 +161,7 @@ export function ImportExportPage() {
             </p>
           </Card>
           <NotesImport
+            key={`notes-${formKey}`}
             onReset={() => {
               if (notesReport) (setPreview(null), setNotesReport(null));
             }}
@@ -195,7 +217,7 @@ export function ImportExportPage() {
               Part {run.index + 1} of {run.parts.length}
             </div>
           )}
-          {preview && <ImportPreview p={preview} resolutions={resolutions} setResolutions={setResolutions} />}
+          {preview && <ImportPreview p={preview} notes={!!notesReport} resolutions={resolutions} setResolutions={setResolutions} />}
           {preview && notesReport && <NotesReportCard report={notesReport} />}
           {preview && (
             <div className="flex gap-2">
@@ -206,11 +228,7 @@ export function ImportExportPage() {
                   setBusy(true);
                   setErr(null);
                   try {
-                    const r = await api.post<{
-                      result: { created: number; updated: number; unchanged: number; conflictsKept: number; conflictsReplaced: number; relationships: number };
-                      backup: { file: string } | null;
-                      pictures?: number;
-                    }>('/api/import/commit', { token: preview.token, resolutions, ...(run ? { part: run.index + 1 } : {}) });
+                    const r = await api.post<CommitResp>('/api/import/commit', { token: preview.token, resolutions, ...(run ? { part: run.index + 1 } : {}) });
                     if (run && run.index + 1 < run.parts.length) {
                       // On to the next part: built and previewed the same way.
                       const next = { ...run, index: run.index + 1 };
@@ -225,18 +243,18 @@ export function ImportExportPage() {
                       setRun(null);
                       setLarge(null);
                     }
-                    setDone(
-                      `${run ? `All ${run.parts.length} parts added, and the links between them made. Last part: ` : ''}Added: ${r.result.created} created, ${r.result.updated} updated, ${r.result.unchanged} unchanged, ${r.result.conflictsKept} conflicts kept local, ${r.result.conflictsReplaced} replaced from source. ${r.result.relationships} relationships.${r.pictures ? ` ${r.pictures} ${r.pictures === 1 ? 'picture' : 'pictures'} put on their records.` : ''}${r.backup ? ` Backup first: ${r.backup.file}.` : ''}`,
-                    );
+                    setDone(<AddedResult r={r} source={preview.summary.sourceName} parts={run?.parts.length} debug={debug} />);
                     setPreview(null);
                     setNotesReport(null);
+                    setFile(null);
+                    setFormKey((k) => k + 1);
                     await reloadIndex();
                     await reloadMeta();
                     // A setting's archive installs its pack (its realms, types and tools).
                     await packsChanged();
                     void reloadRuns();
                   } catch (x) {
-                    setErr(`Adding failed and was rolled back: ${(x as Error).message}`);
+                    setErr(`Nothing was added (the library is as it was): ${(x as Error).message}`);
                   } finally {
                     setBusy(false);
                   }
@@ -249,6 +267,7 @@ export function ImportExportPage() {
               </button>
             </div>
           )}
+          <SharedFileCard />
           <Card title="Added before" flush>
             {!runs ? (
               <Loading inline />
@@ -278,21 +297,33 @@ export function ImportExportPage() {
   );
 }
 
+/** What happens to a record, in the GM's words. */
+const ACTION_WORD: Record<string, string> = { create: 'New', update: 'Changed', unchanged: 'Unchanged', conflict: 'You changed it too' };
+
 function ImportPreview({
   p,
+  notes,
   resolutions,
   setResolutions,
 }: {
   p: PreviewResp;
+  /** From the GM's own notes, not a Worldkeeper archive. */
+  notes: boolean;
   resolutions: Record<string, 'keep-local' | 'take-source'>;
   setResolutions: (r: Record<string, 'keep-local' | 'take-source'>) => void;
 }) {
   const debug = useDebug();
   const s = p.summary;
   const [show, setShow] = useState<'actions' | 'skipped' | 'duplicates' | 'broken' | 'files'>('actions');
+  const n = (k: string) => s.counts.byAction[k] ?? 0;
+  const said = [n('create') && `${n('create')} new`, n('update') && `${n('update')} changed`, n('conflict') && `${n('conflict')} you changed too`, n('unchanged') && `${n('unchanged')} unchanged`].filter(Boolean);
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <p className="text-sm" data-testid="import-preview-summary">
+        {s.entityCount} {s.entityCount === 1 ? 'record' : 'records'} in {s.sourceName.replace(/ \(your notes\)$/, '')}
+        {said.length ? `: ${said.join(', ')}` : ''}. Nothing is added until you confirm.
+      </p>
+      <div className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-4 ${debug ? '' : 'hidden'}`}>
         <Stat
           label="Files"
           value={s.fileCount}
@@ -326,7 +357,12 @@ function ImportPreview({
           Protected: {d.path}. {d.note}
         </div>
       ))}
-      {s.missingFromSource.length > 0 && <div className="text-sm text-dim">{s.missingFromSource.length} records added before are not in these files. They are kept, never deleted.</div>}
+      {s.missingFromSource.length > 0 && !notes && (
+        <div className="text-sm text-dim">
+          {s.missingFromSource.length} {s.missingFromSource.length === 1 ? 'record' : 'records'} added from an earlier copy of these files {s.missingFromSource.length === 1 ? 'is' : 'are'} not in this one.{' '}
+          {s.missingFromSource.length === 1 ? 'It is' : 'They are'} kept, never deleted.
+        </div>
+      )}
       {s.conflicts.length > 0 && (
         <Card className="border-warn/50 space-y-1">
           <div className="text-warn text-sm font-medium">Conflicts: you edited these records and the source also changed. Default keeps your version.</div>
@@ -347,13 +383,7 @@ function ImportPreview({
           ))}
         </Card>
       )}
-      <Segmented
-        size="sm"
-        label="Show"
-        value={show}
-        onChange={setShow}
-        options={(debug ? (['actions', 'skipped', 'duplicates', 'broken', 'files'] as const) : (['actions'] as const)).map((k) => ({ value: k, label: k }))}
-      />
+      {debug && <Segmented size="sm" label="Show" value={show} onChange={setShow} options={(['actions', 'skipped', 'duplicates', 'broken', 'files'] as const).map((k) => ({ value: k, label: k }))} />}
       <Card flush>
         {show === 'actions' && (
           <DataTable
@@ -365,7 +395,12 @@ function ImportPreview({
               ...(debug ? [{ key: 'id', label: 'ID', sortable: true, className: 'text-xs' }] : []),
               { key: 'name', label: 'Name', sortable: true },
               { key: 'type', label: 'Type', sortable: true, render: (e) => <TypeBadge type={e.type} /> },
-              { key: 'action', label: 'Action', sortable: true, render: (e) => <span className={e.action === 'conflict' ? 'text-warn' : e.action === 'create' ? 'text-ok' : ''}>{e.action}</span> },
+              {
+                key: 'action',
+                label: 'What happens',
+                sortable: true,
+                render: (e) => <span className={e.action === 'conflict' ? 'text-warn' : e.action === 'create' ? 'text-ok' : ''}>{ACTION_WORD[e.action] ?? e.action}</span>,
+              },
             ]}
           />
         )}
@@ -432,7 +467,6 @@ function Stat({ label, value, sub }: { label: string; value: number | string; su
 
 function ExportPanel() {
   const { data: campaigns } = useApi<{ id: number; title: string }[]>('/api/campaigns');
-  const [jsonErr, setJsonErr] = useState<string | null>(null);
   const items: [string, string, string][] = [
     ['/api/export/full', 'Full world ZIP', 'Markdown library + complete JSON data + every original source file + map images.'],
     ['/api/export/markdown', 'Markdown library', 'One file per record in the library format. Can be added to any library.'],
@@ -461,38 +495,114 @@ function ExportPanel() {
           {campaigns && !campaigns.length && <Empty compact title="No campaigns." />}
         </div>
       </Card>
-      <Card title="Add a shared file">
-        <p className="text-xs text-dim mb-2">
-          A full JSON export or a full-world ZIP loads into an empty installation only (the ZIP brings its maps and pictures too). A campaign export is added as a new campaign; anything it refers to that this
-          library doesn't have is listed.
+    </div>
+  );
+}
+
+/** Bringing in a campaign or a whole world someone shared (moved here from Share, which is all downloads: library-2). */
+function SharedFileCard() {
+  const [jsonErr, setJsonErr] = useState<Error | null>(null);
+  return (
+    <Card title="A campaign or a whole world someone shared (.json or .zip)">
+      <p className="text-xs text-dim mb-2">
+        A campaign is added as a new campaign; anything it refers to that this library doesn&apos;t have is listed. A whole world (Full world ZIP, or JSON data) loads only into an empty library: to
+        keep this one, open it as a new library in{' '}
+        <Link to="/libraries" className="text-arcane underline">
+          Libraries
+        </Link>
+        .
+      </p>
+      {jsonErr && <ErrorBox error={jsonErr} />}
+      <input
+        type="file"
+        accept="application/json,.json,.zip,application/zip"
+        aria-label="Shared file"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          try {
+            const r = await api.upload<{ missing?: { world: string | null; packs: string[]; records: string[]; maps: string[] } }>('/api/import/json', 'file', f);
+            const m = r.missing;
+            const lines = m
+              ? [
+                  m.world && `its world, ${m.world}`,
+                  m.packs.length && `the worldbooks ${m.packs.join(', ')}`,
+                  m.records.length && `${m.records.length} record${m.records.length === 1 ? '' : 's'} it refers to (${m.records.slice(0, 8).join(', ')}${m.records.length > 8 ? '…' : ''})`,
+                  m.maps.length && `the maps ${m.maps.join(', ')} (its travel on them was left out)`,
+                ].filter(Boolean)
+              : [];
+            if (lines.length) window.alert(`The campaign was added. This library doesn't have:\n\n- ${lines.join('\n- ')}`);
+            location.reload();
+          } catch (x) {
+            setJsonErr(x as Error);
+          }
+        }}
+      />
+    </Card>
+  );
+}
+
+interface CommitResp {
+  result: { created: number; updated: number; unchanged: number; conflictsKept: number; conflictsReplaced: number; relationships: number };
+  backup: { file: string } | null;
+  pictures?: number;
+  /** The first few records made or changed, by name. */
+  records?: { id: string; name: string; created: boolean }[];
+  /** How many of them wait as Proposed for the GM's approval. */
+  proposed?: number;
+}
+
+/** What adding made, in words, with the way to the records (library-8). */
+function AddedResult({ r, source, parts, debug }: { r: CommitResp; source: string; parts?: number; debug: boolean }) {
+  const made = r.result.created;
+  const changed = r.result.updated + r.result.conflictsReplaced;
+  const names = r.records ?? [];
+  const total = made + changed;
+  const from = source.replace(/ \(your notes\)$/, '').replace(/ \(part \d+ of \d+\)$/, '');
+  const counts = [made && `${made} ${made === 1 ? 'record' : 'records'} added`, changed && `${changed} changed`].filter(Boolean).join(' and ');
+  const one = total === 1 && names.length === 1 ? names[0] : null;
+  return (
+    <div className="space-y-1">
+      <p className="text-ok font-medium">
+        {parts ? `All ${parts} parts added, and the links between them made. ` : ''}
+        {total ? `${counts} from ${from}` : `Nothing changed: ${from} matches what the library has`}
+        {names.length > 0 && (
+          <>
+            {': '}
+            {names.map((x, i) => (
+              <span key={x.id}>
+                {i > 0 && ', '}
+                <EntityLink id={x.id}>{x.name}</EntityLink>
+              </span>
+            ))}
+            {total > names.length ? ` and ${total - names.length} more` : ''}
+          </>
+        )}
+        .
+      </p>
+      {!!r.proposed && (
+        <p>
+          {r.proposed === total ? (total === 1 ? 'It is' : 'They are') : `${r.proposed} of them are`} Proposed until you approve {r.proposed === 1 ? 'it' : 'them'}:{' '}
+          <Link to="/review" className="btn ml-1">
+            Review {r.proposed === 1 ? 'it' : 'them'}
+          </Link>{' '}
+          <Link to="/browse/all?canon=PROPOSED" className="btn-ghost">
+            See them in All Lore
+          </Link>
         </p>
-        {jsonErr && <ErrorBox error={jsonErr} />}
-        <input
-          type="file"
-          accept="application/json,.json,.zip,application/zip"
-          aria-label="Shared file"
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            try {
-              const r = await api.upload<{ missing?: { world: string | null; packs: string[]; records: string[]; maps: string[] } }>('/api/import/json', 'file', f);
-              const m = r.missing;
-              const lines = m
-                ? [
-                    m.world && `its world, ${m.world}`,
-                    m.packs.length && `the worldbooks ${m.packs.join(', ')}`,
-                    m.records.length && `${m.records.length} record${m.records.length === 1 ? '' : 's'} it refers to (${m.records.slice(0, 8).join(', ')}${m.records.length > 8 ? '…' : ''})`,
-                    m.maps.length && `the maps ${m.maps.join(', ')} (its travel on them was left out)`,
-                  ].filter(Boolean)
-                : [];
-              if (lines.length) window.alert(`The campaign was added. This library doesn't have:\n\n- ${lines.join('\n- ')}`);
-              location.reload();
-            } catch (x) {
-              setJsonErr((x as Error).message);
-            }
-          }}
-        />
-      </Card>
+      )}
+      {!r.proposed && total > 0 && !one && (
+        <p>
+          <Link to="/browse/all" className="text-arcane underline">
+            See them in All Lore
+          </Link>
+        </p>
+      )}
+      <p className="text-dim">
+        {r.pictures ? `${r.pictures} ${r.pictures === 1 ? 'picture' : 'pictures'} put on their records. ` : ''}
+        {r.result.conflictsKept ? `${r.result.conflictsKept} ${r.result.conflictsKept === 1 ? 'record you had changed was' : 'records you had changed were'} kept as yours. ` : ''}
+        {r.backup ? `A backup was made first${debug ? ` (${r.backup.file})` : ''}.` : ''}
+      </p>
     </div>
   );
 }
@@ -500,7 +610,8 @@ function ExportPanel() {
 // ------------------------------------------------------------------ Canon review
 interface Review {
   modified: { id: string; name: string; type: string; updated_at: string }[];
-  proposed: { id: string; name: string; type: string; origin: string }[];
+  /** Proposed records with no proposal open for them (from files or notes): approved or rejected beside the proposals. */
+  proposed: { id: string; name: string; type: string; origin: string; created_at: string }[];
   conflicts: { id: string; name: string }[];
   missingSources: { id: string; name: string; origin: string }[];
   duplicates: { records: { id: string; name: string; type: string }[]; acknowledgedDualRole: boolean }[];
@@ -514,7 +625,7 @@ export function ReviewPage() {
   const debug = useDebug();
   const { roles } = usePacks();
   const { data, reload, error } = useApi<Review>('/api/review');
-  const [tab, setTab] = useState<'proposals' | 'modified' | 'proposed' | 'duplicates' | 'conflicts' | 'sources'>('proposals');
+  const [tab, setTab] = useState<'proposals' | 'modified' | 'duplicates' | 'conflicts' | 'sources'>('proposals');
   const [diffFor, setDiffFor] = useState<string | null>(null);
   const { toast, node } = useToast();
   const { reloadIndex } = useAppState();
@@ -527,6 +638,19 @@ export function ReviewPage() {
     void reload();
     void reloadIndex();
   };
+  /** Proposed records (library-1): approve as canon, or reject (set aside, archived; its history keeps it). */
+  const decideRecords = async (ids: string[], decision: 'approve' | 'reject', what: string) => {
+    if (decision === 'reject' && !(await ask({ title: `Reject ${what}?`, body: 'Rejected records are set aside (archived): they leave the lists. Nothing is deleted; tick Include archived in All Lore to find them again.', confirmLabel: 'Reject', danger: true })))
+      return;
+    if (decision === 'approve' && ids.length > 1 && !(await ask({ title: `Approve ${what}?`, body: 'They become canon.', confirmLabel: `Approve ${ids.length}` }))) return;
+    const r = await api.post<{ changed: number }>('/api/review/records', { ids, decision });
+    toast(`${r.changed} ${r.changed === 1 ? 'record' : 'records'} ${decision === 'approve' ? 'approved as canon' : 'rejected and set aside'}`);
+    void reload();
+    void reloadIndex();
+  };
+  const waiting = data.proposals.length + data.proposed.length;
+  // Everything Approve all covers: the proposed records, and new-record proposals (a campaign's change is looked at one by one).
+  const approveAllIds = [...data.proposed.map((r) => r.id), ...data.proposals.filter((p) => p.kind === 'new_entity' && p.entity_id).map((p) => p.entity_id!)];
   return (
     <div className="space-y-4">
       {node}
@@ -535,9 +659,8 @@ export function ReviewPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'proposals', label: `Awaiting approval (${data.proposals.length})` },
+          { id: 'proposals', label: `Awaiting approval (${waiting})` },
           { id: 'modified', label: `Changed canon (${data.modified.length})` },
-          { id: 'proposed', label: `Proposed records (${data.proposed.length})` },
           { id: 'duplicates', label: `Possible duplicates (${data.duplicates.length})` },
           { id: 'conflicts', label: `Conflicts (${data.conflicts.length})` },
           ...(debug ? [{ id: 'sources' as const, label: `Missing sources (${data.missingSources.length})` }] : []),
@@ -545,6 +668,14 @@ export function ReviewPage() {
       />
       {tab === 'proposals' && (
         <div className="space-y-2">
+          {approveAllIds.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="btn-primary" onClick={() => void decideRecords(approveAllIds, 'approve', `all ${approveAllIds.length} records`)} data-testid="approve-all">
+                <Check size={14} /> Approve all ({approveAllIds.length})
+              </button>
+              <span className="text-xs text-dim">Every new record waiting here becomes canon.</span>
+            </div>
+          )}
           {data.proposals.map((p) => (
             <Card key={p.id} className="flex flex-wrap gap-3 items-start">
               <div className="flex-1 min-w-60">
@@ -574,12 +705,38 @@ export function ReviewPage() {
               </div>
             </Card>
           ))}
-          {!data.proposals.length && <Empty title="Nothing awaiting approval." />}
+          {data.proposed.map((r) => (
+            <div key={r.id} data-testid="proposed-record">
+            <Card className="flex flex-wrap gap-3 items-start">
+              <div className="flex-1 min-w-60">
+                <div className="text-xs text-dim">
+                  {r.origin === 'import' ? 'Brought in from files' : 'Proposed record'} · {new Date(r.created_at).toLocaleString()}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <EntityLink id={r.id} className="font-medium">
+                    {r.name}
+                  </EntityLink>
+                  <TypeBadge type={r.type} />
+                  {debug && <span className="text-xs text-dim">{r.id}</span>}
+                </div>
+              </div>
+              <div className="flex gap-1">
+                <button className="btn-primary" onClick={() => void decideRecords([r.id], 'approve', r.name)} aria-label={`Approve ${r.name}`}>
+                  <Check size={14} /> Approve
+                </button>
+                <button className="btn-danger" onClick={() => void decideRecords([r.id], 'reject', r.name)} aria-label={`Reject ${r.name}`}>
+                  <X size={14} /> Reject
+                </button>
+              </div>
+            </Card>
+            </div>
+          ))}
+          {!waiting && <Empty title="Nothing awaiting approval." />}
         </div>
       )}
       {tab === 'modified' && (
         <div className="space-y-2">
-          <p className="text-sm text-dim">Canon records that were edited. Approve the edit, or revert to the approved text.</p>
+          <p className="text-sm text-dim">Records you or a campaign changed since their text was last approved. Approve the change, or go back to the approved text. A worldbook&apos;s own corrections aren&apos;t listed.</p>
           {data.modified.map((m) => (
             <Card key={m.id}>
               <div className="flex flex-wrap items-center gap-2">
@@ -618,7 +775,6 @@ export function ReviewPage() {
           {!data.modified.length && <Empty title="No canon records have unreviewed edits." />}
         </div>
       )}
-      {tab === 'proposed' && <SimpleList rows={data.proposed.map((r) => ({ id: r.id, name: r.name, extra: r.origin }))} empty="No PROPOSED records." />}
       {tab === 'duplicates' && (
         <div className="space-y-2">
           <p className="text-sm text-dim">Records that share a name. Many are deliberate, such as a city and the faction of the same name; link them with “Same being as” instead of merging. Where two really are the same thing, open the one to keep and choose <b>More → Merge another record into this</b>.</p>
@@ -719,7 +875,11 @@ export function BrokenPage() {
   const { data } = useApi<{ references: { from: string; from_name: string; ref: string; where: string }[]; danglingRelationships: unknown[] }>('/api/broken');
   return (
     <div className="space-y-4">
-      <PageHeader title="Broken References" note="@[Name] mentions, `Name [ID]` references and relationships that point at a record that does not exist." />
+      <PageHeader
+        title="Broken References"
+        subtitle="Links in your records to records that no longer exist, such as a worldbook's after it is removed."
+        note="@[Name] mentions, `Name [ID]` references and relationships that point at a record that does not exist."
+      />
       {!data ? (
         <Loading />
       ) : !data.references.length && !data.danglingRelationships.length ? (
@@ -733,7 +893,7 @@ export function BrokenPage() {
             rowKey={(_, i) => i}
             columns={[
               { key: 'from', label: 'From', sortValue: (r) => r.from_name, render: (r) => <EntityLink id={r.from}>{r.from_name}</EntityLink> },
-              { key: 'ref', label: 'Missing ID', sortable: true, className: 'text-danger' },
+              { key: 'ref', label: 'Points at', sortable: true, className: 'text-danger' },
               { key: 'where', label: 'Where', sortable: true, className: 'text-xs text-dim' },
             ]}
           />
@@ -755,6 +915,9 @@ interface Problem {
 /** Things in the library that don't agree with each other. A report only: fix each by hand from its links. */
 export function ConsistencyPage() {
   const { data, reload, loading } = useApi<{ checked: number; problems: Problem[] }>('/api/library/consistency');
+  // Links in the text to records that are gone (after a worldbook is removed, say) are listed on their own page (library-15).
+  const { data: broken } = useApi<{ references: unknown[]; danglingRelationships: unknown[] }>('/api/broken');
+  const goneLinks = broken ? broken.references.length + broken.danglingRelationships.length : 0;
   const groups = new Map<string, Problem[]>();
   for (const p of data?.problems ?? []) groups.set(p.check, [...(groups.get(p.check) ?? []), p]);
   return (
@@ -769,6 +932,19 @@ export function ConsistencyPage() {
           </button>
         }
       />
+      {goneLinks > 0 && (
+        <div data-testid="broken-links-line">
+        <Card className="border-warn/50 text-sm flex flex-wrap items-center gap-2">
+          <AlertTriangle size={14} className="text-warn" aria-hidden />
+          <span className="flex-1">
+            {goneLinks} {goneLinks === 1 ? 'link leads' : 'links lead'} to records that no longer exist.
+          </span>
+          <Link to="/broken" className="btn">
+            See them
+          </Link>
+        </Card>
+        </div>
+      )}
       {!data ? (
         <Loading />
       ) : !data.problems.length ? (
@@ -904,8 +1080,26 @@ export function OpenQuestionsPage() {
 }
 
 // ------------------------------------------------------------------ History
+/** A reason as the GM reads it: without the project's decision numbers ("(owner decision, X-123)"), unless technical details are on. */
+const plainReason = (reason: string, debug: boolean) => (debug ? reason : reason.replace(/\s*\((?:owner decision, )?[A-Z]{2,5}-\d+\)/g, ''));
+const HISTORY_CHANGE: Record<string, string> = {
+  edit: 'Edited',
+  create: 'Created',
+  revert: 'Restored',
+  import: 'From a worldbook or file',
+  'pre-import': 'Before an update',
+  worldbook: 'Worldbook correction',
+  bulk: 'Changed with others',
+  merge: 'Merged',
+  approved: 'Approved',
+  'canon-approval': 'Approved as canon',
+};
+
 export function HistoryPage() {
-  const [all, setAll] = useState(false);
+  const debug = useDebug();
+  // ?all=1 (from a worldbook's update): the worldbook's changes shown too.
+  const { search } = useLocation();
+  const [all, setAll] = useState(() => new URLSearchParams(search).get('all') === '1');
   const { data } = useApi<{ id: number; entity_id: string; name: string | null; version: number; change_type: string; reason: string; created_at: string }[]>(
     `/api/history?limit=300${all ? '&all=1' : ''}`,
   );
@@ -913,7 +1107,7 @@ export function HistoryPage() {
     <div className="space-y-4">
       <PageHeader title="Change History" subtitle="Every change to every record: what, when and why." />
       <CheckBox checked={all} onChange={setAll}>
-        Include import events
+        Also show changes made by worldbooks and updates
       </CheckBox>
       <Card flush>
         {!data ? (
@@ -935,8 +1129,8 @@ export function HistoryPage() {
                   </>
                 ),
               },
-              { key: 'change_type', label: 'Change', sortable: true },
-              { key: 'reason', label: 'Reason', className: 'text-sm' },
+              { key: 'change_type', label: 'Change', sortable: true, render: (r) => (debug ? r.change_type : (HISTORY_CHANGE[r.change_type] ?? r.change_type)) },
+              { key: 'reason', label: 'Reason', className: 'text-sm', render: (r) => plainReason(r.reason, debug) },
             ]}
           />
         )}

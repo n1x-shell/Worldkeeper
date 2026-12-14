@@ -183,6 +183,9 @@ export const WORKSPACES: Workspace[] = [
         items: [
           { to: '/campaign?show=table', label: 'Players’ handbook and links', icon: Radio },
           { to: '/campaign/party-export', label: 'What the Party Knows', icon: Printer },
+          // The way to put the handbook online, from where the GM thinks of the players (jobs-15). The page stays the
+          // Library's (the address with a question is never lit, and doesn't move the page to this workspace).
+          { to: '/publish?from=campaign', label: 'Publish the handbook online', icon: Globe2 },
         ],
       },
     ],

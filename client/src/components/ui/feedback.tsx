@@ -30,11 +30,31 @@ export function Loading({ label = 'Loading…', inline, lines = 3 }: { label?: s
   );
 }
 
+/**
+ * The page a refusal points to, when the app sent one: a file given to the wrong page names the page that takes it
+ * (UX review library-2), and the box leads there.
+ */
+const doorOf = (error: Error | string): { to: string; label: string } | null => {
+  const door = typeof error === 'string' ? undefined : (error as { body?: { details?: { door?: { to?: unknown; label?: unknown } } } }).body?.details?.door;
+  return door && typeof door.to === 'string' && door.to.startsWith('/') && typeof door.label === 'string' ? { to: door.to, label: door.label } : null;
+};
+
 export function ErrorBox({ error, onRetry }: { error: Error | string; onRetry?: () => void }) {
+  const door = doorOf(error);
   return (
     <div className="panel border-danger/50 bg-danger/5 p-4 text-sm text-danger flex items-start gap-2" role="alert">
       <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-      <div className="flex-1">{typeof error === 'string' ? error : error.message}</div>
+      <div className="flex-1">
+        {typeof error === 'string' ? error : error.message}
+        {door && (
+          <>
+            {' '}
+            <Link to={door.to} className="text-arcane underline">
+              Go to {door.label}
+            </Link>
+          </>
+        )}
+      </div>
       {onRetry && (
         <button className="btn" onClick={onRetry}>
           Retry

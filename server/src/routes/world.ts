@@ -24,7 +24,7 @@ import { stateForEntity, getActiveCampaignId, listProposals } from '../repo/camp
 import { entityToMarkdown } from '../backup/exporter.js';
 import { parseJson } from '../lib/json.js';
 import { badRequest, notFound } from '../lib/errors.js';
-import { canonReview, baselineFor, reviewDecision } from '../repo/review.js';
+import { canonReview, baselineFor, decideProposedRecords, reviewDecision } from '../repo/review.js';
 import { decideProposal } from '../repo/campaigns.js';
 import { splitSections } from '../import/parseMarkdown.js';
 import { isSecretHeading, playerEntity } from '../player/projection.js';
@@ -479,6 +479,11 @@ export function worldRoutes(ctx: AppContext) {
   r.get(
     '/review',
     h(() => canonReview(ctx.db)),
+  );
+  // Proposed records (from files, notes, or set by hand): approve them as canon, or reject them, one or many at once.
+  r.post(
+    '/review/records',
+    h((req) => decideProposedRecords(ctx.db, req.body)),
   );
   r.post(
     '/review/:id',

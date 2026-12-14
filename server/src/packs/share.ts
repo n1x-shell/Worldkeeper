@@ -366,7 +366,7 @@ export function readWorldbook(buf: Buffer): { manifest: SharedManifest; files: {
   if (entries.length > LIMITS.files) throw badRequest(`That worldbook has too many files (${entries.length}).`);
   // A worldbook zipped with its folder: read it from inside the folder.
   const head = entries.find((e) => /(^|\/)pack\.json$/.test(e.entryName) && e.entryName.split('/').length <= 2);
-  if (!head) throw badRequest('That file is not a worldbook: it has no pack.json.');
+  if (!head) throw badRequest('That file is not a worldbook. A worldbook is made in Worldbooks, with Share as a worldbook.');
   const root = head.entryName.slice(0, -'pack.json'.length);
   let total = 0;
   const files: { path: string; data: Buffer }[] = [];

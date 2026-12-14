@@ -205,7 +205,7 @@ export function importFullWorldZip(db: DB, paths: Paths, buffer: Buffer) {
     throw badRequest('Not a ZIP file');
   }
   const json = zip.getEntry('worldkeeper.json');
-  if (!json) throw badRequest('Not a full-world ZIP: it has no worldkeeper.json. Add a Markdown ZIP from Add and Share instead.');
+  if (!json) throw badRequest('That is not a whole world shared from The Worldkeeper (Add and Share, Share, Full world ZIP).');
   importJson(db, JSON.parse(json.getData().toString('utf8')));
   let pictures = 0;
   fs.mkdirSync(paths.uploadsDir, { recursive: true });

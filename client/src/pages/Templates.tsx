@@ -34,7 +34,7 @@ const CATEGORY_LABEL: Record<TypeCategory, string> = {
 
 const TRAIT_LABEL: Partial<Record<keyof TypeTraits, string>> = {
   place: 'A place (maps, locations, hometowns)',
-  regionLike: 'Large enough for a region panel (terrain, encounters)',
+  regionLike: 'Has terrain and encounters (a region panel)',
   holdable: 'A thing someone can carry or own',
   group: 'A group of people (standing, faction web)',
   folk: 'A people or species (names, the character builder)',
@@ -45,7 +45,7 @@ const TRAIT_LABEL: Partial<Record<keyof TypeTraits, string>> = {
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function TemplatesPage() {
-  const { recordTypes: all, reloadTypes } = useAppState();
+  const { recordTypes: all, reloadTypes, debug } = useAppState();
   const recordTypes = useRecordTypes();
   const { data: templates, error, reload } = useApi<ClientTemplate[]>('/api/templates');
   const [showArchived, setShowArchived] = useState(false);
@@ -58,14 +58,34 @@ export function TemplatesPage() {
   const forType = (templates ?? []).filter((t) => t.type === current?.key);
   const byCategory = useMemo(() => TYPE_CATEGORIES.map((c) => ({ c, types: shown.filter((t) => t.category === c) })).filter((g) => g.types.length), [shown]);
 
-  const run = async (f: () => Promise<unknown>, done?: string) => {
+  const run = async (f: () => Promise<unknown>, done?: string, undo?: () => void) => {
     try {
       await f();
       await Promise.all([reload(), reloadTypes()]);
-      if (done) toast(done, 'ok');
+      if (done) toast(done, 'ok', undo ? { label: 'Undo', run: undo } : undefined);
     } catch (e) {
       toast(message(e), 'danger');
     }
+  };
+  /** Hide a type (archive it) after asking, or bring it back. It stays chosen, greyed, with Bring back in the same place (library-12). */
+  const setHidden = async (t: ClientRecordType, hide: boolean) => {
+    const n = t.records ?? 0;
+    if (
+      hide &&
+      !(await ask({
+        title: `Hide ${t.label}?`,
+        body: `${t.label} leaves the New menu and the choices for new records. ${n ? `Its ${n.toLocaleString('en')} ${n === 1 ? 'record stays' : 'records stay'} as ${n === 1 ? 'it is' : 'they are'}. ` : ''}Bring it back with Show hidden types.`,
+        confirmLabel: 'Hide it',
+      }))
+    )
+      return;
+    setPicked(t.key);
+    if (hide) setShowArchived(true);
+    await run(
+      () => api.patch(`/api/record-types/${t.key}`, { archived: hide }),
+      hide ? `${t.label} hidden` : `${t.label} brought back`,
+      hide ? () => void run(() => api.patch(`/api/record-types/${t.key}`, { archived: false }), `${t.label} brought back`) : undefined,
+    );
   };
 
   if (error) return <ErrorBox error={error} />;
@@ -83,6 +103,9 @@ export function TemplatesPage() {
       />
       <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
         <nav aria-label="Record types" className="space-y-4">
+          <Toggle checked={showArchived} onChange={setShowArchived} className="text-dim text-sm">
+            Show hidden types
+          </Toggle>
           {byCategory.map(({ c, types }) => (
             <div key={c}>
               <div className="section-title text-xs! mb-1">{CATEGORY_LABEL[c]}</div>
@@ -95,11 +118,12 @@ export function TemplatesPage() {
                         type="button"
                         onClick={() => setPicked(t.key)}
                         aria-current={current?.key === t.key}
+                        title={`${n} ${n === 1 ? 'template' : 'templates'}`}
                         className={`w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${current?.key === t.key ? 'bg-gold/10 text-gold' : 'hover:bg-raised'} ${t.archived ? 'opacity-60' : ''}`}
                       >
                         <span className="flex-1 truncate">{t.label}</span>
+                        {t.archived && <span className="text-xs text-dim">hidden</span>}
                         {t.pack ? <Badge tone="gold">Oros</Badge> : !t.builtin && <Badge tone="arcane">Yours</Badge>}
-                        <span className="text-xs text-dim num">{n || ''}</span>
                       </button>
                     </li>
                   );
@@ -107,9 +131,6 @@ export function TemplatesPage() {
               </ul>
             </div>
           ))}
-          <Toggle checked={showArchived} onChange={setShowArchived} className="text-dim text-sm">
-            Show archived types
-          </Toggle>
         </nav>
 
         {current ? (
@@ -118,13 +139,8 @@ export function TemplatesPage() {
               title={current.label}
               aside={
                 <div className="flex gap-1.5">
-                  <button
-                    className="btn-ghost text-xs"
-                    onClick={() =>
-                      void run(() => api.patch(`/api/record-types/${current.key}`, { archived: !current.archived }), current.archived ? `${current.label} restored` : `${current.label} archived`)
-                    }
-                  >
-                    {current.archived ? 'Restore type' : 'Archive type'}
+                  <button className={current.archived ? 'btn-primary text-xs' : 'btn text-xs'} onClick={() => void setHidden(current, !current.archived)} data-testid="hide-type">
+                    {current.archived ? 'Bring back' : 'Hide this type…'}
                   </button>
                   {!current.builtin && !current.records && (
                     <button
@@ -141,8 +157,10 @@ export function TemplatesPage() {
               }
             >
               <div className="flex flex-wrap items-center gap-1.5 text-sm">
-                <Badge>New IDs: {current.prefix}-0001</Badge>
-                <Badge>{(current.records ?? 0).toLocaleString('en')} records</Badge>
+                {debug && <Badge>New IDs: {current.prefix}-0001</Badge>}
+                <Badge>
+                  {(current.records ?? 0).toLocaleString('en')} {current.records === 1 ? 'record' : 'records'}
+                </Badge>
                 {current.pack && <Badge tone="gold">Oros worldbook</Badge>}
                 {(Object.keys(TRAIT_LABEL) as (keyof TypeTraits)[])
                   .filter((k) => current.traits[k])
@@ -152,7 +170,7 @@ export function TemplatesPage() {
                     </Badge>
                   ))}
               </div>
-              {current.archived && <p className="text-xs text-dim mt-2">Archived: not offered for new records. Its records keep it.</p>}
+              {current.archived && <p className="text-xs text-dim mt-2">Hidden: not offered for new records. Its records keep it.</p>}
             </Card>
 
             {forType.length === 0 && (

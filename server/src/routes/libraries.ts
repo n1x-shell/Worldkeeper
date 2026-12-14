@@ -6,6 +6,7 @@ import Database from 'better-sqlite3';
 import type { AppContext } from '../context.js';
 import { h } from './util.js';
 import { badRequest, notFound } from '../lib/errors.js';
+import { refuseWrongFile } from '../import/whatFile.js';
 import { findPack, installPack, listPacks as listWorldbooks } from '../packs/registry.js';
 import { updatePack } from '../packs/content.js';
 import { adoptWorldbookRealms, removeWorldbookFile, type SharedManifest } from '../packs/share.js';
@@ -110,6 +111,7 @@ export function librariesRoutes(ctx: AppContext) {
     upload.single('file'),
     h((req) => {
       if (!req.file) throw badRequest('Choose a full-world ZIP');
+      refuseWrongFile(req.file.buffer, ['world']);
       if (req.file.buffer.subarray(0, 2).toString('latin1') !== 'PK') throw badRequest('Not a ZIP file: choose a full-world ZIP from Add and Share');
       const fallback = (req.file.originalname || 'Imported library').replace(/\.zip$/i, '').replace(/[-_]+/g, ' ');
       const e = createLibrary(root(), String(req.body?.name ?? req.query.name ?? '').trim() || fallback);
@@ -188,6 +190,7 @@ export function librariesRoutes(ctx: AppContext) {
     upload.single('file'),
     h((req) => {
       if (!req.file) throw badRequest('Choose a "back up everything" file');
+      refuseWrongFile(req.file.buffer, ['everything']);
       const result = importInstallation(ctx, req.file.buffer);
       return { result, ...list(true) };
     }),

@@ -86,7 +86,7 @@ describe('navigation', () => {
       Campaign: ['Overview', 'Sessions', 'Session Journal', 'Calendar', 'All Campaigns'],
       Prepare: ['Adventures', 'Encounters', 'Quests', 'Handouts', 'Treasure', 'Rumours'],
       'The world moves': ['Faction Agendas', 'Faction Standing', 'Faction Web', 'State of the World', 'The Return', 'World Events', 'Bastions and Downtime'],
-      'For players': ['Players’ handbook and links', 'What the Party Knows'],
+      'For players': ['Players’ handbook and links', 'What the Party Knows', 'Publish the handbook online'],
     });
   });
 
@@ -145,6 +145,8 @@ describe('the lit sidebar item', () => {
     expect(forPlayers.items.map((i) => [i.label, i.to])).toEqual([
       ['Players’ handbook and links', '/campaign?show=table'],
       ['What the Party Knows', '/campaign/party-export'],
+      // Putting the handbook online, where the GM thinks of the players (jobs-15).
+      ['Publish the handbook online', '/publish?from=campaign'],
     ]);
     expect(activeItem('/campaign', items('campaign'))).toBe('/campaign');
     expect(workspaceFor('/campaign')).toBe('campaign');

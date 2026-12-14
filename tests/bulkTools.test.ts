@@ -14,7 +14,7 @@ describe('tags across the library', () => {
     const a = await make(gm, { name: 'Mara', tags: ['ally', 'harbour'] });
     const b = await make(gm, { name: 'Tam', tags: ['Ally', 'harbour', 'ferry'] });
     const tags = (await request(gm).get('/api/tags')).body as { tag: string; count: number; system: boolean }[];
-    expect(tags.find((t) => t.tag === 'harbour')).toEqual({ tag: 'harbour', count: 2, system: false });
+    expect(tags.find((t) => t.tag === 'harbour')).toEqual({ tag: 'harbour', count: 2, system: false, from: null, readByApp: false });
     expect(tags.find((t) => t.tag === 'status/canon')).toMatchObject({ count: 2, system: true });
     // The editable ones come first.
     expect(tags.findIndex((t) => t.system)).toBeGreaterThan(tags.findIndex((t) => t.tag === 'ferry'));
