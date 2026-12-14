@@ -10,6 +10,7 @@
  */
 import { keepTimelineReveals } from './repo/timeline.js';
 import fs from 'node:fs';
+import { writeFileSafely } from './lib/safeWrite.js';
 import { randomBytes } from 'node:crypto';
 import { addImage } from './repo/entityImages.js';
 import path from 'node:path';
@@ -29,6 +30,7 @@ import { itemTables, treasureData } from './repo/treasure.js';
 import { worldkeeperPath } from './packs/paths.js';
 import { findPack } from './packs/registry.js';
 import { applyHomebrew } from './repo/homebrew.js';
+import { sniffImage } from './lib/images.js';
 
 /** The Worldkeeper pack's lore folder (packs/worldkeeper/lore, or the installed copy). */
 export const DEFAULT_ADDITIONS_DIR = worldkeeperPath('lore');
@@ -173,8 +175,12 @@ export function applyPictures(db: DB, dir: string, uploadsDir: string): number {
     if (typeof p.file !== 'string' || !/^[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(p.file) || !exists.get(p.id) || have.get(p.id, p.file)) continue;
     const from = path.join(folder, p.file);
     if (!fs.existsSync(from)) continue;
-    const name = `record-${String(p.id).replace(/[^\w-]/g, '')}-${randomBytes(6).toString('hex')}${path.extname(p.file).toLowerCase()}`;
-    fs.copyFileSync(from, path.join(uploadsDir, name));
+    // Named for what it is, not what it is called: a file that isn't a picture is left out, and a .jpeg is kept as a .jpg.
+    const data = fs.readFileSync(from);
+    const ext = sniffImage(data);
+    if (!ext) continue;
+    const name = `record-${String(p.id).replace(/[^\w-]/g, '')}-${randomBytes(6).toString('hex')}${ext}`;
+    writeFileSafely(path.join(uploadsDir, name), data);
     addImage(db, p.id, name, { caption: typeof p.caption === 'string' ? p.caption : '', player_visible: !!p.player_visible, origin: p.file });
     added++;
   }

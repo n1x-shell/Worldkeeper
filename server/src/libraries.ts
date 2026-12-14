@@ -11,6 +11,7 @@
  * becomes the first library on the first start, after a backup (§3.4).
  */
 import fs from 'node:fs';
+import { writeFileSafely } from './lib/safeWrite.js';
 import path from 'node:path';
 import { randomInt } from 'node:crypto';
 import Database from 'better-sqlite3';
@@ -57,10 +58,7 @@ export function readIndex(root: string): LibraryIndex | null {
 
 /** Write the index whole, through a temporary file, so it is never half-written. */
 export function writeIndex(root: string, idx: LibraryIndex) {
-  const f = indexFile(root);
-  const tmp = `${f}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(idx, null, 2) + '\n');
-  fs.renameSync(tmp, f);
+  writeFileSafely(indexFile(root), JSON.stringify(idx, null, 2) + '\n');
 }
 
 function makeFolders(root: string, e: LibraryEntry) {

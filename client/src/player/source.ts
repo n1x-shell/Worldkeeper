@@ -262,6 +262,8 @@ export function makeApiSource(api = '/api/player'): PlayerSource {
     changes: '/api/player/events',
     myPage: async (code) => {
       const r = await fetch(`${api}/me/${encodeURIComponent(code)}`);
+      // Too many wrong codes from this device: the table says how long to wait (server/src/player/codeGuesses.ts).
+      if (r.status === 429) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Too many wrong codes from this device. Wait ten minutes.');
       return r.ok ? ((await r.json()) as PCharacterPage) : null;
     },
     saveMyPage: async (code, patch) => {

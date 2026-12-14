@@ -17,6 +17,7 @@ import { libraryDir, readIndex } from '../libraries.js';
 export function attachSharedRules(db: DB, file: string) {
   db.prepare('ATTACH DATABASE ? AS shared').run(file);
   db.pragma('shared.journal_mode = WAL');
+  db.pragma('shared.synchronous = FULL');
   db.exec(`
 CREATE TABLE IF NOT EXISTS shared.rules_packs (
   id TEXT PRIMARY KEY,
@@ -128,7 +129,13 @@ export function keepOldDefaults(db: DB, rootDir: string, openId: string) {
     if (e.id === openId) continue;
     const file = path.join(libraryDir(rootDir, e), 'worldkeeper.db');
     if (!fs.existsSync(file)) continue;
-    const other = openDatabase(file);
+    // A library that can't be opened here (one from a newer version, say) is left as it is: it doesn't stop this one.
+    let other: DB;
+    try {
+      other = openDatabase(file);
+    } catch {
+      continue;
+    }
     try {
       attachSharedRules(other, db.prepare(`SELECT file FROM pragma_database_list WHERE name = 'shared'`).pluck().get() as string);
       keepOldDefaultsIn(other);

@@ -32,7 +32,7 @@ export function describeFailure(error: unknown): { title: string; what: string; 
       what: 'It was last opened with a newer version of The Worldkeeper than this one. Nothing has been changed.',
       todo: ['Install the newest version of The Worldkeeper and open it again.', 'Or open another library below.'],
       backup: null,
-      detail: error.message,
+      detail: `${error.message} (Its data is at step ${error.info.library}; this version knows up to step ${error.info.app}.)`,
     };
   if (error instanceof UpgradeError)
     return {

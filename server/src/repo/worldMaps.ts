@@ -4,6 +4,7 @@
  * So it can be opened again, changed and drawn again, and each part that is a record has a pin that leads to it.
  */
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -284,7 +285,7 @@ export function saveWorld(db: DB, uploadsDir: string, image: { buffer: Buffer; e
       : (db.prepare('SELECT m.id, m.image_file FROM maps m JOIN world_maps w ON w.map_id = m.id WHERE m.id = ?').get(mapId) as { id: number; image_file: string | null } | undefined);
   if (mapId != null && !existing) throw notFound('Map');
   const file = `map-world-${randomBytes(6).toString('hex')}${image.ext}`;
-  fs.writeFileSync(path.join(uploadsDir, file), image.buffer);
+  writeFileSafely(path.join(uploadsDir, file), image.buffer);
   const title = kept.title.trim() || 'World map';
   let id: number;
   try {

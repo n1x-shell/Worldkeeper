@@ -1,6 +1,8 @@
 import fs from 'node:fs';
+import { isUnfinishedWrite, writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
+import { budget, entryBytes, LARGEST_LIBRARY, MB } from '../lib/zip.js';
 import Database from 'better-sqlite3';
 import type { DB } from '../db/connection.js';
 import type { Paths } from '../config.js';
@@ -31,7 +33,10 @@ export function createBackup(db: DB, paths: Paths, reason = 'manual', o: { /** L
   if (o.uploads !== false && fs.existsSync(paths.uploadsDir)) {
     for (const f of fs.readdirSync(paths.uploadsDir)) {
       const full = path.join(paths.uploadsDir, f);
-      if (fs.statSync(full).isFile()) zip.addLocalFile(full, 'uploads');
+      if (isUnfinishedWrite(f) || !fs.statSync(full).isFile()) continue;
+      zip.addLocalFile(full, 'uploads');
+      // Kept as they are: a picture is already packed tight, and packing it again took most of a backup's time (1.1.36).
+      zip.getEntry(`uploads/${f}`)!.header.method = 0;
     }
   }
   // A library from an early version may not have every table yet.
@@ -48,7 +53,8 @@ export function createBackup(db: DB, paths: Paths, reason = 'manual', o: { /** L
     Buffer.from(JSON.stringify({ app: 'worldkeeper', format: 1, schemaVersion: schemaVersion(db), created_at: new Date().toISOString(), reason, counts, uploads: o.uploads !== false }, null, 2)),
   );
   const out = path.join(paths.backupsDir, `${base}.wkbackup.zip`);
-  zip.writeZip(out);
+  // Whole or not at all: a backup cut off half-way would look like a backup and not be one.
+  writeFileSafely(out, zip.toBuffer());
   fs.unlinkSync(tmpDb);
   pruneBackups(paths, 40);
   return { file: path.basename(out), size: fs.statSync(out).size, created_at: new Date().toISOString(), reason };
@@ -94,12 +100,13 @@ export function stageRestore(paths: Paths, zipBuffer: Buffer): { dbFile: string;
   const manifestEntry = zip.getEntry('manifest.json');
   const dbEntry = zip.getEntry('worldkeeper.db');
   if (!manifestEntry || !dbEntry) throw new Error('That file is not a Worldkeeper backup. A backup is made in Backups, with Back up now.');
-  const manifest = JSON.parse(manifestEntry.getData().toString('utf8')) as Record<string, unknown>;
+  // What each part of a backup can honestly be (a ZIP can claim anything: lib/zip.ts).
+  const manifest = JSON.parse(entryBytes(manifestEntry, MB, 'That backup').toString('utf8')) as Record<string, unknown>;
   if (manifest.app !== 'worldkeeper') throw new Error('Not a Worldkeeper backup');
   if (Number(manifest.schemaVersion) > MIGRATIONS[MIGRATIONS.length - 1].version)
-    throw new Error('This backup was made by a newer version of The Worldkeeper');
+    throw new Error('This backup was made by a newer version of The Worldkeeper. Nothing has been changed. Install the newest version, then restore it.');
   const staged = path.join(paths.stagingDir, `restore-${stamp()}.db`);
-  fs.writeFileSync(staged, dbEntry.getData());
+  writeFileSafely(staged, entryBytes(dbEntry, LARGEST_LIBRARY, 'That backup'));
   // Integrity check before anything is replaced.
   const test = new Database(staged, { readonly: true });
   try {
@@ -109,10 +116,10 @@ export function stageRestore(paths: Paths, zipBuffer: Buffer): { dbFile: string;
   } finally {
     test.close();
   }
+  const pictures = budget(LARGEST_LIBRARY, 'That backup');
   const uploads = zip
     .getEntries()
-    .filter((e) => e.entryName.startsWith('uploads/') && !e.isDirectory)
-    .map((e) => ({ name: path.basename(e.entryName), data: e.getData() }))
-    .filter((u) => /^[\w.-]+$/.test(u.name));
+    .filter((e) => e.entryName.startsWith('uploads/') && !e.isDirectory && /^[\w-][\w.-]*$/.test(path.basename(e.entryName)))
+    .map((e) => ({ name: path.basename(e.entryName), data: pictures(e, 60 * MB) }));
   return { dbFile: staged, uploads, manifest };
 }

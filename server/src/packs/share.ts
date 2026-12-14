@@ -14,6 +14,7 @@
  * worldbooks that ship with the app have those.
  */
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import type { DB } from '../db/connection.js';
@@ -25,8 +26,8 @@ import { listTemplates } from '../repo/templates.js';
 import { listRecordTypes } from '../repo/recordTypes.js';
 import { worldCalendar } from '../repo/calendars.js';
 import { modulesOn } from '../repo/modules.js';
-import { forgetPacks, installedPacks } from './registry.js';
-import { BUNDLED_PACKS_DIR, installedPacksDir } from './paths.js';
+import { forgetPacks, installedPacks, withoutPatterns } from './registry.js';
+import { bundledIds, installedPacksDir } from './paths.js';
 import type { PackManifest, PackRealm } from '../../../shared/packs.js';
 import { worldbookRulesFor, type WorldbookRules } from './worldbookRules.js';
 import { adventureToMarkdown } from '../adventureAdditions.js';
@@ -76,7 +77,6 @@ const fileSlug = (s: string) =>
     .slice(0, 60) || 'entry';
 
 /** The ids the app's own worldbooks use: a shared worldbook can't take one. */
-const bundledIds = () => (fs.existsSync(BUNDLED_PACKS_DIR) ? fs.readdirSync(BUNDLED_PACKS_DIR).filter((d) => fs.existsSync(path.join(BUNDLED_PACKS_DIR, d, 'pack.json'))) : []);
 
 /** A record's text without its GM-only sections. */
 export function leaveOutGmOnly(body: string): string {
@@ -354,6 +354,12 @@ const FOLDERS = ['lore', 'templates', 'maps', 'adventures', 'tables', 'treasure'
 const ROOT_FILES = ['pack.json', 'calendar.json', 'README.md'];
 const EXT = /\.(md|json|webp|png|jpe?g|gif)$/i;
 
+/**
+ * A name every system writes as it is: none with a colon in it (on Windows that writes into another file's hidden
+ * part), nor any other letter Windows refuses, nor one ending in a dot or a space.
+ */
+const portableName = (s: string) => !/[<>:"|?*]/.test(s) && !Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)).some((c) => c < 32) && !/[. ]$/.test(s);
+
 /** Check a `.worldbook` and read its manifest and files. Throws, naming the problem, if anything is wrong. */
 export function readWorldbook(buf: Buffer): { manifest: SharedManifest; files: { path: string; data: Buffer }[] } {
   let zip: AdmZip;
@@ -373,7 +379,7 @@ export function readWorldbook(buf: Buffer): { manifest: SharedManifest; files: {
   for (const e of entries) {
     if (!e.entryName.startsWith(root)) continue;
     const p = e.entryName.slice(root.length);
-    if (!p || p.includes('\\') || p.startsWith('/') || p.split('/').some((s) => s === '..' || s === '.' || s === '')) throw badRequest(`That worldbook has a file in a place it can't: ${e.entryName}`);
+    if (!p || p.includes('\\') || p.startsWith('/') || p.split('/').some((s) => s === '..' || s === '.' || s === '' || !portableName(s))) throw badRequest(`That worldbook has a file in a place it can't: ${e.entryName}`);
     const top = p.split('/')[0];
     if (!(p.includes('/') ? FOLDERS.includes(top) : ROOT_FILES.includes(p))) throw badRequest(`That worldbook has a file a worldbook doesn't hold: ${p}`);
     if (!EXT.test(p)) throw badRequest(`That worldbook has a kind of file a worldbook doesn't hold: ${p}`);
@@ -394,10 +400,7 @@ export function readWorldbook(buf: Buffer): { manifest: SharedManifest; files: {
   if (typeof m.name !== 'string' || !m.name.trim()) throw badRequest('That worldbook has no name.');
   if (!Array.isArray(m.realms) || !Array.isArray(m.types) || !Array.isArray(m.modules ?? [])) throw badRequest('That worldbook’s pack.json is incomplete (realms, types).');
   // Only the app's own worldbooks may carry patterns the app runs.
-  delete m.importProfile;
-  delete m.cleaning;
-  delete m.handbook;
-  delete m.rulesPack;
+  withoutPatterns(m);
   m.roles = typeof m.roles === 'object' && m.roles ? m.roles : {};
   m.modules = (m.modules ?? []).filter((x): x is string => typeof x === 'string');
   m.version = typeof m.version === 'string' ? m.version.slice(0, 40) : '1.0.0';
@@ -431,10 +434,15 @@ export function addWorldbookFile(buf: Buffer): SharedManifest {
     // Belt and braces: every file lands inside the worldbook's own folder.
     if (!out.startsWith(staging + path.sep)) throw badRequest(`That worldbook has a file in a place it can't: ${f.path}`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, f.path === 'pack.json' ? JSON.stringify(manifest, null, 1) : f.data);
+    writeFileSafely(out, f.path === 'pack.json' ? JSON.stringify(manifest, null, 1) : f.data);
   }
-  fs.rmSync(dir, { recursive: true, force: true });
+  // The earlier version is moved aside, not deleted, until the new one is in its place: stopped in between, the
+  // worldbook is still on the computer (packs/registry.ts puts the earlier one back).
+  const earlier = `${dir}.replaced`;
+  fs.rmSync(earlier, { recursive: true, force: true });
+  if (fs.existsSync(dir)) fs.renameSync(dir, earlier);
   fs.renameSync(staging, dir);
+  fs.rmSync(earlier, { recursive: true, force: true });
   forgetPacks();
   return manifest;
 }

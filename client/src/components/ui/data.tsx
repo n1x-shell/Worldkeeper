@@ -43,6 +43,7 @@ export function DataTable<T>({
   caption,
   className = '',
   maxHeight,
+  showAtFirst,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -58,6 +59,11 @@ export function DataTable<T>({
   className?: string;
   /** Scroll inside the table past this height (the header stays put). */
   maxHeight?: number | string;
+  /**
+   * Show this many rows at first, with a button for more (1.1.36): ten thousand rows took seconds to draw, and drew
+   * again on every letter typed in a filter. Sorting still sorts them all.
+   */
+  showAtFirst?: number;
 }) {
   const [ownSort, setOwnSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(initialSort ? { key: initialSort.key, dir: initialSort.dir ?? 'asc' } : null);
   const sort = sortProp !== undefined ? sortProp : ownSort;
@@ -71,64 +77,82 @@ export function DataTable<T>({
     return sort.dir === 'desc' ? out.reverse() : out;
   }, [rows, sort, columns]);
   const alignOf = (c: Column<T>) => c.align ?? (c.num ? 'right' : 'left');
+  const [shown, setShown] = useState(showAtFirst ?? Infinity);
+  const visible = sorted.length > shown ? sorted.slice(0, shown) : sorted;
+  const more = sorted.length - visible.length;
   return (
-    <div className={`overflow-auto ${className}`} style={maxHeight ? { maxHeight } : undefined}>
-      <table className="table data-table">
-        {caption && <caption className="sr-only">{caption}</caption>}
-        <thead>
-          <tr>
-            {columns.map((c) => {
-              const canSort = !!(c.sortValue || c.sortable);
-              const on = sort?.key === c.key;
-              const a = alignOf(c);
-              return (
-                <th
-                  key={c.key}
-                  scope="col"
-                  className={`${a === 'right' ? 'text-right' : a === 'center' ? 'text-center' : ''} ${c.headClassName ?? ''}`}
-                  aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : canSort ? 'none' : undefined}
-                >
-                  {canSort ? (
-                    <button
-                      type="button"
-                      className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-gold ${on ? 'text-gold' : ''}`}
-                      onClick={() => setSort(on && sort.dir === 'asc' ? { key: c.key, dir: 'desc' } : on ? null : { key: c.key, dir: 'asc' })}
-                    >
-                      {c.label}
-                      {on ? sort.dir === 'asc' ? <ArrowUp size={11} /> : <ArrowDown size={11} /> : <ChevronsUpDown size={11} className="opacity-50" />}
-                    </button>
-                  ) : (
-                    c.label
-                  )}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.length === 0 ? (
+    <>
+      <div className={`overflow-auto ${className}`} style={maxHeight ? { maxHeight } : undefined}>
+        <table className="table data-table">
+          {caption && <caption className="sr-only">{caption}</caption>}
+          <thead>
             <tr>
-              <td colSpan={columns.length} className="text-center text-dim py-6">
-                {empty}
-              </td>
+              {columns.map((c) => {
+                const canSort = !!(c.sortValue || c.sortable);
+                const on = sort?.key === c.key;
+                const a = alignOf(c);
+                return (
+                  <th
+                    key={c.key}
+                    scope="col"
+                    className={`${a === 'right' ? 'text-right' : a === 'center' ? 'text-center' : ''} ${c.headClassName ?? ''}`}
+                    aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : canSort ? 'none' : undefined}
+                  >
+                    {canSort ? (
+                      <button
+                        type="button"
+                        className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-gold ${on ? 'text-gold' : ''}`}
+                        onClick={() => setSort(on && sort.dir === 'asc' ? { key: c.key, dir: 'desc' } : on ? null : { key: c.key, dir: 'asc' })}
+                      >
+                        {c.label}
+                        {on ? sort.dir === 'asc' ? <ArrowUp size={11} /> : <ArrowDown size={11} /> : <ChevronsUpDown size={11} className="opacity-50" />}
+                      </button>
+                    ) : (
+                      c.label
+                    )}
+                  </th>
+                );
+              })}
             </tr>
-          ) : (
-            sorted.map((r, i) => (
-              <tr key={rowKey(r, i)} className={`${onRowClick ? 'cursor-pointer' : ''} ${rowClassName?.(r) ?? ''}`} onClick={onRowClick ? () => onRowClick(r) : undefined}>
-                {columns.map((c) => {
-                  const a = alignOf(c);
-                  return (
-                    <td key={c.key} className={`${a === 'right' ? 'text-right' : a === 'center' ? 'text-center' : ''} ${c.num ? 'num' : ''} ${c.className ?? ''}`}>
-                      {c.render ? c.render(r) : String((r as Record<string, unknown>)[c.key] ?? '')}
-                    </td>
-                  );
-                })}
+          </thead>
+          <tbody>
+            {sorted.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="text-center text-dim py-6">
+                  {empty}
+                </td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
+            ) : (
+              visible.map((r, i) => (
+                <tr key={rowKey(r, i)} className={`${onRowClick ? 'cursor-pointer' : ''} ${rowClassName?.(r) ?? ''}`} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+                  {columns.map((c) => {
+                    const a = alignOf(c);
+                    return (
+                      <td key={c.key} className={`${a === 'right' ? 'text-right' : a === 'center' ? 'text-center' : ''} ${c.num ? 'num' : ''} ${c.className ?? ''}`}>
+                        {c.render ? c.render(r) : String((r as Record<string, unknown>)[c.key] ?? '')}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {more > 0 && (
+        <div className="flex flex-wrap items-center gap-2 p-3 text-sm text-dim" data-testid="table-more">
+          <span>
+            Showing {visible.length.toLocaleString()} of {sorted.length.toLocaleString()}.
+          </span>
+          <button type="button" className="btn" onClick={() => setShown((n) => n + (showAtFirst ?? more))}>
+            Show {Math.min(more, showAtFirst ?? more).toLocaleString()} more
+          </button>
+          <button type="button" className="btn" onClick={() => setShown(Infinity)}>
+            Show all {sorted.length.toLocaleString()}
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

@@ -25,7 +25,14 @@ export interface LibraryList {
 
 /** Open a library and start the app afresh in it (a new library starts with "Start your world"). */
 export async function openLibrary(id: string) {
-  await api.post(`/api/libraries/${encodeURIComponent(id)}/open`, {});
+  try {
+    await api.post(`/api/libraries/${encodeURIComponent(id)}/open`, {});
+  } catch (e) {
+    // Said, not swallowed (1.1.36): a library from a newer version, say, is not opened, and the GM is told why and
+    // what to do. The library that was open stays open.
+    toast((e as Error).message || 'That library could not be opened.', 'danger');
+    return;
+  }
   remember();
   window.location.assign('/');
 }

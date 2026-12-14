@@ -226,13 +226,30 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
         for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) near[cy * nearX + cx].push(k);
       });
     }
+    // Each square's touches again, kept to the brushes a kind of value asks after, with what each brush makes of it
+    // (1.1.36): a map at its limits has thousands of touches, and a woods value need not pass every touch of land and
+    // sea on its way, nor look up each one's brush. The same touches, in the same order, as the whole list gives. Each
+    // kind of value asks with one `to` of its own (PAINTS, below), by which its lists are kept.
+    const kept = new WeakMap<Partial<Record<Brush, number>>, { s: Stroke[]; t: number[] }[]>();
+    const nearFor = (to: Partial<Record<Brush, number>>) => {
+      let lists = kept.get(to);
+      if (!lists) {
+        lists = near.map((square) => {
+          const mine = square.filter((k) => to[strokes[k].what] !== undefined);
+          return { s: mine.map((k) => strokes[k]), t: mine.map((k) => to[strokes[k].what]!) };
+        });
+        kept.set(to, lists);
+      }
+      return lists;
+    };
     return (v: number, x: number, y: number, to: Partial<Record<Brush, number>>) => {
       if (!near.length) return v;
-      for (const k of near[nearAt(x, y)]) {
-        const s = strokes[k];
-        const target = to[s.what];
-        if (target === undefined) continue;
-        const [dx, dy] = [x - s.x, y - s.y];
+      const here = nearFor(to)[nearAt(x, y)];
+      for (let i = 0; i < here.s.length; i++) {
+        const s = here.s[i];
+        const target = here.t[i];
+        const dx = x - s.x;
+        const dy = y - s.y;
         if (dx > s.r || dx < -s.r || dy > s.r || dy < -s.r) continue;
         const d = Math.hypot(dx, dy);
         if (d < s.r) v += (target - v) * (1 - step(0.5 * s.r, s.r, d));
@@ -244,6 +261,22 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
   const under = brushwork(view?.strokes ?? []);
   const over = brushwork(hand?.strokes ?? []);
   const painted = (v: number, x: number, y: number, to: Partial<Record<Brush, number>>) => over(view ? under(v, PX(x), PY(y), to) : v, x, y, to);
+  // What lies on the ground, each alone where it is painted: the brush of one takes the others away.
+  const lies = (what: Brush): Partial<Record<Brush, number>> => ({ wood: 0, pine: 0, marsh: 0, waste: 0, ice: 0, ruin: 0, farm: 0, clear: 0, [what]: 1 });
+  // What each brush makes of each kind of value: one object for each kind, by which brushwork keeps its lists.
+  const PAINTS = {
+    land: { land: 0.6, sea: -0.6 },
+    height: { high: 1, low: 0 },
+    wood: { wood: 0.9, pine: 0.9, marsh: 0, waste: 0, ice: 0, ruin: 0, farm: 0, clear: 0 },
+    fir: { pine: 2, wood: -1 },
+    marsh: lies('marsh'),
+    waste: lies('waste'),
+    ice: lies('ice'),
+    ruin: lies('ruin'),
+    farm: lies('farm'),
+    chasm: { chasm: 1, low: 0 },
+    cliff: { cliff: 1, low: 0 },
+  } satisfies Record<string, Partial<Record<Brush, number>>>;
   const has = (what: Brush) => !!hand?.strokes.some((s) => s.what === what) || !!view?.strokes?.some((s) => s.what === what);
 
   // ---- The land ---------------------------------------------------------------------------------------------------------
@@ -274,10 +307,12 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
     const [u, v] = [PX(x) / W, PY(y) / H];
     // Seen closer a shore has more turns in it: small ones, that move it very little from where the larger sheet has it.
     const closer = view ? ((layered(u * 15 * vk, v * 9 * vk, seed + 7, 3) - 0.5) * 0.2) / vk : 0;
-    return painted(layered(u * 5.2 * grain, v * 3.2 * grain, seed, 5) * 1.15 - 0.62 + shape(u, v) + (layered(u * 15, v * 9, seed + 3, 4) - 0.5) * 0.34 + closer + SEA_LEVEL[settings.sea], x, y, {
-      land: 0.6,
-      sea: -0.6,
-    });
+    return painted(
+      layered(u * 5.2 * grain, v * 3.2 * grain, seed, 5) * 1.15 - 0.62 + shape(u, v) + (layered(u * 15, v * 9, seed + 3, 4) - 0.5) * 0.34 + closer + SEA_LEVEL[settings.sea],
+      x,
+      y,
+      PAINTS.land,
+    );
   };
   // Heights at the corners of the squares. The outermost are sea, so that every shore closes on itself out of sight.
   const corner = new Float32Array((nx + 1) * (ny + 1));
@@ -332,26 +367,23 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
         : Math.pow(1 - Math.abs(layered(PX(x) / 520, PY(y) / 420, seed + 40, 3) * 2 - 1), 2.4) * step(2, 9, inland(x, y)) * step(0.38, 0.6, layered(PX(x) / 700, PY(y) / 560, seed + 44, 2)) * 1.25,
       x,
       y,
-      { high: 1, low: 0 },
+      PAINTS.height,
     );
   // What grows or lies on the ground. Woods, pines, marsh, barrens and open ground each take the place of the others.
-  const woodAt = (x: number, y: number) =>
-    painted(hand?.bare ? 0 : layered(PX(x) / 300, PY(y) / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, { wood: 0.9, pine: 0.9, marsh: 0, waste: 0, ice: 0, ruin: 0, farm: 0, clear: 0 });
+  const woodAt = (x: number, y: number) => painted(hand?.bare ? 0 : layered(PX(x) / 300, PY(y) / 260, seed + 60, 4) * step(1, 4, inland(x, y)), x, y, PAINTS.wood);
   // Firs in the north and on high ground, broad trees elsewhere, unless the one or the other is painted. The brushes
   // paint past the mark, so that a wood is all of one kind to its very edge, where the brush is faint.
-  const firAt = (x: number, y: number) => painted(layered(PX(x) / 500, PY(y) / 400, seed + 70, 2) + (1 - PY(y) / H) * 0.25, x, y, { pine: 2, wood: -1 });
+  const firAt = (x: number, y: number) => painted(layered(PX(x) / 500, PY(y) / 400, seed + 70, 2) + (1 - PY(y) / H) * 0.25, x, y, PAINTS.fir);
   const [marshy, barren, riven] = [has('marsh'), has('waste'), has('chasm')];
-  // What lies on the ground, each alone where it is painted: the brush of one takes the others away.
-  const lies = (what: Brush): Partial<Record<Brush, number>> => ({ wood: 0, pine: 0, marsh: 0, waste: 0, ice: 0, ruin: 0, farm: 0, clear: 0, [what]: 1 });
-  const marshAt = (x: number, y: number) => (marshy ? painted(0, x, y, lies('marsh')) : 0);
-  const wasteAt = (x: number, y: number) => (barren ? painted(0, x, y, lies('waste')) : 0);
+  const marshAt = (x: number, y: number) => (marshy ? painted(0, x, y, PAINTS.marsh) : 0);
+  const wasteAt = (x: number, y: number) => (barren ? painted(0, x, y, PAINTS.waste) : 0);
   // Ice, ruined ground and farmland (1.1.9).
   const [icy, ruined, farmed] = [has('ice'), has('ruin'), has('farm')];
-  const iceAt = (x: number, y: number) => (icy ? painted(0, x, y, lies('ice')) : 0);
-  const ruinAt = (x: number, y: number) => (ruined ? painted(0, x, y, lies('ruin')) : 0);
-  const farmAt = (x: number, y: number) => (farmed ? painted(0, x, y, lies('farm')) : 0);
+  const iceAt = (x: number, y: number) => (icy ? painted(0, x, y, PAINTS.ice) : 0);
+  const ruinAt = (x: number, y: number) => (ruined ? painted(0, x, y, PAINTS.ruin) : 0);
+  const farmAt = (x: number, y: number) => (farmed ? painted(0, x, y, PAINTS.farm) : 0);
   // A chasm is opened with its own brush and closed by levelling the ground.
-  const chasmAt = (x: number, y: number) => (riven ? painted(0, x, y, { chasm: 1, low: 0 }) : 0);
+  const chasmAt = (x: number, y: number) => (riven ? painted(0, x, y, PAINTS.chasm) : 0);
   // Drawn fine, mountains are smaller and stand closer.
   const fine = settings.fine ? 0.54 : 1;
   const high = HEIGHTS[settings.mountains];
@@ -418,7 +450,7 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
   const cliffAt = (x: number, y: number) => {
     let most = 0;
     for (const [dx, dy] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]] as const) most = Math.max(most, heightAt(x + dx, y + dy)); // prettier-ignore
-    return painted(step(high - 0.1, high + 0.12, most), x, y, { cliff: 1, low: 0 });
+    return painted(step(high - 0.1, high + 0.12, most), x, y, PAINTS.cliff);
   };
   const cliffs: WorldMap['cliffs'] = [];
   // Every stretch of cliff, whichever way it looks: the water off it is rough.

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { clearUnfinishedWrites, copyFileSafely } from './lib/safeWrite.js';
 import { libraryPaths, type Paths } from './config.js';
 import { libraryEntry, markOpen, readIndex, indexFile } from './libraries.js';
 import { badRequest } from './lib/errors.js';
@@ -37,6 +38,8 @@ export class AppContext {
     // only: an update doesn't touch the pictures).
     let upgraded: { from: number; to: number; backup: string | null } | null = null;
     const paths = this.paths;
+    // What a write cut off by a power cut or a crash left behind (lib/safeWrite.ts): never a real file, only its temporary one.
+    for (const d of [paths.rootDir, paths.sharedDir, paths.dataDir, paths.uploadsDir, paths.backupsDir, paths.stagingDir]) clearUnfinishedWrites(d);
     const db = openDatabase(paths.dbFile, {
       beforeUpgrade: (old, from, to) => {
         const backup = createBackup(old, paths, `pre-update-step-${from}`, { uploads: false }).file;
@@ -132,7 +135,8 @@ export class AppContext {
     for (const suffix of ['-wal', '-shm']) {
       if (fs.existsSync(this.paths.dbFile + suffix)) fs.unlinkSync(this.paths.dbFile + suffix);
     }
-    fs.copyFileSync(stagedFile, this.paths.dbFile);
+    // Through a temporary file: power lost half-way through leaves the library as it was, not a half-copied database.
+    copyFileSafely(stagedFile, this.paths.dbFile);
     fs.unlinkSync(stagedFile);
     this.db = this.open();
   }

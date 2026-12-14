@@ -164,7 +164,13 @@ function Builder({ target }: { target: number | null }) {
     }
     if (!code) code = ((await askText({ title: 'Your character code', label: 'The code from your GM', confirmLabel: 'Continue' })) ?? '').trim().toUpperCase();
     if (!code || !source.myPage || !source.saveMyPage) return;
-    const page = await source.myPage(code);
+    let page: Awaited<ReturnType<typeof source.myPage>>;
+    try {
+      page = await source.myPage(code);
+    } catch (e) {
+      // The table makes this device wait, after too many wrong codes.
+      return toast((e as Error).message, 'danger');
+    }
     if (!page) return toast(`No character has the code ${code}. Check it with your GM.`, 'danger');
     if (
       !(await ask({

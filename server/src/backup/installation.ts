@@ -7,13 +7,18 @@
  * more recently imported copy of a pack winning; setting packs this installation lacks are added.
  */
 import fs from 'node:fs';
+import { writeFileSafely } from '../lib/safeWrite.js';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
+import { entryBytes, LARGEST_LIBRARY, MB } from '../lib/zip.js';
+import { bundledIds } from '../packs/paths.js';
 import Database from 'better-sqlite3';
 import type { AppContext } from '../context.js';
 import { badRequest } from '../lib/errors.js';
 import { createLibrary, libraryDir, readIndex, writeIndex, type LibraryEntry } from '../libraries.js';
 import { saveRulesPack, setPackSwitch } from '../repo/sharedRules.js';
+import { NewerLibraryError, newerThanThisApp } from '../db/migrations.js';
+import { NEWER_FILE } from './exporter.js';
 
 const FOLDER = /^[a-z0-9-]{1,40}$/;
 const PICTURE = /^[\w.-]+\.(?:png|jpg|jpeg|webp|gif)$/i;
@@ -29,6 +34,27 @@ function copyDb(ctx: AppContext, file: string, to: string, open: boolean) {
     db.prepare('VACUUM INTO ?').run(to);
   } finally {
     db.close();
+  }
+}
+
+/** Was this library's database made by a newer version of the app? Only read, from a copy that is then removed. */
+function isNewer(ctx: AppContext, data: Buffer): boolean {
+  const t = tmpFile(ctx, 'incoming-check.db');
+  fs.writeFileSync(t, data);
+  try {
+    const db = new Database(t, { readonly: true });
+    try {
+      newerThanThisApp(db);
+      return false;
+    } catch (e) {
+      return e instanceof NewerLibraryError;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return false;
+  } finally {
+    fs.rmSync(t, { force: true });
   }
 }
 
@@ -48,7 +74,12 @@ export function exportInstallation(ctx: AppContext): Buffer {
       zip.addLocalFile(t, `libraries/${e.folder}`, 'worldkeeper.db');
       const uploads = path.join(dir, 'uploads');
       if (fs.existsSync(uploads))
-        for (const f of fs.readdirSync(uploads)) if (PICTURE.test(f) && fs.statSync(path.join(uploads, f)).isFile()) zip.addLocalFile(path.join(uploads, f), `libraries/${e.folder}/uploads`);
+        for (const f of fs.readdirSync(uploads))
+          if (PICTURE.test(f) && fs.statSync(path.join(uploads, f)).isFile()) {
+            zip.addLocalFile(path.join(uploads, f), `libraries/${e.folder}/uploads`);
+            // Kept as it is: a picture is already packed tight (1.1.36).
+            zip.getEntry(`libraries/${e.folder}/uploads/${f}`)!.header.method = 0;
+          }
     }
     const rules = tmpFile(ctx, 'rules.db');
     temps.push(rules);
@@ -72,8 +103,13 @@ export function importInstallation(ctx: AppContext, buffer: Buffer) {
     throw badRequest('Not a ZIP file');
   }
   const manifest = zip.getEntry('manifest.json');
-  const m = manifest ? (JSON.parse(manifest.getData().toString('utf8')) as { app?: string; libraries?: (Pick<LibraryEntry, 'name' | 'folder'> & { archived?: boolean })[] }) : null;
+  const m = manifest ? (JSON.parse(entryBytes(manifest, MB, 'That file').toString('utf8')) as { app?: string; libraries?: (Pick<LibraryEntry, 'name' | 'folder'> & { archived?: boolean })[] }) : null;
   if (m?.app !== 'worldkeeper-installation' || !Array.isArray(m.libraries)) throw badRequest('Not a "back up everything" file. A single library opens from Libraries → Open a library from a file.');
+  // A library in it from a newer version couldn't be opened here: nothing is brought in, and the GM is told why.
+  for (const lib of m.libraries) {
+    const dbEntry = FOLDER.test(lib.folder) ? zip.getEntry(`libraries/${lib.folder}/worldkeeper.db`) : null;
+    if (dbEntry && isNewer(ctx, dbEntry.getData())) throw badRequest(NEWER_FILE);
+  }
   const root = ctx.paths.rootDir;
   const names = new Set(readIndex(root)!.libraries.map((l) => l.name));
   const added: LibraryEntry[] = [];
@@ -88,10 +124,10 @@ export function importInstallation(ctx: AppContext, buffer: Buffer) {
     names.add(name);
     const e = createLibrary(root, name);
     const dir = libraryDir(root, e);
-    if (dbEntry) fs.writeFileSync(path.join(dir, 'worldkeeper.db'), dbEntry.getData());
+    if (dbEntry) writeFileSafely(path.join(dir, 'worldkeeper.db'), entryBytes(dbEntry, LARGEST_LIBRARY, 'That file'));
     for (const z of zip.getEntries()) {
       const pic = z.entryName.startsWith(`libraries/${lib.folder}/uploads/`) ? z.entryName.slice(`libraries/${lib.folder}/uploads/`.length) : null;
-      if (pic && PICTURE.test(pic) && !z.isDirectory && z.header.size <= 60 * 1024 * 1024) fs.writeFileSync(path.join(dir, 'uploads', pic), z.getData());
+      if (pic && PICTURE.test(pic) && !z.isDirectory && z.header.size <= 60 * 1024 * 1024) writeFileSafely(path.join(dir, 'uploads', pic), z.getData());
     }
     if (lib.archived) {
       const idx = readIndex(root)!;
@@ -107,7 +143,7 @@ export function importInstallation(ctx: AppContext, buffer: Buffer) {
   const rulesEntry = zip.getEntry('shared/rules.db');
   if (rulesEntry) {
     const t = tmpFile(ctx, 'incoming-rules.db');
-    fs.writeFileSync(t, rulesEntry.getData());
+    writeFileSafely(t, entryBytes(rulesEntry, LARGEST_LIBRARY, 'That file'));
     const incoming = new Database(t, { readonly: true });
     try {
       const packs = incoming.prepare('SELECT id, name, source, imported_at FROM rules_packs').all() as { id: string; name: string; source: string; imported_at: string }[];
@@ -130,14 +166,15 @@ export function importInstallation(ctx: AppContext, buffer: Buffer) {
   // Setting packs this installation doesn't have.
   const packsDir = path.join(ctx.paths.sharedDir, 'packs');
   const newPacks = new Set<string>();
-  const existing = new Set(fs.existsSync(packsDir) ? fs.readdirSync(packsDir) : []);
+  // Never one with the id of a pack that comes with the app: an installed copy would stand in for it.
+  const existing = new Set([...(fs.existsSync(packsDir) ? fs.readdirSync(packsDir) : []), ...bundledIds()]);
   for (const z of zip.getEntries()) {
     const mm = PACK_PATH.exec(z.entryName);
     if (!mm || z.isDirectory || existing.has(mm[1]) || mm[2].split('/').includes('..')) continue;
     const to = path.join(packsDir, mm[1], mm[2]);
     if (!to.startsWith(path.join(packsDir, mm[1]) + path.sep)) continue;
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, z.getData());
+    writeFileSafely(to, entryBytes(z, 50 * MB, 'That file'));
     newPacks.add(mm[1]);
   }
   return { libraries: added, rules, packs: [...newPacks] };

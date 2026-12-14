@@ -15,6 +15,9 @@ export function setInstalledPacksDir(dir: string) {
 }
 export const installedPacksDir = () => installedDir;
 
+/** The ids of the packs that come with the app. A pack from a file may never take one of them. */
+export const bundledIds = () => (fs.existsSync(BUNDLED_PACKS_DIR) ? fs.readdirSync(BUNDLED_PACKS_DIR).filter((d) => fs.existsSync(path.join(BUNDLED_PACKS_DIR, d, 'pack.json'))) : []);
+
 /** A pack's folder: the installed copy if there is one, else the bundled one (null if neither exists). */
 export function packRoot(id: string): string | null {
   for (const base of [installedDir, BUNDLED_PACKS_DIR]) {
