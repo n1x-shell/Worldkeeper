@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-14 · v1.1.38_
+_Last updated: 2026-12-14 · v1.1.39_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,43 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.39: the words (release plan step 6)
+
+Release plan step 6. Every guide was read through as a newcomer reads it, and each name and step was checked against the app. The work was split into two parts and merged without conflicts.
+
+**Part A, the words.**
+
+- QUICKSTART, INSTALL, DESKTOP, FEATURES, PLAYER_VIEW, DATA, RULES_PACKS, SHORTCUTS, TROUBLESHOOTING, LIMITS and CREDITS were corrected: wrong names, steps that no longer exist, stale counts, the desktop table toggle called "planned", the Oros rules called "off until", and missing keys.
+- README reshaped as a front page: what it is, who it is for, getting it, first steps, a look around, the guides, "Where to ask" and "What comes next". Its status line no longer carries a version number or each release's story, so releases no longer have to edit it.
+- New `docs/SUPPORT.md`, "What is supported", is registered in `shared/help.ts` and `client/src/lib/helpDocs.ts` and tested in `tests/help.test.ts`.
+- New `docs/releases/2.0.0.md`, the draft note for 2.0.0, with a "To fill in" line for what only the owner's step 1 can supply.
+- Help search (`shared/help.ts`): words typed together score above the same words scattered, with a new test.
+
+**Part B, the pictures.**
+
+- New `scripts/docs-shots.mjs <url> <outdir> [names…]`. On an empty data folder it builds what each picture needs: Oros from the wizard, The Loose Thread with its party, sessions, a fight, reveals and battle maps; Ostmark in its own library; and a copy of Oros. It then saves each picture under its existing name.
+- 36 of the 47 pictures in `docs/images` were remade. The 10 world-map pictures put together by hand were kept as they are. The total is about 10.9 MB.
+- I fixed the README alt texts that no longer matched the new pictures, and changed "plan" to "battle map" in them.
+
+**Decided without asking:**
+
+- SUPPORT's wording and facts follow docs/RELEASE_PLAN.md §6 (Windows 10 and 11, macOS 12 and newer, unsigned, pinch-to-zoom but drawing with a mouse and keyboard). The guide says only the newest version is supported.
+- The 2.0.0 note stays a draft until the release.
+- The help-search change.
+- The sample data the pictures show. Hollow Refuge's battle map is set to a walled town by a river to match its alt text.
+- The phone pictures are Chromium emulating an iPhone, not Safari.
+- libraries.jpg shows library folders under a throwaway `/tmp` path, as the old picture did.
+
+**Verified:**
+
+- typecheck, lint and knip are clean.
+- 1095 tests pass.
+- The build succeeds.
+- The five e2e suites pass on the merged result, with WebKit's run in Chromium here.
+- I looked over a sample of the remade pictures by eye.
+
+**Not verified:** that a newcomer finds the guides clear. Only the owner and I have read them.
 
 ## v1.1.38: every region of a world map can be made a record (remainder #37)
 

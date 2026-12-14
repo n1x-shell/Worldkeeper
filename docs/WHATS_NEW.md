@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.39
+
+The words, read through before 2.0.0. Nothing in the app works differently except Help's search.
+
+- **The guides were read as someone new meets them**, and every name in them was checked against the app. Names the app no longer uses are gone ("Load an export", "Your Books", "Name Generator" and others), along with steps that no longer exist, out-of-date counts, and two contradictions. The N, Shift+N and battle map undo keys are now in the keyboard guide.
+- **The README is a front page.** It says what the app is, who it is for, how to get it and how to begin, gives a look around and lists the guides and where to ask. Its status is now a short paragraph instead of every release's story.
+- **New guide: What is supported** (in Help). It covers which systems the app runs on, that only the newest version is supported, how long the upgrade promise holds, what works by touch, that the installers are unsigned, and where to ask.
+- **The guides' pictures were made again** from the app as it is now, by a script anyone can run (`scripts/docs-shots.mjs`).
+- **Help's search** ranks a guide where the words you typed appear together above one where they are scattered.
+
 ## 1.1.38
 
 A fault found: on a world map made for you, a region too small to have its name written on the sheet was left out when you pressed "Make records", so it had no record and no pin. It happened on about one map in 270, most often on "A coast".
