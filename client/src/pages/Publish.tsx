@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Download, ExternalLink, Eye, Globe, KeyRound, Send, Check } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Download, ExternalLink, Eye, Globe, KeyRound, Send, Check, Radio, FolderDown } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { usePacks } from '../lib/packs';
 import { Card, Confirm, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
@@ -36,7 +37,9 @@ interface Status {
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function PublishPage() {
-  const wk = usePacks().has('worldkeeper');
+  const packs = usePacks();
+  const wk = packs.has('worldkeeper');
+  const wkName = packs.packs.find((x) => x.id === 'worldkeeper')?.name ?? 'the worldbook';
   const { data, error, reload, setData } = useApi<Status>('/api/publish');
   const [repo, setRepo] = useState('');
   const [branch, setBranch] = useState('gh-pages');
@@ -91,13 +94,45 @@ export function PublishPage() {
       <PageHeader
         icon={<Globe size={22} />}
         title="Publish for Players"
-        subtitle="Put your Player Handbook online as a free GitHub Pages site your players can open on any device."
+        subtitle="Let your players read the Player Handbook: at your table, online, or as a folder of files to put anywhere."
         note="A static site: the player view plus one data file from the player-safe projection and the images of published maps. Pushed with the GitHub Git Data API to a branch; Pages serves that branch."
       />
       {!data.available && <ErrorBox error="The Player Handbook isn't built yet. Run “npm run build” and restart." />}
       {err && <ErrorBox error={err} />}
 
-      <Card title="What players will see" className="space-y-2">
+      <section data-testid="handbook-ways">
+        <Card title="Three ways your players can read the handbook" className="space-y-2">
+          <ol className="space-y-2 text-sm">
+            <li className="flex items-start gap-2">
+              <Radio size={15} className="mt-0.5 shrink-0 text-gold" aria-hidden />
+              <span>
+                <strong>At your table, nothing to set up.</strong> Open the table from your campaign; players scan its code with their phones and read the handbook there.{' '}
+                <Link to="/campaign?show=table" className="text-arcane underline">
+                  Open the table
+                </Link>
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <Globe size={15} className="mt-0.5 shrink-0 text-gold" aria-hidden />
+              <span>
+                <strong>Online, free, with a GitHub account.</strong> A website your players open from anywhere, updated when you publish again: steps 2 and 3 below.
+              </span>
+            </li>
+            <li className="flex items-start gap-2">
+              <FolderDown size={15} className="mt-0.5 shrink-0 text-gold" aria-hidden />
+              <span>
+                <strong>A folder to put on any web host.</strong> The same website as files:{' '}
+                <a className="text-arcane underline" href="/api/publish/site.zip">
+                  Download as ZIP
+                </a>
+                .
+              </span>
+            </li>
+          </ol>
+        </Card>
+      </section>
+
+      <Card title="1. What players will see" className="space-y-2">
         {p ? (
           <>
             <p className="text-sm">
@@ -123,10 +158,19 @@ export function PublishPage() {
         )}
       </Card>
 
-      {wk && <MatchHandbook />}
-
-      <Card title="Connect GitHub" icon={<KeyRound size={14} />} className="space-y-3">
+      <Card title="2. Connect GitHub" icon={<KeyRound size={14} />} className="space-y-3">
         <ol className="text-sm list-decimal pl-5 space-y-1 text-dim">
+          <li>
+            Make a free{' '}
+            <a className="text-arcane underline" href="https://github.com/signup" target="_blank" rel="noreferrer">
+              GitHub account <ExternalLink size={11} className="inline" />
+            </a>{' '}
+            if you have none, and a{' '}
+            <a className="text-arcane underline" href="https://github.com/new" target="_blank" rel="noreferrer">
+              new, empty, public repository <ExternalLink size={11} className="inline" />
+            </a>{' '}
+            for the handbook (any name, such as my-handbook).
+          </li>
           <li>
             Create a{' '}
             <a className="text-arcane underline" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">
@@ -140,8 +184,8 @@ export function PublishPage() {
           <li>Paste the token below. It stays on this computer and is never included in backups or exports.</li>
         </ol>
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Repository (owner/name)">
-            <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="n1x-shell/Worldkeeper" />
+          <Field label="Your repository (your-name/repository-name)">
+            <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="your-name/my-handbook" />
           </Field>
           <Field label={data.tokenSaved ? 'Token (saved; paste a new one to replace it)' : 'Token'}>
             <input className="input" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder={data.tokenSaved ? '••••••••••••' : 'github_pat_…'} />
@@ -169,11 +213,16 @@ export function PublishPage() {
         </div>
       </Card>
 
-      <Card title="Publish" className="space-y-3">
+      <Card title="3. Publish" className="space-y-3">
         <p className="text-sm text-dim">Publish again after a session to update what your players see. Anyone with the link can read the handbook.</p>
         <button className="btn-primary" disabled={!ready || !data.available || busy} onClick={() => setConfirming(true)}>
           <Send size={14} /> {busy ? 'Publishing…' : 'Publish to GitHub Pages'}
         </button>
+        {(!ready || !data.available) && (
+          <p className="text-xs text-dim" data-testid="publish-why">
+            {!data.available ? 'The handbook isn’t built in this copy of the app.' : !data.config ? 'Connect GitHub first (step 2).' : 'Paste your token in step 2 first.'}
+          </p>
+        )}
         {last && (
           <Card className={`text-sm space-y-1 ${result ? 'border-ok/50' : ''}`}>
             <div>
@@ -191,6 +240,8 @@ export function PublishPage() {
           </Card>
         )}
       </Card>
+
+      {wk && <MatchHandbook pack={wkName} />}
 
       {confirming && p && (
         <Confirm
@@ -232,7 +283,7 @@ interface RevealPlan {
  * Reveal in this library what the published Player Handbook shows: the archive's player-tagged records (their safe
  * sections) and the setting's player text. Only ever adds; a backup is made first.
  */
-function MatchHandbook() {
+function MatchHandbook({ pack }: { pack: string }) {
   const { data, error, reload } = useApi<RevealPlan>('/api/handbook-reveals');
   const [done, setDone] = useState<RevealPlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -247,12 +298,18 @@ function MatchHandbook() {
       setConfirm(false);
     }
   };
+  // Not a step of publishing: it reveals much of the world to the players at once, so it waits at the end, closed
+  // (library-6, jobs-15).
   return (
-    <Card title="Match the published handbook" className="space-y-2">
+    <details className="panel p-4 space-y-2" data-testid="match-handbook">
+      <summary className="cursor-pointer font-display text-gold">
+        For the {pack} worldbook only: show players everything {pack}&apos;s public handbook shows
+      </summary>
+      {data && (data.records.length > 0 || data.pins > 0) && <p className="text-sm font-medium">Reveals {plural(data.newRecords, 'record')} to your players now, in every campaign.</p>}
       <p className="text-sm text-dim">
-        The Player Handbook on GitHub Pages shows the records your archive tags for players, with only their safe sections, and the setting&apos;s player text. This reveals the same in this library,
-        so the table server and the in-app player view show players what the handbook does. It only adds: nothing you&apos;ve revealed is hidden, and player text you&apos;ve written is kept. A backup
-        is made first, and each change is in the record&apos;s history.
+        {pack}&apos;s own handbook, published online by its makers, shows the records its archive tags for players, with only their safe sections. This reveals the same in this library, so the table
+        and the in-app player view show players what that handbook does. Leave it alone if your players should find the world out as they play. It only adds: nothing you&apos;ve revealed is hidden,
+        and player text you&apos;ve written is kept. A backup is made first, and each change is in the record&apos;s history.
       </p>
       {error && <ErrorBox error={error} />}
       {done && (
@@ -284,20 +341,20 @@ function MatchHandbook() {
               ))}
             </ul>
           </details>
-          <button className="btn-primary" disabled={busy} onClick={() => setConfirm(true)}>
-            <Eye size={14} /> Match the published handbook
+          <button className="btn" disabled={busy} onClick={() => setConfirm(true)}>
+            <Eye size={14} /> Reveal {plural(data.newRecords, 'record')}…
           </button>
           {confirm && (
             <Confirm
-              title="Match the published handbook?"
-              body={`This reveals ${plural(data.newRecords, 'record')} and more sections to players in this library. Nothing is hidden, and a backup is made first.`}
-              confirmLabel="Reveal"
+              title={`Show players everything ${pack}'s handbook shows?`}
+              body={`This reveals ${plural(data.newRecords, 'record')} and more sections to players in this library, in every campaign. Nothing is hidden, and a backup is made first.`}
+              confirmLabel={`Reveal ${plural(data.newRecords, 'record')}`}
               onConfirm={apply}
               onCancel={() => setConfirm(false)}
             />
           )}
         </>
       )}
-    </Card>
+    </details>
   );
 }

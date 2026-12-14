@@ -19,6 +19,10 @@ interface TagRow {
   tag: string;
   count: number;
   system: boolean;
+  /** The worldbook's name when only its records carry it. */
+  from: string | null;
+  /** The app reads it to decide what to show: not renamed or removed here. */
+  readByApp: boolean;
 }
 
 export function TagsPage() {
@@ -27,7 +31,10 @@ export function TagsPage() {
   const [q, setQ] = useState('');
   if (error) return <ErrorBox error={error} onRetry={reload} />;
   if (!data) return <Loading />;
-  const own = data.filter((t) => !t.system && t.tag.toLowerCase().includes(q.trim().toLowerCase()));
+  const match = (t: TagRow) => t.tag.toLowerCase().includes(q.trim().toLowerCase());
+  // The GM's own tags first; a worldbook's bookkeeping (cat/…, era/…) in a closed group of its own (library-14).
+  const own = data.filter((t) => !t.system && !t.from && match(t));
+  const books = [...new Set(data.filter((t) => !t.system && t.from).map((t) => t.from!))].map((from) => ({ from, tags: data.filter((t) => !t.system && t.from === from && match(t)) }));
   const kept = data.filter((t) => t.system);
   const after = async (what: string) => {
     toast(what, 'ok');
@@ -35,7 +42,13 @@ export function TagsPage() {
     void reloadIndex();
   };
   const rename = async (t: TagRow) => {
-    const to = await askText({ title: `Rename “${t.tag}”`, label: 'Its new name (an existing tag’s name merges the two)', initial: t.tag, confirmLabel: 'Rename' });
+    const to = await askText({
+      title: `Rename “${t.tag}”`,
+      body: t.from ? `${t.from} uses this tag to sort its records; renamed, it no longer sorts them.` : undefined,
+      label: 'Its new name (an existing tag’s name merges the two)',
+      initial: t.tag,
+      confirmLabel: 'Rename',
+    });
     if (to == null || !to.trim() || to.trim() === t.tag) return;
     try {
       const r = await api.post<{ changed: number; merged: boolean }>('/api/tags/rename', { from: t.tag, to });
@@ -45,7 +58,15 @@ export function TagsPage() {
     }
   };
   const remove = async (t: TagRow) => {
-    if (!(await ask({ title: `Remove “${t.tag}”?`, body: `It comes off ${t.count} ${t.count === 1 ? 'record' : 'records'}. The records stay; each keeps the change in its history.`, confirmLabel: 'Remove the tag', danger: true }))) return;
+    if (
+      !(await ask({
+        title: `Remove “${t.tag}”?`,
+        body: `It comes off ${t.count} ${t.count === 1 ? 'record' : 'records'}. The records stay; each keeps the change in its history.${t.from ? ` ${t.from} uses this tag to sort its records.` : ''}`,
+        confirmLabel: 'Remove the tag',
+        danger: true,
+      }))
+    )
+      return;
     try {
       const r = await api.post<{ changed: number }>('/api/tags/delete', { tag: t.tag });
       await after(`Removed from ${r.changed} ${r.changed === 1 ? 'record' : 'records'}.`);
@@ -58,28 +79,23 @@ export function TagsPage() {
       <PageHeader title="Tags" subtitle="Every tag in the library. Rename one everywhere, merge two that mean the same, or remove one." icon={<Tags size={20} />} />
       <input className="input max-w-xs" placeholder="Filter tags…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter tags" />
       {own.length ? (
-        <Card flush>
-          <ul className="divide-y divide-line/60" data-testid="tag-list">
-            {own.map((t) => (
-              <li key={t.tag} className="flex items-center gap-2 px-4 py-2">
-                <Tag size={14} className="shrink-0 text-gold" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{t.tag}</span>
-                <span className="num text-xs text-dim">
-                  {t.count} {t.count === 1 ? 'record' : 'records'}
-                </span>
-                <button type="button" className="btn-ghost text-xs" onClick={() => void rename(t)} aria-label={`Rename ${t.tag}`}>
-                  <Pencil size={13} /> Rename
-                </button>
-                <button type="button" className="btn-ghost text-xs" onClick={() => void remove(t)} aria-label={`Remove ${t.tag}`}>
-                  <Trash2 size={13} /> Remove
-                </button>
-              </li>
-            ))}
-          </ul>
+        <Card flush title="Your tags">
+          <TagList tags={own} rename={rename} remove={remove} />
         </Card>
       ) : (
-        <Empty title={q ? 'No tag matches' : 'No tags of your own yet'}>Add tags when you edit a record, or to many at once: open a list of records and choose Select.</Empty>
+        <Empty title={q ? 'No tag of yours matches' : 'No tags of your own yet'}>Add tags when you edit a record, or to many at once: open a list of records and choose Select.</Empty>
       )}
+      {books
+        .filter((b) => b.tags.length)
+        .map((b) => (
+          <details key={b.from} className="panel" open={!!q.trim()}>
+            <summary className="cursor-pointer px-4 py-2 font-display text-gold">
+              Tags from {b.from} ({b.tags.length})
+            </summary>
+            <p className="px-4 pb-2 text-xs text-dim">{b.from} uses these to sort its records. Renaming or removing one changes how they are sorted; the ones the app itself reads can&apos;t be changed.</p>
+            <TagList tags={b.tags} rename={rename} remove={remove} />
+          </details>
+        ))}
       {kept.length > 0 && (
         <p className="text-xs text-dim">
           The app keeps {kept.length} tags of its own in step with each record’s world, canon status and visibility ({kept
@@ -90,6 +106,39 @@ export function TagsPage() {
         </p>
       )}
     </div>
+  );
+}
+
+/** Tags as rows: the name and count lead to the records that carry it (library-14). */
+function TagList({ tags, rename, remove }: { tags: TagRow[]; rename: (t: TagRow) => Promise<void>; remove: (t: TagRow) => Promise<void> }) {
+  return (
+    <ul className="divide-y divide-line/60" data-testid="tag-list">
+      {tags.map((t) => (
+        <li key={t.tag} className="flex items-center gap-2 px-4 py-2">
+          <Tag size={14} className="shrink-0 text-gold" aria-hidden />
+          <Link to={`/search?tag=${encodeURIComponent(t.tag)}`} className="min-w-0 flex-1 truncate hover:text-gold" title={`The records tagged “${t.tag}”`}>
+            {t.tag}
+          </Link>
+          <Link to={`/search?tag=${encodeURIComponent(t.tag)}`} className="num text-xs text-dim hover:text-gold underline">
+            {t.count} {t.count === 1 ? 'record' : 'records'}
+          </Link>
+          {t.readByApp ? (
+            <span className="text-xs text-dim" title="The app reads this tag to decide what to show">
+              Used by the app
+            </span>
+          ) : (
+            <>
+              <button type="button" className="btn-ghost text-xs" onClick={() => void rename(t)} aria-label={`Rename ${t.tag}`}>
+                <Pencil size={13} /> Rename
+              </button>
+              <button type="button" className="btn-ghost text-xs" onClick={() => void remove(t)} aria-label={`Remove ${t.tag}`}>
+                <Trash2 size={13} /> Remove
+              </button>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -93,7 +93,7 @@ export function stageRestore(paths: Paths, zipBuffer: Buffer): { dbFile: string;
   const zip = new AdmZip(zipBuffer);
   const manifestEntry = zip.getEntry('manifest.json');
   const dbEntry = zip.getEntry('worldkeeper.db');
-  if (!manifestEntry || !dbEntry) throw new Error('Not a Worldkeeper backup (manifest.json or worldkeeper.db missing)');
+  if (!manifestEntry || !dbEntry) throw new Error('That file is not a Worldkeeper backup. A backup is made in Backups, with Back up now.');
   const manifest = JSON.parse(manifestEntry.getData().toString('utf8')) as Record<string, unknown>;
   if (manifest.app !== 'worldkeeper') throw new Error('Not a Worldkeeper backup');
   if (Number(manifest.schemaVersion) > MIGRATIONS[MIGRATIONS.length - 1].version)

@@ -7,7 +7,7 @@ import { useRef, useState } from 'react';
 import { zipStored } from '@shared/zipParts';
 import { FileArchive, FolderOpen, NotebookPen } from 'lucide-react';
 import { api } from '../lib/api';
-import { Card, Field } from './ui';
+import { Card, ErrorBox, Field } from './ui';
 
 interface Scan {
   token: string;
@@ -39,7 +39,7 @@ export function NotesImport({ onPreview, onReset }: { onPreview: (preview: unkno
   const [fallback, setFallback] = useState('custom');
   const [realm, setRealm] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<Error | string | null>(null);
   const [chosen, setChosen] = useState('');
   const zipInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -57,7 +57,7 @@ export function NotesImport({ onPreview, onReset }: { onPreview: (preview: unkno
       setFallback(s.types.some((t) => t.key === 'custom') ? 'custom' : (s.types[0]?.key ?? 'custom'));
       setRealm(s.realms[0]?.name ?? '');
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(x as Error);
     } finally {
       setBusy(false);
     }
@@ -119,7 +119,7 @@ export function NotesImport({ onPreview, onReset }: { onPreview: (preview: unkno
           </span>
         </p>
       )}
-      {err && <p className="text-sm text-danger">{err}</p>}
+      {err && <ErrorBox error={err} />}
       {scan && (
         <div className="space-y-3">
           <p className="text-sm">

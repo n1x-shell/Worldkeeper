@@ -102,7 +102,7 @@ Make it **Guided** or **Advanced**; the app remembers which you prefer.
 
 Either way you get the same record. A section you skipped stays as its heading with the guidance under it, shown on the record page as **To write** so you can see what's left; players never see it.
 
-**Canon.** In a world of your own, new records are Canon at once; you can still mark one Proposed while you're unsure of it. A library built from an imported archive keeps **Canon Review**: new records start Proposed until you approve them, which protects the source. Change it in **Settings → Canon → Approve new records in Canon Review**.
+**Canon.** In a world of your own, new records are Canon at once; you can still mark one Proposed while you're unsure of it. A library built from an imported archive keeps **Canon Review**: new records start Proposed until you approve them (in **Canon Review → Awaiting approval**, one by one or with **Approve all**, or with **Proposed: approve** on the record), which protects the source. Change it in **Settings → Canon → Approve new records in Canon Review**.
 
 ## Worldbooks
 

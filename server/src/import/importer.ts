@@ -235,7 +235,11 @@ export function buildPlan(db: DB, files: SourceFile[], sourceName: string, opts:
     for (const r of refs) if (!knownIds.has(r)) plan.brokenRefs.push({ from: d.id, ref: r });
   }
 
-  const imported = db.prepare(`SELECT id FROM entities WHERE origin = 'import'`).all() as { id: string }[];
+  // Records an earlier copy of these files brought in: a worldbook's for a worldbook's files, else none of a worldbook's
+  // (a GM's notes beside Oros aren't "missing" Oros's records: UX review library-8).
+  const imported = (
+    pack ? db.prepare(`SELECT id FROM entities WHERE origin = 'import' AND pack_id = ?`).all(pack.id) : db.prepare(`SELECT id FROM entities WHERE origin = 'import' AND pack_id IS NULL`).all()
+  ) as { id: string }[];
   plan.missingFromSource = imported.map((r) => r.id).filter((id) => !chosen.has(id));
 
   const existingDoc = db.prepare('SELECT hash, immutable FROM source_documents WHERE path = ?');
@@ -346,14 +350,14 @@ export function commitPlan(db: DB, files: SourceFile[], plan: ImportPlan, opts: 
         import_content_hash, redirect_to)
        VALUES (@id, @name, @aliases, @category_raw, @type, @parent_raw, @parent_id, @realm_raw, @realm, @realms, @canon_raw,
         @canon_status, @canon_flags, @source_raw, @tags, @fields, @body, @source_visibility, 'import', @source_file, @hash,
-        @hash, @redirect_to)`,
+        @baseline, @redirect_to)`,
     );
     const update = db.prepare(
       `UPDATE entities SET name=@name, aliases=@aliases, category_raw=@category_raw, type=@type, parent_raw=@parent_raw,
         parent_id=@parent_id, realm_raw=@realm_raw, realm=@realm, realms=@realms, canon_raw=@canon_raw, canon_status=@canon_status,
         canon_flags=@canon_flags, source_raw=@source_raw, tags=@tags, fields=@fields, body=@body,
         source_visibility=@source_visibility, origin='import', source_file=@source_file, source_hash=@hash,
-        import_content_hash=@hash, redirect_to=@redirect_to, version = version + 1, updated_at=@ts
+        import_content_hash=@baseline, redirect_to=@redirect_to, version = version + 1, updated_at=@ts
        WHERE id=@id`,
     );
     // A realm and every realm that holds it (a domain, its parent domain, its realm).
@@ -390,6 +394,9 @@ export function commitPlan(db: DB, files: SourceFile[], plan: ImportPlan, opts: 
         tags: JSON.stringify(d.tags),
         fields: JSON.stringify(d.fields),
         hash: p.hash,
+        // The reviewed baseline is the record as stored, after its realm is settled above (the source's hash, taken
+        // before, made a domain's records look edited by the GM in Canon Review: UX review library-11).
+        baseline: contentHash(d),
         ts: now(),
       };
       if (p.action === 'unchanged') {
