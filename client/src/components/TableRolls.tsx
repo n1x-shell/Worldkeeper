@@ -47,10 +47,11 @@ export function TableRolls({ campaignId, compact = false }: { campaignId: number
     setData((data ?? []).map((x) => (x.id === r.id ? next : x)));
   };
   return (
-    <div className="space-y-2" data-testid="table-rolls">
-      <div className="flex gap-2">
+    <div className="@container space-y-2" data-testid="table-rolls">
+      {/* In a narrow card (the GM Screen at 1024) "What for" takes a line of its own rather than shrinking to "Wha" (layout-16). */}
+      <div className="flex flex-wrap gap-2">
         <input className="input font-mono w-32 shrink-0" value={expr} onChange={(e) => setExpr(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void roll(expr)} aria-label="Dice expression" />
-        <input className="input min-w-0" value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void roll(expr)} placeholder="What for (optional)" aria-label="What the roll is for" />
+        <input className="input min-w-0 order-last basis-full @sm:order-none @sm:basis-0 @sm:flex-1" value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void roll(expr)} placeholder="What for (optional)" aria-label="What the roll is for" />
         <button className="btn-primary shrink-0" onClick={() => void roll(expr)}>
           <Dice5 size={14} /> Roll
         </button>

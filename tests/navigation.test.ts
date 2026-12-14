@@ -3,7 +3,7 @@
  * home in a workspace or the Library menu, and every route belongs to the right workspace.
  */
 import { describe, expect, it } from 'vitest';
-import { LIBRARY, LIBRARY_GROUPS, WORKSPACES, activeItem, withNextSession, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
+import { LIBRARY, LIBRARY_GROUPS, WORKSPACES, activeItem, railRealms, withNextSession, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
 
 // The 66 links of the sidebar before the overhaul (v0.3.7), plus the style guide added then.
 const OLD =
@@ -176,5 +176,28 @@ describe('the lit sidebar item', () => {
     ]);
     expect(activeItem('/campaign', items('campaign'))).toBe('/campaign');
     expect(workspaceFor('/campaign')).toBe('campaign');
+  });
+});
+
+describe('the icon rail (nav-12)', () => {
+  const realmsGroup = () => withRealms(WORKSPACES.find((w) => w.id === 'codex')!.groups.find((g) => g.title === 'Worlds & Realms')!, [...SETTING]);
+
+  it('shows one icon for all the realms, to the page that lists them, lit on any realm', () => {
+    expect(realmsGroup().items.length).toBe(SETTING.length + 1);
+    const rail = railRealms(realmsGroup());
+    expect(rail.items.map((i) => i.to)).toEqual(['/realms']);
+    expect(activeItem('/realm/kaelmar', rail.items)).toBe('/realms');
+    expect(activeItem('/realms', rail.items)).toBe('/realms');
+  });
+
+  it('leaves every other group as it is', () => {
+    const g = WORKSPACES.find((w) => w.id === 'campaign')!.groups[0];
+    expect(railRealms(g)).toBe(g);
+  });
+
+  it('gives the encounter pages an icon of their own, not the live session’s', () => {
+    const icon = (to: string) => WORKSPACES.flatMap((w) => w.groups.flatMap((g) => g.items)).find((i) => i.to === to)!.icon;
+    expect(icon('/tracker')).not.toBe(icon('/campaign/live'));
+    expect(icon('/campaign/encounters')).not.toBe(icon('/campaign/live'));
   });
 });

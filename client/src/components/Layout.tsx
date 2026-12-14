@@ -44,7 +44,22 @@ import { useAppState } from '../lib/store';
 import { api } from '../lib/api';
 import { SearchPalette } from './SearchPalette';
 import { SidebarSlotContext } from './sidebarSlot';
-import { DEBUG_ONLY, FULL_BLEED, LIBRARY, LIBRARY_GROUPS, NEEDS_PACK, WORKSPACES, activeItem, matches, withNextSession, withRealms, workspaceFor, type Group, type Item } from './navigation';
+import {
+  DEBUG_ONLY,
+  FULL_BLEED,
+  LIBRARY,
+  LIBRARY_GROUPS,
+  NEEDS_PACK,
+  WORKSPACES,
+  activeItem,
+  matches,
+  railRealms,
+  withNextSession,
+  withRealms,
+  workspaceFor,
+  type Group,
+  type Item,
+} from './navigation';
 import { nextSession, type SessionLike } from '@shared/sessions';
 import { useRealms } from './realms';
 import { ConfirmHost, Empty, PageAnnouncer, SkipLink, ToastHost, toast } from './ui';
@@ -226,7 +241,7 @@ function NewMenu({ hasCampaign }: { hasCampaign: boolean }) {
 }
 
 export function Layout() {
-  const { sidebarCollapsed: collapsed, setSidebarCollapsed, theme, setTheme, appName, debug, activeCampaignId, setActiveCampaignId } = useAppState();
+  const { sidebarCollapsed: collapsed, setSidebarCollapsed, sidebarNarrowOpen, setSidebarNarrowOpen, theme, setTheme, appName, debug, activeCampaignId, setActiveCampaignId } = useAppState();
   const mods = useModules();
   // A module's switches can differ by campaign.
   useEffect(() => void reloadModules(), [activeCampaignId]);
@@ -241,9 +256,14 @@ export function Layout() {
   const [lastWs, setLastWs] = useState<ReturnType<typeof workspaceFor> | undefined>(undefined);
   const ws = workspaceFor(loc.pathname, lastWs);
   if (ws !== lastWs) setLastWs(ws);
-  // Below 1280px the sidebar is the icon rail unless the GM opens it (for this visit).
+  // Below 1280px the sidebar is the icon rail unless the GM opens it, and that choice is kept across launches (nav-12,
+  // firstrun-13). Until they have chosen, a library's first run (Start your world, and the pages after it in that
+  // visit) shows it with its words.
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1279px)').matches);
-  const [openNarrow, setOpenNarrow] = useState(false);
+  const [firstRun, setFirstRun] = useState(false);
+  useEffect(() => {
+    if (loc.pathname === '/start' && sidebarNarrowOpen == null) setFirstRun(true);
+  }, [loc.pathname, sidebarNarrowOpen]);
   useEffect(() => {
     const mq = window.matchMedia?.('(max-width: 1279px)');
     if (!mq) return;
@@ -251,13 +271,15 @@ export function Layout() {
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  // The world map maker wants the width for its sheet (atlas-7, atlas-8): there the sidebar starts as the icon rail too,
-  // and opens for the visit like a narrow window's.
-  const railed = narrow || RAIL_PAGES.test(loc.pathname);
+  // The world map maker wants the width for its sheet (atlas-7, atlas-8): there the sidebar starts as the icon rail at
+  // any width, and opens for the visit only.
+  const railPage = RAIL_PAGES.test(loc.pathname);
+  const [openOnRailPage, setOpenOnRailPage] = useState(false);
   useEffect(() => {
-    if (RAIL_PAGES.test(loc.pathname)) setOpenNarrow(false);
-  }, [loc.pathname]);
-  const compact = railed ? !openNarrow : collapsed;
+    if (railPage) setOpenOnRailPage(false);
+  }, [loc.pathname, railPage]);
+  const narrowOpen = sidebarNarrowOpen ?? firstRun;
+  const compact = railPage ? !openOnRailPage : narrow ? !narrowOpen : collapsed;
   // Phones have no sidebar (the menu drawer instead), so pages keep their own controls there.
   // Split view needs room: 1024px and up (narrower, the record opens as a drawer).
   const [splitOk, setSplitOk] = useState(() => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(min-width: 1024px)').matches);
@@ -283,7 +305,7 @@ export function Layout() {
   const openMap = /^\/atlas\/explore\/(\d+)/.exec(loc.pathname)?.[1];
   const manageMaps = openMap ? `/atlas/${openMap}` : '/atlas';
   const slot = fullBleed && wide && !compact ? slotEl : null;
-  const toggleSidebar = () => (railed ? setOpenNarrow(!openNarrow) : setSidebarCollapsed(!collapsed));
+  const toggleSidebar = () => (railPage ? setOpenOnRailPage(!openOnRailPage) : narrow ? setSidebarNarrowOpen(!narrowOpen) : setSidebarCollapsed(!collapsed));
 
   const packs = usePacks();
   const labelOf = (it: Item) => (it.packLabel && packs.has(it.packLabel[0]) ? it.packLabel[1] : it.label);
@@ -422,10 +444,12 @@ export function Layout() {
     );
 
   const sidebar = (compact: boolean, all = false) => {
-    const shown = (all ? [...WORKSPACES.map((w) => ({ title: w.label, items: w.groups.flatMap((g) => withRealms(g, realms.list).items) })), LIBRARY] : groups).map((g) => ({
-      ...g,
-      items: g.items.filter(visible),
-    }));
+    const shown = (all ? [...WORKSPACES.map((w) => ({ title: w.label, items: w.groups.flatMap((g) => withRealms(g, realms.list).items) })), LIBRARY] : compact ? groups.map(railRealms) : groups).map(
+      (g) => ({
+        ...g,
+        items: g.items.filter(visible),
+      }),
+    );
     const lit = activeItem(
       loc.pathname,
       shown.flatMap((g) => g.items),
@@ -501,16 +525,19 @@ export function Layout() {
           </nav>
           <button
             onClick={() => setSearchOpen(true)}
-            className="ml-auto md:ml-3 flex items-center justify-center xl:justify-start gap-2 rounded-md border border-line bg-raised h-8 w-8 shrink-0 text-sm text-dim hover:border-gold/60 overflow-hidden xl:w-72 xl:px-2.5"
+            className="@container ml-auto md:ml-3 rounded-md border border-line bg-raised h-8 w-8 shrink-0 text-sm text-dim hover:border-gold/60 overflow-hidden min-[1150px]:w-auto min-[1150px]:min-w-8 min-[1150px]:max-w-72 min-[1150px]:flex-1 min-[1150px]:shrink"
             aria-keyshortcuts="Control+K"
             title="Search (Ctrl K)"
           >
-            {/* The word is always its name, shown or not; the key beside it is said by aria-keyshortcuts. Below 1280 px the
-                button is the magnifier alone, so it can never run into "+ New" (1.1.19, jobs-17). */}
-            <Search size={14} className="shrink-0" aria-hidden /> <span className="sr-only xl:not-sr-only truncate">Search…</span>
-            <kbd className="ml-auto hidden xl:inline whitespace-nowrap text-[10px] border border-line rounded-sm px-1" aria-hidden>
-              Ctrl K
-            </kbd>
+            {/* The word is always its name, shown or not; the key beside it is said by aria-keyshortcuts. The box takes the
+                room the bar has left (nav-6, live-18): the word shows only when it fits, the key only when both do, so
+                nothing in the bar can print over "+ New", and the bar never runs off the window. */}
+            <span className="flex h-full w-full items-center justify-center @[100px]:justify-start gap-2 @[100px]:px-2.5">
+              <Search size={14} className="shrink-0" aria-hidden /> <span className="sr-only @[100px]:not-sr-only truncate">Search…</span>
+              <kbd className="ml-auto hidden @[200px]:inline whitespace-nowrap text-[10px] border border-line rounded-sm px-1" aria-hidden>
+                Ctrl K
+              </kbd>
+            </span>
           </button>
           <div className="ml-auto flex items-center gap-1">
             <NewMenu hasCampaign={activeCampaignId != null && (!campaigns.length || campaigns.some((c) => c.id === activeCampaignId))} />
@@ -518,9 +545,10 @@ export function Layout() {
               label={activeTitle ? `${activeTitle} (the active campaign)` : 'No campaign: choose one'}
               align="right"
               button={
-                <span className="flex items-center gap-1.5 max-w-[160px]">
+                <span className="flex items-center gap-1.5">
                   <Compass size={15} className="shrink-0" />
-                  <span className="hidden xl:inline truncate text-sm">{activeTitle ?? 'No campaign'}</span>
+                  {/* From 1150 px the campaign is named, cut short (firstrun-13). */}
+                  <span className="hidden min-[1150px]:inline max-w-[120px] 2xl:max-w-[160px] truncate text-sm">{activeTitle ?? 'No campaign'}</span>
                   <ChevronDown size={13} className="shrink-0" />
                 </span>
               }

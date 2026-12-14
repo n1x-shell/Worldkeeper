@@ -41,6 +41,7 @@ import {
   MapPinned,
   MessageCircleQuestion,
   Network,
+  Orbit,
   NotebookPen,
   Palette,
   Printer,
@@ -57,6 +58,7 @@ import {
   Tags,
   Skull,
   Sparkles,
+  Sword,
   Swords,
   Table2,
   Upload,
@@ -161,7 +163,7 @@ export const WORKSPACES: Workspace[] = [
         items: [
           // Story Arcs was this page again (campaign-9): /campaign/arcs now opens it, grouped by arc.
           { to: '/campaign/adventures', label: 'Adventures', icon: MapPinned, also: /^\/(adventure\/|campaign\/arcs$)/ },
-          { to: '/campaign/encounters', label: 'Encounters', icon: Swords },
+          { to: '/campaign/encounters', label: 'Encounters', icon: Sword },
           { to: '/campaign/quests', label: 'Quests', icon: ListChecks },
           { to: '/campaign/handouts', label: 'Handouts', icon: Gift },
           { to: '/campaign/treasure', label: 'Treasure', icon: Gem },
@@ -251,7 +253,7 @@ export const WORKSPACES: Workspace[] = [
       {
         title: 'Combat',
         items: [
-          { to: '/tracker', label: 'Encounters', icon: Swords, also: /^\/tracker\/\d+$/ },
+          { to: '/tracker', label: 'Encounters', icon: Sword, also: /^\/tracker\/\d+$/ },
           { to: '/tracker/quick', label: 'Quick initiative', icon: HeartPulse },
           { to: '/conditions', label: 'Conditions', icon: Scale },
           { to: '/dice', label: 'Dice Roller', icon: Dice5 },
@@ -398,6 +400,15 @@ export function withRealms(g: Group, realms: { id: string; name: string; icon: R
   };
   const items = realms.filter((r) => !r.archived).map((r) => ({ to: `/realm/${r.id}`, label: r.name, icon: REALM_ICON_COMPONENTS[r.icon] ?? Compass, depth: depth(r) }));
   return { ...g, items: [...items, ...g.items] };
+}
+
+/**
+ * The Worlds & Realms group as the icon rail shows it (nav-12): one icon for all the realms, to the page that lists them,
+ * lit on any realm's page, instead of a column of look-alike icons with no names.
+ */
+export function railRealms(g: Group): Group {
+  if (g.title !== REALMS_GROUP) return g;
+  return { ...g, items: [{ to: '/realms', label: REALMS_GROUP, icon: Orbit, also: /^\/realm\// }] };
 }
 
 /**
