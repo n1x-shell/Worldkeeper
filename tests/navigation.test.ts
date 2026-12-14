@@ -3,7 +3,7 @@
  * home in a workspace or the Library menu, and every route belongs to the right workspace.
  */
 import { describe, expect, it } from 'vitest';
-import { LIBRARY, WORKSPACES, activeItem, withNextSession, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
+import { LIBRARY, LIBRARY_GROUPS, WORKSPACES, activeItem, withNextSession, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
 
 // The 66 links of the sidebar before the overhaul (v0.3.7), plus the style guide added then.
 const OLD =
@@ -106,6 +106,32 @@ describe('navigation', () => {
     const items = WORKSPACES.find((w) => w.id === 'campaign')!.groups.flatMap((x) => withNextSession(x, { id: 7, number: 2, title: 'x' }).items);
     expect(activeItem('/session/7', items)).toBe('/session/7');
     expect(activeItem('/session/6', items)).toBe('/campaign/sessions');
+  });
+});
+
+describe('the Library menu (1.1.32, library-4, nav-11)', () => {
+  const menu = LIBRARY_GROUPS.map((g) => [g.title, g.items.filter((i) => i.menu !== false).map((i) => i.label)]);
+  it('groups its pages by what they are for, each once, with Help last of the GM’s', () => {
+    expect(Object.fromEntries(menu)).toEqual({
+      'For players': ['Publish for Players'],
+      'Bring in and share': ['Add and Share', 'Worldbooks'],
+      'Tidy and check': ['Canon Review', 'Consistency Check', 'Open Questions', 'Tags', 'Find and Replace', 'Change History'],
+      'Set up': ['Templates', 'Rules packs (your books)', 'Settings'],
+      'Keep safe': ['Backups'],
+      Help: ['Help'],
+      'For developers': ['Broken References', 'Source Documents', 'Style Guide'],
+    });
+    const labels = menu.flatMap(([, l]) => l as string[]);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+  it('leaves Search and Libraries out of the menu (the top bar and Manage libraries lead there), but keeps them Library pages', () => {
+    expect(LIBRARY.items.filter((i) => i.menu === false).map((i) => i.to)).toEqual(['/search', '/libraries']);
+    expect(workspaceFor('/search')).toBe('library');
+    expect(workspaceFor('/libraries')).toBe('library');
+  });
+  it('leads to the books’ part of Settings, and lights Settings there, not the part', () => {
+    expect(LIBRARY.items.some((i) => i.to === '/settings#rules-packs')).toBe(true);
+    expect(activeItem('/settings', LIBRARY.items)).toBe('/settings');
   });
 });
 

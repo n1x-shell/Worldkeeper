@@ -79,7 +79,7 @@ export function HelpPanel() {
   const { data, reload } = useApi<Diagnostics>('/api/diagnostics');
   const { data: session } = useApi<{ remote: boolean }>('/api/remote/session');
   return (
-    <div id="help" data-testid="help">
+    <div data-testid="help">
       <Card title="Help and bug reports" className="space-y-3">
         <p className="text-sm">
           If something goes wrong, a bug report with the details below is the fastest way to get it fixed. The details say which version this is, what kind of computer it runs on, how big the library is, and what the app logged. They hold <b>nothing from your world</b>: no names, no

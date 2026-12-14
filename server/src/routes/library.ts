@@ -448,7 +448,8 @@ export function libraryRoutes(ctx: AppContext) {
   );
   r.post(
     '/backups',
-    h((req) => createBackup(ctx.db, ctx.paths, String(req.body?.reason ?? 'manual'))),
+    // With the folder it is kept in, for the Backups page to say where (1.1.32, jobs-14).
+    h((req) => ({ ...createBackup(ctx.db, ctx.paths, String(req.body?.reason ?? 'manual')), folder: ctx.paths.backupsDir })),
   );
   r.get(
     '/backups/:file',

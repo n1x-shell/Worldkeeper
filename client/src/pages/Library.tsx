@@ -1,14 +1,15 @@
 import { buildPart, commonRoot, listZip, measure, planParts, type ZipEntry, type ZipSource } from '@shared/zipParts';
-import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Archive, Check, Download, RotateCcw, Upload, AlertTriangle, X, Pencil } from 'lucide-react';
 import { packsChanged, usePacks } from '../lib/packs';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
-import { Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, KeyValue, Loading, PageHeader, Segmented, Tabs, Toggle, TypeBadge, ask, askText, useToast, type Tone } from '../components/ui';
+import { Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, KeyValue, Loading, PageHeader, Segmented, Tabs, Toggle, TypeBadge, ask, askText, toast, useToast, type Tone } from '../components/ui';
 import { DiffView } from './EntityPage';
 import { Dev, useDebug } from '../components/Dev';
 import type { Entity } from '../lib/types';
+import { backupWhen, backupWhy, sizeText } from '@shared/backups';
 import { RulesPacksPanel } from './RulesPacks';
 import { ModulesPanel } from './ModulesPanel';
 import { RemoteAccessPanel } from '../components/RemoteAccess';
@@ -946,98 +947,94 @@ export function HistoryPage() {
 }
 
 // ------------------------------------------------------------------ Backups
-/** Why a backup was made, from its file name. */
-function backupWhy(file: string): string {
-  const why: [RegExp, string][] = [
-    [/-pre-update-step-/, 'Made before an update of the app changed this library (the pictures aren’t in it; they weren’t touched)'],
-    [/-pre-update-/, 'Made before a worldbook was updated'],
-    [/-pre-import/, 'Made before records were added from files'],
-    [/-pre-merge/, 'Made before two records were merged'],
-    [/-pre-replace/, 'Made before a find-and-replace'],
-    [/-pre-delete-campaign/, 'Made before a campaign was deleted'],
-    [/-pre-delete-adventure/, 'Made before an adventure was deleted'],
-    [/-pre-restore/, 'Made before a backup was restored'],
-    [/-pre-install/, 'Made before a worldbook was added'],
-    [/-daily/, 'Made automatically, once a day'],
-    [/-manual/, 'Made by you'],
-  ];
-  return why.find(([re]) => re.test(file))?.[1] ?? 'Made automatically';
+interface Backup {
+  file: string;
+  size: number;
+  created_at: string;
+  reason: string;
 }
 
 export function BackupsPage() {
-  const { data, reload } = useApi<{ file: string; size: number; created_at: string; reason: string }[]>('/api/backups');
+  const { data, reload } = useApi<Backup[]>('/api/backups');
+  const { data: session } = useApi<{ remote: boolean }>('/api/remote/session');
+  const debug = useDebug();
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // The backup just made (1.1.32, library-17, jobs-14): said in words, with where it is and a way to save a copy.
+  const [made, setMade] = useState<(Backup & { folder?: string }) | null>(null);
+  const [busy, setBusy] = useState(false);
   const { reloadIndex, reloadMeta } = useAppState();
   const afterRestore = async (r: { safetyBackup: string }) => {
-    setMsg(`Restored. The state before restoring was saved as ${r.safetyBackup}.`);
+    setMade(null);
+    setMsg(`Restored. What was here before is kept as a backup made just now (${backupWhen(new Date().toISOString())}), so this can be undone.${debug ? ` (${r.safetyBackup})` : ''}`);
     await reloadIndex();
     await reloadMeta();
     void reload();
   };
-  const restore = async (f: string) => {
+  const restore = async (b: Backup) => {
     if (
       !(await ask({
         title: 'Restore backup?',
-        body: `All current data will be replaced by ${f}. A safety backup of the current state is made first, so this can be undone.`,
+        body: `Everything in this library will be replaced by the backup from ${backupWhen(b.created_at)}. A backup of what is here now is made first, so this can be undone.`,
         danger: true,
         confirmLabel: 'Restore',
       }))
     )
       return;
     try {
-      await afterRestore(await api.post(`/api/backups/${encodeURIComponent(f)}/restore`));
+      await afterRestore(await api.post(`/api/backups/${encodeURIComponent(b.file)}/restore`));
     } catch (x) {
       setErr((x as Error).message);
     }
   };
+  const backUp = async () => {
+    setBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      setMade(await api.post<Backup & { folder?: string }>('/api/backups', { reason: 'manual' }));
+      void reload();
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const where = session?.remote ? 'on the computer the app runs on' : 'on this computer';
   return (
     <div className="space-y-4">
       <PageHeader
         title="Backups"
-        subtitle="A backup is made automatically every day, before every import and before every restore."
+        subtitle={`A backup of this library is made automatically every day, before every import and before every restore. They are kept ${where}.`}
         actions={
-          <button
-            className="btn-primary"
-            onClick={async () => {
-              try {
-                await api.post('/api/backups', { reason: 'manual' });
-                void reload();
-              } catch (x) {
-                setErr((x as Error).message);
-              }
-            }}
-          >
-            <Archive size={14} /> Back up now
-          </button>
+          <>
+            <button className="btn-primary" disabled={busy} onClick={() => void backUp()} data-testid="back-up-library">
+              <Archive size={14} /> {busy ? 'Backing up…' : 'Back up this library'}
+            </button>
+            <a className="btn" href="/api/libraries/everything" download title="Every library, your books’ rules and worldbooks, in one file to keep somewhere else (not your publishing token)">
+              <Download size={14} /> Back up everything <span className="text-dim">(one file to keep elsewhere)</span>
+            </a>
+          </>
         }
       />
       {err && <ErrorBox error={err} />}
+      {made && (
+        <Card className="border-ok/50 bg-ok/10 text-sm space-y-2">
+          <p role="status">
+            <b className="text-ok">Backed up just now</b> ({sizeText(made.size)}). It is kept {where}
+            {made.folder ? (
+              <>
+                , in <code className="break-all">{made.folder}</code>
+              </>
+            ) : null}
+            . To keep a copy somewhere else, such as a USB stick or another computer:
+          </p>
+          <a className="btn" href={`/api/backups/${encodeURIComponent(made.file)}`} download>
+            <Download size={14} /> Save a copy
+          </a>
+        </Card>
+      )}
       {msg && <Card className="border-ok/50 bg-ok/10 text-sm text-ok">{msg}</Card>}
-      <Card>
-        <Field label="Restore from a backup file (.wkbackup.zip)">
-          <input
-            type="file"
-            accept=".zip"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f || !(await ask({ title: 'Restore backup?', body: 'Replace ALL current data with this backup? A safety backup of the current state is made first.', danger: true, confirmLabel: 'Replace' }))) return;
-              try {
-                await afterRestore(await api.upload('/api/backups/restore-upload', 'backup', f));
-              } catch (x) {
-                setErr((x as Error).message);
-              }
-            }}
-          />
-        </Field>
-        <p className="text-xs text-dim mt-2">
-          These backups are this library’s own. To keep <b>everything</b> (every library, your books’ rules and worldbooks) in one file, or to move it all to a new computer, use{' '}
-          <Link to="/libraries" className="text-arcane underline">
-            Libraries → Back up everything
-          </Link>
-          .
-        </p>
-      </Card>
       <Card flush>
         {!data ? (
           <Loading />
@@ -1049,18 +1046,20 @@ export function BackupsPage() {
             columns={[
               {
                 key: 'file',
-                label: 'Backup',
+                label: 'Made',
                 sortValue: (b) => b.created_at,
                 render: (b) => (
                   <>
-                    <div className="text-sm">{b.file}</div>
-                    <div className="text-xs text-dim">
-                      {new Date(b.created_at).toLocaleString()} · {backupWhy(b.file)}
+                    <div className={`text-sm ${made?.file === b.file ? 'text-ok font-medium' : ''}`}>
+                      {backupWhen(b.created_at)}
+                      {made?.file === b.file && ' (just now)'}
                     </div>
+                    <div className="text-xs text-dim">{backupWhy(b.file)}</div>
+                    {debug && <div className="text-xs text-dim font-mono break-all">{b.file}</div>}
                   </>
                 ),
               },
-              { key: 'size', label: 'Size', sortable: true, num: true, className: 'text-xs', render: (b) => `${(b.size / 1024 / 1024).toFixed(2)} MB` },
+              { key: 'size', label: 'Size', sortable: true, num: true, className: 'text-xs whitespace-nowrap', render: (b) => sizeText(b.size) },
               {
                 key: 'actions',
                 label: <span className="sr-only">Actions</span>,
@@ -1068,10 +1067,10 @@ export function BackupsPage() {
                 className: 'whitespace-nowrap',
                 render: (b) => (
                   <>
-                    <a className="btn" href={`/api/backups/${encodeURIComponent(b.file)}`} aria-label={`Download ${b.file}`}>
-                      <Download size={13} />
+                    <a className="btn" href={`/api/backups/${encodeURIComponent(b.file)}`} download title="Download this backup, to keep it somewhere else" aria-label={`Save a copy of the backup from ${backupWhen(b.created_at)}`}>
+                      <Download size={13} /> Save a copy
                     </a>{' '}
-                    <button className="btn" onClick={() => void restore(b.file)}>
+                    <button className="btn" onClick={() => void restore(b)} aria-label={`Restore the backup from ${backupWhen(b.created_at)}`}>
                       <RotateCcw size={13} /> Restore
                     </button>
                   </>
@@ -1081,61 +1080,233 @@ export function BackupsPage() {
           />
         )}
       </Card>
+      <Card>
+        <Field label="Restore from a backup file (.wkbackup.zip)">
+          <input
+            type="file"
+            accept=".zip"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f || !(await ask({ title: 'Restore backup?', body: 'Replace everything in this library with this backup? A backup of what is here now is made first.', danger: true, confirmLabel: 'Replace' }))) return;
+              try {
+                await afterRestore(await api.upload('/api/backups/restore-upload', 'backup', f));
+              } catch (x) {
+                setErr((x as Error).message);
+              }
+            }}
+          />
+        </Field>
+        <p className="text-xs text-dim mt-2">
+          These backups are this library’s own. <b>Back up everything</b> keeps every library, your books’ rules and worldbooks in one file, to move it all to a new computer; open it again in{' '}
+          <Link to="/libraries" className="text-arcane underline">
+            Libraries
+          </Link>
+          .
+        </p>
+      </Card>
     </div>
   );
 }
 
 // ------------------------------------------------------------------ Settings
-/** The parts of Settings, for the links at its top and /settings#<id> from elsewhere (homebrew-9). */
+/**
+ * The parts of Settings, in order, for the contents list beside them and /settings#<id> from elsewhere (homebrew-9;
+ * 1.1.32, library-3, layout-13). What a GM comes for first is first: how the app looks, their books, the optional
+ * modules and the version.
+ */
 const SETTINGS_PARTS: [id: string, label: string][] = [
-  ['canon', 'Canon'],
-  ['devices', 'Devices'],
-  ['updates', 'Updates'],
-  ['rules-packs', 'Rules packs'],
+  ['appearance', 'Appearance'],
+  ['rules-packs', 'Rules packs (your books)'],
   ['modules', 'Modules'],
-  ['help', 'Help'],
+  ['updates', 'Version and updates'],
+  ['canon', 'Canon'],
+  ['devices', 'Other devices'],
+  ['help', 'Help and bug reports'],
+  ['technical', 'Technical details'],
 ];
+/** Other names a link may use for a part. */
+const SETTINGS_ALIAS: Record<string, string> = { rules: 'rules-packs', books: 'rules-packs', device: 'devices', version: 'updates' };
+
+/** The box that scrolls the page (the app's own, not the window: scrolling the window moves the app's frame as well). */
+function scroller(el: HTMLElement): HTMLElement | null {
+  let box = el.parentElement;
+  while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  return box;
+}
+
+/** Room to leave above a part: clear of the list of parts where it runs across the top of the page (a narrow window). */
+function roomAbove(el: HTMLElement): number {
+  const parts = document.querySelector<HTMLElement>('[data-testid=settings-jump]');
+  return parts && parts.getBoundingClientRect().right > el.getBoundingClientRect().left ? parts.offsetHeight + 12 : 16;
+}
+
+/** Bring a part of Settings to the top and mark it for a moment, so the GM sees what the link named. */
+function showPart(id: string, mark = true) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const box = scroller(el);
+  if (box) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - roomAbove(el);
+  else el.scrollIntoView({ block: 'start' });
+  if (!mark) return;
+  el.dataset.shown = 'true';
+  window.setTimeout(() => delete el.dataset.shown, 1600);
+}
 
 /**
- * Go to the part of the page the address names (/settings#rules-packs). The panels load their own data, so the part
- * may be empty at first: wait for it to have something in it, then go, and once more when the panels above have filled.
+ * Go to the part of the page the address names (/settings#rules-packs), on arrival and on every change of the #part
+ * (also the same part again). The panels load their own data, so the part may be empty at first: wait for it to have
+ * something in it, then go, and once more when the panels above have filled.
  */
 function useScrollToHash() {
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
   useEffect(() => {
-    const id = decodeURIComponent(hash.slice(1));
+    const raw = decodeURIComponent(hash.slice(1));
+    const id = SETTINGS_ALIAS[raw] ?? raw;
     if (!id) return;
     let tries = 0;
     let again = 0;
-    // Scroll the page's own scrolling box, not the window around it (scrollIntoView moves the app's frame as well).
-    const go = () => {
-      const el = document.getElementById(id);
-      let box = el?.parentElement ?? null;
-      while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-      if (el && box) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 16;
-      else el?.scrollIntoView({ block: 'start' });
-    };
     const timer = window.setInterval(() => {
       const el = document.getElementById(id);
       if (el && el.offsetHeight > 0) {
         window.clearInterval(timer);
-        go();
-        again = window.setTimeout(go, 500);
+        showPart(id);
+        again = window.setTimeout(() => showPart(id, false), 500);
       } else if (++tries > 50) window.clearInterval(timer);
     }, 100);
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(again);
     };
-  }, [hash]);
+  }, [hash, key]);
+}
+
+/** Which part is at the top of the page now, for the contents list. */
+function useCurrentPart(): string {
+  const [current, setCurrent] = useState(SETTINGS_PARTS[0][0]);
+  useEffect(() => {
+    const first = document.getElementById(SETTINGS_PARTS[0][0]);
+    const box = first && scroller(first);
+    if (!box) return;
+    const on = () => {
+      const top = box.getBoundingClientRect().top + roomAbove(first) + 32;
+      let at = SETTINGS_PARTS[0][0];
+      for (const [id] of SETTINGS_PARTS) {
+        const el = document.getElementById(id);
+        if (el && el.offsetHeight > 0 && el.getBoundingClientRect().top <= top) at = id;
+      }
+      // At the very bottom, the last part is the one being read, however short.
+      if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) {
+        const shown = SETTINGS_PARTS.filter(([id]) => (document.getElementById(id)?.offsetHeight ?? 0) > 0);
+        if (shown.length) at = shown[shown.length - 1][0];
+      }
+      setCurrent(at);
+    };
+    on();
+    box.addEventListener('scroll', on, { passive: true });
+    return () => box.removeEventListener('scroll', on);
+  }, []);
+  return current;
+}
+
+/** One part of Settings: an id to link to, room above it when scrolled to, and a gold ring for a moment when a link brings the GM here. */
+function Part({ id, children, hideEmpty }: { id: string; children: ReactNode; hideEmpty?: boolean }) {
+  return (
+    <section id={id} aria-label={SETTINGS_PARTS.find(([p]) => p === id)?.[1]} className={`rounded-lg transition-shadow data-shown:ring-2 data-shown:ring-gold/70 ${hideEmpty ? 'empty:hidden' : ''}`}>
+      {children}
+    </section>
+  );
 }
 
 export function SettingsPage() {
   useScrollToHash();
+  const current = useCurrentPart();
   const { data, reload } = useApi<Record<string, string>>('/api/settings');
   const { data: meta } = useApi<{ schemaVersion: number; dataDir: string; library?: { id: string; name: string; dir: string }; entities: number }>('/api/meta');
-  const { theme, setTheme, reloadMeta } = useAppState();
-  const [form, setForm] = useState<Record<string, string>>({});
+  const { reloadMeta } = useAppState();
+  const nav = useNavigate();
+  return (
+    // Relative, so the hidden inputs of the switches are placed inside the page's scrolling box, not past the window's
+    // bottom (where they made the whole window scroll, top bar and all, on a link to a part).
+    <div className="relative">
+      <PageHeader title="Settings" subtitle="Each choice here takes effect as you make it." />
+      <div className="xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-8 items-start">
+        {/* The parts, always in sight: a column beside them on a wide window, a row above them on a narrow one. */}
+        <nav aria-label="Parts of Settings" className="sticky top-0 z-10 -mx-1 mb-4 bg-bg border-b border-line py-2 px-1 xl:top-2 xl:mb-0 xl:bg-transparent xl:border-0" data-testid="settings-jump">
+          <ul className="flex flex-wrap gap-x-1 gap-y-1 xl:flex-col">
+            {SETTINGS_PARTS.map(([id, label]) => (
+              <li key={id}>
+                <a
+                  href={`#${id}`}
+                  aria-current={current === id ? 'location' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void nav(`#${id}`, { replace: true });
+                  }}
+                  className={`block rounded-md px-2 py-1 text-sm min-h-6 ${current === id ? 'bg-gold/10 text-gold font-medium' : 'text-ink/80 hover:bg-raised hover:text-ink'}`}
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="space-y-4 min-w-0 max-w-4xl">
+          <Part id="appearance">
+            <AppearancePanel saved={data?.app_name} onSaved={async () => (await reload(), await reloadMeta())} />
+          </Part>
+          {/* Where the GM's books come in: second, so it is not two screens down (homebrew-9, library-3). */}
+          <Part id="rules-packs">
+            <RulesPacksPanel />
+          </Part>
+          <Part id="modules">
+            <ModulesPanel />
+          </Part>
+          {/* The version, near the top (jobs-13). */}
+          <Part id="updates" hideEmpty>
+            <UpdatesPanel />
+          </Part>
+          <Part id="canon">
+            <CanonPanel settings={data} onChange={async () => (await reload(), await reloadMeta())} />
+          </Part>
+          <Part id="devices" hideEmpty>
+            <RemoteAccessPanel />
+          </Part>
+          <Part id="help" hideEmpty>
+            <HelpPanel />
+          </Part>
+          <Part id="technical">
+            <DebugToggle />
+          </Part>
+          <Dev>
+            <Card title="Installation" className="text-sm space-y-1">
+              <KeyValue
+                items={[
+                  ['Data folder', <code key="d">{meta?.dataDir}</code>],
+                  ['Open library', meta?.library && <span key="l">{meta.library.name} <code>{meta.library.dir}</code></span>],
+                  ['Database schema version', meta?.schemaVersion],
+                  ['Records', meta?.entities],
+                ]}
+              />
+              <div className="text-dim text-xs pt-2">
+                Keyboard: Ctrl+K or / search · Alt+D GM screen · Ctrl+\ collapse sidebar. Player view: open <code>/player</code>, or open the table from a campaign's overview (or run <code>npm run start:player</code>) for a separate
+                player-only server.
+              </div>
+            </Card>
+          </Dev>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * How the app looks (1.1.32, library-16): the name in the top bar, kept when the field is left, as every other choice on
+ * the page is kept when made; the theme and the paper texture.
+ */
+function AppearancePanel({ saved, onSaved }: { saved: string | undefined; onSaved: () => Promise<unknown> }) {
+  const { theme, setTheme } = useAppState();
+  const [name, setName] = useState<string | null>(null);
+  const shown = name ?? saved ?? 'The Worldkeeper';
   const [texture, setTexture] = useState(() => {
     try {
       return localStorage.getItem('wk.texture') !== 'off';
@@ -1152,129 +1323,96 @@ export function SettingsPage() {
     }
     document.documentElement.classList.toggle('no-texture', !on);
   };
-  useEffect(() => {
-    if (data) setForm({ app_name: data.app_name ?? 'The Worldkeeper' });
-  }, [data]);
+  const keep = async () => {
+    if (name === null) return;
+    const value = name.trim() || 'The Worldkeeper';
+    if (value === (saved ?? 'The Worldkeeper')) return setName(null);
+    try {
+      await api.put('/api/settings', { app_name: value });
+      await onSaved();
+      setName(null);
+      toast(`Name kept: ${value}`, 'ok');
+    } catch (x) {
+      toast((x as Error).message, 'danger');
+    }
+  };
   return (
-    <div className="space-y-4 max-w-2xl">
-      <PageHeader title="Settings" />
-      <nav aria-label="Parts of Settings" className="flex flex-wrap gap-x-3 gap-y-1 text-sm" data-testid="settings-jump">
-        {SETTINGS_PARTS.map(([id, label]) => (
-          <Link key={id} to={`#${id}`} className="text-gold hover:underline">
-            {label}
-          </Link>
-        ))}
-      </nav>
-      <Card className="space-y-3">
-        <Field label="Application name (working title)">
-          <input className="input" value={form.app_name ?? ''} onChange={(e) => setForm({ ...form, app_name: e.target.value })} />
-        </Field>
+    <Card title="Appearance" className="space-y-3">
+      <Field label="Name shown in the top bar" hint="Kept when you leave the box.">
+        <input className="input" value={shown} onChange={(e) => setName(e.target.value)} onBlur={() => void keep()} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      </Field>
+      <div>
+        <span className="label">Theme</span>
+        <Segmented
+          label="Theme"
+          value={theme}
+          onChange={setTheme}
+          options={[
+            { value: 'light', label: 'Warm Parchment (default)' },
+            { value: 'dark', label: 'Dark Codex' },
+          ]}
+        />
+      </div>
+      {theme === 'light' && (
         <div>
-          <span className="label">Theme</span>
-          <Segmented
-            label="Theme"
-            value={theme}
-            onChange={setTheme}
-            options={[
-              { value: 'light', label: 'Warm Parchment (default)' },
-              { value: 'dark', label: 'Dark Codex' },
-            ]}
-          />
+          <Toggle checked={!texture} onChange={(v) => toggleTexture(!v)}>
+            Reduce texture <span className="text-dim">(no paper grain on the background)</span>
+          </Toggle>
         </div>
-        {theme === 'light' && (
-          <div>
-            <Toggle checked={!texture} onChange={(v) => toggleTexture(!v)}>
-              Reduce texture <span className="text-dim">(no paper grain on the background)</span>
-            </Toggle>
-          </div>
-        )}
-        <button
-          className="btn-primary"
-          onClick={async () => {
-            await api.put('/api/settings', form);
-            void reload();
-            void reloadMeta();
-          }}
-        >
-          Save settings
-        </button>
-      </Card>
-      <div id="canon" className="scroll-mt-4">
-        <CanonPanel settings={data} onChange={async () => (await reload(), await reloadMeta())} />
-      </div>
-      <div id="devices" className="scroll-mt-4 empty:hidden">
-        <RemoteAccessPanel />
-      </div>
-      <div id="updates" className="scroll-mt-4 empty:hidden">
-        <UpdatesPanel />
-      </div>
-      {/* Where the GM's books come in: above Modules, so it is not two screens down (homebrew-9). */}
-      <div id="rules-packs" className="scroll-mt-4">
-        <RulesPacksPanel />
-      </div>
-      <div id="modules" className="scroll-mt-4">
-        <ModulesPanel />
-      </div>
-      <div id="help" className="scroll-mt-4 empty:hidden">
-        <HelpPanel />
-      </div>
-      <DebugToggle />
-      <Dev>
-        <Card title="Installation" className="text-sm space-y-1">
-          <KeyValue
-            items={[
-              ['Data folder', <code key="d">{meta?.dataDir}</code>],
-              ['Open library', meta?.library && <span key="l">{meta.library.name} <code>{meta.library.dir}</code></span>],
-              ['Database schema version', meta?.schemaVersion],
-              ['Records', meta?.entities],
-            ]}
-          />
-          <div className="text-dim text-xs pt-2">
-            Keyboard: Ctrl+K or / search · Alt+D DM screen · Ctrl+\ collapse sidebar. Player view: open <code>/player</code>, or open the table from a campaign's overview (or run <code>npm run start:player</code>) for a separate player-only
-            server.
-          </div>
-        </Card>
-      </Dev>
-    </div>
+      )}
+    </Card>
   );
 }
 
 /**
  * Settings → Canon (docs/OWN_WORLD_PLAN.md §2.5): whether new records go through Canon Review. Off for your own world,
  * where new records are Canon at once; on for a library built from an imported archive, which protects the source.
+ * Three plain choices (1.1.32, library-16), the first of which follows where the library came from.
  */
+const CANON_CHOICES: [value: 'auto' | 'on' | 'off', label: string][] = [
+  ['auto', 'Decide for me (from how this library began)'],
+  ['on', 'Approve new records first'],
+  ['off', 'New records are canon at once'],
+];
 function CanonPanel({ settings, onChange }: { settings: Record<string, string> | undefined; onChange: () => Promise<unknown> }) {
   const { canonReview } = useAppState();
-  const chosen = settings?.canon_review === 'on' || settings?.canon_review === 'off';
+  // The choice shows at once; the page's settings catch up when kept.
+  const [picked, setPicked] = useState<string | null>(null);
+  const value = picked ?? (settings?.canon_review === 'on' || settings?.canon_review === 'off' ? settings.canon_review : 'auto');
   return (
     <Card title="Canon" className="space-y-2">
-      <Toggle
-        className="flex"
-        checked={canonReview}
-        onChange={async (v) => {
-          await api.put('/api/settings', { canon_review: v ? 'on' : 'off' });
-          await onChange();
-        }}
-      >
-        Approve new records in Canon Review
-      </Toggle>
+      <fieldset className="space-y-1">
+        <legend className="text-sm mb-1">When you make a new record:</legend>
+        {CANON_CHOICES.map(([v, label]) => (
+          <label key={v} className="flex items-center gap-2 min-h-6 text-sm cursor-pointer">
+            <input
+              type="radio"
+              name="canon_review"
+              className="accent-gold h-4 w-4"
+              checked={value === v}
+              disabled={!settings}
+              onChange={async () => {
+                setPicked(v);
+                try {
+                  await api.put('/api/settings', { canon_review: v });
+                  await onChange();
+                } catch (x) {
+                  toast((x as Error).message, 'danger');
+                } finally {
+                  setPicked(null);
+                }
+              }}
+            />
+            {label}
+            {v === 'auto' && value === 'auto' && <span className="text-dim">: now {canonReview ? 'approve first' : 'canon at once'}</span>}
+          </label>
+        ))}
+      </fieldset>
       <p className="text-xs text-dim">
         {canonReview
           ? 'New records start as Proposed, and wait for you in Canon Review. This protects an imported archive from changes you have not approved.'
           : 'New records are Canon at once. You can still make one Proposed, for an idea you are not sure of yet.'}
-        {!chosen && ' This follows where your library came from (an imported archive, or a world of your own) until you choose.'}
       </p>
-      {chosen && (
-        <button
-          className="btn-ghost text-xs"
-          onClick={async () => {
-            await api.put('/api/settings', { canon_review: 'auto' });
-            await onChange();
-          }}
-        >
-          Follow where the library came from
-        </button>
-      )}
     </Card>
   );
 }

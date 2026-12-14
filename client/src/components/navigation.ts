@@ -10,7 +10,7 @@ import {
   BookOpen,
   CalendarDays,
   Castle,
-  CircleHelp,
+  FileQuestion,
   Clock,
   Compass,
   LayoutTemplate,
@@ -83,6 +83,8 @@ export type Item = {
   packLabel?: [string, string];
   /** Other addresses that light it in the sidebar (a session lights Sessions), when no item names them more closely. */
   also?: RegExp;
+  /** In the sidebar, but left out of the Library menu (the menu has another way there). */
+  menu?: false;
 };
 export type Group = { title: string; items: Item[] };
 export type WorkspaceId = 'codex' | 'campaign' | 'characters' | 'atlas' | 'live';
@@ -274,30 +276,59 @@ export const WORKSPACES: Workspace[] = [
   },
 ];
 
-/** The Library menu (gear, top right): looking after the library itself. */
-export const LIBRARY: Group = {
-  title: 'Library',
-  items: [
-    { to: '/search', label: 'Search', icon: Search },
-    { to: '/publish', label: 'Publish for Players', icon: Globe2 },
-    { to: '/import', label: 'Add and Share', icon: Upload },
-    { to: '/templates', label: 'Templates', icon: LayoutTemplate },
-    { to: '/worldbooks', label: 'Worldbooks', icon: BookCopy },
-    { to: '/tags', label: 'Tags', icon: Tags },
-    { to: '/find-replace', label: 'Find and Replace', icon: Replace },
-    { to: '/review', label: 'Canon Review', icon: KeyRound },
-    { to: '/consistency', label: 'Consistency Check', icon: ListChecks },
-    { to: '/open-questions', label: 'Open Questions', icon: CircleHelp },
-    { to: '/history', label: 'Change History', icon: History },
-    { to: '/libraries', label: 'Libraries', icon: Library },
-    { to: '/backups', label: 'Backups', icon: Archive },
-    { to: '/settings', label: 'Settings', icon: Settings },
-    { to: '/help', label: 'Help', icon: LifeBuoy },
-    { to: '/broken', label: 'Broken References', icon: FileWarning },
-    { to: '/documents', label: 'Source Documents', icon: BookOpen },
-    { to: '/style-guide', label: 'Style Guide', icon: Palette },
-  ],
-};
+/**
+ * The Library menu (top right) and the sidebar of its pages: looking after the library itself, in groups by what the
+ * pages are for (1.1.32, UX review library-4, nav-11). Search and Libraries stay in the sidebar but not in the menu:
+ * the top bar has Search, and the menu's top block has "Manage libraries".
+ */
+export const LIBRARY_GROUPS: Group[] = [
+  { title: 'For players', items: [{ to: '/publish', label: 'Publish for Players', icon: Globe2 }] },
+  {
+    title: 'Bring in and share',
+    items: [
+      { to: '/import', label: 'Add and Share', icon: Upload },
+      { to: '/worldbooks', label: 'Worldbooks', icon: BookCopy },
+    ],
+  },
+  {
+    title: 'Tidy and check',
+    items: [
+      { to: '/search', label: 'Search', icon: Search, menu: false },
+      { to: '/review', label: 'Canon Review', icon: KeyRound },
+      { to: '/consistency', label: 'Consistency Check', icon: ListChecks },
+      { to: '/open-questions', label: 'Open Questions', icon: FileQuestion },
+      { to: '/tags', label: 'Tags', icon: Tags },
+      { to: '/find-replace', label: 'Find and Replace', icon: Replace },
+      { to: '/history', label: 'Change History', icon: History },
+    ],
+  },
+  {
+    title: 'Set up',
+    items: [
+      { to: '/templates', label: 'Templates', icon: LayoutTemplate },
+      { to: '/settings#rules-packs', label: 'Rules packs (your books)', icon: LibraryBig },
+      { to: '/settings', label: 'Settings', icon: Settings },
+    ],
+  },
+  {
+    title: 'Keep safe',
+    items: [
+      { to: '/backups', label: 'Backups', icon: Archive },
+      { to: '/libraries', label: 'Libraries', icon: Library, menu: false },
+    ],
+  },
+  { title: 'Help', items: [{ to: '/help', label: 'Help', icon: LifeBuoy }] },
+  {
+    title: 'For developers',
+    items: [
+      { to: '/broken', label: 'Broken References', icon: FileWarning },
+      { to: '/documents', label: 'Source Documents', icon: BookOpen },
+      { to: '/style-guide', label: 'Style Guide', icon: Palette },
+    ],
+  },
+];
+/** Every page of the Library, in one list (for the search panel's Go to, and to tell which pages are the Library's). */
+export const LIBRARY: Group = { title: 'Library', items: LIBRARY_GROUPS.flatMap((g) => g.items) };
 
 /** Pages for developers (the source files themselves, the style guide); shown in debug mode only. */
 export const DEBUG_ONLY = new Set(['/documents', '/broken', '/style-guide']);
