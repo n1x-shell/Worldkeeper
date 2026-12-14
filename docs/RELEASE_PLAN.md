@@ -80,7 +80,7 @@ From what steps 1 to 3 find, and these whatever they find:
 - **Size:** a library of 10,000 records with pictures, and a world map at its limits, timed on a modest laptop.
 - **Security:** a review of the table server (it listens on the local network), of what a `.worldbook` or an imported file can do, and of the updater.
 - **Licences and credits:** every bundled picture, font and text against the rule (CC0, CC BY or MIT), with the attribution the SRD 5.2.1 and CC BY works require, in one page.
-- **The remainders:** each "not done" in the notes is either done, or written in the guide as a limit, or dropped. Done in 1.1.37: 77 items sorted in [REMAINDERS.md](REMAINDERS.md) (7 done, 17 written as limits in [LIMITS.md](LIMITS.md), 11 for the owner, 1 larger, 41 dropped). The owner's eleven are step 1's and step 2's work; the one larger item (#37, a region left without its record by "Put down records", seen once and never again, about half a day to hunt) waits for the owner's word.
+- **The remainders:** each "not done" in the notes is either done, or written in the guide as a limit, or dropped. Done in 1.1.37: 77 items sorted in [REMAINDERS.md](REMAINDERS.md) (7 done, 17 written as limits in [LIMITS.md](LIMITS.md), 11 for the owner, 1 larger, 41 dropped). The owner's eleven are step 1's and step 2's work; the one larger item (#37, a region left without its record by "Put down records") was found and fixed in 1.1.38.
 
 Done when: no fault is open that loses data, stops a session or stops an install.
 

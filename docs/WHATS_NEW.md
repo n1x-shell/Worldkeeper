@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.38
+
+A fault found: on a world map made for you, a region too small to have its name written on the sheet was left out when you pressed "Make records", so it had no record and no pin. It happened on about one map in 270, most often on "A coast".
+
+- **Every region of a world map can be made a record**, whether or not its name is written on the sheet. Such a region shows as "<name> (not lettered)" in the map's Regions list, and its pin sits in the middle of its ground.
+- **A region's record takes its name in ordinary letters** ("The Granite Marches"), not the sheet's capitals.
+- **If one record can't be made**, the others already made are still tied to the map.
+- Maps you have already drawn look exactly as before.
+
 ## 1.1.37
 
 The remainders: the last part of the fourth step on the road to the release ([RELEASE_PLAN.md](RELEASE_PLAN.md), step 4). Every "not done" left in the notes since 1.0.0 was sorted: done, written down as a limit, left for a person to try, or dropped ([REMAINDERS.md](REMAINDERS.md)). Nothing in your worlds changes.
