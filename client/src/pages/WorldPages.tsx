@@ -61,7 +61,7 @@ export function WorldOverview() {
       ) : (
         <p className="text-sm text-dim mt-2">
           {r.description || 'No record introduces it yet.'}{' '}
-          <Link className="text-arcane hover:text-gold" to={`/new${qs({ type: INTRO_TYPE[r.kind], realm: r.id })}`}>
+          <Link className="text-arcane underline hover:text-gold" to={`/new${qs({ type: INTRO_TYPE[r.kind], realm: r.id })}`}>
             Write its record
           </Link>
         </p>

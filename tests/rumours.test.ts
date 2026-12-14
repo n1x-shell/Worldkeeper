@@ -86,6 +86,19 @@ describe('rumours', () => {
     expect(listRumours(ctx.db).some((r) => r.text === 'A new rumour.')).toBe(false);
   });
 
+  it('lists the GM\'s own rumours first, then the handbook\'s, and those gone from the text last (1.1.32, layout-14)', () => {
+    const ctx = setup();
+    syncRumours(ctx.db, [{ path: 'a.md', content: text() }]);
+    const well = listRumours(ctx.db).find((r) => r.text === 'The well is haunted.')!;
+    updateRumour(ctx.db, well.id, { truth: 'true' });
+    syncRumours(ctx.db, [{ path: 'a.md', content: text().replace('- The well is haunted.', '') }]);
+    createRumour(ctx.db, { text: 'Zed the baker is a spy.', source_id: 'SET-001', about: ['SET-001'] });
+    const list = listRumours(ctx.db);
+    expect(list[0]).toMatchObject({ text: 'Zed the baker is a spy.', origin: 'user' });
+    expect(list.slice(1, -1).every((r) => r.origin === 'handbook' && !r.stale)).toBe(true);
+    expect(list[list.length - 1]).toMatchObject({ id: well.id, stale: true });
+  });
+
   it('lets the GM add their own rumours, but not rewrite the handbook\'s', () => {
     const ctx = setup();
     syncRumours(ctx.db, [{ path: 'a.md', content: text() }]);

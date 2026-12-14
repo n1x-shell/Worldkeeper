@@ -4,8 +4,9 @@
  * updating brings in what's new without touching the GM's own work; removing takes out only what the worldbook brought.
  * (Internally a worldbook is still a "pack": packs/, /api/setting-packs.)
  */
-import { useRef, useState } from 'react';
-import { BookCopy, Download, LibraryBig, RefreshCw, Share2, Trash2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { BookCopy, Check as CheckIcon, Download, LibraryBig, RefreshCw, Share2, Trash2, Upload } from 'lucide-react';
 import type { PackInfo } from '@shared/packs';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
@@ -29,6 +30,27 @@ interface UpdateResult {
   records: number;
   clashes: { id: string; name: string }[];
   books?: BooksReport;
+  /** What the worldbook's records did: made, changed, already as they were. */
+  imported?: { created: number; updated: number; unchanged: number } | null;
+  errata?: { records: number; adventures: number };
+  maps?: { created: boolean; moved?: number }[];
+  adventures?: string[];
+  tables?: string[];
+  pictures?: number;
+  homebrew?: number;
+}
+
+/** What an update or an add did, in a sentence (library-9): what changed and what was added, or nothing new. */
+function updateSummary(name: string, r: UpdateResult, what: 'install' | 'update'): { text: string; changed: boolean } {
+  const made = r.imported?.created ?? 0;
+  const changed = (r.imported?.updated ?? 0) + (r.errata?.records ?? 0);
+  const maps = (r.maps ?? []).filter((m) => m.created).length;
+  const more = (r.adventures?.length ?? 0) + (r.tables?.length ?? 0) + (r.pictures ?? 0) + (r.homebrew ?? 0) + maps + (r.errata?.adventures ?? 0);
+  const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+  if (what === 'install') return { text: `${name} added to this library: ${n(made + changed, 'record')}${maps ? `, ${n(maps, 'map')}` : ''}. A backup was taken first.`, changed: true };
+  if (!made && !changed && !more) return { text: `${name} checked: nothing new. Your library already has all of it.`, changed: false };
+  const parts = [changed && `${n(changed, 'record')} changed`, made && `${n(made, 'record')} added`, maps && `${n(maps, 'map')} added`, (r.adventures?.length ?? 0) && `${n(r.adventures!.length, 'adventure')} added`].filter(Boolean);
+  return { text: `${name} updated: ${parts.length ? parts.join(', ') : 'a few things added'}. A backup was taken first.`, changed: !!(made || changed) };
 }
 
 const KIND_WORD: Record<string, [string, string]> = { species: ['species', 'species'], class: ['class', 'classes'], item: ['item', 'items'], creature: ['creature', 'creatures'] };
@@ -171,7 +193,17 @@ function BooksChoice({ mode, setMode, swaps, setSwaps }: { mode: string; setMode
 function SharePanel({ onClose }: { onClose: () => void }) {
   const { realms } = useAppState();
   const world = realms.find((r) => r.id === 'world');
-  const [f, setF] = useState({ name: world?.name && world.name !== 'The World' ? world.name : '', description: world?.description ?? '', author: '', licence: '', gmOnly: false });
+  const [f, setF] = useState({ name: '', description: world?.description ?? '', author: '', licence: '', gmOnly: false });
+  // What the file would hold, and the worldbooks it leaves out (library-18).
+  const { data: contents } = useApi<{ counts: Record<string, number>; added: string[]; worldFrom: string | null }>(`/api/worldbooks/share/contents?gmOnly=${f.gmOnly ? 'leave-out' : 'keep'}`);
+  const [named, setNamed] = useState(false);
+  // The world's own name, unless the world is a worldbook's (Oros): a file called Oros would hold none of Oros.
+  useEffect(() => {
+    if (contents && !named && !contents.worldFrom && world?.name && world.name !== 'The World') setF((x) => ({ ...x, name: world.name }));
+  }, [contents, named, world?.name]);
+  const c = contents?.counts ?? {};
+  const n = (k: number | undefined, one: string, many = `${one}s`) => `${k ?? 0} ${k === 1 ? one : many}`;
+  const empty = !!contents && !c.records && !c.maps && !c.adventures;
   const [mode, setMode] = useState('optional');
   const [swaps, setSwaps] = useState<Record<string, string>>({});
   const href = `/api/worldbooks/share?${new URLSearchParams({
@@ -191,9 +223,26 @@ function SharePanel({ onClose }: { onClose: () => void }) {
           tables and stat blocks, your own items and spells, its pictures, its maps with their pins, routes and outlines). Never your campaigns, characters, sessions or what your players have been shown. Worldbooks you added to this library
           aren&apos;t included; the other GM adds those themselves.
         </p>
+        {contents && (
+          <p className="text-sm" data-testid="share-contents">
+            This file will hold {c.records ?? 0} of your records, {n(c.maps, 'map')} and {n(c.adventures, 'adventure')}.
+            {contents.added.length > 0 && (
+              <>
+                {' '}
+                {contents.added.join(' and ')} {contents.added.length === 1 ? 'itself is' : 'are'} not included: your friend adds {contents.added.length === 1 ? 'it' : 'them'} first.
+              </>
+            )}
+            {empty && ' There is nothing of your own to share yet.'}
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Name">
-            <input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ostmark" />
+            <input
+              className="input"
+              value={f.name}
+              onChange={(e) => (setNamed(true), setF({ ...f, name: e.target.value }))}
+              placeholder={contents?.worldFrom ? `My additions to ${contents.worldFrom}` : 'Ostmark'}
+            />
           </Field>
           <Field label="By (optional)">
             <input className="input" value={f.author} onChange={(e) => setF({ ...f, author: e.target.value })} />
@@ -210,7 +259,7 @@ function SharePanel({ onClose }: { onClose: () => void }) {
           <span className="text-sm">Leave out GM-only sections, adventures, stat blocks and your own items (for a world shared with players in mind)</span>
         </Check>
         <div className="flex flex-wrap gap-2">
-          <a className={`btn-primary ${f.name.trim() ? '' : 'pointer-events-none opacity-60'}`} href={href} download aria-disabled={!f.name.trim()}>
+          <a className={`btn-primary ${f.name.trim() && !empty ? '' : 'pointer-events-none opacity-60'}`} href={href} download aria-disabled={!f.name.trim() || empty}>
             <Download size={14} /> Make the .worldbook
           </a>
           <button type="button" className="btn" onClick={onClose}>
@@ -229,8 +278,11 @@ export function WorldbooksPage() {
   const [clashes, setClashes] = useState<{ pack: string; list: UpdateResult['clashes'] } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [added, setAdded] = useState<Added | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<Error | string | null>(null);
   const [books, setBooks] = useState<{ pack: string; lines: string[] } | null>(null);
+  // What the last update or add did: a card that stays (a toast was gone before it could be read: library-9).
+  const [outcome, setOutcome] = useState<{ pack: string; text: string; changed: boolean } | null>(null);
+  const nav = useNavigate();
   const file = useRef<HTMLInputElement>(null);
 
   const after = async () => {
@@ -241,10 +293,11 @@ export function WorldbooksPage() {
     try {
       if (what === 'remove') {
         await api.del(`/api/setting-packs/${p.id}`);
-        toast(`${p.name} removed. A backup was taken first.`);
+        setOutcome(null);
+        toast(`${p.name} removed. A backup was taken first. Links from your records to its records are listed in Consistency Check.`, undefined, { label: 'Consistency Check', run: () => void nav('/consistency') });
       } else {
         const r = await api.post<UpdateResult>(`/api/setting-packs/${p.id}/${what}`, {});
-        toast(`${p.name} ${what === 'install' ? 'added to this library' : 'updated'}: ${r.records} records. A backup was taken first.`);
+        setOutcome({ pack: p.id, ...updateSummary(p.name, r, what) });
         setBooks(r.books && booksSummary(r.books).length ? { pack: p.name, lines: booksSummary(r.books) } : null);
         setClashes(r.clashes.length ? { pack: p.name, list: r.clashes } : null);
       }
@@ -258,7 +311,7 @@ export function WorldbooksPage() {
     <div className="space-y-4">
       <PageHeader
         title="Worldbooks"
-        subtitle="Whole worlds to add to this library: their places, peoples, record types, templates, maps and tools."
+        subtitle="Add a whole world someone made, or share yours."
         note="Your own records are never changed. Updating brings in what's new; removing takes out only what the worldbook brought. A backup is taken before each."
         actions={
           <>
@@ -287,7 +340,7 @@ export function WorldbooksPage() {
             setAdded(r.worldbook);
             await packsChanged();
           } catch (x) {
-            setErr((x as Error).message);
+            setErr(x as Error);
           }
         }}
       />
@@ -346,7 +399,31 @@ export function WorldbooksPage() {
                   )}
                 </div>
                 <p className="text-sm text-dim mt-1">{p.description}</p>
-                {p.installed && <p className="text-xs text-dim mt-1">{p.records ?? 0} records from this worldbook.</p>}
+                {p.installed && (
+                  <p className="text-xs text-dim mt-1">
+                    {p.records ?? 0} records from this worldbook.{' '}
+                    {p.installed.version === p.version ? (
+                      <span data-testid="worldbook-up-to-date">
+                        <CheckIcon size={11} className="inline" aria-hidden /> Up to date (version {p.version}).
+                      </span>
+                    ) : (
+                      <span className="text-warn">Version {p.version} is ready; this library has {p.installed.version || 'an earlier one'}.</span>
+                    )}
+                  </p>
+                )}
+                {outcome?.pack === p.id && (
+                  <p className="text-sm mt-2 rounded border border-line px-3 py-2" role="status" data-testid="worldbook-outcome">
+                    {outcome.text}
+                    {outcome.changed && (
+                      <>
+                        {' '}
+                        <Link to="/history?all=1" className="text-arcane underline">
+                          See them in Change History
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                )}
                 {!!p.modules.length && (
                   <div className="flex flex-wrap gap-1 mt-2">
                     {p.modules.map((m) => (
@@ -404,9 +481,15 @@ export function WorldbooksPage() {
                   </>
                 ) : (
                   <>
-                    <button className="btn-primary" disabled={!!busy} onClick={() => void run(p, 'update')}>
-                      <RefreshCw size={14} /> {busy === p.id ? 'Updating…' : 'Update'}
-                    </button>
+                    {p.installed.version !== p.version ? (
+                      <button className="btn-primary" disabled={!!busy} onClick={() => void run(p, 'update')}>
+                        <RefreshCw size={14} /> {busy === p.id ? 'Updating…' : `Update to version ${p.version}`}
+                      </button>
+                    ) : (
+                      <button className="btn-ghost" disabled={!!busy} onClick={() => void run(p, 'update')} title="Look again for anything this library is missing from it">
+                        <RefreshCw size={14} /> {busy === p.id ? 'Checking…' : 'Check again'}
+                      </button>
+                    )}
                     <button
                       className="btn"
                       disabled={!!busy}
@@ -414,7 +497,7 @@ export function WorldbooksPage() {
                         if (
                           await ask({
                             title: `Remove ${p.name} from this library?`,
-                            body: `Its ${p.records ?? 0} records go, with their links, maps, adventures, tables, rumours and mysteries. Your own records stay; links from them to the worldbook's records will show in Broken references. A backup is taken first.`,
+                            body: `Its ${p.records ?? 0} records go, with their links, maps, adventures, tables, rumours and mysteries. Your own records stay; links from them to the worldbook's records will be listed in Consistency Check. A backup is taken first.`,
                             confirmLabel: 'Remove',
                             danger: true,
                           })

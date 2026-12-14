@@ -12,7 +12,7 @@ import { Link, NavLink, NavigationType, Outlet, useLocation, useNavigate, useNav
 import { LibraryMenuSection } from './Libraries';
 import { TableControl } from './HandbookAddress';
 import { onLiveChanged } from '../lib/table';
-import { UpdateIndicator } from './Updates';
+import { UpdateIndicator, VersionLine } from './Updates';
 import { helpFor } from '@shared/help';
 import { WhatsNewNote } from './Help';
 import {
@@ -44,7 +44,7 @@ import { useAppState } from '../lib/store';
 import { api } from '../lib/api';
 import { SearchPalette } from './SearchPalette';
 import { SidebarSlotContext } from './sidebarSlot';
-import { DEBUG_ONLY, FULL_BLEED, LIBRARY, NEEDS_PACK, WORKSPACES, activeItem, matches, withNextSession, withRealms, workspaceFor, type Group, type Item } from './navigation';
+import { DEBUG_ONLY, FULL_BLEED, LIBRARY, LIBRARY_GROUPS, NEEDS_PACK, WORKSPACES, activeItem, matches, withNextSession, withRealms, workspaceFor, type Group, type Item } from './navigation';
 import { nextSession, type SessionLike } from '@shared/sessions';
 import { useRealms } from './realms';
 import { ConfirmHost, Empty, PageAnnouncer, SkipLink, ToastHost, toast } from './ui';
@@ -76,7 +76,7 @@ function Dropdown({ button, label, children, align = 'right', active }: { button
         {button}
       </button>
       {open && (
-        <div role="menu" className={`absolute top-full mt-1 z-1900 min-w-[220px] panel elev-2 py-1 ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div role="menu" className={`absolute top-full mt-1 z-1900 min-w-[220px] max-h-[calc(100dvh-60px)] overflow-y-auto panel elev-2 py-1 ${align === 'right' ? 'right-0' : 'left-0'}`}>
           {children(() => setOpen(false))}
         </div>
       )}
@@ -380,7 +380,7 @@ export function Layout() {
   const realms = useRealms();
   const current = WORKSPACES.find((w) => w.id === ws);
   const groups: Group[] = useMemo(() => {
-    if (ws === 'library') return [LIBRARY];
+    if (ws === 'library') return LIBRARY_GROUPS;
     const next = ws === 'campaign' && sessions && sessions.campaignId === activeCampaignId ? nextSession(sessions.list) : null;
     const gs = (current?.groups ?? []).map((g) => withNextSession(withRealms(g, realms.list), next));
     if (ws !== 'atlas' || !maps.length) return gs;
@@ -581,24 +581,46 @@ export function Layout() {
                 {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
               </button>
             </div>
-            <Dropdown label="Library" align="right" active={ws === 'library'} button={<Settings size={16} />}>
+            <Dropdown
+              label="Library"
+              align="right"
+              active={ws === 'library'}
+              button={
+                <span className="flex items-center gap-1.5">
+                  <Settings size={16} /> <span className="hidden 2xl:inline text-sm">Library</span>
+                </span>
+              }
+            >
               {(close) => (
                 <>
                   <LibraryMenuSection close={close} onManage={() => nav('/libraries')} itemClass={menuItem} />
-                  <div className="px-3 pt-1.5 pb-1 text-[10px] uppercase tracking-[0.2em] text-dim">Library</div>
-                  {LIBRARY.items.filter(visible).map((it) => (
-                    <button
-                      key={it.to}
-                      role="menuitem"
-                      className={`${menuItem} ${matches(loc.pathname, it.to) ? 'text-gold' : ''}`}
-                      onClick={() => {
-                        close();
-                        void nav(it.to);
-                      }}
-                    >
-                      <it.icon size={I} /> {it.label}
-                    </button>
-                  ))}
+                  {/* In groups by what the pages are for, each page once (1.1.32, library-4, nav-11). */}
+                  {LIBRARY_GROUPS.map((g) => ({ ...g, items: g.items.filter((it) => it.menu !== false && visible(it)) }))
+                    .filter((g) => g.items.length)
+                    .map((g) => (
+                      <div key={g.title} role="group" aria-label={g.title}>
+                        <div className="px-3 pt-1.5 pb-1 text-[10px] uppercase tracking-[0.2em] text-dim">{g.title}</div>
+                        {g.items.map((it) => (
+                          <button
+                            key={it.to}
+                            role="menuitem"
+                            className={`${menuItem} ${!it.to.includes('#') && matches(loc.pathname, it.to) ? 'text-gold' : ''}`}
+                            onClick={() => {
+                              close();
+                              void nav(it.to);
+                            }}
+                          >
+                            <it.icon size={I} /> {it.label}
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                  <VersionLine
+                    onOpen={() => {
+                      close();
+                      void nav('/settings#updates');
+                    }}
+                  />
                 </>
               )}
             </Dropdown>
@@ -697,7 +719,7 @@ function ModuleOff({ label }: { label: string }) {
   return (
     <Empty title={`${label} is switched off`}>
       Switch it on in{' '}
-      <NavLink to="/settings" className="text-arcane underline">
+      <NavLink to="/settings#modules" className="text-arcane underline">
         Settings → Modules
       </NavLink>
       . Nothing was deleted.

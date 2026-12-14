@@ -80,7 +80,7 @@ Either way, your worlds are not in the app: they are in your data folder, and an
 
 ## Removing it
 
-Uninstall it like any app (Windows: **Settings → Apps**; macOS: drag it from Applications to the Bin; Linux: your package manager). Your data folder stays, so your worlds are still there if you install it again. Delete that folder too if you want everything gone; make a backup first (**Library → Libraries → Back up everything**).
+Uninstall it like any app (Windows: **Settings → Apps**; macOS: drag it from Applications to the Bin; Linux: your package manager). Your data folder stays, so your worlds are still there if you install it again. Delete that folder too if you want everything gone; make a backup first (**Library → Backups → Back up everything**).
 
 ## What these steps were checked on
 

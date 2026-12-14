@@ -2,6 +2,22 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.32
+
+The Library menu, Settings and upkeep: the nineteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 19). For the pages that look after a library. Nothing in your worlds changes, except that a worldbook's own corrections stop showing as changes for you to approve (see below).
+
+- **The Library menu is grouped**: For players, Bring in and share, Tidy and check, Set up, Keep safe and Help, with nothing listed twice, and it ends with the app's version (and "update available" when there is one).
+- **Settings has a contents list** beside wider cards, and a link to a part of it ("Settings → Rules packs") lands on that part, lit for a moment. The version and update check are higher up. The name shown in the top bar is kept as you leave its box, and the Canon choice is three plain options.
+- **Backups**: "Back up this library" and "Back up everything" are both at the top; a backup says it worked, how big it is and where it is kept; rows are listed by date, and each has "Save a copy".
+- **Rumours** shows 50 at a time, yours first, with a GM note box only where there is a note or you add one.
+- **Proposed records can be approved** in Canon Review ("Awaiting approval") or from the record's "Proposed: approve" chip.
+- **A file given to the wrong page** says what it is and where it goes ("This is a Worldkeeper backup. Restore it in Backups."), with a button to go there. Adding files ends with the records made, linked, and "Review them".
+- **Publish for Players** starts with the three ways players can read the handbook (at your table, online, or a ZIP), says why Publish is greyed, and keeps "show players everything Oros's public handbook shows" closed at the end, saying how many records it reveals.
+- **Worldbooks**: "Up to date" with "Check again", and a gold "Update to version …" only when there is one; what an update changed stays on the card. "Share as a worldbook" says what the file will hold and doesn't offer Oros's name for your additions.
+- **A fresh library starts with nothing to approve**: a worldbook's own corrections are no longer "Changed canon" (in a library made before, they clear on its next "Update" or "Check again"), and Change History hides the app's own changes unless you ask.
+- **Templates**: "Hide this type…" is a button that asks, with Undo and "Bring back". **Tags**: your tags first, a worldbook's folded, the app's own not renameable, and each tag leads to its records.
+- **After removing a worldbook**, Consistency Check says how many links lead nowhere and opens them.
+
 ## 1.1.31
 
 The battle map's hand editor: the eighteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 18). For the GM who changes a battle map by hand. Nothing in your worlds changes.

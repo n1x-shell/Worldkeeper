@@ -122,6 +122,13 @@ export function HandbookAddress({ campaignId, title }: { campaignId: number; tit
           </div>
         </div>
       </div>
+      <p className="text-xs text-dim">
+        For players away from your table:{' '}
+        <Link to="/publish" className="text-arcane underline">
+          Publish the handbook online
+        </Link>
+        .
+      </p>
     </Card>
   );
 }

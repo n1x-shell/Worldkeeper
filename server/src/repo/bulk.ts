@@ -32,11 +32,41 @@ const taggedRows = (db: DB, tag: string) =>
     .map((r) => ({ id: r.id, tags: parseJson<string[]>(r.tags, []) }))
     .filter((r) => r.tags.includes(tag));
 
-/** Every tag in the library with how many records carry it. */
-export function tagList(db: DB): { tag: string; count: number; system: boolean }[] {
+/**
+ * Tags the app itself reads to decide what to show (a species marked for the players' handbook, records listed as the
+ * world's secrets): renaming or removing one changes how the app behaves, so neither is offered (UX review library-14).
+ */
+export const APP_READ_TAGS = ['origin/bloom', 'cat/secret'];
+
+export interface TagRow {
+  tag: string;
+  count: number;
+  /** Kept by the app in step with a record's realm, canon status or visibility. */
+  system: boolean;
+  /** The worldbook's name when every record carrying it came from that worldbook: its own bookkeeping, not the GM's. */
+  from: string | null;
+  /** The app reads it: it can't be renamed or removed here. */
+  readByApp: boolean;
+}
+
+/** Every tag in the library with how many records carry it, and whose it is. */
+export function tagList(db: DB): TagRow[] {
   const counts = new Map<string, number>();
-  for (const { tags } of db.prepare(`SELECT tags FROM entities WHERE type != 'redirect' AND tags != '[]'`).all() as { tags: string }[]) for (const t of parseJson<string[]>(tags, [])) counts.set(t, (counts.get(t) ?? 0) + 1);
-  return [...counts].map(([tag, count]) => ({ tag, count, system: SYSTEM_TAG.test(tag) })).sort((a, b) => Number(a.system) - Number(b.system) || a.tag.localeCompare(b.tag));
+  /** The worldbook every record carrying the tag came from ('' once a record of the GM's own carries it). */
+  const owner = new Map<string, string>();
+  for (const { tags, pack_id } of db.prepare(`SELECT tags, pack_id FROM entities WHERE type != 'redirect' AND tags != '[]'`).all() as { tags: string; pack_id: string | null }[])
+    for (const t of parseJson<string[]>(tags, [])) {
+      counts.set(t, (counts.get(t) ?? 0) + 1);
+      const was = owner.get(t);
+      owner.set(t, was === undefined ? (pack_id ?? '') : was === (pack_id ?? '') ? was : '');
+    }
+  const packName = new Map((db.prepare('SELECT id, name FROM setting_packs').all() as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  return [...counts]
+    .map(([tag, count]) => {
+      const pack = owner.get(tag) || null;
+      return { tag, count, system: SYSTEM_TAG.test(tag), from: pack ? (packName.get(pack) ?? pack) : null, readByApp: APP_READ_TAGS.includes(tag) };
+    })
+    .sort((a, b) => Number(a.system) - Number(b.system) || a.tag.localeCompare(b.tag));
 }
 
 /** Rename a tag everywhere. Renaming onto a tag that exists merges the two. Returns how many records changed. */
@@ -44,6 +74,7 @@ export function renameTag(db: DB, from: string, toRaw: string): { changed: numbe
   const to = cleanTag(toRaw);
   if (!to) throw badRequest('Give the tag a name');
   if (SYSTEM_TAG.test(from) || SYSTEM_TAG.test(to)) throw badRequest('That tag is kept by the app: change the record’s realm, canon status or visibility instead');
+  if (APP_READ_TAGS.includes(from)) throw badRequest('The app reads that tag to decide what to show, so it can’t be renamed');
   if (from === to) return { changed: 0, merged: false };
   return db.transaction(() => {
     const rows = taggedRows(db, from);
@@ -56,6 +87,7 @@ export function renameTag(db: DB, from: string, toRaw: string): { changed: numbe
 
 export function deleteTag(db: DB, tag: string): { changed: number } {
   if (SYSTEM_TAG.test(tag)) throw badRequest('That tag is kept by the app');
+  if (APP_READ_TAGS.includes(tag)) throw badRequest('The app reads that tag to decide what to show, so it can’t be removed');
   return db.transaction(() => {
     const rows = taggedRows(db, tag);
     if (!rows.length) throw notFound('Tag');

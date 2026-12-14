@@ -1,5 +1,5 @@
 import { useRealms } from '../components/realms';
-import { useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api, qs, useApi } from '../lib/api';
@@ -32,6 +32,7 @@ export function TruthPicker({ value, onChange }: { value: Truth; onChange: (t: T
 
 export function RumourRow({ r, campaignId, onChange, showSource = true }: { r: Rumour; campaignId: number | null; onChange: () => void; showSource?: boolean }) {
   const [note, setNote] = useState(r.gm_note);
+  const [noteOpen, setNoteOpen] = useState(false);
   const patch = async (body: Partial<Rumour>) => {
     await api.patch(`/api/rumours/${r.id}`, body);
     onChange();
@@ -91,16 +92,31 @@ export function RumourRow({ r, campaignId, onChange, showSource = true }: { r: R
           </button>
         )}
       </div>
-      <input
-        className="input mt-1.5 text-sm"
-        placeholder="GM note: what's really going on"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={() => note !== r.gm_note && void patch({ gm_note: note })}
-      />
+      {/* The note box only once there is a note, or the GM asks for one (1.1.32, campaign-13, layout-14). */}
+      {noteOpen || r.gm_note ? (
+        <input
+          className="input mt-1.5 text-sm"
+          placeholder="GM note: what's really going on"
+          aria-label="GM note"
+          autoFocus={noteOpen && !r.gm_note}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={() => {
+            if (note !== r.gm_note) void patch({ gm_note: note });
+            else if (!note) setNoteOpen(false);
+          }}
+        />
+      ) : (
+        <button type="button" className="btn-ghost text-xs text-dim mt-0.5 min-h-6" onClick={() => setNoteOpen(true)}>
+          <Plus size={12} /> Add a GM note
+        </button>
+      )}
     </div>
   );
 }
+
+/** How many rumours the page shows at first, and how many more each press of "Show more" adds (layout-14, campaign-13). */
+const RUMOURS_PAGE = 50;
 
 export function RumoursPage() {
   const wk = usePacks().has('worldkeeper');
@@ -113,6 +129,9 @@ export function RumoursPage() {
   const [newAbout, setNewAbout] = useState<string | null>(null);
   const url = `/api/rumours${qs({ truth: truth || undefined, heard: heard || undefined, entity: about ?? undefined, q: q || undefined, campaign_id: activeCampaignId ?? undefined })}`;
   const { data, error, reload } = useApi<Rumour[]>(url);
+  // A page at a time: the whole library's rumours at once made a page 140,000 px tall. A new search starts again at the top.
+  const [shown, setShown] = useState(RUMOURS_PAGE);
+  useEffect(() => setShown(RUMOURS_PAGE), [url]);
   const counts = useMemo(() => {
     const c = { true: 0, false: 0, partly: 0, unknown: 0 } as Record<Truth, number>;
     for (const r of data ?? []) c[r.truth]++;
@@ -128,13 +147,14 @@ export function RumoursPage() {
           wk && (
             <button
               className="btn"
+              title="Looks through the handbook text for rumours not yet on this page. Nothing of yours changes: your own rumours, what you decided is true, your notes and what the party heard all stay."
               onClick={async () => {
                 const r = await api.post<{ found: number; added: number }>('/api/rumours/sync', {});
-                toast(`Handbook rumours updated: ${r.found} found, ${r.added} new.`);
+                toast(r.added ? `${r.added} new ${r.added === 1 ? 'rumour' : 'rumours'} brought in from the records.` : 'No new rumours in the records.');
                 void reload();
               }}
             >
-              <RefreshCw size={14} /> Update from handbook
+              <RefreshCw size={14} /> Bring in new rumours from the records
             </button>
           )
         }
@@ -192,11 +212,32 @@ export function RumoursPage() {
       {data && (
         <Card>
           <div className="text-xs text-dim mb-1">
-            <span className="num">{data.length}</span> rumours
+            {data.length > shown ? (
+              <>
+                Showing <span className="num">{shown}</span> of <span className="num">{data.length.toLocaleString()}</span> rumours. Search, or choose a place under About, to find the ones you want.
+              </>
+            ) : (
+              <>
+                <span className="num">{data.length.toLocaleString()}</span> {data.length === 1 ? 'rumour' : 'rumours'}
+              </>
+            )}
           </div>
-          {data.map((r) => (
-            <RumourRow key={`${r.id}-${r.truth}-${r.heard}`} r={r} campaignId={activeCampaignId} onChange={reload} />
+          {data.slice(0, shown).map((r, i, list) => (
+            <Fragment key={`${r.id}-${r.truth}-${r.heard}`}>
+              {/* The GM's own come first (the list is in that order): a heading where the records' begin. */}
+              {r.origin !== 'user' && (i === 0 ? data.some((x) => x.origin === 'user') : list[i - 1].origin === 'user') && <h2 className="label mt-3 mb-0">From the records</h2>}
+              {r.origin === 'user' && i === 0 && <h2 className="label mt-1 mb-0">Your rumours</h2>}
+              <RumourRow r={r} campaignId={activeCampaignId} onChange={reload} />
+            </Fragment>
           ))}
+          {data.length > shown && (
+            <div className="pt-3 flex flex-wrap items-center gap-3">
+              <button className="btn" onClick={() => setShown((n) => n + RUMOURS_PAGE)}>
+                Show {Math.min(RUMOURS_PAGE, data.length - shown)} more
+              </button>
+              <span className="text-xs text-dim">{(data.length - shown).toLocaleString()} not shown yet</span>
+            </div>
+          )}
           {!data.length &&
             (truth || heard || about || q.trim() ? (
               <Empty compact title="No rumours match.">
@@ -205,7 +246,7 @@ export function RumoursPage() {
             ) : (
               // Only the button that is there (1.1.27, firstrun-11).
               <Empty compact title="No rumours yet.">
-                {wk ? 'Add your first one above, or press "Update from handbook" to bring in the handbook\'s rumours.' : 'Add your first one above, under New rumour.'}
+                {wk ? 'Add your first one above, or press "Bring in new rumours from the records" to bring in the handbook\'s rumours.' : 'Add your first one above, under New rumour.'}
               </Empty>
             ))}
         </Card>

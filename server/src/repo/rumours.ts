@@ -68,6 +68,7 @@ export interface RumourFilter {
   q?: string;
 }
 
+/** The GM's own rumours first, then the handbook's by the record they come from; those no longer in the text last (1.1.32, layout-14). */
 export function listRumours(db: DB, f: RumourFilter = {}): Rumour[] {
   const where: string[] = [];
   const args: (string | number)[] = [Number(f.campaignId ?? 0)];
@@ -91,7 +92,7 @@ export function listRumours(db: DB, f: RumourFilter = {}): Rumour[] {
        LEFT JOIN entities e ON e.id = r.source_id
        LEFT JOIN rumour_heard h ON h.rumour_id = r.id AND h.campaign_id = ?
        ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-       ORDER BY r.stale, e.name, r.id`,
+       ORDER BY r.stale, r.origin <> 'user', e.name, r.id`,
     )
     .all(...args) as Row[];
   return rows.map(toRumour);

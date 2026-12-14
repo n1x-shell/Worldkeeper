@@ -14,7 +14,7 @@ export function LibrariesPage() {
   const file = useRef<HTMLInputElement>(null);
   const everything = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<Error | null>(null);
   if (!data) return <Loading />;
   const act = async (label: string, f: () => Promise<unknown>) => {
     setBusy(label);
@@ -22,7 +22,7 @@ export function LibrariesPage() {
     try {
       await f();
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(x as Error);
     } finally {
       setBusy(null);
     }

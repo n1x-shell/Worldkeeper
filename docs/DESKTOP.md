@@ -26,7 +26,7 @@ Players can use the handbook on their phones while you play: on a campaign's ove
 
 ### Libraries
 
-The app opens the library you used last. With more than one, its start shows them to pick from, the last opened first (once per window). Switch any time from the Library menu (the gear), and manage them in **Library → Libraries**, where **Show in folder** opens a library's folder.
+The app opens the library you used last. With more than one, its start shows them to pick from, the last opened first (once per window). Switch any time from the Library menu (the gear), and manage them in **Library → Manage libraries**, where **Show in folder** opens a library's folder.
 
 ### Where your data lives
 
@@ -43,7 +43,7 @@ That folder contains:
 
 To keep your data somewhere else, such as a synced folder, start the app with `WORLDKEEPER_DATA_DIR` set.
 
-**Moving from the web version:** in the web version, use **Backups → Back up now** and download the backup file. Then, in the desktop app, use **Backups → Restore from a backup file**.
+**Moving from the web version:** in the web version, use **Backups → Back up this library** and download the backup file. Then, in the desktop app, use **Backups → Restore from a backup file**.
 
 ## Building
 

@@ -108,7 +108,9 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
   const goTo = useMemo(() => goToMatches(pages, q), [pages, q]);
   // The fifteen conditions, by name ("prone"), with what each does (shared/conditions.ts; 1.1.19, live-5).
   const conds = useMemo(() => conditionMatches(q), [q]);
-  const total = goTo.length + conds.length + hits.length;
+  // The last row, once something is typed: the full search page with its filters (1.1.32, nav-11), which the Library
+  // menu no longer lists.
+  const total = goTo.length + conds.length + hits.length + (q.trim() ? 1 : 0);
   // Esc closes it from anywhere inside, Tab stays inside, and the focus goes back to where it was.
   const box = useOverlay(onClose);
   useEffect(() => {
@@ -254,7 +256,22 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
               </li>
             );
           })}
-          {q && !hits.length && !goTo.length && !conds.length && <li className="p-4 text-sm text-dim">No matches. Press Enter for the full search page.</li>}
+          {q.trim() && !hits.length && !goTo.length && !conds.length && <li className="px-4 pt-4 pb-1 text-sm text-dim">No matches.</li>}
+          {q.trim() && (
+            <li>
+              <button
+                onMouseEnter={() => setHi(total - 1)}
+                onClick={() => {
+                  void nav(`/search?q=${encodeURIComponent(q)}`);
+                  onClose();
+                }}
+                className={`w-full text-left px-4 py-2.5 text-sm text-arcane flex items-center gap-2 ${hi === total - 1 ? 'bg-raised' : ''}`}
+                data-testid="search-all"
+              >
+                <Search size={14} aria-hidden="true" /> All results and filters
+              </button>
+            </li>
+          )}
         </ul>
       </div>
     </div>

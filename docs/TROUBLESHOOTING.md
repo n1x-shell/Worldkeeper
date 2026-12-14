@@ -63,7 +63,7 @@ In the app: **Library → Backups** lists every backup of the open library with 
 If the library won't open at all:
 
 1. Find the backups of the library that won't open. They are files ending in `.wkbackup.zip`, in your data folder under `libraries/<the library's folder>/backups/`. The page the app shows names the library's folder.
-2. Make a new, empty library to restore into (**Library → Libraries → New library**) and open it. If the app has no library it can open, the page it shows offers your other libraries; if there are none, close the app, move the broken library's folder out of `libraries/` to somewhere safe (its backups are inside it), and open the app again: it opens an empty library in its place.
+2. Make a new, empty library to restore into (**Library → Manage libraries → New library**) and open it. If the app has no library it can open, the page it shows offers your other libraries; if there are none, close the app, move the broken library's folder out of `libraries/` to somewhere safe (its backups are inside it), and open the app again: it opens an empty library in its place.
 3. In the new library, open **Library → Backups**, and under **Restore from a backup file** pick the newest backup from before the problem.
 
 A backup made before an update is marked "before an update". If you went back to an older version of the app, that is the one to restore.

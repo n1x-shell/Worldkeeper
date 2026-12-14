@@ -4,7 +4,7 @@ import { PlanPanel, type PlanInfo } from './PlacePlan';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MergeDialog } from './BulkTools';
-import { Archive, ArchiveRestore, Copy, Download, Network, Pencil, Star, AlertTriangle, ChevronRight, Undo2, Plus, Trash2, MoreHorizontal, Lock, History, Swords, Merge, Map as MapIcon, MapPin } from 'lucide-react';
+import { Archive, ArchiveRestore, Copy, Download, Network, Pencil, Star, AlertTriangle, ChevronRight, Undo2, Plus, Trash2, MoreHorizontal, Lock, History, Swords, Merge, Map as MapIcon, MapPin, Check as CheckIcon } from 'lucide-react';
 import {
   CANON_STATUSES,
   RELATIONSHIP_LABELS,
@@ -219,7 +219,32 @@ export function EntityPage() {
             <div className="flex flex-wrap items-center gap-1.5 mt-3">
               <TypeBadge type={e.type} />
               <RealmBadge realm={e.realm} />
-              <CanonFlags status={e.canon_status} flags={e.canon_flags} />
+              {e.canon_status === 'PROPOSED' && !e.archived ? (
+                <>
+                  {/* Proposed: the chip is the way to approve it (library-1), as Canon Review's Approve does. */}
+                  <button
+                    type="button"
+                    className="inline-flex min-h-6 items-center gap-1 rounded-full border border-arcane/60 bg-arcane/10 px-2 text-xs text-arcane hover:bg-arcane/20 focus-visible:outline-2 focus-visible:outline-gold"
+                    title="Approve it as canon"
+                    data-testid="approve-proposed"
+                    onClick={async () => {
+                      try {
+                        await api.post('/api/review/records', { ids: [e.id], decision: 'approve' });
+                        toast('Approved as canon');
+                        await reload();
+                        void reloadIndex();
+                      } catch (err) {
+                        toast((err as Error).message);
+                      }
+                    }}
+                  >
+                    <CheckIcon size={11} aria-hidden /> Proposed: approve
+                  </button>
+                  {e.canon_flags.some((f) => f !== 'PROPOSED') && <CanonFlags status={e.canon_flags.find((f) => f !== 'PROPOSED')!} flags={e.canon_flags.filter((f) => f !== 'PROPOSED')} />}
+                </>
+              ) : (
+                <CanonFlags status={e.canon_status} flags={e.canon_flags} />
+              )}
               {/* Who sees it, and the way to change that: it opens "Reveal to players" (codex-11, jobs-12). */}
               <button type="button" className="rounded-full focus-visible:outline-2 focus-visible:outline-gold hover:brightness-125" onClick={() => setTab('player')} title="Reveal to players: choose what they see" data-testid="record-visibility">
                 {e.revealed || !data.knownTo?.length ? (

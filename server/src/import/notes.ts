@@ -144,10 +144,11 @@ export function guessFolder(folder: string, reg: TypeRegistry): string | null {
     const n = norm(seg);
     if (!n) continue;
     if (SKIP_GUESS.test(n)) return 'skip';
-    const known = reg.fromCategory(n);
-    if (known && reg.get(known)) return known;
+    // The names GMs give folders first: "People" holds NPCs, though a type of that name (a folk) exists (library-8).
     const hit = FOLDER_GUESSES.find(([re]) => re.test(n));
     if (hit && reg.get(hit[1])) return hit[1];
+    const known = reg.fromCategory(n);
+    if (known && reg.get(known)) return known;
   }
   return null;
 }

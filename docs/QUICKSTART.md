@@ -89,7 +89,7 @@ Use the in-app `/player` view for local preview. For other devices on a trusted 
 
 ## 7. More than one world
 
-Each world can be a **library** of its own, with its own records, campaigns, settings and backups. Use the Library menu (the gear) for **New library…** (it opens with Start your world) or to switch, and **Library → Libraries** to rename, duplicate, archive, or open a library from a full-world ZIP. Your books' rules are shared: import them once.
+Each world can be a **library** of its own, with its own records, campaigns, settings and backups. Use the Library menu (the gear) for **New library…** (it opens with Start your world) or to switch, and **Library → Manage libraries** to rename, duplicate, archive, or open a library from a full-world ZIP. Your books' rules are shared: import them once.
 
 ## 8. Share your world, or add someone else's
 
@@ -99,7 +99,7 @@ To use one another GM shared, choose **Add a worldbook…**, then **Start a libr
 
 ## 9. Protect your progress
 
-Use **Backups → Back up now** and make an independent copy of the resulting backup archive. Confirm that a restore works before your world grows large. Automatic backups are not a substitute for tested off-device copies.
+Use **Backups → Back up this library**, then **Save a copy** to keep the backup archive somewhere else. Confirm that a restore works before your world grows large. Automatic backups are not a substitute for tested off-device copies.
 
 ## Next reads
 

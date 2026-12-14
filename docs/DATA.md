@@ -22,9 +22,9 @@ The base path is controlled by `WORLDKEEPER_DATA_DIR` (default `./data` for the 
 
 **Upgrading from v0.5.4 or earlier:** on the first start, a data folder with `worldkeeper.db` in it becomes its first library. A backup of the database and pictures as they were is made first (in the library's backups, named `…-before-libraries`), then the database, `uploads/`, `backups/` and `staging/` move into `libraries/<id>/`. The library is named after the app name you set, or your world. If the start is interrupted, the next one finishes the move. Pointing `WORLDKEEPER_DATA_DIR` at an old data folder works the same way.
 
-Make, open, rename, duplicate and archive libraries in **Library → Libraries** (and switch from the Library menu). **Open a library from a file** makes a new library from a full-world ZIP. Backups and restores are per library: restoring one never touches another. A library's backup holds its own database and pictures, not what's in `shared/`.
+Make, open, rename, duplicate and archive libraries in **Library → Manage libraries** (and switch from the Library menu). **Open a library from a file** makes a new library from a full-world ZIP. Backups and restores are per library: restoring one never touches another. A library's backup holds its own database and pictures, not what's in `shared/`.
 
-**Back up everything** (**Library → Libraries**) downloads one file with every library (its database and pictures) and what they share: your books' rules and worldbooks. It leaves out the publishing token and each library's own backups. **Open everything from a file** adds, never replaces: each library in it becomes a new library (named "… (from file)" where the name is taken), books' rules this installation lacks or has an older copy of are added (each library's own switches kept), and setting packs it lacks are added. That's how a whole installation moves to a new computer. From v0.5.6, a library's rules from before (or in a backup made then) move into `shared/rules.db` when it opens, its switches staying with it; packs and the token move from the data folder into `shared/` on the first start. The table server (`npm run start:player`) serves whichever library is open in the GM app, and switches when it does.
+**Back up everything** (**Library → Manage libraries**) downloads one file with every library (its database and pictures) and what they share: your books' rules and worldbooks. It leaves out the publishing token and each library's own backups. **Open everything from a file** adds, never replaces: each library in it becomes a new library (named "… (from file)" where the name is taken), books' rules this installation lacks or has an older copy of are added (each library's own switches kept), and setting packs it lacks are added. That's how a whole installation moves to a new computer. From v0.5.6, a library's rules from before (or in a backup made then) move into `shared/rules.db` when it opens, its switches staying with it; packs and the token move from the data folder into `shared/` on the first start. The table server (`npm run start:player`) serves whichever library is open in the GM app, and switches when it does.
 
 GitHub publishing credentials are held separately in `shared/secrets.json` in the data folder and are not intended to be included in ordinary database backups and exports. Protect this file from unauthorized access. The password for the GM app on another device is kept there too, as a salted hash, never the password itself.
 
@@ -90,12 +90,12 @@ From version 1.0.0 on:
 What it does not promise:
 
 - **Going back.** An older version of the app does not open a library a newer one has updated: it refuses, and changes nothing. To go back, restore the copy made before the update.
-- **No bugs.** 1.0.0 is a beta. A mistake in the app could still damage what you are working on, so keep backups of your own somewhere else (**Library → Libraries → Back up everything**), as you would with any work that matters to you.
+- **No bugs.** 1.0.0 is a beta. A mistake in the app could still damage what you are working on, so keep backups of your own somewhere else (**Library → Backups → Back up everything**), as you would with any work that matters to you.
 - **Things outside the library.** Rules packs made from your own books can be imported again from your copy; the app does not promise to carry them across every version.
 
 ## Backups
 
-Worldkeeper creates backups daily **while the application is running**, before imports and restores, and on demand via **Backups → Back up now** or:
+Worldkeeper creates backups daily **while the application is running**, before imports and restores, and on demand via **Backups → Back up this library** or:
 
 ```bash
 npm run backup

@@ -33,6 +33,24 @@ export function UpdateIndicator() {
   );
 }
 
+/**
+ * The last, quiet line of the Library menu: the version you have, and whether a newer one is out, to Settings, Updates
+ * (1.1.32, jobs-13).
+ */
+export function VersionLine({ onOpen }: { onOpen: () => void }) {
+  const { data } = useApi<Status>('/api/update');
+  if (!data) return null;
+  const newer = data.newer && data.latest;
+  return (
+    <div className="border-t border-line mt-1 pt-1">
+      <button role="menuitem" className={`flex items-center gap-2.5 px-3 py-1.5 w-full text-left text-xs hover:bg-raised hover:text-gold ${newer ? 'text-gold' : 'text-dim'}`} onClick={onOpen} data-testid="version-line">
+        <ArrowUpCircle size={14} /> Version {data.current}
+        {newer ? ' · update available' : ''}
+      </button>
+    </div>
+  );
+}
+
 const STEPS: Record<string, string> = {
   checking: 'Looking for the update…',
   downloading: 'Downloading the new version…',
@@ -128,7 +146,7 @@ export function UpdatesPanel() {
   const oneClick = data.newer && !!data.latest?.installable && !!data.canInstall && session?.remote === false;
   const when = data.checked_at ? new Date(data.checked_at).toLocaleString() : null;
   return (
-    <div id="updates" data-testid="updates">
+    <div data-testid="updates">
       <Card title="Updates" icon={<ArrowUpCircle size={16} />} className="space-y-3">
         {data.newer && data.latest ? (
           <p className="rounded border border-gold/60 bg-gold/10 px-3 py-2 text-sm">

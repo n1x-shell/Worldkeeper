@@ -4,11 +4,13 @@
  * copies in campaigns), the old wording and the new. The new wording replaces the old wherever it appears: a record's
  * text, its fields and its player text; an adventure's notes, scenes and read-aloud text. Wording that isn't there
  * (already corrected, or changed by the GM) is left alone, so applying them twice changes nothing. Record changes are
- * revisions, with the erratum's reason, and show in Canon Review.
+ * revisions, with the erratum's reason (change type "worldbook", which Change History shows only when asked). They are
+ * the worldbook's own text, not the GM's edits: a record the GM hadn't changed takes the corrected text as its
+ * reviewed baseline, so it doesn't wait in Canon Review's "Changed canon" (UX review library-11).
  */
 import fs from 'node:fs';
 import type { DB } from './db/connection.js';
-import { getEntity, updateEntity } from './repo/entities.js';
+import { getEntity, takeAsBaseline, updateEntity } from './repo/entities.js';
 import { parseJson } from './lib/json.js';
 
 export interface Erratum {
@@ -26,6 +28,14 @@ export function readErrata(file: string): { reason: string; errata: Erratum[] } 
   if (!fs.existsSync(file)) return { reason: '', errata: [] };
   const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as { reason?: string; errata?: Erratum[] };
   return { reason: doc.reason ?? 'Errata', errata: doc.errata ?? [] };
+}
+
+/** Has nothing but the errata (and the app's own imports) changed this record since its last reviewed text? */
+function onlyErrataSinceBaseline(db: DB, id: string, reason: string): boolean {
+  const base = db.prepare(`SELECT id FROM entity_revisions WHERE entity_id = ? AND change_type IN ('import','approved') ORDER BY id DESC LIMIT 1`).get(id) as { id: number } | undefined;
+  if (!base) return false;
+  const since = db.prepare('SELECT change_type, reason FROM entity_revisions WHERE entity_id = ? AND id > ?').all(id, base.id) as { change_type: string; reason: string }[];
+  return since.length > 0 && since.every((r) => r.reason === reason && (r.change_type === 'edit' || r.change_type === 'worldbook'));
 }
 
 /** Apply the errata. Returns how many records and adventures changed. */
@@ -57,8 +67,18 @@ export function applyErrata(db: DB, file: string): { records: number; adventures
       if (body !== e.body) patch.body = body;
       if (summary !== (e.player_summary ?? '')) patch.player_summary = summary;
       if (JSON.stringify(fields) !== JSON.stringify(e.fields)) patch.fields = fields;
-      if (!Object.keys(patch).length) continue;
-      updateEntity(db, id, { ...patch, reason });
+      if (!Object.keys(patch).length) {
+        // Corrected before 1.1.32, when the correction waited in Changed canon as if the GM had made it: if nothing
+        // since the reviewed text but the errata changed the record, the corrected text becomes its baseline now.
+        if (e.modified_since_import && onlyErrataSinceBaseline(db, id, reason)) {
+          db.prepare(`UPDATE entity_revisions SET change_type = 'worldbook' WHERE entity_id = ? AND change_type = 'edit' AND reason = ?`).run(id, reason);
+          takeAsBaseline(db, id, reason);
+        }
+        continue;
+      }
+      const atBaseline = e.origin === 'import' && !e.modified_since_import;
+      updateEntity(db, id, { ...patch, reason }, 'worldbook');
+      if (atBaseline) takeAsBaseline(db, id, reason);
       records++;
     }
     for (const [title, list] of byAdventure) {

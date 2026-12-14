@@ -44,10 +44,10 @@ try {
     await page.goto(`${base}/import`);
     await page.setInputFiles('input[type=file]', archiveFile());
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    await expectText('Broken references', 60000);
+    await expectText('Nothing is added until you confirm', 60000);
     await shot(page, '01-import-preview');
     await page.getByRole('button', { name: 'Confirm and add' }).click();
-    await expectText('Added:', 120000);
+    await expectText('records added from', 120000);
     step('imported archive through the UI');
   }
   await page.goto(base);
