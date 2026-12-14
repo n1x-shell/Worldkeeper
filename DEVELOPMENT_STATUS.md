@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-14 · v1.1.34_
+_Last updated: 2026-12-14 · v1.1.35_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,19 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.35: WebKit in CI, and pinching
+
+Step 2 of [docs/RELEASE_PLAN.md](docs/RELEASE_PLAN.md) (rows f and g; the owner's touch decision, section 6, 4: pinching works, drawing says mouse and keyboard). One part, made by a helper and checked in Chromium (WebKit is not installed in this container), with `e2e-first-run` own, `e2e-table`, `e2e-a11y` and the new `e2e-webkit` (in Chromium, with real touches through CDP and with `E2E_PINCH=pointer`) on empty data dirs, then checked again: `npm test`, the build and `E2E_BROWSER=chromium node scripts/e2e-webkit.mjs` on an empty data dir. **The suite's first WebKit run is CI's.** For a maintainer:
+
+- **`scripts/e2e-webkit.mjs`** (`<url> [shotsdir]`, WebKit by default, `E2E_BROWSER=chromium` for Chromium): sets up through the API a revealed town, a dungeon with a kept battle map, a campaign with a character and a handbook; the world map maker (a town by click, a landmark by tap, zoom by button, Ctrl+wheel and pinch, a pinch must not draw, kept in the Atlas and shown); the battle map (viewer `pan-x pan-y`, zoom by button and pinch; the hand editor draws a room by mouse, zooms by Ctrl+wheel and pinch without drawing); the handbook on an iPhone 13 context (no sideways overflow, a record by tap, the map with Leaflet's touch zoom on, a roll by tap); fails on page errors, console errors (not failed resource loads) and a drawing that is missing or has no size. WebKit cannot send multi-touch, so there the pinch is sent as the pointer events two fingers make; Leaflet's pinch (touch events) is checked only in Chromium. touch-action checks are skipped where `CSS.supports` says no.
+- **CI:** `npx playwright install --with-deps chromium webkit`, and a "WebKit" step on port 4314 (table 4324), `$RUNNER_TEMP/webkit`.
+- **Pinching:** `client/src/lib/pinch.ts` (midpoint, distance, `pinchZoom` clamped, `keepUnder`, `PinchTracker`; `tests/pinch.test.ts`) and `client/src/lib/usePinch.ts` (touch pointers in the capture phase; on the second finger a `pointercancel` to what the first started; the browser's own zoom blocked by a non-passive `touchmove` and `gesturestart`). `WorldMapStudio.tsx` 100–400% with the frame `touch-none`; `WorldHand.tsx` places on finger-up; `PlanZoom.tsx` in viewer and editor, the scroll box `pan-x pan-y`, the editor's surface `touch-none`.
+- **Safari reading pass:** `setPointerCapture` wrapped in `capturePointer` (try/catch) in `WorldHand` and `PlanEditor`; `100dvh` (Safari 15.4) left, older Safari only draws the sheet wider.
+- **Docs:** FEATURES (tablets, the world sheet, painting limits, battle map sizes) and SHORTCUTS: pinching zooms, drawing by hand needs a mouse and keyboard. A pen is not claimed, untried.
+- **Tests:** `tests/pinch.test.ts`; `tests/worldDemo.test.ts` allows the two pinch modules. 1041 passed, 1 skipped.
+- **Decided without asking:** the handbook's pinch checked in Chromium only; a pinch with Select may still select what the first finger touched (not move it).
+- **Not verified:** real fingers on a real screen, in Safari or anywhere (the owner's hour on a tablet, step 2); a pen.
 
 ## v1.1.34: words and narrow windows
 

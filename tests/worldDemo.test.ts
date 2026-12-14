@@ -17,13 +17,16 @@ describe('the world map maker, to try', () => {
     // And the maker, with the tools it lays over the sheet, asks nothing of a server either.
     const studio = fs.readFileSync(path.join(root, 'client/src/components/WorldMapStudio.tsx'), 'utf8');
     expect(studio).not.toMatch(/\/api\/|EntityPicker|useAppState|localStorage/);
-    expect(local(studio).sort()).toEqual(['../lib/planPicture', './WorldHand', './ui/inputs', './ui/surfaces', '@shared/world/index'].sort());
+    expect(local(studio).sort()).toEqual(['../lib/pinch', '../lib/planPicture', '../lib/usePinch', './WorldHand', './ui/inputs', './ui/surfaces', '@shared/world/index'].sort());
+    // Two fingers (1.1.35) take in nothing else of the app.
+    expect(local(fs.readFileSync(path.join(root, 'client/src/lib/usePinch.ts'), 'utf8'))).toEqual(['./pinch']);
+    expect(local(fs.readFileSync(path.join(root, 'client/src/lib/pinch.ts'), 'utf8'))).toEqual([]);
     expect(studio).toContain("import('../lib/worldFonts')");
     // The engravings it draws with are its own too, and are carried in the drawing.
     expect(studio).toContain("import('../lib/worldArt')");
     expect(fs.readFileSync(path.join(root, 'client/src/lib/worldArt.ts'), 'utf8')).toMatch(/query: '\?inline'/);
     const tools = fs.readFileSync(path.join(root, 'client/src/components/WorldHand.tsx'), 'utf8');
-    expect(local(tools)).toEqual(['@shared/world/index']);
+    expect(local(tools).sort()).toEqual(['../lib/usePinch', '@shared/world/index']);
   });
 
   it('is its own page, which loads nothing from elsewhere', () => {

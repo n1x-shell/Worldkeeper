@@ -105,6 +105,8 @@ import { WorldHandOverlay, samePick, type BrushSize, type HandTool, type Picked 
 import { Check, Field, Segmented, Tabs } from './ui/inputs';
 import { Card } from './ui/surfaces';
 import { toPng } from '../lib/planPicture';
+import { keepUnder, pinchZoom } from '../lib/pinch';
+import { usePinch } from '../lib/usePinch';
 
 const WIDTHS = [2000, 3000, 4000] as const;
 const AMOUNT_WORDS: Record<'sea' | 'mountains' | 'woods', Record<Amount, string>> = {
@@ -317,10 +319,46 @@ export function WorldMapStudio(props: {
   const [zoom, setZoom] = useState(1);
   // The hand: while it is on, a drag anywhere moves the sheet and nothing on it is picked or changed.
   const [looking, setLooking] = useState(false);
-  const frame = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement | null>(null);
+  const [frameBox, setFrameBox] = useState<HTMLDivElement | null>(null);
+  const toFrame = (el: HTMLDivElement | null) => {
+    frame.current = el;
+    setFrameBox(el);
+  };
   // What is to stay where it is in the frame while the sheet is drawn larger or smaller: a place on the sheet (as parts
   // of its width and height), and where in the frame that place is.
   const stays = useRef<{ fx: number; fy: number; px: number; py: number } | null>(null);
+  // Two fingers (1.1.35): the size the sheet had when they went down, and the place on it that was between them, which
+  // stays between them as they spread, pinch or move together.
+  const zoomNow = useRef(zoom);
+  zoomNow.current = zoom;
+  const pinched = useRef<{ k: number; fx: number; fy: number } | null>(null);
+  const inFrame = (el: HTMLElement, mid: { x: number; y: number }) => {
+    const box = el.getBoundingClientRect();
+    return [mid.x - box.left, mid.y - box.top];
+  };
+  usePinch(frameBox, {
+    start: (mid) => {
+      const el = frame.current;
+      if (!el) return;
+      const [px, py] = inFrame(el, mid);
+      pinched.current = { k: zoomNow.current, fx: (el.scrollLeft + px) / el.scrollWidth, fy: (el.scrollTop + py) / el.scrollHeight };
+    },
+    move: (scale, mid) => {
+      const [el, p] = [frame.current, pinched.current];
+      if (!el || !p) return;
+      const k = pinchZoom(p.k, 1, scale, 1, ZOOM_MOST);
+      const [px, py] = inFrame(el, mid);
+      if (k === zoomNow.current) {
+        const to = keepUnder(p, el.scrollWidth, el.scrollHeight, px, py);
+        [el.scrollLeft, el.scrollTop] = [to.left, to.top];
+        return;
+      }
+      stays.current = { fx: p.fx, fy: p.fy, px, py };
+      zoomNow.current = k;
+      setZoom(k);
+    },
+  });
   const zoomTo = (next: number, about?: { clientX: number; clientY: number }) => {
     const el = frame.current;
     const k = Math.round(Math.max(1, Math.min(ZOOM_MOST, next)) * 100) / 100;
@@ -333,8 +371,8 @@ export function WorldMapStudio(props: {
   useLayoutEffect(() => {
     const [el, s] = [frame.current, stays.current];
     if (!el || !s) return;
-    el.scrollLeft = s.fx * el.scrollWidth - s.px;
-    el.scrollTop = s.fy * el.scrollHeight - s.py;
+    const to = keepUnder(s, el.scrollWidth, el.scrollHeight, s.px, s.py);
+    [el.scrollLeft, el.scrollTop] = [to.left, to.top];
     stays.current = null;
   }, [zoom]);
   // Ctrl (or ⌘) and the wheel draw it nearer or farther about the pointer. A wheel alone moves over the sheet, as it
@@ -1537,8 +1575,8 @@ export function WorldMapStudio(props: {
               </button>
             </span>
             <div
-              ref={frame}
-              className={`relative ${zoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}
+              ref={toFrame}
+              className={`relative touch-none ${zoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}
               style={{ aspectRatio: `${SHEET.w} / ${SHEET.h}` }}
               {...(zoom > 1 ? { tabIndex: 0, role: 'group', 'aria-label': 'The sheet, drawn larger than its frame. The arrow keys move over it.' } : {})}
               data-testid="world-frame"
@@ -1588,7 +1626,8 @@ export function WorldMapStudio(props: {
           {zoom > 1 && (
             <span data-testid="world-zoom-says">
               {' '}
-              Drawn larger: move over the sheet with the wheel or its bars, with the hand beside the size, or with Select by dragging bare paper. Ctrl and the wheel draw it nearer or farther.
+              Drawn larger: move over the sheet with the wheel or its bars, with the hand beside the size, or with Select by dragging bare paper. Ctrl and the wheel, or two fingers, draw it nearer or
+              farther.
             </span>
           )}
         </p>
