@@ -62,6 +62,7 @@ import {
   type Pt,
   type TownPlan,
 } from '@shared/plan/index';
+import { capturePointer } from '../lib/usePinch';
 
 type Tool = 'select' | 'room' | 'floor' | 'rub' | 'door' | 'thing' | 'number' | 'piece' | 'house';
 const TOOL_INFO: Record<Tool, { label: string; icon: typeof Square; hint: string }> = {
@@ -379,7 +380,7 @@ export function PlanEditor({
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    capturePointer(e.currentTarget, e.pointerId);
     const p = at(e);
     setKeys(false);
     setCursor([p.x, p.y]);

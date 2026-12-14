@@ -44,8 +44,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Playwright isn't a project dependency (it's installed where the tests run); its browser comes with it.
-      - run: npm install --no-save "playwright@$PLAYWRIGHT_VERSION" && npx playwright install --with-deps chromium
+      # Playwright isn't a project dependency (it's installed where the tests run); its browsers come with it: Chromium
+      # for every suite, and WebKit (Safari's engine) for the map tools and the handbook.
+      - run: npm install --no-save "playwright@$PLAYWRIGHT_VERSION" && npx playwright install --with-deps chromium webkit
       - name: First run, your own world
         run: |
           PORT=4310 WORLDKEEPER_DATA_DIR="$RUNNER_TEMP/own" NODE_ENV=production npx tsx server/src/index.ts > "$RUNNER_TEMP/own.log" 2>&1 &
@@ -70,6 +71,14 @@ jobs:
           PORT=4313 WORLDKEEPER_TABLE_PORT=4323 WORLDKEEPER_NO_UPDATE_CHECK=1 WORLDKEEPER_DATA_DIR="$RUNNER_TEMP/a11y" NODE_ENV=production npx tsx server/src/index.ts > "$RUNNER_TEMP/a11y.log" 2>&1 &
           for i in $(seq 60); do curl -sf http://127.0.0.1:4313/api/health > /dev/null && break; sleep 1; done
           node scripts/e2e-a11y.mjs http://127.0.0.1:4313 e2e-shots/a11y
+      # In WebKit, the engine of Safari and of the desktop app on a Mac: the world map maker, a battle map and its hand
+      # editor, and the handbook on an iPhone-sized screen, with real clicks, drags, the wheel and two fingers. On a
+      # fifth empty data folder.
+      - name: WebKit
+        run: |
+          PORT=4314 WORLDKEEPER_TABLE_PORT=4324 WORLDKEEPER_NO_UPDATE_CHECK=1 WORLDKEEPER_DATA_DIR="$RUNNER_TEMP/webkit" NODE_ENV=production npx tsx server/src/index.ts > "$RUNNER_TEMP/webkit.log" 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4314/api/health > /dev/null && break; sleep 1; done
+          node scripts/e2e-webkit.mjs http://127.0.0.1:4314 e2e-shots/webkit
       - name: Server logs
         if: failure()
         run: cat "$RUNNER_TEMP"/*.log

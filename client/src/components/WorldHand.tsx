@@ -22,6 +22,7 @@ import {
   type Stroke,
   type WorldMap,
 } from '@shared/world/index';
+import { capturePointer } from '../lib/usePinch';
 
 /** What the pointer does on the sheet. `look` (1.1.11) only moves the sheet about in its frame: nothing is picked or changed. */
 export type HandTool = 'select' | 'paint' | 'add' | 'remove' | 'draw' | 'look';
@@ -71,6 +72,9 @@ export function WorldHandOverlay(props: {
   const [knot, setKnot] = useState<{ line: number; point: number; at: Pt } | null>(null);
   // Where the pointer went down on empty paper with Select, and whether it has since been dragged.
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  // A finger's tap with Add or the pen counts when it is lifted, not when it touches: a second finger may yet follow it
+  // to pinch the sheet larger (1.1.35), and then nothing is put down.
+  const tap = useRef<Pt | null>(null);
   const at = (e: { clientX: number; clientY: number }): Pt => {
     const box = sheet.current!.getBoundingClientRect();
     return [((e.clientX - box.left) / box.width) * SHEET.w, ((e.clientY - box.top) / box.height) * SHEET.h];
@@ -113,7 +117,7 @@ export function WorldHandOverlay(props: {
       style: { cursor: samePick(held, was) ? 'grabbing' : 'grab' },
       onPointerDown: (e: PointerEvent<SVGElement>) => {
         e.stopPropagation();
-        e.currentTarget.setPointerCapture(e.pointerId);
+        capturePointer(e.currentTarget, e.pointerId);
         const [x, y] = at(e);
         grip.current = [was.x - x, was.y - y];
         setHeld(was);
@@ -155,15 +159,16 @@ export function WorldHandOverlay(props: {
       style={{ cursor: tool === 'paint' || tool === 'add' || tool === 'draw' ? 'crosshair' : (tool === 'select' || tool === 'look') && props.onPan ? 'grab' : undefined }}
       data-testid="world-hand"
       onPointerDown={(e) => {
-        if (tool === 'add') props.onAdd(...at(e));
-        if (tool === 'draw') props.onPen(at(e));
+        if ((tool === 'add' || tool === 'draw') && e.pointerType === 'touch') tap.current = at(e);
+        else if (tool === 'add') props.onAdd(...at(e));
+        else if (tool === 'draw') props.onPen(at(e));
         if (tool === 'select' || tool === 'look') {
           // A click on empty paper picks nothing; a drag moves the sheet, if there is more of it than is in view.
-          e.currentTarget.setPointerCapture(e.pointerId);
+          capturePointer(e.currentTarget, e.pointerId);
           drag.current = { x: e.clientX, y: e.clientY, moved: false };
         }
         if (tool !== 'paint') return;
-        e.currentTarget.setPointerCapture(e.pointerId);
+        capturePointer(e.currentTarget, e.pointerId);
         setPath([at(e)]);
       }}
       onPointerMove={(e) => {
@@ -182,6 +187,10 @@ export function WorldHandOverlay(props: {
       }}
       onPointerLeave={() => setOver(null)}
       onPointerUp={() => {
+        const tapped = tap.current;
+        tap.current = null;
+        if (tapped && tool === 'add') props.onAdd(...tapped);
+        if (tapped && tool === 'draw') props.onPen(tapped);
         if (drag.current) {
           if (!drag.current.moved && tool === 'select') props.onPick(null);
           drag.current = null;
@@ -191,6 +200,7 @@ export function WorldHandOverlay(props: {
         setPath(null);
       }}
       onPointerCancel={() => {
+        tap.current = null;
         drag.current = null;
         setPath(null);
       }}
@@ -256,7 +266,7 @@ export function WorldHandOverlay(props: {
                     data-testid={`world-line-${i}-point-${n}`}
                     onPointerDown={(e) => {
                       e.stopPropagation();
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      capturePointer(e.currentTarget, e.pointerId);
                       setKnot({ line: i, point: n, at: p });
                     }}
                     onPointerMove={(e) => knot && knot.line === i && knot.point === n && e.currentTarget.hasPointerCapture(e.pointerId) && setKnot({ ...knot, at: at(e) })}

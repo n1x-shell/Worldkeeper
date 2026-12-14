@@ -1,11 +1,14 @@
 /**
  * How large the battle map is shown (1.1.31, planhand-13): Fit, full size, larger and smaller, and Ctrl and the wheel
- * (or a pinch) over the drawing. The drawing keeps the spot under the pointer, or the middle of what is in view, where
- * it was.
+ * (or a pinch on a touchpad) over the drawing. The drawing keeps the spot under the pointer, or the middle of what is in
+ * view, where it was. Two fingers on a touch screen (1.1.35) draw it larger or smaller about the spot between them; one
+ * finger still scrolls it, or changes it in the hand editor.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
-import { canZoom, largestZoom, stepZoom, wheelZoom, zoomWord } from '../lib/planZoom';
+import { ZOOM_STEPS, canZoom, largestZoom, stepZoom, wheelZoom, zoomWord } from '../lib/planZoom';
+import { keepUnder, pinchZoom } from '../lib/pinch';
+import { usePinch } from '../lib/usePinch';
 
 /** Where in the drawing a spot of the window is, to keep it there as the size changes. */
 type Anchor = { fx: number; fy: number; px: number; py: number };
@@ -20,6 +23,8 @@ export function usePlanZoom(width: number, height: number, hold = false) {
   const box = useRef<HTMLElement | null>(null);
   const toScroller = useCallback((el: HTMLElement | null) => {
     box.current = el;
+    // One finger still scrolls the box (the hand editor's own surface keeps it for drawing), and the page is not zoomed.
+    if (el) el.style.touchAction = 'pan-x pan-y';
     setScroller(el);
   }, []);
   const picture = useRef<HTMLImageElement | null>(null);
@@ -69,9 +74,39 @@ export function usePlanZoom(width: number, height: number, hold = false) {
     const el = box.current;
     anchor.current = null;
     if (!a || !el) return;
-    el.scrollLeft = a.fx * el.scrollWidth - a.px;
-    el.scrollTop = a.fy * el.scrollHeight - a.py;
+    const to = keepUnder(a, el.scrollWidth, el.scrollHeight, a.px, a.py);
+    [el.scrollLeft, el.scrollTop] = [to.left, to.top];
   }, [zoom]);
+
+  // Two fingers: the size when they went down and the spot of the drawing between them, which stays between them.
+  const pinched = useRef<{ k: number; fx: number; fy: number } | null>(null);
+  const inBox = (el: HTMLElement, mid: { x: number; y: number }) => {
+    const r = el.getBoundingClientRect();
+    return [mid.x - r.left, mid.y - r.top];
+  };
+  usePinch(scroller, {
+    start: (mid) => {
+      const el = box.current;
+      if (!el) return;
+      const [px, py] = inBox(el, mid);
+      pinched.current = { k: live.current.zoom ?? live.current.fitted, fx: (el.scrollLeft + px) / Math.max(1, el.scrollWidth), fy: (el.scrollTop + py) / Math.max(1, el.scrollHeight) };
+    },
+    move: (scale, mid) => {
+      const [el, p] = [box.current, pinched.current];
+      if (!el || !p) return;
+      const { zoom: now, most: top, fitted: fit } = live.current;
+      const next = pinchZoom(p.k, 1, scale, Math.min(ZOOM_STEPS[0], fit), top);
+      const [px, py] = inBox(el, mid);
+      if (next === now) {
+        const to = keepUnder(p, el.scrollWidth, el.scrollHeight, px, py);
+        [el.scrollLeft, el.scrollTop] = [to.left, to.top];
+        return;
+      }
+      anchor.current = { fx: p.fx, fy: p.fy, px, py };
+      live.current = { ...live.current, zoom: next };
+      setZoomState(next);
+    },
+  });
 
   // Ctrl and the wheel over the drawing, or a pinch on a touchpad (which the browser sends as the same).
   useEffect(() => {
