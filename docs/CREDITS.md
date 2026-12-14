@@ -1,6 +1,6 @@
 # Credits and licences
 
-What comes with The Worldkeeper that someone else made, under what terms, and the credit each asks for. The rule the app keeps (release plan, step 4): every picture, font and text it carries is the project's own, or under CC0, CC BY or MIT, or old enough to be free of copyright. Where something does not fit that rule it is said here, plainly.
+What comes with The Worldkeeper that someone else made, under what terms, and the credit each asks for. The rule the app keeps (release plan, step 4): every picture, font and text it carries is the project's own, or under CC0, CC BY or MIT (and, for fonts, the SIL Open Font License), or old enough to be free of copyright. Where something does not fit that rule it is said here, plainly.
 
 The app's own code and text are by the Worldkeeper contributors, under the BSD 2-Clause licence in [LICENSE](../LICENSE).
 
@@ -55,7 +55,7 @@ Two fonts come with the app (as the files of their **Fontsource** packages), and
 - **Cinzel** (`@fontsource/cinzel`): Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel).
 - **EB Garamond** (`@fontsource/eb-garamond`): Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12).
 
-Both are under the **SIL Open Font License 1.1**, which is not one of CC0, CC BY or MIT but is as free for this use: a font under it may be bundled with an app and drawn into pictures, so long as the font is not sold by itself and its licence goes with it. [Its text](#the-sil-open-font-license) is at the end of this page.
+Both are under the **SIL Open Font License 1.1**, which the rule allows for fonts (the owner's decision, 14 December 2026): a font under it may be bundled with an app and drawn into pictures, so long as the font is not sold by itself and its licence goes with it. [Its text](#the-sil-open-font-license) is at the end of this page.
 
 ## Place names
 
