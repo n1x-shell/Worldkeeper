@@ -13,6 +13,9 @@ interface AppState {
   setTheme: (t: 'dark' | 'light') => void;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
+  /** Below 1280 px the sidebar is the icon rail unless the GM opened it there: their choice, kept across launches (nav-12); null until they make one. */
+  sidebarNarrowOpen: boolean | null;
+  setSidebarNarrowOpen: (v: boolean) => void;
   activeCampaignId: number | null;
   setActiveCampaignId: (id: number | null) => Promise<void>;
   /** Lightweight index of every record (id → summary) for links, pickers and broken-link detection. */
@@ -57,6 +60,10 @@ const write = (k: string, v: string) => {
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<'dark' | 'light'>(read('wk.theme', 'light') === 'dark' ? 'dark' : 'light'); // Warm Parchment is the default
   const [sidebarCollapsed, setCollapsed] = useState(read('wk.sidebar', '0') === '1');
+  const [sidebarNarrowOpen, setNarrowOpen] = useState<boolean | null>(() => {
+    const v = read('wk.sidebar.narrow', '');
+    return v === '' ? null : v === '1';
+  });
   const [activeCampaignId, setActive] = useState<number | null>(null);
   const [index, setIndex] = useState<Map<string, EntitySummary>>(new Map());
   const [indexLoaded, setIndexLoaded] = useState(false);
@@ -128,6 +135,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setCollapsed(v);
         write('wk.sidebar', v ? '1' : '0');
       },
+      sidebarNarrowOpen,
+      setSidebarNarrowOpen: (v) => {
+        setNarrowOpen(v);
+        write('wk.sidebar.narrow', v ? '1' : '0');
+      },
       activeCampaignId,
       setActiveCampaignId: async (id) => {
         const r = await api.put<{ id: number | null }>('/api/campaigns/active', { id });
@@ -155,6 +167,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       appName,
       theme,
       sidebarCollapsed,
+      sidebarNarrowOpen,
       activeCampaignId,
       index,
       indexLoaded,

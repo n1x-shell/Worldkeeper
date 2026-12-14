@@ -99,7 +99,8 @@ export interface Tab {
 }
 /**
  * Tabs along the top of the sheet; the open one is remembered for this browser. On a phone they wrap into a grid of
- * finger-sized cells (every section in view, no sideways scrolling); from a small tablet up they're a single row.
+ * finger-sized cells (every section in view, no sideways scrolling); from a small tablet up they're a single row, which
+ * scrolls sideways when the sheet is too narrow for it (a 1024 window), rather than wrapping onto a second line.
  */
 export function Tabs({ tabs, storeKey }: { tabs: Tab[]; storeKey: string }) {
   const [open, setOpen] = useState(() => {
@@ -112,6 +113,8 @@ export function Tabs({ tabs, storeKey }: { tabs: Tab[]; storeKey: string }) {
   const current = tabs.find((t) => t.id === open) ?? tabs[0];
   const choose = (id: string) => {
     setOpen(id);
+    // In a row that scrolls, the chosen tab comes fully into view.
+    document.getElementById(`tab-${id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     try {
       localStorage.setItem(storeKey, id);
     } catch {
@@ -120,7 +123,11 @@ export function Tabs({ tabs, storeKey }: { tabs: Tab[]; storeKey: string }) {
   };
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-3 gap-1 min-[420px]:grid-cols-4 sm:flex sm:flex-wrap sm:gap-x-1 sm:gap-y-0 sm:border-b sm:border-line" role="tablist" aria-label="Sheet sections">
+      <div
+        className="grid grid-cols-3 gap-1 min-[420px]:grid-cols-4 sm:flex sm:flex-nowrap sm:gap-0.5 sm:overflow-x-auto sm:shadow-[inset_0_-1px_0_var(--color-line)] [scrollbar-width:thin]"
+        role="tablist"
+        aria-label="Sheet sections"
+      >
         {tabs.map((t) => {
           const on = t.id === current?.id;
           return (
@@ -131,7 +138,7 @@ export function Tabs({ tabs, storeKey }: { tabs: Tab[]; storeKey: string }) {
               aria-selected={on}
               aria-controls={`panel-${t.id}`}
               tabIndex={on ? 0 : -1}
-              className={`relative min-h-10 whitespace-nowrap rounded-md border px-2 text-sm font-medium transition-colors sm:-mb-px sm:min-h-0 sm:rounded-none sm:border-0 sm:border-b-2 sm:px-3 sm:py-2 ${
+              className={`relative min-h-10 whitespace-nowrap rounded-md border px-2 text-sm font-medium transition-colors sm:min-h-0 sm:shrink-0 sm:rounded-none sm:border-0 sm:border-b-2 sm:px-2.5 sm:py-2 xl:px-3 ${
                 on ? 'border-gold/60 bg-gold/10 text-gold sm:border-gold sm:bg-transparent' : 'border-line bg-raised/50 text-dim hover:text-ink sm:border-transparent sm:bg-transparent'
               }`}
               onClick={() => choose(t.id)}

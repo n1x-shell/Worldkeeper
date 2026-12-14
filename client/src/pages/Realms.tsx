@@ -95,16 +95,16 @@ export function RealmsPage() {
         actions={
           <>
             <button className="btn-primary" onClick={() => setEditing(blank(realms.list, 'continent'))}>
-              <Plus size={14} /> Add a continent
+              <Plus size={14} /> New continent
             </button>
             <button className="btn" onClick={() => setEditing(blank(realms.list, 'world'))}>
-              <Plus size={14} /> Add a world
+              <Plus size={14} /> New world
             </button>
             <button className="btn" onClick={() => setEditing(blank(realms.list, 'domain'))}>
-              <Plus size={14} /> Add a domain
+              <Plus size={14} /> New domain
             </button>
             <button className="btn" onClick={() => setEditing(blank(realms.list, 'realm'))}>
-              <Plus size={14} /> Add a realm
+              <Plus size={14} /> New realm
             </button>
           </>
         }

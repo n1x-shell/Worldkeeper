@@ -172,7 +172,7 @@ export function NeedCampaign() {
             <input className="input w-64" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. The Iron Crown" aria-label="Name your campaign" />
           </label>
           <button type="submit" className="btn-primary" disabled={busy || !title.trim()}>
-            <Plus size={14} /> {busy ? 'Creating…' : 'Create campaign'}
+            <Plus size={14} /> {busy ? 'Creating…' : 'New campaign'}
           </button>
         </form>
         {err && <p className="mt-2 text-danger">{err}</p>}
@@ -248,14 +248,14 @@ export function CampaignsPage() {
             }
           }}
         >
-          <Plus size={14} /> Create campaign
+          <Plus size={14} /> New campaign
         </button>
       </div>
       </Card>
       {!data ? (
         <Loading />
       ) : !data.length ? (
-        <Empty title="No campaigns yet">Give your first campaign a title above and press Create campaign.</Empty>
+        <Empty title="No campaigns yet">Give your first campaign a title above and press New campaign.</Empty>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data.map((c) => (
@@ -797,7 +797,7 @@ function RosterCard({ c, selected, onSelect }: { c: Character; selected: boolean
 }
 
 /**
- * "Add character" as two choices (characters-3): the step-by-step builder first, opening in this window with a way
+ * "New character" as two choices (characters-3): the step-by-step builder first, opening in this window with a way
  * back, then a blank sheet to fill in here.
  */
 function AddCharacter({ onBlank, busy }: { onBlank: () => void; busy: boolean }) {
@@ -818,10 +818,10 @@ function AddCharacter({ onBlank, busy }: { onBlank: () => void; busy: boolean })
   return (
     <div ref={box} className="relative">
       <button className="btn-primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} disabled={busy}>
-        <Plus size={14} /> Add character
+        <Plus size={14} /> New character
       </button>
       {open && (
-        <div role="menu" aria-label="Add character" className="absolute right-0 top-full z-50 mt-1 w-72 panel elev-2 py-1">
+        <div role="menu" aria-label="New character" className="absolute right-0 top-full z-50 mt-1 w-72 panel elev-2 py-1">
           <Link role="menuitem" to="/player/builder" className={item} autoFocus>
             <Wand2 size={14} className="mt-0.5 text-dim" aria-hidden />
             <span>
@@ -1336,14 +1336,14 @@ export function QuestsPage() {
             void reload();
           }}
         >
-          <Plus size={14} /> Add quest
+          <Plus size={14} /> New quest
         </button>
       </div>
       <div className="space-y-3">
         {data.quests.map((q) => (
           <QuestCard key={q.id} q={q} highlight={sp.get('quest') === String(q.id)} onChange={reload} />
         ))}
-        {!data.quests.length && <Empty title="No quests yet">Type a title above and press Add quest.</Empty>}
+        {!data.quests.length && <Empty title="No quests yet">Type a title above and press New quest.</Empty>}
       </div>
     </div>
   );
@@ -2760,7 +2760,7 @@ export function AdventuresPage() {
               void nav(`/adventure/${a.id}`);
             }}
           >
-            <Plus size={14} /> Create
+            <Plus size={14} /> New adventure
           </button>
           <Field label="…or start from an adventure hook in your world">
             <EntityPicker value={hook} types={['adventure_hook']} onChange={setHook} />
@@ -2773,7 +2773,7 @@ export function AdventuresPage() {
               void nav(`/adventure/${a.id}`);
             }}
           >
-            {fromHook.length ? 'Blank from hook' : 'From hook'}
+            {fromHook.length ? 'New blank adventure from hook' : 'New adventure from hook'}
           </button>
         </div>
         {fromHook.length > 0 && (

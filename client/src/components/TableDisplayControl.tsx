@@ -5,11 +5,12 @@
  */
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, MonitorPlay } from 'lucide-react';
+import { Copy, ExternalLink, MonitorPlay } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { onServerChange } from '../player/changes';
 import { toggleTable, useTableOpen } from '../lib/table';
 import { toast } from './ui';
+import { copyText } from '../lib/report';
 
 /** `reveal`: show the map or the picture (and its record) to this campaign's players as it goes up (1.1.30). */
 type Display = { kind: 'title' } | { kind: 'map'; map_id: number; nofog?: boolean; reveal?: boolean } | { kind: 'handout'; handout_id: number } | { kind: 'picture'; image_id: number; reveal?: boolean };
@@ -80,6 +81,7 @@ export function TableDisplayControl({ campaignId }: { campaignId: number }) {
           ? `The handout: ${data.handouts.find((h) => h.id === d.handout_id)?.title ?? 'one since removed'}`
           : 'A record’s picture';
   const path = book ? `/player/c/${book.code}/table` : '/player/table';
+  const address = book ? `http://${book.addresses[0] ?? 'localhost'}:${book.port}${path}` : '';
   return (
     <div className="space-y-2 text-sm" data-testid="table-display-control">
       <p className="text-xs text-dim">A screen at the table (a television, a second monitor): what you choose here, with the turn order and the table’s rolls beside it. It only ever shows what players may see.</p>
@@ -143,14 +145,24 @@ export function TableDisplayControl({ campaignId }: { campaignId: number }) {
         </select>
       </div>
       {book && (
-        <p className="text-xs text-dim">
-          For a screen with its own browser:{' '}
-          <span className="num select-all text-ink/90">
-            http://{book.addresses[0] ?? 'localhost'}:{book.port}
-            {path}
-          </span>
-          {tableOpen ? '' : ', once the table is open'}. A record’s picture is put up from the record’s page, under the picture; a battle map from its own page.
-        </p>
+        <div className="text-xs text-dim space-y-1">
+          <p>For a screen with its own browser{tableOpen ? '' : ', once the table is open'}:</p>
+          {/* The address breaks anywhere, so it stays inside a narrow card (layout-16), with a button to copy it. */}
+          <div className="flex items-start gap-2">
+            <span className="num select-all text-ink/90 break-all min-w-0">{address}</span>
+            <button
+              className="btn shrink-0 py-0.5 text-xs"
+              onClick={async () => {
+                const ok = await copyText(address);
+                toast(ok ? 'Address copied.' : 'Could not copy: select the address and copy it by hand.', ok ? 'ok' : 'danger');
+              }}
+              aria-label="Copy the display’s address"
+            >
+              <Copy size={12} /> Copy
+            </button>
+          </div>
+          <p>A record’s picture is put up from the record’s page, under the picture; a battle map from its own page.</p>
+        </div>
       )}
       {book && !tableOpen && (
         <button className="btn text-xs" onClick={() => void toggleTable(true)}>

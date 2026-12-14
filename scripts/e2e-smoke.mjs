@@ -113,7 +113,7 @@ try {
   // Campaign
   await page.goto(`${base}/campaigns`);
   await page.locator('input').nth(1).fill('E2E Campaign');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: 'New campaign' }).click();
   await page.waitForURL(/\/campaign$/);
   await page.goto(`${base}/campaign/live`);
   await page.getByRole('button', { name: /Start session/ }).click();

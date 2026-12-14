@@ -1422,7 +1422,7 @@ export function AgendasPage() {
             void reload();
           }}
         >
-          <Plus size={14} /> Add plan
+          <Plus size={14} /> New plan
         </button>
       </Card>
       <RecentChanges campaignId={activeCampaignId} watch={data} onUndone={() => void reload()} />
@@ -1814,11 +1814,6 @@ export function DmScreen() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Dice">
           <Dice compact />
-          {activeCampaignId && (
-            <Section title="Table display" className="mt-4">
-              <TableDisplayControl campaignId={activeCampaignId} />
-            </Section>
-          )}
         </Card>
         <Card title="Quick lookup">
           <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or ID…" />
@@ -1842,29 +1837,37 @@ export function DmScreen() {
             </Link>
           </Section>
         </Card>
-        <Card title="Running encounters">
-          {encs?.length ? (
-            encs.map((e) => (
-              <Link key={e.id} className="block text-arcane" to={encounterHref(e, liveId)}>
-                {e.title} (round <span className="num">{e.round}</span>)
-              </Link>
-            ))
-          ) : (
-            <Empty compact title="None running." />
-          )}
-          <Link to="/tracker/quick" className="btn mt-2">
-            Quick initiative
-          </Link>
-          <Section title="Pinned notes" className="mt-4">
-            {notes
-              ?.filter((n) => n.pinned)
-              .map((n) => (
-                <Link key={n.id} className="block text-sm hover:text-gold" to={`/notes?note=${n.id}`}>
-                  {n.title}
+        {/* The third column: what is running, and the table display in a card of its own (layout-16). */}
+        <div className="space-y-4">
+          <Card title="Running encounters">
+            {encs?.length ? (
+              encs.map((e) => (
+                <Link key={e.id} className="block text-arcane" to={encounterHref(e, liveId)}>
+                  {e.title} (round <span className="num">{e.round}</span>)
                 </Link>
-              ))}
-          </Section>
-        </Card>
+              ))
+            ) : (
+              <Empty compact title="None running." />
+            )}
+            <Link to="/tracker/quick" className="btn mt-2">
+              Quick initiative
+            </Link>
+            <Section title="Pinned notes" className="mt-4">
+              {notes
+                ?.filter((n) => n.pinned)
+                .map((n) => (
+                  <Link key={n.id} className="block text-sm hover:text-gold" to={`/notes?note=${n.id}`}>
+                    {n.title}
+                  </Link>
+                ))}
+            </Section>
+          </Card>
+          {activeCampaignId && (
+            <Card title="Table display">
+              <TableDisplayControl campaignId={activeCampaignId} />
+            </Card>
+          )}
+        </div>
       </div>
       <Section title="Favorite and pinned NPCs">
         {npcIds.length ? (
