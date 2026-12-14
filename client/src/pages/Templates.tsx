@@ -15,7 +15,7 @@ import { PageHeader } from '../components/ui/pageHeader';
 import { Badge } from '../components/ui/badges';
 import { Card } from '../components/ui/surfaces';
 import { Check, Field, Toggle } from '../components/ui/inputs';
-import { Modal, ask, toast } from '../components/ui/overlays';
+import { Modal, ask, askDiscard, toast } from '../components/ui/overlays';
 import { Empty, ErrorBox, Loading } from '../components/ui/feedback';
 import { AutoTextarea } from '../components/ui/textarea';
 
@@ -294,7 +294,7 @@ function TemplateEditor({ initial, onClose, onSave }: { initial: string; onClose
       discardWhat="this template"
       footer={
         <>
-          <button className="btn" onClick={onClose}>
+          <button className="btn" onClick={async () => (md === initial || (await askDiscard('this template'))) && onClose()}>
             Cancel
           </button>
           <button className="btn-primary" disabled={busy} onClick={async () => (setBusy(true), await onSave(md), setBusy(false))}>

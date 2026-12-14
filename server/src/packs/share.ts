@@ -19,7 +19,7 @@ import path from 'node:path';
 import AdmZip from 'adm-zip';
 import type { DB } from '../db/connection.js';
 import { badRequest } from '../lib/errors.js';
-import { entityToMarkdown } from '../backup/exporter.js';
+import { entityToMarkdown, NEWER_FILE } from '../backup/exporter.js';
 import { rowToEntity, type EntityRow } from '../repo/entities.js';
 import { templateToMarkdown, GM_ONLY_HEADING } from '../../../shared/templates.js';
 import { listTemplates } from '../repo/templates.js';
@@ -41,8 +41,14 @@ export interface SharedManifest extends PackManifest {
   /** The rules it names and how the books count (worldbookRules.ts). */
   rules?: WorldbookRules;
   /** Made by "Share as a worldbook". */
-  shared?: { format: 1; made_at: string; app_version: string; gm_only_left_out: boolean; built_on: string[]; counts: Record<string, number> };
+  shared?: { format: number; made_at: string; app_version: string; gm_only_left_out: boolean; built_on: string[]; counts: Record<string, number> };
 }
+
+/**
+ * The shape of a shared worldbook. A later version that changes what a worldbook holds raises it; this version refuses
+ * a worldbook in a later shape outright (1.1.37), as it refuses a newer library, rather than take in part of it.
+ */
+export const WORLDBOOK_FORMAT = 1;
 
 export interface ShareOptions {
   name: string;
@@ -323,7 +329,7 @@ export function buildWorldbook(db: DB, uploadsDir: string, o: ShareOptions): { f
     ...(calendar ? { calendar } : {}),
     rules,
     shared: {
-      format: 1,
+      format: WORLDBOOK_FORMAT,
       made_at: new Date().toISOString(),
       app_version: pkg.version,
       gm_only_left_out: !!o.leaveOutGmOnly,
@@ -396,6 +402,7 @@ export function readWorldbook(buf: Buffer): { manifest: SharedManifest; files: {
     throw badRequest('That worldbook’s pack.json can’t be read.');
   }
   if (typeof m?.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(m.id)) throw badRequest('That worldbook’s id is missing or not lower-case letters, digits and hyphens.');
+  if (Number(m.shared?.format) > WORLDBOOK_FORMAT) throw badRequest(NEWER_FILE);
   if (bundledIds().includes(m.id)) throw badRequest(`“${m.id}” is the id of a worldbook that comes with the app.`);
   if (typeof m.name !== 'string' || !m.name.trim()) throw badRequest('That worldbook has no name.');
   if (!Array.isArray(m.realms) || !Array.isArray(m.types) || !Array.isArray(m.modules ?? [])) throw badRequest('That worldbook’s pack.json is incomplete (realms, types).');

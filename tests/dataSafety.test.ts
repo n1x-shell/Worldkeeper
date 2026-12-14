@@ -21,7 +21,7 @@ import { clearUnfinishedWrites, copyFileSafely, isUnfinishedWrite, tempNameFor, 
 import { convertNotes, readNotesZip } from '../server/src/import/notes.js';
 import { readZip } from '../server/src/import/scan.js';
 import { types } from '../server/src/repo/recordTypes.js';
-import { addWorldbookFile } from '../server/src/packs/share.js';
+import { addWorldbookFile, WORLDBOOK_FORMAT } from '../server/src/packs/share.js';
 import { availablePacks, forgetPacks } from '../server/src/packs/registry.js';
 import { installedPacksDir } from '../server/src/packs/paths.js';
 import { createBackup, listBackups } from '../server/src/backup/backup.js';
@@ -345,6 +345,23 @@ for (let i = 0; ; i++) writeFileSafely(${JSON.stringify(target)}, bufs[i % 2]);`
     addWorldbookFile(pack('1.0.1'));
     expect(JSON.parse(fs.readFileSync(path.join(dir, 'the-isle', 'pack.json'), 'utf8')).version).toBe('1.0.1');
     expect(fs.readdirSync(dir).filter((d) => d.startsWith('the-isle'))).toEqual(['the-isle']);
+    ctx.db.close();
+  });
+
+  it('refuses a worldbook shared from a newer version, and adds nothing (1.1.37)', () => {
+    const ctx = tempContext();
+    const dir = installedPacksDir()!;
+    const pack = (format: number) => {
+      const z = new AdmZip();
+      const shared = { format, made_at: '2027-01-01T00:00:00Z', app_version: '9.0.0', gm_only_left_out: false, built_on: [], counts: {} };
+      z.addFile('pack.json', Buffer.from(JSON.stringify({ id: 'the-far-isle', name: 'The Far Isle', version: '1.0.0', realms: [], types: [], shared })));
+      return z.toBuffer();
+    };
+    expect(() => addWorldbookFile(pack(WORLDBOOK_FORMAT + 1))).toThrow(NEWER_FILE);
+    expect(fs.existsSync(path.join(dir, 'the-far-isle'))).toBe(false);
+    // One in this version's shape is taken, whichever version made it.
+    addWorldbookFile(pack(WORLDBOOK_FORMAT));
+    expect(fs.existsSync(path.join(dir, 'the-far-isle', 'pack.json'))).toBe(true);
     ctx.db.close();
   });
 });

@@ -1152,7 +1152,8 @@ export function BackupsPage() {
   const { data, reload } = useApi<Backup[]>('/api/backups');
   const { data: session } = useApi<{ remote: boolean }>('/api/remote/session');
   const debug = useDebug();
-  const [err, setErr] = useState<string | null>(null);
+  // The refusal itself, not only its words: a file meant for another page leads there ("Go to …", 1.1.37).
+  const [err, setErr] = useState<Error | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   // The backup just made (1.1.32, library-17, jobs-14): said in words, with where it is and a way to save a copy.
   const [made, setMade] = useState<(Backup & { folder?: string }) | null>(null);
@@ -1177,7 +1178,7 @@ export function BackupsPage() {
     try {
       await afterRestore(await api.post(`/api/backups/${encodeURIComponent(b.file)}/restore`));
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(x as Error);
     }
   };
   const backUp = async () => {
@@ -1188,7 +1189,7 @@ export function BackupsPage() {
       setMade(await api.post<Backup & { folder?: string }>('/api/backups', { reason: 'manual' }));
       void reload();
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(x as Error);
     } finally {
       setBusy(false);
     }
@@ -1284,7 +1285,7 @@ export function BackupsPage() {
               try {
                 await afterRestore(await api.upload('/api/backups/restore-upload', 'backup', f));
               } catch (x) {
-                setErr((x as Error).message);
+                setErr(x as Error);
               }
             }}
           />

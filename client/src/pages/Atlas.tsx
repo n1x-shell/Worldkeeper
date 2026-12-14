@@ -993,7 +993,7 @@ function NewMapModal({ maps, onClose, onCreated }: { maps: MapRow[]; onClose: ()
   const world = campaignWorld && realms.list.some((r) => r.id === campaignWorld) ? campaignWorld : null;
   const realm = form.realm_id === undefined ? world : form.realm_id;
   return (
-    <Modal title="New map" onClose={onClose}>
+    <Modal title="New map" onClose={onClose} dirty={!!(form.name.trim() || file || miles.trim())} discardWhat="the new map">
       <div className="space-y-3">
         <p className="text-sm text-dim">
           No picture yet?{' '}

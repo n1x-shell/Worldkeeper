@@ -84,6 +84,8 @@ function LevelUpDialog({
       title={`${value.name || 'Your character'}: level ${level}${value.class_name ? ` ${value.class_name}` : ''}`}
       wide
       onClose={onClose}
+      dirty={!!(die || subclass || feat || picks.some(Boolean))}
+      discardWhat={`level ${level}`}
       footer={
         <>
           <button className="btn-ghost mr-auto text-xs" onClick={byHand} title="Nothing on the sheet is changed: you fill in the level yourself">

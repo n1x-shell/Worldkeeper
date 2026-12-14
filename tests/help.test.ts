@@ -207,3 +207,17 @@ describe('what’s new', () => {
     expect((await request(app).get('/api/meta')).body.updated).toBeNull();
   });
 });
+
+describe('what it does not do (1.1.37, the remainders)', () => {
+  const limits = docs.find((d) => d.slug === 'limits')!;
+  it('is a guide in the app, in plain words, with the decisions a GM should know', () => {
+    expect(limits.file).toBe('LIMITS.md');
+    expect(sections(limits.markdown)[0].title).toBe('What it does not do');
+    const text = limits.markdown.replace(/\s+/g, ' ');
+    expect(text).toContain('Drawing needs a mouse and keyboard.');
+    expect(text).toContain('Windows 10 and 11, macOS 12 Monterey and newer, and Linux');
+    expect(text).toContain('The installers are not signed.');
+    // Written for a GM: no "DM", no programmer's words.
+    expect(text).not.toMatch(/\bDM\b|\bAPI\b|localStorage|sessionStorage|\bschema\b|\bplan editor\b/);
+  });
+});

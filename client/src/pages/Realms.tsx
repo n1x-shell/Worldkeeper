@@ -13,7 +13,7 @@ import { PageHeader } from '../components/ui/pageHeader';
 import { Badge } from '../components/ui/badges';
 import { Card } from '../components/ui/surfaces';
 import { Field, Toggle } from '../components/ui/inputs';
-import { Modal, ask, toast } from '../components/ui/overlays';
+import { Modal, ask, askDiscard, toast } from '../components/ui/overlays';
 import { Empty, Loading } from '../components/ui/feedback';
 
 type Draft = { id?: string; name: string; kind: RealmKind; parent_id: string | null; color: RealmColor; icon: RealmIcon; description: string };
@@ -221,6 +221,8 @@ function RealmEditor({ draft, realms, onClose, onSave }: { draft: Draft; realms:
   const [d, setD] = useState<Draft>(draft);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<Draft>) => setD({ ...d, ...p });
+  // Asked about before the form is closed with changes (1.1.16's opt-in, done in 1.1.37).
+  const changed = JSON.stringify(d) !== JSON.stringify(draft);
   // A realm can sit inside any other except itself and what's inside it.
   const inside = (id: string): boolean => realms.some((r) => r.parent_id === d.id && (r.id === id || inside(r.id)));
   // Only places this kind can sit in (a continent in a world, a world in a realm...).
@@ -235,9 +237,11 @@ function RealmEditor({ draft, realms, onClose, onSave }: { draft: Draft; realms:
     <Modal
       title={d.id ? `Edit ${draft.name}` : `New ${REALM_KIND_LABELS[draft.kind].toLowerCase()}`}
       onClose={onClose}
+      dirty={changed}
+      discardWhat={draft.name || `the new ${REALM_KIND_LABELS[draft.kind].toLowerCase()}`}
       footer={
         <>
-          <button className="btn" onClick={onClose}>
+          <button className="btn" onClick={async () => (!changed || (await askDiscard(draft.name || `the new ${REALM_KIND_LABELS[draft.kind].toLowerCase()}`))) && onClose()}>
             Cancel
           </button>
           <button className="btn-primary" disabled={!d.name.trim() || busy} onClick={() => void save()}>

@@ -119,15 +119,17 @@ try {
   await page.getByRole('button', { name: /Start session/ }).click();
   await expectText('Live · Session 1');
   await editor('Log entry').fill('The party arrived at the Crooked Nail.');
-  await page.getByRole('button', { name: 'Save to log' }).click();
+  await page.getByRole('button', { name: 'Add to log' }).click();
   await expectText('The party arrived at the Crooked Nail.');
   await page.getByRole('button', { name: 'New encounter' }).click();
   // The app asks in its own dialog (not the browser's).
   await page.getByRole('dialog').getByRole('textbox').fill('Ambush');
   await page.getByRole('dialog').getByRole('textbox').press('Enter');
-  await page.getByPlaceholder('Bandit, wolf…').fill('Bandit');
-  await page.locator('input').filter({ hasText: '' });
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  // The add box: the first Enter picks the highlighted match, the second adds it (1.1.19).
+  await page.getByPlaceholder(/^Goblin, a name/).fill('Bandit');
+  await page.getByPlaceholder(/^Goblin, a name/).press('Enter');
+  await page.getByPlaceholder(/^Goblin, a name/).press('Enter');
+  await expectText('Bandit');
   await page.getByRole('button', { name: 'Roll missing' }).click();
   await page.getByRole('button', { name: 'Start combat' }).click();
   await expectText('Round 1');
