@@ -45,12 +45,18 @@ Everything you write saves by itself a moment after you stop typing.
 | Keys | What they do |
 | --- | --- |
 | `Ctrl+Enter` | Add what you typed to the session's log |
+| `N` | Next turn, in a running fight (the encounter tracker) |
+| `Shift+N` | The turn before |
+
+`N` and `Shift+N` do nothing while you are typing in a box or a dialog is open.
 
 ## On the map
 
 | Keys | What they do |
 | --- | --- |
-| `Ctrl+Z` | Undo: in **Draw a world map**, the last change (with the pen, the last point); on the full-screen map, the last change to an outline being drawn |
-| `Ctrl+Shift+Z`, or `Ctrl+Y` | Redo, in **Draw a world map** |
+| `Ctrl+Z` | Undo: in **Draw a world map**, the last change (with the pen, the last point); in a battle map's **Change it by hand**, the last change; on the full-screen map, the last change to an outline being drawn |
+| `Ctrl+Shift+Z`, or `Ctrl+Y` | Redo, in **Draw a world map** and in **Change it by hand** |
 | `Enter` | After typing a new town's name in **Draw a world map**: done, and the next click on the sheet puts down another |
 | `Ctrl` and the wheel, or two fingers | Draw the sheet in **Draw a world map**, or a battle map, nearer or farther; on a touch screen, pinching is what fingers do, and drawing needs a mouse and keyboard |
+
+Changing a battle map by hand has keys of its own (the arrow keys move a cursor, `Enter` uses the tool, `R` turns a thing, `Delete` takes a room away): see [Changing it by hand](FEATURES.md#battle-maps-plans-of-places-dungeon-maps-floor-plans-town-maps).

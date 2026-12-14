@@ -32,14 +32,14 @@ The dashboard's **Getting started** card then points at where to begin playing: 
 
 ### Bringing in a world you already have
 
-Choose **Restore a backup** on the first page, or skip the wizard and open **Library (the gear, top right) → Add and Share**:
+A backup of your own? Choose **Restore a backup** on the first page. Notes or an archive? Choose **Skip: I'll set things up myself** and open **Library (the gear, top right) → Add and Share**:
 
-1. Choose a ZIP archive of your Markdown lore (a Worldkeeper Markdown export, or an archive in the same format).
-2. Select **Preview import**.
+1. Under **Records from files**, choose a ZIP archive of your Markdown lore (a Worldkeeper Markdown export, or an archive in the same format). Notes written in Obsidian or any folder of Markdown go under **Your notes** instead (see [Bringing your own notes](DATA.md#bringing-your-own-notes-an-obsidian-vault-or-plain-markdown)).
+2. Select **Preview**.
 3. Inspect the new/updated/unchanged counts, duplicate IDs, skipped templates and copies, broken references, protected originals and conflicts with your edits.
-4. Select **Confirm import** only after reviewing the report. Worldkeeper creates a backup and commits changes in a database transaction. A Worldkeeper Markdown export brings back its realms, your templates, canon flags and what players had been shown.
+4. Select **Confirm and add** only after reviewing the report. Worldkeeper creates a backup and commits changes in a database transaction. A Worldkeeper Markdown export brings back its realms, your templates, canon flags and what players had been shown.
 
-A full JSON export or a full-world ZIP loads into an empty library from **Load an export** on the same page; a campaign export is added as a new campaign, with a list of anything it refers to that the library doesn't have.
+A campaign someone shared, or a whole world (a full-world ZIP or a JSON export), goes in **A campaign or a whole world someone shared** on the same page: a campaign is added as a new campaign, with a list of anything it refers to that the library doesn't have; a whole world loads only into an empty library (to keep the one you have, use **Library → Manage libraries → Open a library from a file**).
 
 Re-imports preserve unchanged records and do not delete records merely because they are absent from a newer archive. When source material and local edits diverge, review the preserved alternatives and revision history. See [Data & Backups](DATA.md) for important limitations and recovery guidance, and for doing the same [from the command line](DATA.md#command-line).
 
@@ -53,7 +53,7 @@ Re-imports preserve unchanged records and do not delete records merely because t
 
 Open the **World Dashboard** (the app mark, top left), then browse records in **Codex** or use `Ctrl+K` to search. Hover a record link for its card, and press `]` for the inspector. Records retain their canonical stable IDs, source references and provenance, even when the interface hides editorial details. Enable **Settings → Technical details** to inspect those fields.
 
-Create links in descriptions or notes with `@[Record Name]`; type `@` in the editor to select a record. Check the relationship graph and atlas for existing links. Missing or ambiguous source facts remain `UNDEFINED`, rather than being guessed by the application.
+Create links in descriptions or notes with `@[Record Name]`; type `@` in the editor to select a record. Check the **Relationships** graph and the Atlas for existing links. Where the source says nothing, the app leaves the fact empty rather than guessing it.
 
 ## 3. Grow the world and the campaign
 
@@ -61,8 +61,8 @@ Make anything with **New** in the top bar, **Guided** (step by step through the 
 
 The wizard made your first campaign. For another:
 
-1. Open **All Campaigns** and create a campaign with a premise, dates and status.
-2. Select it as active.
+1. Open **Campaign → All Campaigns** and choose **New campaign**, with a premise, dates and status.
+2. Choose **Make active** beside it (or pick it from the campaign menu in the top bar).
 3. Add the party and its character sheets.
 4. Add quests and adventures, optionally starting from source hooks.
 5. Set any campaign-specific NPC attitude, faction influence or location changes as **campaign state**, not edits to source canon.
@@ -71,17 +71,17 @@ An event in one campaign does not automatically alter the shared world encyclope
 
 ## 4. Prepare and run a session
 
-Create a session and open its **Preparation** tab: your prep notes (goals, scenes, relevant NPCs, clues, encounters, possible consequences) sit on top, and below them a board built from the world: where the party is, quests in play, likely NPCs, clues to find, encounters, adventures in play and the tables for that region. **Fill the empty prep fields** copies the useful parts into your notes. Click **Start live session** to run it: the encounter tracker and the log on the left, the scene, the map or any record on the right, and pinned stat blocks in the inspector (`]`).
+The campaign's **Overview** opens on its next session, with **Open prep** and **Start live session**. Make a session with **New ▸ Session** (or **Campaign → Sessions**) and open its **Preparation** tab: **Your prep** sits on top (goals and stakes, last time, read-aloud, open questions), and below it **From the world, with your notes**: where the party is, adventures in play, encounters, quests in play, likely NPCs, clues to find, what is moving soon, and tables and treasure for that region. **Fill empty boxes from the world** copies the useful parts into your notes. Click **Start live session** to run it: the encounter tracker and the log on the left; on the right the **Scene**, the **Map**, any **Record**, or the **Table** tab (reveals, dice, the table display, handouts); and pinned stat blocks in the inspector (`]`).
 
 When players discover something, use the explicit **Reveal to players** flow. You can reveal a record's existence, an allowed section, or a GM-authored player-safe fact. Inspect each reveal before confirming it.
 
 ## 5. End the session
 
-Generate a recap draft from recorded session events. Edit it before publication, then review proposed world changes. Accept changes into the appropriate campaign state, and use **Canon Review** only for developments that should become permanent world canon.
+**End session** takes you to the session's page, where **After the session** lists what follows: who was there, the in-world date, the recap, changes to review, experience or levels, treasure and the next session. On the **Recap** tab, **Generate draft from recorded log** writes a first draft; edit it before you publish it. On **Review changes**, accept proposed world changes into the campaign's state, and use **Canon Review** only for developments that should become permanent world canon.
 
 ## 6. Share with players
 
-Use the in-app `/player` view for local preview. For other devices on a trusted LAN, **Open the table** on a campaign's overview (or run the separate player-only server), or publish a static handbook after checking exactly what it contains.
+**Player View** (the eye in the top bar) shows you what players see, on this computer. For players' phones on your own network, **Open the table** on a campaign's overview (or from **Table closed** in the top bar), or publish a static handbook after checking exactly what it contains.
 
 **Each campaign has its own handbook address** on the player-only server: the campaign's overview shows it with a QR code (**The players' handbook**). With two or more campaigns, each reveal goes to the active campaign unless you choose **Everyone**, so one group never sees what another learned.
 

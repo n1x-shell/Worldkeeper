@@ -24,13 +24,13 @@ The base path is controlled by `WORLDKEEPER_DATA_DIR` (default `./data` for the 
 
 Make, open, rename, duplicate and archive libraries in **Library → Manage libraries** (and switch from the Library menu). **Open a library from a file** makes a new library from a full-world ZIP. Backups and restores are per library: restoring one never touches another. A library's backup holds its own database and pictures, not what's in `shared/`.
 
-**Back up everything** (**Library → Manage libraries**) downloads one file with every library (its database and pictures) and what they share: your books' rules and worldbooks. It leaves out the publishing token and each library's own backups. **Open everything from a file** adds, never replaces: each library in it becomes a new library (named "… (from file)" where the name is taken), books' rules this installation lacks or has an older copy of are added (each library's own switches kept), and setting packs it lacks are added. That's how a whole installation moves to a new computer. From v0.5.6, a library's rules from before (or in a backup made then) move into `shared/rules.db` when it opens, its switches staying with it; packs and the token move from the data folder into `shared/` on the first start. The table server (`npm run start:player`) serves whichever library is open in the GM app, and switches when it does.
+**Back up everything** (in **Library → Backups**, and in **Library → Manage libraries**) downloads one file with every library (its database and pictures) and what they share: your books' rules and worldbooks. It leaves out the publishing token and each library's own backups. **Open everything from a file** adds, never replaces: each library in it becomes a new library (named "… (from file)" where the name is taken), books' rules this installation lacks or has an older copy of are added (each library's own switches kept), and setting packs it lacks are added. That's how a whole installation moves to a new computer. From v0.5.6, a library's rules from before (or in a backup made then) move into `shared/rules.db` when it opens, its switches staying with it; packs and the token move from the data folder into `shared/` on the first start. The table server (`npm run start:player`) serves whichever library is open in the GM app, and switches when it does.
 
 GitHub publishing credentials are held separately in `shared/secrets.json` in the data folder and are not intended to be included in ordinary database backups and exports. Protect this file from unauthorized access. The password for the GM app on another device is kept there too, as a salted hash, never the password itself.
 
 ## Importing Markdown lore
 
-In **Library (the gear, top right) → Add and Share**, select a ZIP archive, preview changes, and confirm only after examining the report.
+In **Library (the gear, top right) → Add and Share**, choose a ZIP archive under **Records from files**, press **Preview**, and press **Confirm and add** only after examining the report.
 
 **Large archives:** before uploading, the app reads the ZIP's listing (from the end of the file; nothing is unpacked) and checks whether its text is too much to import in one go on this computer, or past an import's limits (300 MB of text, 20,000 files). Only then does it say so, and offer to **import it in parts**: the browser builds each part from the archive's own compressed bytes, so neither it nor the app holds the whole archive. Files stay with their folder, every part is read as the same setting and carries what all parts need (a setting's locator, a Worldkeeper export's realms and reveals), each part is previewed and confirmed like any import, one backup is made before the first, and the links between records in different parts are made after the last. The result is the same library as one import (checked on the Worldkeeper archive: records, links, timeline, source documents and realms identical). A single file over 8 MB can't be imported either way.
 
@@ -38,7 +38,7 @@ The preview says what will be added, updated and left as it is, and anything to 
 
 ### Bringing your own notes (an Obsidian vault or plain Markdown)
 
-Notes that weren't written for this app come in through **Add and Share → Your notes**. Choose the folder they are in (only its `.md` notes and its pictures are read; hidden folders such as `.obsidian` are passed over), or a ZIP of it. The app lists each folder with a first guess at what it holds (`NPCs` → NPC, `Places` → Landmark, `Sessions` → left out), and you say what each really is, the type for everything else, and which world or realm the records are in. Then comes the same preview and confirmation as any import.
+Notes that weren't written for this app come in through **Your notes** on **Add and Share**. Choose the folder they are in (only its `.md` notes and its pictures are read; hidden folders such as `.obsidian` are passed over), or a ZIP of it. The app lists each folder with a first guess at what it holds (`NPCs` → NPC, `Places` → Landmark, `Sessions` → left out), and you say what each really is, the type for everything else, and which world or realm the records are in. Then comes the same preview and confirmation as any import.
 
 What a note becomes:
 
@@ -85,12 +85,14 @@ From version 1.0.0 on:
 1. **Every later version opens your libraries, with everything in them.** A library that 1.0.0 or any later version has opened will be opened by every version after it. Nothing you made is dropped, emptied or changed in meaning by an update. If a later version ever could not keep this, it would refuse to open the library and say so, and change nothing.
 2. **A copy is always made first**, as above, before any change to how a library is stored, and an update is all or nothing.
 3. **Your backups keep working.** A backup made by 1.0.0 or later restores in every later version.
-4. **This is tested, not assumed.** Every release is checked against real libraries made by older versions of the app (0.5.0, 0.6.0, 0.9.0 and 0.9.14, kept as they were left): each must open with its records in it, have its copy made, and then take a new record and a change like any other library. A release that fails this is not published.
+4. **This is tested, not assumed.** Every release is checked against real libraries made by older versions of the app (0.5.0, 0.6.0, 0.9.0, 0.9.14, 1.0.0 and each of 1.1.0 to 1.1.12, kept as they were left): each must open with its records in it, have its copy made, and then take a new record and a change like any other library. A release that fails this is not published.
+
+How long it holds, and which versions get fixes, is in [What is supported](SUPPORT.md).
 
 What it does not promise:
 
 - **Going back.** An older version of the app does not open a library a newer one has updated: it refuses, and changes nothing. To go back, restore the copy made before the update.
-- **No bugs.** 1.0.0 is a beta. A mistake in the app could still damage what you are working on, so keep backups of your own somewhere else (**Library → Backups → Back up everything**), as you would with any work that matters to you.
+- **No bugs.** Every 1.x version is the beta, and no version is free of mistakes. A mistake in the app could still damage what you are working on, so keep backups of your own somewhere else (**Library → Backups → Back up everything**), as you would with any work that matters to you.
 - **Things outside the library.** Rules packs made from your own books can be imported again from your copy; the app does not promise to carry them across every version.
 
 ## Backups
@@ -112,7 +114,7 @@ The restore flow checks the archive and SQLite integrity before replacing live d
 
 | Format | Intended use |
 | --- | --- |
-| Full world ZIP | Markdown library, complete JSON, original source files and uploaded pictures (maps, handouts, portraits). Loads into an empty installation from **Load an export**, pictures and all |
+| Full world ZIP | Markdown library, complete JSON, original source files and uploaded pictures (maps, handouts, portraits). Becomes a new library, pictures and all, with **Library → Manage libraries → Open a library from a file**; or loads into an empty library from **Add and Share** (**A campaign or a whole world someone shared**) |
 | Markdown library | One Markdown file per record for re-import or external editing, with `_worldkeeper/library.json` beside them: the realms as they are (kind, place, colour, icon), your templates, and each record's canon flags and what players have been shown. Imported again, it makes the same library |
 | JSON data | Every table in the database (a test checks this against the schema), for importing into a fresh installation. Only your books' rules are left out: import them again from your own copy |
 | Campaign-only | One campaign and everything it keeps (party, sheets and pages, quests, adventures, sessions and their logs, state, standing and renown, the clock, treasure, handouts with their pictures, Bastions, downtime, calendar events, what the party has heard and found, and their travel), imported as a new campaign. It names what it needs (its world, setting packs, the records it refers to and the maps it travelled); importing reports anything the library doesn't have. Its handbook code (the table's private address) is left out; the imported copy gets a code of its own |

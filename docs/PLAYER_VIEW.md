@@ -6,17 +6,17 @@ Worldkeeper separates GM-managed material from material deliberately revealed to
 
 ## How it looks and finds its way
 
-The player view, the table server and the published handbook share one design with the GM app (Warm Parchment by default, Dark Codex as a toggle, remembered on each device). The top bar has **World** (home and the realms), **Records** (all lore by kind, the faction web), **Maps**, **Campaign** (quests, recaps, standing, treasure, handouts, the calendar, news from around the world, signs and omens) and **My Character** (your sheet on the table server, Make a Character, Print); the sidebar lists the current one's pages, and on a phone the menu holds everything. Hovering a link to an entry shows its card (on a phone, tap once for the card and again to open it); the cards come from the same player-only data as the pages, so they never show more. A test (`tests/playerBundle.test.ts`) checks that the handbook carries none of the GM app's code. The handbook needs a browser from 2023 or later (Safari 16.4, Chrome 111, Firefox 128; iOS 16.4 on iPhones and iPads).
+The player view, the table server and the published handbook share one design with the GM app (Warm Parchment by default, Dark Codex as a toggle, remembered on each device). The top bar has **World** (home, the realms and **Print the handbook**), **Records** (all lore by kind, the faction web), **Maps**, **Campaign** (quests, recaps, the timeline, standing, treasure, handouts, the calendar, news from around the world, signs and omens) and **My Character** (your sheet on the table server, with **Print my sheet**, and Make a Character); the sidebar lists the current one's pages, and on a phone the menu holds everything. Hovering a link to an entry shows its card (on a phone, tap once for the card and again to open it); the cards come from the same player-only data as the pages, so they never show more. A test (`tests/playerBundle.test.ts`) checks that the handbook carries none of the GM app's code. The handbook needs a browser from 2023 or later (Safari 16.4, Chrome 111, Firefox 128; iOS 16.4 on iPhones and iPads).
 
 ## Local player view
 
-Open <http://127.0.0.1:4310/player> on the GM's computer, or select **Player View** in the application. This is useful for inspecting what the player interface displays, but **the GM app's own server also serves the GM app**. Do not treat this URL alone as an access control boundary when making the server reachable over a network.
+Select **Player View** (the eye in the top bar) on the GM's computer; run from source, it is <http://127.0.0.1:4310/player>. This is useful for inspecting what the player interface displays, but **the GM app's own server also serves the GM app**. Do not treat this URL alone as an access control boundary when making the server reachable over a network.
 
 ## Player-only LAN server
 
 **From the app:** on a campaign's overview, **The players' handbook → Open the table**. The GM's own server starts the player-only server on your network (port 4320, or `WORLDKEEPER_TABLE_PORT`), serving the open library; **Table open** shows in the top bar while it is, and **Close the table** stops it. It starts closed every time the app starts. This works the same in the desktop app and in the web version; the first time, your system may ask whether to let the app accept network connections.
 
-**Or as a separate process,** run:
+**Or as a separate process,** from the source code, run:
 
 ```bash
 npm run start:player
@@ -37,7 +37,6 @@ Every campaign has its own address on the table server, `http://<your-computer>:
 
 **Network precautions:** LAN exposure is not authentication. A handbook code keeps one group from wandering into another's handbook by accident; it is not a password. Use a trusted network and firewall restrictions; do not forward the port to the public internet. The GM app's server should remain bound to `127.0.0.1`. Do not set its `HOST` to `0.0.0.0` on a shared or untrusted network. To run the GM app from a tablet, use **Settings → The GM app on another device** instead: a separate, password-protected listener (see [Features](FEATURES.md#the-gm-app-on-another-device)).
 
-
 ### Character sheets
 
 Each character in a campaign has a full D&D 2024 character sheet with a portrait, and a page for the world's own rules: their named memories, their true name and who knows it, and their Thinning track. On the GM's party screen, the sheet's **GM only** tab shows the player's private code and a link, `http://<your-computer>:4320/player/me/<code>`. A player opens that link (or **My Character** in the player menu, then types the code) to keep their sheet up to date.
@@ -45,7 +44,7 @@ Each character in a campaign has a full D&D 2024 character sheet with a portrait
 - Players keep their whole sheet up to date, portrait included, except their level and Thinning, which the GM sets. The GM can edit everything, for a player who would rather not.
 - The sheet's **Log** tab lists every change, who made it (the player or the GM) and when. Changes to the GM's setting mechanics, world ties and notes are never shown to players, and a player's save never changes them.
 - Players can add memories, reword the ones they still have, and strike one when their Thinning goes up. A struck memory stays struck. The GM can restore one if the table agrees.
-- On the table server, the **Make a Character** builder's **Send to my sheet** button fills in the sheet from a finished build. In the GM's own app, **Save to the party** adds it to a campaign's party instead, or fills in the party member it was opened for (GM only; never on the table server or the published handbook). **Print** on My Character prints the sheet on two pages, laid out like the official one.
+- On the table server, the **Make a Character** builder's **Send to my sheet** button fills in the sheet from a finished build. In the GM's own app, **Save to the party** adds it to a campaign's party instead, or fills in the party member it was opened for (GM only; never on the table server or the published handbook). **Print my sheet** on My Character prints the sheet on two pages, laid out like the official one.
 - A character's sheet is visible only to whoever has its code, and to the GM. **New code** stops an old link working.
 - The code is the only protection, so the same network precautions apply.
 - Rules from the GM's imported rules packs (see [Rules packs](RULES_PACKS.md)) appear in sheets and the builder on the table server. The published handbook's builder has only the SRD, and nothing if the GM turned the SRD off.

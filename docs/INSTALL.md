@@ -5,12 +5,12 @@ The desktop app is one download for each system, from the project's [releases pa
 | Your computer | The file to download |
 | --- | --- |
 | Windows 10 or 11 | `The.Worldkeeper_<version>_x64-setup.exe` (or the `.msi`, if your workplace prefers one) |
-| A Mac with Apple silicon (M1 or later) | `The.Worldkeeper_<version>_aarch64.dmg` |
+| A Mac with Apple silicon (M1 or later), macOS 12 Monterey or newer | `The.Worldkeeper_<version>_aarch64.dmg` |
 | Linux, Debian or Ubuntu | `The.Worldkeeper_<version>_amd64.deb` |
 | Linux, Fedora or openSUSE | `The.Worldkeeper-<version>-1.x86_64.rpm` |
 | Linux, anything else | `The.Worldkeeper_<version>_amd64.AppImage` |
 
-There is no installer for Macs with Intel processors; on one, [run it from source](../README.md#run-from-source).
+There is no installer for Macs with Intel processors; on one, [run it from source](../README.md#run-from-source). Which systems and versions are supported, and where to ask for help, is in [What is supported](SUPPORT.md).
 
 ## The installers are not signed
 
@@ -76,7 +76,7 @@ Either way, your worlds are not in the app: they are in your data folder, and an
 - If the table is open, your players are cut off while the app restarts. Update between sessions.
 - When a new version needs to change how a library is stored, it makes a backup of that library first. See [Updating the app](DATA.md#updating-the-app).
 - On Windows an update writes the new version over the old without clearing the app's folder. From 1.1.13 the app removes what the last version left there each time it starts. The app's folder is the app's alone: keep nothing of your own in it (your worlds, and worldbooks you add, are in your data folder).
-- To go back to an older version, install it over the new one. A library the newer version has already updated won't open in the older one; restore the backup made before the update (**Library → Backups**, the one marked "before an update") from the older version.
+- To go back to an older version, install it over the new one. A library the newer version has already updated won't open in the older one; restore the backup made before the update (**Library → Backups**, the one that says "Made before an update of the app changed this library") from the older version.
 
 ## Removing it
 
@@ -84,4 +84,4 @@ Uninstall it like any app (Windows: **Settings → Apps**; macOS: drag it from A
 
 ## What these steps were checked on
 
-The installers are built automatically for each release on GitHub's Windows, macOS (Apple silicon) and Ubuntu machines. The steps above are each system's standard ones for an unsigned app; the wording of the systems' own dialogs changes between versions. If yours differs, please [open an issue](https://github.com/n1x-shell/Worldkeeper/issues).
+The installers are built automatically for each release on GitHub's Windows, macOS (Apple silicon) and Ubuntu machines, and each is started and checked there before it is published. The steps above are each system's standard ones for an unsigned app; the wording of the systems' own dialogs changes between versions. Following them by hand on a Windows PC and a Mac is part of preparing 2.0.0 ([the release plan](RELEASE_PLAN.md), step 1). If what you see differs, please [open an issue](https://github.com/n1x-shell/Worldkeeper/issues).

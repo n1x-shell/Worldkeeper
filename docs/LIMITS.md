@@ -6,7 +6,7 @@ The Worldkeeper has limits, like any tool. These are the ones a GM is most likel
 
 - **Drawing needs a mouse and keyboard.** On a tablet you can read, run a session and pinch a map larger or smaller, but drawing a world map or a battle map by hand, painting and the pen are made for a mouse (everything but painting and the pen can also be done from the keyboard). A pen on a tablet has not been tried.
 - **A pinch while the Select tool is chosen** may pick whatever the first finger touched. It does not move it.
-- **Which systems:** Windows 10 and 11, macOS 12 Monterey and newer, and Linux. Older systems are not promised.
+- **Which systems:** Windows 10 and 11, macOS 12 Monterey and newer, and Linux. Older systems are not promised. More in [What is supported](SUPPORT.md).
 - **The installers are not signed.** Windows and macOS warn the first time; [Installing and updating](INSTALL.md) shows the way past each warning.
 
 ## The table and players' phones
