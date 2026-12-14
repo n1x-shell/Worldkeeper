@@ -400,27 +400,31 @@ export function WorldMapMaker() {
       list[i] = id;
     };
     let made = 0;
-    for (const part of parts) {
-      const type = part.what === 'region' ? kind.region : part.what === 'town' ? kind.town : kind.landmark;
-      if (!type || !chosen) continue;
-      const e = await api.post<Entity>('/api/entities', {
-        name: part.name,
-        type,
-        realm: chosen,
-        parent_id: part.what === 'town' && part.region >= 0 ? (links.realms[part.region] ?? null) : null,
-        aliases: [],
-        source_raw: 'DM entry (The Worldkeeper)',
-        tags: [`realm/${chosen}`, 'vis/gm'],
-        fields: part.terrain ? [['Terrain', part.terrain]] : [],
-        body: '',
-        notes: '',
-      });
-      put(part.what === 'region' ? links.realms : part.what === 'town' ? links.towns : links.landmarks!, part.i, e.id);
-      made++;
-    }
-    if (made) {
-      await relink(links);
-      await reloadIndex();
+    // What was made is tied to the map even if a later one is refused, so that no record is left made but not on it.
+    try {
+      for (const part of parts) {
+        const type = part.what === 'region' ? kind.region : part.what === 'town' ? kind.town : kind.landmark;
+        if (!type || !chosen) continue;
+        const e = await api.post<Entity>('/api/entities', {
+          name: part.name,
+          type,
+          realm: chosen,
+          parent_id: part.what === 'town' && part.region >= 0 ? (links.realms[part.region] ?? null) : null,
+          aliases: [],
+          source_raw: 'DM entry (The Worldkeeper)',
+          tags: [`realm/${chosen}`, 'vis/gm'],
+          fields: part.terrain ? [['Terrain', part.terrain]] : [],
+          body: '',
+          notes: '',
+        });
+        put(part.what === 'region' ? links.realms : part.what === 'town' ? links.towns : links.landmarks!, part.i, e.id);
+        made++;
+      }
+    } finally {
+      if (made) {
+        await relink(links);
+        await reloadIndex();
+      }
     }
     return { links, made };
   };

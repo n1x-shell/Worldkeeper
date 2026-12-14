@@ -476,7 +476,7 @@ export function WorldMapStudio(props: {
   const tidy = (text: string) => text.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
   const written = (kind: 'land' | 'realm' | 'sea', slot: number) => tidy(map.labels.find((l) => l.kind === kind && l.slot === slot)?.lines.join(' ') ?? '');
   const chiefs = map.towns.map((t, i) => ({ t, i })).filter((c) => c.t.capital);
-  const regionNames = chiefs.map((_, k) => names.realms[k]?.trim() || written('realm', k) || `Region ${k + 1}`);
+  const regionNames = chiefs.map((_, k) => names.realms[k]?.trim() || written('realm', k) || map.regionNames[k] || `Region ${k + 1}`);
   /** What a picked thing is: the kind of thing, its name as typed, its name as shown, and the record it is. */
   const about = (p: Picked): { kind: string; value: string; shown: string; link: string | null } | null => {
     // A line has no name and is no record: it has a bar of its own.
@@ -497,7 +497,8 @@ export function WorldMapStudio(props: {
     return {
       kind: p.kind === 'realm' ? 'Region' : 'Land',
       value: names[part][p.slot] ?? '',
-      shown: written(p.kind, p.slot) || (p.kind === 'realm' ? 'Not lettered on the sheet' : ''),
+      // A region too small for its name to be lettered still has one (1.1.38), and is made a record by it.
+      shown: written(p.kind, p.slot) || (p.kind === 'realm' ? (map.regionNames[p.slot] ? `${map.regionNames[p.slot]} (not lettered)` : 'Not lettered on the sheet') : ''),
       link: links[part][p.slot] ?? null,
     };
   };

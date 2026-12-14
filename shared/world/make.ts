@@ -728,6 +728,8 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
     return (namer && naming % 3 === 0 && namer.sea(PY(y) < H * 0.3 ? { north: 1 } : {}, 300)) || old;
   };
   const labels: Label[] = [];
+  /** What each region is called, lettered on the sheet or not (1.1.38): a region too small for its name still has one. */
+  const realmNames: string[] = [];
   if (!hand)
     capitals.forEach((_, k) => {
       let [sx, sy, n] = [0, 0, 0];
@@ -739,7 +741,8 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
             n++;
           }
       if (n < 120) return;
-      const lines = lettered(called(own?.realms[k], realmMade(k)));
+      realmNames[k] = called(own?.realms[k], realmMade(k));
+      const lines = lettered(realmNames[k]);
       labels.push({ x: sx / n, y: sy / n, lines, kind: 'realm', slot: k, ...sized('realm', lines) });
     });
   // Each land of any size is named across its middle.
@@ -780,7 +783,8 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
             }
         if (n) [x, y] = [Math.round(sx / n), Math.round(sy / n)];
       }
-      const lines = lettered(called(own?.realms[l.slot], realmMade(l.slot)));
+      realmNames[l.slot] = called(own?.realms[l.slot], realmMade(l.slot));
+      const lines = lettered(realmNames[l.slot]);
       labels.push({ x, y, lines, kind: 'realm', slot: l.slot, ...sized('realm', lines) });
     } else if (l.kind === 'land') {
       const text = called(own?.lands[l.slot], landMade(l.slot)).toUpperCase();
@@ -1120,8 +1124,12 @@ export function makeWorld(settings: WorldSettings, again?: WorldAgain): WorldMap
       rooms[k] = r ? [Math.min(r[0], x), Math.min(r[1], y), Math.max(r[2], x + C), Math.max(r[3], y + C)] : [x, y, x + C, y + C];
     }
 
+  // A region whose name is not lettered is named last of all, so that naming it moves nothing else on the map.
+  const regionNames = capitals.map((_, k) => realmNames[k] ?? called(own?.realms[k], realmMade(k)));
+
   return {
     seed,
+    regionNames,
     coast,
     rivers,
     borders,

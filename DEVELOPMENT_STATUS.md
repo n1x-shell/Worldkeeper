@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-14 · v1.1.37_
+_Last updated: 2026-12-14 · v1.1.38_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,17 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.38: every region of a world map can be made a record (remainder #37)
+
+The one "Larger" item of [docs/REMAINDERS.md](docs/REMAINDERS.md), hunted by a helper: found, fixed and pinned. Checked again: the new test file run against the code before the fix (4 of 5 fail) and after (5 pass), `npm test` and the build. For a maintainer:
+
+- **Cause:** `makeWorld` (`shared/world/make.ts`) does not letter a region with fewer than 120 squares of land; `unrecorded` (`shared/world/down.ts`) offered only lettered regions; the page's `record()` filled the gap in the links with `null` (the `realms: [..., null, ...]` seen in 1.1.21). When the small region was the last one there was no gap, which is why CI and later runs passed. Swept with `makeWorld` + `unrecorded`: 2 of 500 default maps (seeds 68 and 99 of "A coast") and 11 of 3000 random ones (0.37%; mostly "A coast", some "Islands" and "One great land") failed; after the fix 0 of the same 3000, half changed by hand.
+- **Fix:** a world map carries `regionNames` for every region (`model.ts`, `make.ts`), the unlettered ones made last so no existing map moves or renames anything (tested); `unrecorded` offers every region by that name, in ordinary case; `worldPins` (`names.ts`) pins an unlettered region in the middle of its ground, or by its chief city if the realm brush left it none; the Regions tab shows "<name> (not lettered)". `WorldMapMaker.tsx` ties what was made to the map even when a later record is refused (read and typechecked).
+- **Tests:** `tests/worldRecordsAll.test.ts` (5, about 7 s): seeds 68 and 99, naming moves nothing, a region painted empty, 30 maps across every shape, and the server path (save, make records, put links: every region and town has a record and a pin). The 3000-map sweep is not in the repo (minutes long). 1093 passed, 1 skipped.
+- **Tried in a browser** (by the helper): "A coast", map number 68, 8 regions: "Avarenth (not lettered)", 22 records made (8 regions, 14 towns), every link filled, Avarenth's pin, no page errors. `e2e-first-run` own, `e2e-table` and `e2e-a11y` passed.
+- **Decided without asking:** region records in ordinary case; the "(not lettered)" wording; where an unlettered region's pin goes.
+- **Seen and left:** once the Regions list showed with the tab's underline still under "Towns" (perhaps mid-animation).
 
 ## v1.1.37: the remainders
 

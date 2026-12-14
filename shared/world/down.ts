@@ -51,13 +51,17 @@ export interface Unrecorded {
   /** For a town: the number of the region it stands in, or -1. */
   region: number;
 }
-/** Every region, city and named landmark on the map that is not yet one of the records: regions first, so that a city can be kept under its region's. */
+/**
+ * Every region, city and named landmark on the map that is not yet one of the records: regions first, so that a city can
+ * be kept under its region's. Every region is one, whether or not its name is lettered on the sheet (1.1.38: a region
+ * too small for its lettering was left without a record), called as the GM named it or as the map made it up.
+ */
 export function unrecorded(map: WorldMap, links: WorldLinks): Unrecorded[] {
   const out: Unrecorded[] = [];
-  for (const l of map.labels) {
-    const name = l.lines.join(' ').trim();
-    if (l.kind === 'realm' && name && !links.realms[l.slot]) out.push({ what: 'region', i: l.slot, name, terrain: terrainOf(map.ground.realms[l.slot] ?? []), region: l.slot });
-  }
+  map.regionNames.forEach((called, k) => {
+    const name = called.replace(/\s+/g, ' ').trim();
+    if (name && !links.realms[k]) out.push({ what: 'region', i: k, name, terrain: terrainOf(map.ground.realms[k] ?? []), region: k });
+  });
   map.towns.forEach((t, i) => {
     if (t.name.trim() && !links.towns[i]) out.push({ what: 'town', i, name: t.name.trim(), terrain: terrainOf(map.ground.towns[i] ?? []), region: t.realm });
   });
