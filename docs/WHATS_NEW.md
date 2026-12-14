@@ -2,6 +2,15 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.35
+
+Pinching, and Safari's engine: the second step on the road to the release ([RELEASE_PLAN.md](RELEASE_PLAN.md), step 2). Nothing in your worlds changes.
+
+- **Two fingers zoom** the world map maker's sheet (100% to 400%) and a battle map, in the viewer and in the hand editor, around the spot between them; moving both fingers moves the sheet. The page itself no longer zooms instead. The Atlas and handbook maps already pinched.
+- **A pinch never draws**: a town, a line or a room started by the first finger is called off when the second lands, and a tap with Add or the pen takes effect when the finger lifts.
+- **Drawing by hand needs a mouse and keyboard**; the guide now says so, and that pinching zooms.
+- **The map maker, the battle map editor and the players' handbook are now tried in Safari's engine (WebKit)** on every change, the handbook on a phone-sized screen.
+
 ## 1.1.34
 
 Words and narrow windows: the twenty-first and last release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 21). Nothing in your worlds changes.
