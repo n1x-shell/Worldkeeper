@@ -2,6 +2,20 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.36
+
+Hardening: the fourth step on the road to the release ([RELEASE_PLAN.md](RELEASE_PLAN.md), step 4), on data safety, size, security and licences. Nothing in your worlds changes.
+
+- **Saves survive a power cut**: the library is saved with SQLite's fullest guarantee, and every other file the app writes (pictures, backups, settings, worldbooks) is written whole to a temporary file and then put in place, so it is never left half-written. A restore no longer copies straight over the library.
+- **A library from a newer version is left untouched** and says "Install the newest version to open it. Nothing has been changed." Files from a newer version are refused plainly instead of half brought in.
+- **A backup restored on another computer** brings back everything, with nothing pointing at the old computer (now tested).
+- **Files that unpack on Windows and macOS**: the handbook, Markdown and whole-world ZIPs never give two pages names that differ only by case, or names Windows refuses.
+- **Large libraries are quicker**: the app starts at once (the daily backup waits a little), lists show 500 rows with "Show more", backups take less than half the time, and a world map at its limits opens faster.
+- **The table is harder to get into**: a device that gets 30 handbook codes wrong in ten minutes is asked to wait. Players never see the inside of a server failure.
+- **Files brought in are checked**: archives that would unpack to far more than their kind ever needs are refused, a worldbook's pictures are checked by what they hold and can't reach outside the file, and a worldbook or "back up everything" file can't stand in for Oros.
+- **Updates**: before a release is published, its signature is checked against the project's key.
+- **Credits and licences** is now a page in Help.
+
 ## 1.1.35
 
 Pinching, and Safari's engine: the second step on the road to the release ([RELEASE_PLAN.md](RELEASE_PLAN.md), step 2). Nothing in your worlds changes.
