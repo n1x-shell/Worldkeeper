@@ -1,6 +1,6 @@
 # The road from the beta to a release
 
-Status: **a draft for the owner to change** (3 December 2026, at version 1.1.13). Nothing here is decided. The decisions it needs are in section 6.
+Status: **the owner's six decisions made** (14 December 2026, at version 1.1.34); first drafted 3 December 2026 at 1.1.13. The decisions are in section 6; the steps below follow them.
 
 The beta (1.0.0, see [BETA_PLAN.md](BETA_PLAN.md)) was reached by machine: every check the app can run on itself passes. What stands between the beta and a release is almost all of another kind: things a person has to do or see. So this plan adds no features. It is a list of proofs, and of the fixes those proofs will ask for.
 
@@ -54,7 +54,7 @@ One release per step where a step changes the app, as before. Steps 1 to 3 can o
 
 Done when: the owner has run three sessions without a fault that stopped play.
 
-### Step 2. WebKit and touch (rows f, g)
+### Step 2. WebKit and touch (rows f, g; touch decided: pinching, section 6)
 
 - **Machine:** add WebKit to the browser suites in CI, for the map maker, the plan editor and the handbook. This is the one large proof that needs no person.
 - **Machine:** make pinching draw the sheet larger, and fix what WebKit shows.
@@ -63,6 +63,8 @@ Done when: the owner has run three sessions without a fault that stopped play.
 Done when: the suites pass in WebKit, and one person has drawn a map by touch.
 
 ### Step 3. Other people (rows e, h, k)
+
+**Not part of the release, by the owner's decision (section 6, 3).** Rows e, h and k stay open, and the release note says so: the guides and first screens have been judged by the owner alone. If testers are found later, this is the step they follow.
 
 - **Owner:** find three to five GMs. They need not know the project. One who uses a screen reader, if one can be found.
 - **Testers:** each installs it alone, by the guide, and either makes a world of their own or brings notes in (Markdown, Obsidian). Each is watched or writes down the first hour.
@@ -82,20 +84,20 @@ From what steps 1 to 3 find, and these whatever they find:
 
 Done when: no fault is open that loses data, stops a session or stops an install.
 
-### Step 5. Signing (a decision, section 6)
+### Step 5. Signing (decided: unsigned, section 6)
 
-The installers are not signed with Apple or Microsoft certificates, by an earlier decision. For a release it is worth deciding again: the warnings are the first thing a newcomer sees, and step 3 will show how many get past them.
+The installers stay unsigned. **Machine:** the install guide and the release note say so plainly, with each system's warning shown and the way past it, written from the owner's own installs in step 1. It can be decided again if GMs struggle after the release.
 
 ### Step 6. The words
 
 - The guides read through by someone new to it, start to finish.
 - Screenshots made again. The README without "still the beta".
-- What is supported and for how long: which systems, which versions, where to ask.
+- What is supported and for how long: Windows 10 and 11, macOS 12 Monterey and newer, and Linux (section 6, 5); which versions; where to ask. Drawing on the map tools: pinching to zoom works by touch, the rest needs a mouse and keyboard.
 - The release note.
 
 ### Step 7. Release candidate
 
-- A candidate build, used by the owner and the testers for two weeks.
+- A candidate build, used by the owner for two weeks (there are no testers, section 6, 3).
 - No change in that time but fixes for faults found in it.
 - Then the release, from the same commit.
 
@@ -105,9 +107,13 @@ Decided before, and unchanged: play over the internet, an assistant, sync and co
 
 ## 6. Decisions for the owner
 
-1. **The number.** 1.0.0 was called the beta, so the release needs a number that says it is more. I would call it **2.0.0**: every 1.x is then the beta, plainly.
-2. **Signing.** Stay unsigned and say so, or pay for it: an Apple Developer membership (about 99 US dollars a year) covers macOS; Windows needs a code signing certificate or Microsoft's signing service (a monthly fee, and it needs proof of identity). I would decide after step 3, on how the testers fare.
-3. **Other people.** Whether there are to be testers at all, and how many. Without them, row e stays open and the release rests on the owner's table alone. I would not release without at least three.
-4. **Touch.** Whether a finger on the map tools must work for the release, or the release says "mouse and keyboard" for drawing. I would make pinching work and say the rest.
-5. **Systems.** The oldest Windows and macOS the release promises to run on. Today nothing is promised.
-6. **When.** A date, or "when the steps are done". I would not set a date: steps 1 and 3 run at the pace of real sessions.
+Made by the owner on 14 December 2026.
+
+1. **The number: 2.0.0.** Every 1.x is the beta.
+2. **Signing: stay unsigned, and say so.** The guide shows each system's warning and the way past it. To be decided again only if GMs struggle after the release. (The owner first chose to decide after the testers; with no testers, unsigned.)
+3. **Other people: no testers.** The release rests on the owner's own table (step 1). Step 3 is not part of it; rows e, h and k stay open and the release note says so.
+4. **Touch: pinching works, the rest says "mouse and keyboard".** Step 2 makes pinching draw the sheet larger; the guide says drawing needs a mouse and keyboard.
+5. **Systems: Windows 10 and 11, macOS 12 Monterey and newer**, and Linux as the installers are built. Older systems are not promised.
+6. **When: when the steps are done.** No date; steps 1 and 7 run at the pace of real sessions.
+
+What this leaves for the release: step 1 (the owner's installs, an update, three sessions, a published handbook, prints), step 2 (WebKit in CI, pinching), step 4 (hardening), step 5's words, step 6 (the words) and step 7 (a candidate used for two weeks by the owner, then 2.0.0 from the same commit).
