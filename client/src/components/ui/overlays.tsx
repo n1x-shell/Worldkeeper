@@ -214,6 +214,47 @@ export function ask(o: AskOptions | string): Promise<boolean> {
   return new Promise((resolve) => pushAsk!({ ...opts, kind: 'confirm', resolve }));
 }
 
+/** What a question before deleting says (1.1.33; UX review trouble-14). */
+export interface DeleteQuestion {
+  /** The thing, by its name: "Brakka", "the quest “Find the ferryman”". The title is "Delete <name>?". */
+  name: string;
+  /** What goes with it, in a sentence or two. "This cannot be undone." follows. */
+  goes?: string;
+  /** The button's words, when "Delete <name>" would be too long or not plain: "Delete the entry". */
+  button?: string;
+}
+/** A long name is shortened on the button, not in the question. */
+const onButton = (name: string) => (name.length > 32 ? `${name.slice(0, 30).trimEnd()}…` : name);
+
+/**
+ * The one way to ask before deleting something that cannot be brought back (2.20): the question names it, says what
+ * goes with it and that it is for good, and its red button names it again. True to delete. With `instead`, a third
+ * button offers the safer way ("Retire instead"): the answer is then 'delete', 'instead' or 'keep'.
+ */
+export function askDelete(o: DeleteQuestion): Promise<boolean>;
+export function askDelete(o: DeleteQuestion & { instead: string }): Promise<'delete' | 'instead' | 'keep'>;
+export async function askDelete(o: DeleteQuestion & { instead?: string }): Promise<boolean | 'delete' | 'instead' | 'keep'> {
+  const title = `Delete ${o.name}?`;
+  const body = `${o.goes ? `${o.goes} ` : ''}This cannot be undone.`;
+  const button = o.button ?? `Delete ${onButton(o.name)}`;
+  if (!o.instead) return ask({ title, body, confirmLabel: button, danger: true });
+  return askChoice<'delete' | 'instead' | 'keep'>({
+    title,
+    body,
+    choices: [
+      { key: 'keep', label: 'Cancel' },
+      { key: 'instead', label: o.instead },
+      { key: 'delete', label: button, danger: true },
+    ],
+    cancel: 'keep',
+  });
+}
+
+/** The notice after something is deleted: "<Name> deleted." (trouble-14). Capitalised if the name starts small. */
+export function toastDeleted(name: string) {
+  toast(`${name.charAt(0).toUpperCase()}${name.slice(1)} deleted.`, 'ok');
+}
+
 /**
  * Ask for a line of text, in the app's own dialog: `const why = await askText({ title: 'Why?' })`. Resolves to the
  * text (possibly empty) or null if cancelled.

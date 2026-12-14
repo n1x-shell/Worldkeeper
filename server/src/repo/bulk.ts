@@ -3,12 +3,14 @@
  * one, and find-and-replace in records' text. Every record a tool changes keeps its earlier state in its history
  * (change type "bulk" or "merge"), so each can be looked at and put back one by one.
  */
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { DB } from '../db/connection.js';
-import { badRequest, notFound } from '../lib/errors.js';
+import { HttpError, badRequest, notFound } from '../lib/errors.js';
 import { parseJson } from '../lib/json.js';
 import { CANON_STATUSES } from '../../../shared/domain.js';
 import type { Entity } from '../../../shared/domain.js';
+import type { EntityPatch } from './entities.js';
 import { getEntity, getEntityRow, saveRevision, updateEntity } from './entities.js';
 import { rebuildDerivedRelationships } from './relationships.js';
 import { reindexEntity } from './search.js';
@@ -115,8 +117,41 @@ const bulkSchema = z.object({
 /** A record's tags with the one the app keeps for a realm or a canon status swapped for the new one. */
 const swapSystem = (tags: string[], prefix: 'realm' | 'status', value: string) => (tags.some((t) => t.startsWith(`${prefix}/`)) ? [...tags.filter((t) => !t.startsWith(`${prefix}/`)), `${prefix}/${value}`] : tags);
 
-/** The same change to every record named. All of them, or (on a mistake in the request) none. */
-export function bulkEdit(db: DB, input: unknown): { changed: number; unchanged: number; skipped: { id: string; reason: string }[] } {
+/**
+ * How to put back one bulk change (1.1.33; UX review trouble-10, -11): for each record it changed, what it was before
+ * (and the version the change left it at), or a campaign's knowledge of it as it was. Kept in memory for a while,
+ * under a key the notice's Undo sends back; a restart forgets it, as it does the notice.
+ */
+interface UndoItem {
+  id: string;
+  /** The version the change left the record at: a record changed again since is not put back. */
+  version: number;
+  put?: EntityPatch;
+  /** One campaign's knowledge of the record before (null: it did not know it). */
+  campaign?: { campaign_id: number; row: { revealed: number; revealed_sections: string; revealed_facts: string } | null };
+}
+const undoable = new Map<string, { db: DB; items: UndoItem[]; until: number }>();
+const UNDO_KEEP_MS = 30 * 60 * 1000;
+const UNDO_MOST = 20;
+const keepUndo = (db: DB, items: UndoItem[], now = Date.now()): string | null => {
+  if (!items.length) return null;
+  for (const [k, v] of undoable) if (v.until < now) undoable.delete(k);
+  while (undoable.size >= UNDO_MOST) undoable.delete(undoable.keys().next().value as string);
+  const key = randomBytes(12).toString('hex');
+  undoable.set(key, { db, items, until: now + UNDO_KEEP_MS });
+  return key;
+};
+
+const campaignKnowledge = (db: DB, campaignId: number, id: string) =>
+  (db.prepare('SELECT revealed, revealed_sections, revealed_facts FROM campaign_reveals WHERE campaign_id = ? AND entity_id = ?').get(campaignId, id) as
+    | { revealed: number; revealed_sections: string; revealed_facts: string }
+    | undefined) ?? null;
+
+/**
+ * The same change to every record named. All of them, or (on a mistake in the request) none. `undo`: the key that
+ * puts back what this change did (null when it changed nothing).
+ */
+export function bulkEdit(db: DB, input: unknown): { changed: number; unchanged: number; skipped: { id: string; reason: string }[]; undo: string | null } {
   const { ids, action: a } = bulkSchema.parse(input);
   if (a.do === 'realm' && !realmExists(db, a.realm)) throw badRequest('There is no such world or realm in this library');
   if (a.do === 'parent' && a.parent_id && !getEntityRow(db, a.parent_id)) throw notFound('The record to put them in');
@@ -139,6 +174,7 @@ export function bulkEdit(db: DB, input: unknown): { changed: number; unchanged: 
       return out;
     };
     const parentChain = a.do === 'parent' ? above(a.parent_id) : new Set<string>();
+    const undo: UndoItem[] = [];
     for (const id of [...new Set(ids)]) {
       const row = getEntityRow(db, id);
       if (!row || row.type === 'redirect') {
@@ -148,10 +184,24 @@ export function bulkEdit(db: DB, input: unknown): { changed: number; unchanged: 
       const tags = parseJson<string[]>(row.tags, []);
       const before = row.version;
       let after = before;
+      // What to put back if the GM undoes this change.
+      const put: EntityPatch =
+        a.do === 'tag'
+          ? { tags }
+          : a.do === 'realm'
+            ? { realm: row.realm, tags }
+            : a.do === 'canon'
+              ? { canon_status: row.canon_status as EntityPatch['canon_status'], tags }
+              : a.do === 'archive'
+                ? { archived: !!row.archived }
+                : a.do === 'parent'
+                  ? { parent_id: row.parent_id, parent_raw: row.parent_raw }
+                  : { revealed: !!row.revealed };
+      const knew = a.do === 'reveal' && a.campaign_id ? campaignKnowledge(db, a.campaign_id, id) : null;
       if (a.do === 'tag') after = updateEntity(db, id, { tags: [...new Set([...tags.filter((t) => !remove.includes(t)), ...add])], reason: 'Tags changed with others' }, 'bulk').version;
       else if (a.do === 'realm') after = updateEntity(db, id, { realm: a.realm, tags: swapSystem(tags, 'realm', a.realm), reason: 'Moved with others' }, 'bulk').version;
       else if (a.do === 'canon') after = updateEntity(db, id, { canon_status: a.canon_status, tags: swapSystem(tags, 'status', a.canon_status.toLowerCase()), reason: 'Canon status set with others' }, 'bulk').version;
-      else if (a.do === 'archive') after = updateEntity(db, id, { archived: a.archived }, 'bulk').version;
+      else if (a.do === 'archive') after = !!row.archived === a.archived ? before : updateEntity(db, id, { archived: a.archived }, 'bulk').version;
       else if (a.do === 'parent') {
         if (parentChain.has(id)) {
           skipped.push({ id, reason: 'It can’t be put inside itself' });
@@ -159,16 +209,72 @@ export function bulkEdit(db: DB, input: unknown): { changed: number; unchanged: 
         }
         after = updateEntity(db, id, { parent_id: a.parent_id, parent_raw: null, reason: 'Moved with others' }, 'bulk').version;
       } else if (a.campaign_id) {
-        const knew = !!db.prepare('SELECT 1 FROM campaign_reveals WHERE campaign_id = ? AND entity_id = ?').get(a.campaign_id, id);
-        if (knew !== a.revealed) {
+        if (!!knew !== a.revealed) {
           revealToCampaign(db, a.campaign_id, id, a.revealed ? {} : { hide: true });
-          after = before + 1;
-        }
-      } else after = updateEntity(db, id, { revealed: a.revealed }, 'bulk').version;
+          undo.push({ id, version: before, campaign: { campaign_id: a.campaign_id, row: knew } });
+          changed++;
+        } else unchanged++;
+        continue;
+      } else if (!!row.revealed !== a.revealed) after = updateEntity(db, id, { revealed: a.revealed }, 'bulk').version;
       if (after === before) unchanged++;
-      else changed++;
+      else {
+        changed++;
+        undo.push({ id, version: after, put });
+      }
     }
-    return { changed, unchanged, skipped };
+    return { changed, unchanged, skipped, undo: keepUndo(db, undo) };
+  })();
+}
+
+/**
+ * Put back a bulk change (its `undo` key), each record as it was before. A record changed again since (its version
+ * moved on) is passed over and named, so a later edit is never undone without a word. A key works once.
+ */
+export function undoBulkEdit(db: DB, key: string): { changed: number; skipped: { id: string; reason: string }[] } {
+  const kept = undoable.get(key);
+  if (!kept || kept.db !== db || kept.until < Date.now()) throw new HttpError(410, 'That change can no longer be undone here: too long ago, or already undone.');
+  undoable.delete(key);
+  return db.transaction(() => {
+    let changed = 0;
+    const skipped: { id: string; reason: string }[] = [];
+    for (const u of kept.items) {
+      const row = getEntityRow(db, u.id);
+      if (!row) {
+        skipped.push({ id: u.id, reason: 'It has been deleted since' });
+        continue;
+      }
+      if (u.campaign) {
+        const { campaign_id, row: was } = u.campaign;
+        if (!db.prepare('SELECT 1 FROM campaigns WHERE id = ?').get(campaign_id)) {
+          skipped.push({ id: u.id, reason: 'Its campaign has been deleted since' });
+          continue;
+        }
+        if (was)
+          db.prepare(
+            `INSERT INTO campaign_reveals (campaign_id, entity_id, revealed, revealed_sections, revealed_facts) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(campaign_id, entity_id) DO UPDATE SET revealed = excluded.revealed, revealed_sections = excluded.revealed_sections,
+               revealed_facts = excluded.revealed_facts, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
+          ).run(campaign_id, u.id, was.revealed, was.revealed_sections, was.revealed_facts);
+        else db.prepare('DELETE FROM campaign_reveals WHERE campaign_id = ? AND entity_id = ?').run(campaign_id, u.id);
+        changed++;
+        continue;
+      }
+      if (row.version !== u.version) {
+        skipped.push({ id: u.id, reason: 'It has been changed since' });
+        continue;
+      }
+      if (u.put?.realm && !realmExists(db, u.put.realm)) {
+        skipped.push({ id: u.id, reason: 'Its world or realm has been deleted since' });
+        continue;
+      }
+      if (u.put?.parent_id && !getEntityRow(db, u.put.parent_id)) {
+        skipped.push({ id: u.id, reason: 'The record it was inside has been deleted since' });
+        continue;
+      }
+      updateEntity(db, u.id, { ...u.put, reason: 'Put back with others' }, 'bulk');
+      changed++;
+    }
+    return { changed, skipped };
   })();
 }
 
@@ -385,19 +491,29 @@ export function findInRecords(db: DB, input: unknown): { records: FoundRow[]; ma
 }
 
 /** Make the replacement, in the records named (or all that match). Each keeps its earlier text in its history. */
-export function replaceInRecords(db: DB, input: unknown): { changed: number; matches: number } {
+export function replaceInRecords(db: DB, input: unknown): { changed: number; matches: number; undo: string | null } {
   const o = findSchema.parse(input);
   if (o.find === o.replace) throw badRequest('The replacement is the same as what it replaces');
   const re = matcher(o);
   return db.transaction(() => {
     let changed = 0;
     let matches = 0;
+    const undo: UndoItem[] = [];
     for (const r of candidates(db, o)) {
       const { out, counts } = replaced(r, o, re);
       const n = PARTS.reduce((sum, p) => sum + (counts[p] ?? 0), 0);
       if (!n) continue;
       if (counts.name && !out.name.trim()) throw badRequest(`That would leave ${r.name} with no name`);
-      updateEntity(
+      // What each part was, for the notice's Undo (trouble-13): only the parts this replace changed.
+      const put: EntityPatch = {
+        ...(counts.name ? { name: r.name } : {}),
+        ...(counts.body ? { body: r.body } : {}),
+        ...(counts.player_summary ? { player_summary: r.player_summary } : {}),
+        ...(counts.notes ? { notes: r.notes } : {}),
+        ...(counts.fields ? { fields: parseJson<[string, string][]>(r.fields, []) } : {}),
+        ...(counts.aliases ? { aliases: parseJson<string[]>(r.aliases, []) } : {}),
+      };
+      const after = updateEntity(
         db,
         r.id,
         {
@@ -411,9 +527,10 @@ export function replaceInRecords(db: DB, input: unknown): { changed: number; mat
         },
         'bulk',
       );
+      undo.push({ id: r.id, version: after.version, put });
       changed++;
       matches += n;
     }
-    return { changed, matches };
+    return { changed, matches, undo: keepUndo(db, undo) };
   })();
 }

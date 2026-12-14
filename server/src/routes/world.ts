@@ -39,7 +39,7 @@ import { defaultRevealTarget, onlyToCampaign, promoteToEveryone, recordReveals, 
 import { revealTimelineRow, timelineCampaignReveals } from '../repo/timeline.js';
 import { createEra, listEras, setRowEra, updateEra } from '../repo/eras.js';
 import { getProfile, influenceMatrix, saveProfile } from '../repo/profiles.js';
-import { bulkEdit, deleteTag, findInRecords, mergeRecords, renameTag, replaceInRecords, tagList } from '../repo/bulk.js';
+import { bulkEdit, undoBulkEdit, deleteTag, findInRecords, mergeRecords, renameTag, replaceInRecords, tagList } from '../repo/bulk.js';
 import { createBackup } from '../backup/backup.js';
 import { nameSources, namesFrom, npcIdeas, shopFor, shopPlaces } from '../repo/generators.js';
 import { SHOP_KINDS } from '../../../shared/generators.js';
@@ -93,6 +93,11 @@ export function worldRoutes(ctx: AppContext) {
   r.post(
     '/entities/bulk',
     h((req) => bulkEdit(ctx.db, req.body)),
+  );
+  // Put back a bulk change, from its notice's Undo (1.1.33).
+  r.post(
+    '/entities/bulk/undo',
+    h((req) => undoBulkEdit(ctx.db, String(req.body?.undo ?? ''))),
   );
   r.post(
     '/entities/:id/merge',

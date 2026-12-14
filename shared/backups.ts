@@ -33,3 +33,19 @@ export function backupWhen(iso: string, locale?: string): string {
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
+
+/** What restoring will undo, before any restore (1.1.33, trouble-13): said the same for a listed backup and a file. */
+const RESTORE_UNDOES = 'Everything changed since then, in every campaign, will be undone. The library as it is now is backed up first, so you can come back to it.';
+
+/**
+ * The question before restoring a backup (1.1.33; UX review trouble-13): when and why it was made, in the GM's words,
+ * what is undone, and that the library as it is now is kept. With no file (a backup file chosen from the computer),
+ * the same words without a date.
+ */
+export function restoreQuestion(b?: { file: string; created_at: string }, locale?: string): { title: string; body: string } {
+  if (!b) return { title: 'Go back to the backup in this file?', body: RESTORE_UNDOES.replace('since then', 'since the file was made') };
+  const why = backupWhy(b.file)
+    .replace(/ \(.*\)$/, '')
+    .replace(/^Made /, 'made ');
+  return { title: `Go back to the backup from ${backupWhen(b.created_at, locale)}?`, body: `It was ${why}. ${RESTORE_UNDOES}` };
+}

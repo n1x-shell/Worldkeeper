@@ -174,6 +174,11 @@ describe('libraries in one data folder', () => {
     expect((await request(gm).post(`/api/libraries/${copy}/open`)).status).toBe(400);
     await request(gm).post(`/api/libraries/${copy}/archive`).send({ archived: false });
     expect(((await request(gm).get('/api/libraries')).body.libraries as { id: string }[]).some((l) => l.id === copy)).toBe(true);
+    // Archived, and its folder deleted by the GM (trouble-17): it is gone from the list for good.
+    await request(gm).post(`/api/libraries/${copy}/archive`).send({ archived: true });
+    expect(((await request(gm).get('/api/libraries?all=1')).body.libraries as { id: string }[]).some((l) => l.id === copy)).toBe(true);
+    fs.rmSync(path.join(ctx.paths.rootDir, 'libraries', copy), { recursive: true, force: true });
+    expect(((await request(gm).get('/api/libraries?all=1')).body.libraries as { id: string }[]).some((l) => l.id === copy)).toBe(false);
 
     // Open a library from a file: a full-world ZIP becomes a new library, opened, with its records and pictures.
     const zip = exportFullWorldZip(ctx.db, ctx.paths);

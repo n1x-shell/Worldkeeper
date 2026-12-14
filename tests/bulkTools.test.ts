@@ -88,6 +88,61 @@ describe('one change to many records', () => {
     expect((await bulk({ do: 'tag', add: ['x'] }, [town.id, 'NOPE-1'])).body).toMatchObject({ changed: 1, skipped: [{ id: 'NOPE-1' }] });
     expect((await bulk({ do: 'explode' })).status).toBe(400);
   });
+
+  it('puts a bulk change back with Undo, each record as it was, and passes over one changed since', async () => {
+    const gm = createApp(tempContext());
+    const town = await make(gm, { name: 'Harrowgate', type: 'settlement' });
+    const port = await make(gm, { name: 'Port Sable', type: 'settlement' });
+    const a = await make(gm, { name: 'Mara', parent_id: town.id, canon_status: 'CANON' });
+    const b = await make(gm, { name: 'Tam', canon_status: 'PROPOSED' });
+    const ids = [a.id, b.id];
+    const bulk = async (action: Record<string, unknown>, which = ids) => (await request(gm).post('/api/entities/bulk').send({ ids: which, action })).body as { changed: number; undo: string | null };
+    const undo = (key: string | null) => request(gm).post('/api/entities/bulk/undo').send({ undo: key });
+
+    // Canon: each record gets back its own status (they differed), and the tag the app keeps for it.
+    const canon = await bulk({ do: 'canon', canon_status: 'SECRET' });
+    expect((await undo(canon.undo)).body).toEqual({ changed: 2, skipped: [] });
+    expect((await get(gm, a.id)).entity).toMatchObject({ canon_status: 'CANON' });
+    expect((await get(gm, b.id)).entity).toMatchObject({ canon_status: 'PROPOSED' });
+    expect((await get(gm, b.id)).entity.tags).toContain('status/proposed');
+    // A key works once.
+    expect((await undo(canon.undo)).status).toBe(410);
+
+    // Put inside: each goes back where it was (Mara in Harrowgate, Tam in nothing).
+    const moved = await bulk({ do: 'parent', parent_id: port.id });
+    expect((await undo(moved.undo)).body.changed).toBe(2);
+    expect((await get(gm, a.id)).entity.parent_id).toBe(town.id);
+    expect((await get(gm, b.id)).entity.parent_id).toBeNull();
+
+    // Reveal: only the record the change revealed is hidden again.
+    await bulk({ do: 'reveal', revealed: true }, [a.id]);
+    const shown = await bulk({ do: 'reveal', revealed: true });
+    expect(shown.changed).toBe(1);
+    expect((await undo(shown.undo)).body.changed).toBe(1);
+    expect((await get(gm, a.id)).entity.revealed).toBe(true);
+    expect((await get(gm, b.id)).entity.revealed).toBe(false);
+
+    // To one campaign: what it knew comes back as it was.
+    const c = (await request(gm).post('/api/campaigns').send({ title: 'North' })).body;
+    await request(gm).post(`/api/entities/${b.id}/reveals`).send({ campaign_id: c.id, facts: ['Ferries at dawn'] });
+    const hidden = await bulk({ do: 'reveal', revealed: false, campaign_id: c.id });
+    expect(hidden.changed).toBe(1);
+    expect((await undo(hidden.undo)).body.changed).toBe(1);
+    expect((await request(gm).get(`/api/entities/${b.id}/reveals`)).body.campaigns).toMatchObject([{ campaign_id: c.id, facts: ['Ferries at dawn'] }]);
+
+    // Archive, then bring them all back at once; one edited since is passed over, and named.
+    const archived = await bulk({ do: 'archive', archived: true });
+    await request(gm).patch(`/api/entities/${b.id}`).send({ body: 'A ferryman.' });
+    expect((await undo(archived.undo)).body).toEqual({ changed: 1, skipped: [{ id: b.id, reason: 'It has been changed since' }] });
+    expect((await get(gm, a.id)).entity.archived).toBe(false);
+    expect((await get(gm, b.id)).entity.archived).toBe(true);
+    // Unarchive is the same bulk call.
+    expect((await bulk({ do: 'archive', archived: false }, [b.id])).changed).toBe(1);
+
+    // Nothing changed: nothing to undo.
+    expect((await bulk({ do: 'archive', archived: false })).undo).toBeNull();
+    expect((await undo('nonsense')).status).toBe(410);
+  });
 });
 
 describe('two records made one', () => {
@@ -194,6 +249,11 @@ describe('find and replace', () => {
     expect((await get(gm, b.id)).entity.body).toContain('harrowgate');
     expect((await request(gm).get(`/api/entities/${a.id}/revisions`)).body[0]).toMatchObject({ change_type: 'bulk', reason: 'Find and replace: “Harrowgate” → “Harrowmouth”' });
     expect((await get(gm, c.id)).entity.version).toBe(c.version);
+    // Undo on the notice puts back what the replace changed, and nothing else (trouble-13).
+    const undone = (await request(gm).post('/api/entities/bulk/undo').send({ undo: done.undo })).body;
+    expect(undone).toEqual({ changed: 1, skipped: [] });
+    expect((await get(gm, a.id)).entity).toMatchObject({ body: 'Born in Harrowgate.\nHarrowgate made her.\n', fields: [['Home', 'Harrowgate']], name: 'Mara of Harrowgate' });
+    await request(gm).post('/api/replace').send({ find: 'Harrowgate', replace: 'Harrowmouth', ids: [a.id] });
 
     // The words are taken as written: a dot is a dot, and "$1" in the replacement is "$1".
     await make(gm, { name: 'Prices', body: 'Costs 1.5 gp, or 125 gp for ten.' });

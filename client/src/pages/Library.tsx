@@ -9,7 +9,7 @@ import { Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox,
 import { DiffView } from './EntityPage';
 import { Dev, useDebug } from '../components/Dev';
 import type { Entity } from '../lib/types';
-import { backupWhen, backupWhy, sizeText } from '@shared/backups';
+import { backupWhen, backupWhy, restoreQuestion, sizeText } from '@shared/backups';
 import { RulesPacksPanel } from './RulesPacks';
 import { ModulesPanel } from './ModulesPanel';
 import { RemoteAccessPanel } from '../components/RemoteAccess';
@@ -641,7 +641,7 @@ export function ReviewPage() {
   };
   /** Proposed records (library-1): approve as canon, or reject (set aside, archived; its history keeps it). */
   const decideRecords = async (ids: string[], decision: 'approve' | 'reject', what: string) => {
-    if (decision === 'reject' && !(await ask({ title: `Reject ${what}?`, body: 'Rejected records are set aside (archived): they leave the lists. Nothing is deleted; tick Include archived in All Lore to find them again.', confirmLabel: 'Reject', danger: true })))
+    if (decision === 'reject' && !(await ask({ title: `Reject ${what}?`, body: 'Rejected records are set aside (archived): they leave the lists. Nothing is deleted; choose “Archived only” in All Lore to find them again.', confirmLabel: 'Reject', danger: true })))
       return;
     if (decision === 'approve' && ids.length > 1 && !(await ask({ title: `Approve ${what}?`, body: 'They become canon.', confirmLabel: `Approve ${ids.length}` }))) return;
     const r = await api.post<{ changed: number }>('/api/review/records', { ids, decision });
@@ -1160,7 +1160,7 @@ export function BackupsPage() {
   const { reloadIndex, reloadMeta } = useAppState();
   const afterRestore = async (r: { safetyBackup: string }) => {
     setMade(null);
-    setMsg(`Restored. What was here before is kept as a backup made just now (${backupWhen(new Date().toISOString())}), so this can be undone.${debug ? ` (${r.safetyBackup})` : ''}`);
+    setMsg(`Restored. The library as it was a moment ago is kept as a backup made just now (${backupWhen(new Date().toISOString())}), at the top of the list below: restore that one to come back.${debug ? ` (${r.safetyBackup})` : ''}`);
     await reloadIndex();
     await reloadMeta();
     void reload();
@@ -1168,10 +1168,9 @@ export function BackupsPage() {
   const restore = async (b: Backup) => {
     if (
       !(await ask({
-        title: 'Restore backup?',
-        body: `Everything in this library will be replaced by the backup from ${backupWhen(b.created_at)}. A backup of what is here now is made first, so this can be undone.`,
+        ...restoreQuestion(b),
         danger: true,
-        confirmLabel: 'Restore',
+        confirmLabel: 'Go back to this backup',
       }))
     )
       return;
@@ -1281,7 +1280,7 @@ export function BackupsPage() {
             accept=".zip"
             onChange={async (e) => {
               const f = e.target.files?.[0];
-              if (!f || !(await ask({ title: 'Restore backup?', body: 'Replace everything in this library with this backup? A backup of what is here now is made first.', danger: true, confirmLabel: 'Replace' }))) return;
+              if (!f || !(await ask({ ...restoreQuestion(), danger: true, confirmLabel: 'Go back to this backup' }))) return;
               try {
                 await afterRestore(await api.upload('/api/backups/restore-upload', 'backup', f));
               } catch (x) {

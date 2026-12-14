@@ -1,16 +1,16 @@
 import { useRecordTypes } from '../components/recordTypes';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ListChecks, Plus, Star } from 'lucide-react';
 import { CANON_STATUSES } from '@shared/domain';
 import { BulkBar } from './BulkTools';
 import { useApi, qs } from '../lib/api';
-import { Card, CanonBadge, CanonFlags, Check, DataTable, Empty, ErrorBox, Loading, PageHeader, RealmBadge, TypeBadge, VisibilityBadge, type Column } from '../components/ui';
+import { Card, CanonBadge, CanonFlags, DataTable, Empty, ErrorBox, Loading, PageHeader, RealmBadge, TypeBadge, VisibilityBadge, type Column } from '../components/ui';
 import type { EntitySummary } from '../lib/types';
 import { useDebug } from '../components/Dev';
 import { useRealms } from '../components/realms';
 import { useAppState } from '../lib/store';
-import { readListFilters, writeListFilters, type ListFilters, type ListSort } from '../lib/listFilters';
+import { readListFilters, writeListFilters, type ArchivedShown, type ListFilters, type ListSort } from '../lib/listFilters';
 
 /** The Codex's browse pages: a browse group of the type registry (`browse`), or a few types by name. */
 export const BROWSE_GROUPS: Record<string, { title: string; browse?: string; types?: string[]; note?: string }> = {
@@ -196,17 +196,33 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
   const setRealm = (v: string) => set({ realm: v });
   const setType = (v: string) => set({ type: v });
   const setCanon = (v: string) => set({ canon: v });
-  const setArchived = (v: boolean) => set({ archived: v });
+  const setArchived = (v: ArchivedShown) => set({ archived: v });
   // Select mode (v0.9.13): tick records, then change them all at once with the bar below the list.
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const url = `/api/entities${qs({ type: type ? [type] : def.types, realm: realm || undefined, canon: canon || undefined, archived: archived ? '1' : undefined })}`;
   const { data, error, loading, reload } = useApi<EntitySummary[]>(url);
+  // An Undo pressed later, after the filters changed, reloads the list as it is shown then.
+  const reloadNow = useRef(reload);
+  useEffect(() => {
+    reloadNow.current = reload;
+  }, [reload]);
   const filtered = !!(q.trim() || (!fixedRealm && filters.realm) || type || canon || archived);
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return (data ?? []).filter((e) => !n || e.name.toLowerCase().includes(n) || e.id.toLowerCase().includes(n) || e.tags.some((t) => t.includes(n)));
-  }, [data, q]);
+    return (data ?? []).filter((e) => (archived !== 'only' || e.archived) && (!n || e.name.toLowerCase().includes(n) || e.id.toLowerCase().includes(n) || e.tags.some((t) => t.includes(n))));
+  }, [data, q, archived]);
+  // Ticks stay after a change (trouble-11), on the records the list still holds: one archived out of it (or brought
+  // back out of "Archived only") is let go. A record only hidden by the name filter keeps its tick.
+  useEffect(() => {
+    if (!data) return;
+    const held = new Set(data.filter((e) => archived !== 'only' || e.archived).map((e) => e.id));
+    setPicked((p) => {
+      const left = new Set([...p].filter((id) => held.has(id)));
+      return left.size === p.size ? p : left;
+    });
+  }, [data, archived]);
+  const allArchived = picked.size > 0 && (data ?? []).filter((r) => picked.has(r.id)).every((r) => r.archived);
 
   return (
     <div>
@@ -253,9 +269,11 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
             <option key={c}>{c}</option>
           ))}
         </select>
-        <Check checked={archived} onChange={setArchived} className="self-center text-dim">
-          Include archived
-        </Check>
+        <select className="input w-auto" value={archived} onChange={(e) => setArchived(e.target.value as ArchivedShown)} aria-label="Archived records">
+          <option value="">Current records</option>
+          <option value="only">Archived only</option>
+          <option value="both">Current and archived</option>
+        </select>
       </div>
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !data ? (
@@ -282,7 +300,7 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
         <Empty
           title="No records match"
           action={
-            <button type="button" className="btn" onClick={() => set({ q: '', realm: fixedRealm ? undefined : '', type: '', canon: '', archived: false })}>
+            <button type="button" className="btn" onClick={() => set({ q: '', realm: fixedRealm ? undefined : '', type: '', canon: '', archived: '' })}>
               Clear the filters
             </button>
           }
@@ -298,7 +316,7 @@ export function EntityList({ group: groupProp, realm: fixedRealm }: { group?: st
           }
         />
       )}
-      {selecting && picked.size > 0 && <BulkBar ids={[...picked]} onDone={() => (setPicked(new Set()), void reload())} onClear={() => setPicked(new Set())} />}
+      {selecting && picked.size > 0 && <BulkBar ids={[...picked]} allArchived={allArchived} onDone={() => void reloadNow.current()} onClear={() => setPicked(new Set())} />}
       {selecting && picked.size === 0 && <p className="mt-3 text-sm text-dim">Tick the records to change, or the box at the top for all {rows.length} shown.</p>}
     </div>
   );

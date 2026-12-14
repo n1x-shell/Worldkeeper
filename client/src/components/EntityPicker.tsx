@@ -23,6 +23,9 @@ export function EntityPicker({
   placeholder = 'Search records…',
   allowClear = true,
   onCreate,
+  leaveOut,
+  noArchived,
+  openOnTyping,
 }: {
   value: string | null | undefined;
   onChange: (id: string | null) => void;
@@ -31,6 +34,12 @@ export function EntityPicker({
   allowClear?: boolean;
   /** When no record has the name typed: make one of that name here. Without it, a link to the New record page with the name filled in. */
   onCreate?: (name: string) => void;
+  /** Records not offered (the very records being put inside one, trouble-12). */
+  leaveOut?: Set<string>;
+  /** Archived records not offered. */
+  noArchived?: boolean;
+  /** The list opens only once something is typed, so it does not cover what is below it (trouble-12). */
+  openOnTyping?: boolean;
 }) {
   const recordTypes = useRecordTypes();
   const { index, debug } = useAppState();
@@ -41,14 +50,15 @@ export function EntityPicker({
   const allowed = useTypeFilter(types);
   const results = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const all = [...index.values()].filter((e) => e.type !== 'redirect' && (!allowed || allowed.has(e.type)));
+    const all = [...index.values()].filter((e) => e.type !== 'redirect' && (!allowed || allowed.has(e.type)) && !leaveOut?.has(e.id) && !(noArchived && e.archived));
     if (!needle) return all.slice(0, 30);
     return all
       .filter((e) => e.name.toLowerCase().includes(needle) || e.id.toLowerCase().includes(needle))
       .sort((a, b) => Number(!a.name.toLowerCase().startsWith(needle)) - Number(!b.name.toLowerCase().startsWith(needle)))
       .slice(0, 30);
-  }, [q, index, allowed]);
+  }, [q, index, allowed, leaveOut, noArchived]);
   const selected = value ? index.get(value) : null;
+  const shown = open && (!openOnTyping || q.trim().length > 0);
 
   if (value && !open)
     return (
@@ -70,7 +80,7 @@ export function EntityPicker({
         ref={inputRef}
         className="input"
         role="combobox"
-        aria-expanded={open}
+        aria-expanded={shown}
         placeholder={placeholder}
         value={q}
         onFocus={() => setOpen(true)}
@@ -92,7 +102,7 @@ export function EntityPicker({
         }}
       />
       {/* No record of that name (ownmap-5): say so, and offer to make one. */}
-      {open && q.trim().length > 1 && !results.length && (
+      {shown && q.trim().length > 1 && !results.length && (
         <div className="absolute z-1500 mt-1 w-full panel elev-2 px-3 py-2 text-sm" role="status">
           No record called “{q.trim()}”.{' '}
           {onCreate ? (
@@ -115,7 +125,7 @@ export function EntityPicker({
           )}
         </div>
       )}
-      {open && results.length > 0 && (
+      {shown && results.length > 0 && (
         <ul role="listbox" className="absolute z-1500 mt-1 max-h-64 w-full overflow-auto panel elev-2">
           {results.map((e, i) => (
             <li

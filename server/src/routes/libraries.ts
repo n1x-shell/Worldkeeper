@@ -31,7 +31,8 @@ export function librariesRoutes(ctx: AppContext) {
     return {
       open: ctx.paths.libraryId,
       libraries: idx.libraries
-        .filter((l) => all || !l.archived)
+        // An archived library whose folder the GM has deleted is gone for good (trouble-17): not listed.
+        .filter((l) => (all || !l.archived) && !(l.archived && !fs.existsSync(libraryDir(root(), l))))
         .map((l) => ({ ...l, archived: !!l.archived, dir: libraryDir(root(), l), records: l.id === ctx.paths.libraryId ? openCount() : recordCount(root(), l) })),
     };
   };

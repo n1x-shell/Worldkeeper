@@ -18,6 +18,7 @@ import { displaySections, type Section } from '../lib/sections';
 import { AS_WRITTEN, type Cleaner } from '@shared/loreText';
 import { addHere } from '@shared/newRecord';
 import { useCleaners } from '../lib/packs';
+import { lineDiff } from '../lib/textDiff';
 import { RumoursPanel } from './Rumours';
 import { SecretsPanel } from './Mysteries';
 import { PartyTiesPanel } from './Campaign';
@@ -383,6 +384,8 @@ export function EntityPage() {
           onRestored={() => {
             void reload();
             void reloadRevisions();
+            // Back to the record, to see it as it is now (trouble-15).
+            setTab('record');
           }}
         />
       )}
@@ -743,7 +746,19 @@ const when = (iso: string) => {
   if (m < 7 * 24 * 60) return `${Math.round(m / 1440)} d ago`;
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 };
-const CHANGE_LABELS: Record<string, string> = { import: 'Imported', edit: 'Edited', revert: 'Restored', create: 'Created', archive: 'Archived', review: 'Reviewed' };
+const CHANGE_LABELS: Record<string, string> = {
+  import: 'Imported',
+  edit: 'Edited',
+  revert: 'Restored',
+  create: 'Created',
+  archive: 'Archived',
+  review: 'Reviewed',
+  bulk: 'Changed with others',
+  merge: 'Merged',
+  worldbook: 'Worldbook correction',
+  approved: 'Approved',
+  'canon-approval': 'Approved as canon',
+};
 /** Reasons that name source files are technical details, shown only in debug mode. */
 const technical = (reason: string) => /[\\/]|\.(md|json|zip)\b/.test(reason);
 
@@ -1693,13 +1708,33 @@ function CampaignTab({ entity, rows, activeCampaignId, onChange }: { entity: Ent
 }
 
 // ------------------------------------------------------------------ History
+/** "Tuesday 8 December 2026, 22:22": when a version was, on the GM's clock. */
+const versionWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 function HistoryTab({ entity, onRestored }: { entity: Entity; onRestored: () => void }) {
   const { data, reload } = useApi<{ id: number; version: number; change_type: string; reason: string; created_at: string }[]>(`/api/entities/${encodeURIComponent(entity.id)}/revisions`);
-  const [view, setView] = useState<{ id: number; snapshot: Entity } | null>(null);
+  const [view, setView] = useState<{ id: number; snapshot: Entity; created_at: string; n: number } | null>(null);
+  const [busy, setBusy] = useState(false);
   const debug = useDebug();
   useEffect(() => {
     void reload();
   }, [entity.version, reload]);
+  // Each row its own number, oldest first (trouble-15): two rows can hold the same version of the record.
+  const number = useMemo(() => new Map([...(data ?? [])].sort((a, b) => a.id - b.id).map((r, i) => [r.id, i + 1])), [data]);
+  const restore = async () => {
+    if (!view) return;
+    setBusy(true);
+    try {
+      await api.post(`/api/entities/${encodeURIComponent(entity.id)}/revert`, { revisionId: view.id, reason: `Put back as it was on ${versionWhen(view.created_at)}` });
+      toast(`${entity.name} is back to how it was on ${versionWhen(view.created_at)}. The version you replaced is in History.`, 'ok');
+      setView(null);
+      onRestored();
+    } catch (x) {
+      toast((x as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="space-y-3">
       <p className="text-sm text-dim">Earlier versions of this record. Restoring one keeps the current version in history too.</p>
@@ -1712,7 +1747,7 @@ function HistoryTab({ entity, onRestored }: { entity: Entity; onRestored: () => 
             rowKey={(r) => r.id}
             columns={[
               { key: 'created_at', label: 'When', sortValue: (r) => r.created_at, className: 'whitespace-nowrap text-xs', render: (r) => new Date(r.created_at).toLocaleString() },
-              { key: 'version', label: 'Version', num: true, sortValue: (r) => r.version, render: (r) => `v${r.version}` },
+              { key: 'number', label: 'No.', num: true, sortValue: (r) => number.get(r.id) ?? 0, render: (r) => <span title={debug ? `Version ${r.version} of the record` : undefined}>{number.get(r.id)}</span> },
               { key: 'change_type', label: 'Change', sortable: true, render: (r) => CHANGE_LABELS[r.change_type] ?? r.change_type },
               { key: 'reason', label: 'Reason', className: 'text-sm', render: (r) => (debug || !technical(r.reason) ? r.reason : r.change_type === 'import' ? 'From the source library' : '') },
               {
@@ -1721,7 +1756,11 @@ function HistoryTab({ entity, onRestored }: { entity: Entity; onRestored: () => 
                 align: 'right',
                 className: 'whitespace-nowrap',
                 render: (r) => (
-                  <button className="btn-ghost" onClick={async () => setView(await api.get(`/api/revisions/${r.id}`))}>
+                  <button
+                    className="btn-ghost"
+                    aria-label={`View version ${number.get(r.id)}`}
+                    onClick={async () => setView({ ...(await api.get<{ id: number; snapshot: Entity }>(`/api/revisions/${r.id}`)), created_at: r.created_at, n: number.get(r.id) ?? 0 })}
+                  >
                     View
                   </button>
                 ),
@@ -1731,19 +1770,20 @@ function HistoryTab({ entity, onRestored }: { entity: Entity; onRestored: () => 
         )}
       </Card>
       {view && (
-        <Modal title={`Version ${view.snapshot.version} of ${view.snapshot.name}`} onClose={() => setView(null)} wide>
+        <Modal title={`${view.snapshot.name} as it was on ${versionWhen(view.created_at)}`} onClose={() => setView(null)} wide>
           <div className="space-y-3">
+            {view.snapshot.name !== entity.name && (
+              <p className="text-sm">
+                Then called <b>{view.snapshot.name}</b>; now <b>{entity.name}</b>.
+              </p>
+            )}
             <DiffView before={view.snapshot.body} after={entity.body} />
             <div className="flex justify-end gap-2">
-              <button
-                className="btn-primary"
-                onClick={async () => {
-                  await api.post(`/api/entities/${encodeURIComponent(entity.id)}/revert`, { revisionId: view.id, reason: `Restored version ${view.snapshot.version}` });
-                  setView(null);
-                  onRestored();
-                }}
-              >
-                <Undo2 size={14} /> Restore this version
+              <button className="btn" onClick={() => setView(null)}>
+                Cancel
+              </button>
+              <button className="btn-primary" disabled={busy} onClick={() => void restore()}>
+                <Undo2 size={14} /> {busy ? 'Restoring…' : `Restore version ${view.n}`}
               </button>
             </div>
           </div>
@@ -1753,35 +1793,36 @@ function HistoryTab({ entity, onRestored }: { entity: Entity; onRestored: () => 
   );
 }
 
-/** Simple line diff (LCS) between two texts. */
+/** The earlier version beside the record now, line by line, with only the changed words marked in a changed line (trouble-15). */
 export function DiffView({ before, after }: { before: string; after: string }) {
-  const lines = useMemo(() => {
-    const a = before.split('\n');
-    const b = after.split('\n');
-    if (a.length * b.length > 4_000_000) return [{ t: '=', s: 'Text too large to diff.' }];
-    const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
-    for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    const out: { t: string; s: string }[] = [];
-    let i = 0;
-    let j = 0;
-    while (i < a.length && j < b.length) {
-      if (a[i] === b[j]) (out.push({ t: '=', s: a[i] }), i++, j++);
-      else if (dp[i + 1][j] >= dp[i][j + 1]) out.push({ t: '-', s: a[i++] });
-      else out.push({ t: '+', s: b[j++] });
-    }
-    while (i < a.length) out.push({ t: '-', s: a[i++] });
-    while (j < b.length) out.push({ t: '+', s: b[j++] });
-    return out;
-  }, [before, after]);
+  const lines = useMemo(() => lineDiff(before, after), [before, after]);
   const changed = lines.some((l) => l.t !== '=');
   return (
     <div>
-      <div className="text-xs text-dim mb-1">Red = only in that version · Green = only in the current record{!changed && ' · (no text differences)'}</div>
+      <div className="text-xs text-dim mb-1">
+        {changed ? (
+          <>
+            <span className="text-danger line-through">Struck out in red</span>: only in that version · <span className="text-ok">Green</span>: only in the record now
+          </>
+        ) : (
+          'The text is the same in both.'
+        )}
+      </div>
       <pre className="text-xs font-mono whitespace-pre-wrap max-h-[55vh] overflow-auto panel p-2">
         {lines.map((l, k) => (
-          <div key={k} className={l.t === '-' ? 'bg-danger/15 text-danger' : l.t === '+' ? 'bg-ok/15 text-ok' : 'text-dim'}>
+          <div key={k} className={l.t === '-' ? 'bg-danger/10 text-ink' : l.t === '+' ? 'bg-ok/10 text-ink' : 'text-dim'}>
             {l.t === '=' ? '  ' : l.t + ' '}
-            {l.s}
+            {l.parts
+              ? l.parts.map((p, i) =>
+                  p.changed ? (
+                    <mark key={i} className={l.t === '-' ? 'bg-danger/30 text-danger line-through' : 'bg-ok/30 text-ok'}>
+                      {p.s}
+                    </mark>
+                  ) : (
+                    <span key={i}>{p.s}</span>
+                  ),
+                )
+              : <span className={l.t === '-' ? 'text-danger line-through' : l.t === '+' ? 'text-ok' : ''}>{l.s}</span>}
           </div>
         ))}
       </pre>

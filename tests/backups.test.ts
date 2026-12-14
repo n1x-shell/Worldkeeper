@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { tempContext } from './helpers';
 import { createApp } from '../server/src/app';
-import { backupWhen, backupWhy, sizeText } from '../shared/backups';
+import { backupWhen, backupWhy, restoreQuestion, sizeText } from '../shared/backups';
 
 describe('a backup, in the GM’s words', () => {
   it('says why it was made, from its file name', () => {
@@ -28,6 +28,15 @@ describe('a backup, in the GM’s words', () => {
     expect(when).toMatch(/December/);
     expect(when).not.toMatch(/Z|wkbackup/);
     expect(backupWhen('not a date')).toBe('not a date');
+  });
+  it('asks before a restore with when and why, what is undone and that the library now is kept (trouble-13)', () => {
+    const q = restoreQuestion({ file: 'worldkeeper-2026-12-07T22-22-12-743Z-pre-replace.wkbackup.zip', created_at: '2026-12-07T22:22:12.743Z' }, 'en-GB');
+    expect(q.title).toMatch(/^Go back to the backup from .*2026.*\?$/);
+    expect(q.body).toMatch(/^It was made before a find-and-replace\. Everything changed since then, in every campaign, will be undone\./);
+    expect(q.body).toMatch(/backed up first/);
+    expect(`${q.title} ${q.body}`).not.toMatch(/wkbackup|Z\b/);
+    // A file from the computer: no date, the same warning.
+    expect(restoreQuestion().body).toMatch(/Everything changed since the file was made, in every campaign, will be undone/);
   });
 });
 

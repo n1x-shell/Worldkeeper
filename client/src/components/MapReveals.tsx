@@ -63,3 +63,41 @@ export function shownWords(hidden: boolean, reveals: MapReveals | undefined, kin
   if (!many) return 'Hidden from players';
   return (reveals?.[kind][refId] ?? []).length ? 'Shown to some campaigns' : 'Hidden from all players';
 }
+
+/** What a pin or an outline is made again from: every column but its number. */
+const KEPT: Record<'marker' | 'shape', string[]> = {
+  marker: ['map_id', 'entity_id', 'label', 'x', 'y', 'category', 'layer', 'hidden', 'child_map_id'],
+  shape: ['map_id', 'kind', 'label', 'points', 'color', 'entity_id', 'layer', 'hidden'],
+};
+
+/**
+ * Remove a pin or an outline at once, with Undo on the notice (1.1.33; UX review ownmap-12): Undo makes it again from
+ * the copy held here, where it was and shown to the same campaigns. `name`: what the notice calls it ("Port Sable’s
+ * pin"). `after`: look at the map again (after removing, and after Undo).
+ */
+export async function removeMapPart(kind: 'marker' | 'shape', row: { id: number } & object, name: string, reveals: MapReveals | undefined, after: () => void) {
+  const path = kind === 'marker' ? 'markers' : 'shapes';
+  const copy = Object.fromEntries(KEPT[kind].filter((k) => k in row).map((k) => [k, (row as Record<string, unknown>)[k]]));
+  const campaigns = reveals?.[kind][row.id] ?? [];
+  try {
+    await api.del(`/api/${path}/${row.id}`);
+  } catch (x) {
+    toast((x as Error).message, 'danger');
+    return;
+  }
+  after();
+  toast(`${name} removed.`, 'ok', {
+    label: 'Undo',
+    run: () =>
+      void (async () => {
+        try {
+          const back = await api.post<{ id: number }>(`/api/${path}`, copy);
+          for (const c of campaigns) await api.post('/api/map-reveals', { kind, ref_id: back.id, campaign_id: c, on: true });
+          toast(`${name} is back.`, 'ok');
+        } catch (x) {
+          toast(`Couldn’t put it back: ${(x as Error).message}`, 'danger');
+        }
+        after();
+      })(),
+  });
+}

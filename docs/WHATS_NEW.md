@@ -2,6 +2,20 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.33
+
+Undoing: the twentieth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 20). Where a thing can be brought back there is Undo; where it can't, the question says what goes and that it is for good. Nothing in your worlds changes.
+
+- **Changes to many records at once have Undo** on the notice: archive, reveal, canon, move, put inside and tags put every record back as it was (a record changed since is passed over and named). Records stay ticked after a change.
+- **Archived records can come back together**: the list shows Current records, Archived only, or both, and with archived records ticked the last button is "Unarchive".
+- **"Put inside"** opens its list only when you type, leaves out the records being moved, and doesn't take them all out of their places unless you tick "Take them out of wherever they are instead".
+- **Find and Replace has "Undo this replace"**, and the line after it says how to put it back later. A restore's question says what it undoes and that the library as it is now is backed up first.
+- **Delete questions name the thing**, say what goes with it and that it can't be undone, and a notice confirms it afterwards: characters (with "Retire instead"), quests, sessions, scenes, notes, handouts, maps and session log entries.
+- **A pin, a region or a route removed from a map has Undo.** "Delete map" says what goes with it, what is kept, and that records are not touched.
+- **Restoring an old version of a record** shows "<name> as it was on <date>" with numbered versions and only the changed words marked, and says afterwards that the version you replaced is in History.
+- **The session log** asks before deleting an entry, and shows records by name and bold as bold.
+- **Libraries**: "Put back in the list" for an archived library (so "Restore" means only a backup), and how to remove one for good.
+
 ## 1.1.32
 
 The Library menu, Settings and upkeep: the nineteenth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 19). For the pages that look after a library. Nothing in your worlds changes, except that a worldbook's own corrections stop showing as changes for you to approve (see below).

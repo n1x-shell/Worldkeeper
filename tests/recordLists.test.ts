@@ -18,22 +18,29 @@ describe('the Codex sidebar (codex-5, layout-9)', () => {
 
 describe('a list in the address (codex-6, codex-7)', () => {
   it('reads an empty address as no filters, by name', () => {
-    expect(readListFilters(new URLSearchParams())).toEqual({ q: '', realm: '', type: '', canon: '', archived: false, sort: DEFAULT_SORT });
+    expect(readListFilters(new URLSearchParams())).toEqual({ q: '', realm: '', type: '', canon: '', archived: '', sort: DEFAULT_SORT });
   });
 
   it('writes the filters and reads them back, keeping other parameters', () => {
-    const sp = writeListFilters(new URLSearchParams('peek=X'), { q: 'hesk', realm: 'kaelmar', archived: true, sort: { key: 'realm', dir: 'desc' } });
-    expect(sp.toString()).toBe('peek=X&q=hesk&realm=kaelmar&archived=1&sort=-realm');
+    const sp = writeListFilters(new URLSearchParams('peek=X'), { q: 'hesk', realm: 'kaelmar', archived: 'only', sort: { key: 'realm', dir: 'desc' } });
+    expect(sp.toString()).toBe('peek=X&q=hesk&realm=kaelmar&archived=only&sort=-realm');
     const back = readListFilters(sp);
-    expect(back).toMatchObject({ q: 'hesk', realm: 'kaelmar', archived: true, sort: { key: 'realm', dir: 'desc' } });
+    expect(back).toMatchObject({ q: 'hesk', realm: 'kaelmar', archived: 'only', sort: { key: 'realm', dir: 'desc' } });
   });
 
   it('leaves out what is empty or the default, and says "none" for the filed order', () => {
-    const sp = writeListFilters(new URLSearchParams('q=hesk&realm=kaelmar&archived=1&sort=-realm'), { q: '', realm: '', archived: false, sort: { key: 'name', dir: 'asc' } });
+    const sp = writeListFilters(new URLSearchParams('q=hesk&realm=kaelmar&archived=1&sort=-realm'), { q: '', realm: '', archived: '', sort: { key: 'name', dir: 'asc' } });
     expect(sp.toString()).toBe('');
     const none = writeListFilters(sp, { sort: null });
     expect(none.toString()).toBe('sort=none');
     expect(readListFilters(none).sort).toBeNull();
+  });
+
+  it('reads which records are shown: current, archived only or both (an old "archived=1" is both)', () => {
+    expect(readListFilters(new URLSearchParams('archived=1')).archived).toBe('both');
+    expect(readListFilters(new URLSearchParams('archived=both')).archived).toBe('both');
+    expect(readListFilters(new URLSearchParams('archived=only')).archived).toBe('only');
+    expect(readListFilters(new URLSearchParams('archived=nonsense')).archived).toBe('');
   });
 });
 

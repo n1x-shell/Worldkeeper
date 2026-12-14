@@ -82,7 +82,7 @@ export function LibrariesPage() {
               className="btn-ghost text-xs"
               disabled={!!busy}
               onClick={async () => {
-                if (await ask({ title: `Archive ${l.name}?`, body: 'It leaves the list; its files stay where they are, and you can restore it here any time.', confirmLabel: 'Archive' }))
+                if (await ask({ title: `Archive ${l.name}?`, body: 'It leaves the list; its files stay where they are, and you can put it back in the list here any time.', confirmLabel: 'Archive' }))
                   await act('archive', async () => setData(await api.post<LibraryList>(`/api/libraries/${l.id}/archive`, { archived: true })));
               }}
             >
@@ -95,7 +95,7 @@ export function LibrariesPage() {
               disabled={!!busy}
               onClick={() => void act('restore', async () => setData(await api.post<LibraryList>(`/api/libraries/${l.id}/archive`, { archived: false })))}
             >
-              <ArchiveRestore size={12} /> Restore
+              <ArchiveRestore size={12} /> Put back in the list
             </button>
           )}
           {meta?.desktop ? (
@@ -198,6 +198,8 @@ export function LibrariesPage() {
       {archived.length > 0 && (
         <Card title="Archived">
           <ul className="divide-y divide-line/60">{archived.map(row)}</ul>
+          {/* No delete here (trouble-17): the way to remove one for good, said. */}
+          <p className="mt-2 text-xs text-dim">To remove a library completely, delete its folder{meta?.desktop ? ' (Show in folder)' : ''}. It then leaves this list.</p>
         </Card>
       )}
     </div>
