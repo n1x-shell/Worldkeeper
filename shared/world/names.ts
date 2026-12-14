@@ -105,6 +105,15 @@ export function worldPins(map: WorldMap, links: WorldLinks): WorldPin[] {
     const record = l.kind === 'sea' ? links.sea : (l.kind === 'realm' ? links.realms : links.lands)[l.slot];
     if (record) pins.push({ record, label: l.lines.join(' '), kind: l.kind, ...at(l.x, l.y) });
   }
+  // A region whose name is not lettered (1.1.38) is pinned in the middle of its ground, or else by its chief city.
+  map.regionNames.forEach((name, k) => {
+    const record = links.realms[k];
+    if (!record || map.labels.some((l) => l.kind === 'realm' && l.slot === k)) return;
+    const room = map.rooms[k];
+    const chief = map.towns.filter((t) => t.capital)[k];
+    const [x, y] = room ? [(room[0] + room[2]) / 2, (room[1] + room[3]) / 2] : chief ? [chief.x, chief.y - 60] : [SHEET.w / 2, SHEET.h / 2];
+    pins.push({ record, label: name.toUpperCase(), kind: 'realm', ...at(Math.min(SHEET.w, Math.max(0, x)), Math.min(SHEET.h, Math.max(0, y))) });
+  });
   map.landmarks.forEach((l, i) => {
     const record = links.landmarks?.[i];
     if (record) pins.push({ record, label: l.name || LANDMARK_LABELS[l.kind], kind: 'landmark', ...at(l.x, l.y - 30 * landmarkScale(l)) });

@@ -398,6 +398,11 @@ export interface WorldMap {
   borders: Pt[][];
   towns: Town[];
   labels: Label[];
+  /**
+   * What each region is called, in the order of the chief cities (1.1.38): as the GM named it, or as the map made it up,
+   * whether or not its name is lettered on the sheet (a region too small for its name, or whose lettering was taken off).
+   */
+  regionNames: string[];
   /** The landmarks put on it by hand. */
   landmarks: Landmark[];
   peaks: Peak[];
