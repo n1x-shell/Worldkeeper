@@ -10,7 +10,7 @@ The player view, the table server and the published handbook share one design wi
 
 ## Local player view
 
-Open <http://127.0.0.1:4310/player> on the DM machine, or select **Player View** in the application. This is useful for inspecting what the player interface displays, but **the local DM server also has DM routes**. Do not treat this URL alone as an access control boundary when making the server reachable over a network.
+Open <http://127.0.0.1:4310/player> on the GM's computer, or select **Player View** in the application. This is useful for inspecting what the player interface displays, but **the GM app's own server also serves the GM app**. Do not treat this URL alone as an access control boundary when making the server reachable over a network.
 
 ## Player-only LAN server
 
@@ -22,7 +22,7 @@ Open <http://127.0.0.1:4310/player> on the DM machine, or select **Player View**
 npm run start:player
 ```
 
-The separate process listens by default on port `4320` on all interfaces (`0.0.0.0`) and mounts no DM routes. It serves the library that is open in the GM app, and switches within a few seconds when the GM opens another. Players on the same trusted network can open `http://<your-computer>:4320`.
+The separate process listens by default on port `4320` on all interfaces (`0.0.0.0`) and mounts none of the GM app's routes. It serves the library that is open in the GM app, and switches within a few seconds when the GM opens another. Players on the same trusted network can open `http://<your-computer>:4320`.
 
 ### Each campaign's handbook address
 
@@ -34,7 +34,7 @@ Every campaign has its own address on the table server, `http://<your-computer>:
 - The plain address, `http://<your-computer>:4320/player`, keeps showing the active campaign, as before. With two groups playing at once, tick **Only campaign addresses on the table** on the card: the plain address then shows no campaign, only a box for a campaign's code; a character's link still goes on to its campaign's address. The GM's own preview in the app is never limited.
 - If the table server runs on another port, set `WORLDKEEPER_TABLE_PORT` for the GM app so the address and QR code match.
 
-**Network precautions:** LAN exposure is not authentication. A handbook code keeps one group from wandering into another's handbook by accident; it is not a password. Use a trusted network and firewall restrictions; do not forward the port to the public internet. The DM server should remain bound to `127.0.0.1`. Do not set its `HOST` to `0.0.0.0` on a shared or untrusted network. To run the GM app from a tablet, use **Settings → The GM app on another device** instead: a separate, password-protected listener (see [Features](FEATURES.md#the-gm-app-on-another-device)).
+**Network precautions:** LAN exposure is not authentication. A handbook code keeps one group from wandering into another's handbook by accident; it is not a password. Use a trusted network and firewall restrictions; do not forward the port to the public internet. The GM app's server should remain bound to `127.0.0.1`. Do not set its `HOST` to `0.0.0.0` on a shared or untrusted network. To run the GM app from a tablet, use **Settings → The GM app on another device** instead: a separate, password-protected listener (see [Features](FEATURES.md#the-gm-app-on-another-device)).
 
 
 ### Character sheets
@@ -87,7 +87,7 @@ Do not copy secret text into an unrestricted player-summary field. A GM-only hea
 
 ## Matching the published handbook
 
-The handbook published on GitHub Pages shows the records the archive tags for players (with only their safe sections) and the setting's player text. A library you import yourself starts with nothing revealed. **Publish for Players → For the Oros worldbook only: show players everything Oros's public handbook shows** (a closed section at the end of the page) reveals the same in your library, so the table server and the in-app player view show players what the handbook does. It also shows players the map pins of the places it reveals (pins added while their place was unrevealed start hidden). It shows what will change first, makes a backup, and only adds: nothing you've revealed is hidden, and player text you've written is kept. The handbook's build uses the same rules (`server/src/player/handbookReveals.ts`).
+The handbook published on GitHub Pages shows the records the archive tags for players (with only their safe sections) and the setting's player text. A library you import yourself starts with nothing revealed. **Publish the handbook → For the Oros worldbook only: show players everything Oros's public handbook shows** (a closed section at the end of the page) reveals the same in your library, so the table server and the in-app player view show players what the handbook does. It also shows players the map pins of the places it reveals (pins added while their place was unrevealed start hidden). It shows what will change first, makes a backup, and only adds: nothing you've revealed is hidden, and player text you've written is kept. The handbook's build uses the same rules (`server/src/player/handbookReveals.ts`).
 
 ## Static handbook on GitHub Pages
 
@@ -95,7 +95,7 @@ The static handbook is a published **snapshot**, not a continuously synchronized
 
 1. Create a repository on GitHub for the handbook alone. It can be empty: the app starts it.
 2. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new), restricted to that repository, with two repository permissions: **Contents: Read and write** and **Pages: Read and write**.
-3. Open **Publish for Players** and enter `owner/repository` plus the token.
+3. Open **Publish the handbook** (Library menu) and enter `owner/repository` plus the token.
 4. Review the player-visible material and select **Publish to GitHub Pages**.
 5. Verify the live site in a private browsing session before distributing the link.
 6. Re-publish after subsequent sessions when you want to update the snapshot.

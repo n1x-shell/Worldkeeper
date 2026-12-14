@@ -68,7 +68,7 @@ export function CalendarPage() {
         <span>
           It is now {r.text}.{r.kept === 'calendar' ? ' What happened is kept on that day.' : ''} Faction plans, bastions and downtime do not advance by themselves:{' '}
           <Link className="underline hover:text-gold" to="/agendas">
-            Faction Agendas
+            Faction Plans
           </Link>
           ,{' '}
           <Link className="underline hover:text-gold" to="/campaign/bastions">

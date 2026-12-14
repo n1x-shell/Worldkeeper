@@ -24,7 +24,7 @@ interface SpecialRow {
   related: { id: string; name: string; type: string }[];
 }
 
-const field = (r: SpecialRow, k: string) => r.fields.find(([f]) => f.toLowerCase() === k.toLowerCase())?.[1] ?? 'UNDEFINED';
+const field = (r: SpecialRow, k: string) => r.fields.find(([f]) => f.toLowerCase() === k.toLowerCase())?.[1] ?? '—';
 const section = (body: string, re: RegExp) => splitSections(body).find((s) => re.test(s.heading));
 const latest = (rows: StateRow[], f: string) => rows.find((r) => r.field === f && r.status === 'active');
 
@@ -222,13 +222,13 @@ export function ShardsPage() {
                     <CanonFlags status={s.canon_status} flags={s.canon_flags ?? []} />
                   </td>
                   <td className="text-sm">
-                    <Markdown text={section(s.body, /lore power|power/i)?.content ?? 'UNDEFINED'} className="prose-lore text-[14px]" />
+                    <Markdown text={section(s.body, /lore power|power/i)?.content ?? '—'} className="prose-lore text-[14px]" />
                   </td>
                   <td className="text-sm text-danger/90">
-                    <Markdown text={section(s.body, /location/i)?.content ?? 'UNDEFINED'} className="prose-lore text-[14px]" />
+                    <Markdown text={section(s.body, /location/i)?.content ?? '—'} className="prose-lore text-[14px]" />
                   </td>
                   <td className="text-sm">
-                    <Markdown text={section(s.body, /interested/i)?.content ?? 'UNDEFINED'} className="prose-lore text-[14px]" />
+                    <Markdown text={section(s.body, /interested/i)?.content ?? '—'} className="prose-lore text-[14px]" />
                   </td>
                   <td className="text-sm">
                     {latest(s.campaignState, 'Holder')?.value && <div>Holder: {latest(s.campaignState, 'Holder')!.value}</div>}

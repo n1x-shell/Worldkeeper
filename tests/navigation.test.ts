@@ -85,8 +85,8 @@ describe('navigation', () => {
     expect(labels).toEqual({
       Campaign: ['Overview', 'Sessions', 'Session Journal', 'Calendar', 'All Campaigns'],
       Prepare: ['Adventures', 'Encounters', 'Quests', 'Handouts', 'Treasure', 'Rumours'],
-      'The world moves': ['Faction Agendas', 'Faction Standing', 'Faction Web', 'State of the World', 'The Return', 'World Events', 'Bastions and Downtime'],
-      'For players': ['Players’ handbook and links', 'What the Party Knows', 'Publish the handbook online'],
+      'The world moves': ['Faction Plans', 'Faction Standing', 'Faction Web', 'State of the World', 'The Return', 'Changes in Play', 'Bastions and Downtime'],
+      'For players': ['Players’ handbook and links', 'What the Party Knows', 'Publish the handbook'],
     });
   });
 
@@ -113,7 +113,7 @@ describe('the Library menu (1.1.32, library-4, nav-11)', () => {
   const menu = LIBRARY_GROUPS.map((g) => [g.title, g.items.filter((i) => i.menu !== false).map((i) => i.label)]);
   it('groups its pages by what they are for, each once, with Help last of the GM’s', () => {
     expect(Object.fromEntries(menu)).toEqual({
-      'For players': ['Publish for Players'],
+      'For players': ['Publish the handbook'],
       'Bring in and share': ['Add and Share', 'Worldbooks'],
       'Tidy and check': ['Canon Review', 'Consistency Check', 'Open Questions', 'Tags', 'Find and Replace', 'Change History'],
       'Set up': ['Templates', 'Rules packs (your books)', 'Settings'],
@@ -172,7 +172,7 @@ describe('the lit sidebar item', () => {
       ['Players’ handbook and links', '/campaign?show=table'],
       ['What the Party Knows', '/campaign/party-export'],
       // Putting the handbook online, where the GM thinks of the players (jobs-15).
-      ['Publish the handbook online', '/publish?from=campaign'],
+      ['Publish the handbook', '/publish?from=campaign'],
     ]);
     expect(activeItem('/campaign', items('campaign'))).toBe('/campaign');
     expect(workspaceFor('/campaign')).toBe('campaign');

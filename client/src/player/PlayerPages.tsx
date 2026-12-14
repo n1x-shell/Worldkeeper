@@ -677,7 +677,7 @@ export function PlayerEntry() {
           </Link>
         }
       >
-        Your Dungeon Master may not have revealed it yet.
+        Your GM may not have revealed it yet.
       </Empty>
     );
   if (!data) return <Loading />;

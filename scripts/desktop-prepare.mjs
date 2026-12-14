@@ -4,7 +4,7 @@
  *   desktop/build/server/index.mjs        the API server bundled into one file (esbuild)
  *   desktop/build/server/node_modules/    the native SQLite driver (better-sqlite3, with this platform's build only)
  *   desktop/build/client/                 the built web client
- *   desktop/build/player-site/            the static Player Handbook (published by "Publish for Players")
+ *   desktop/build/player-site/            the static Player Handbook (published by "Publish the handbook")
  *   src-tauri/binaries/node-<triple>      the Node.js runtime, shipped as a Tauri sidecar
  *
  * The Node binary is the one running this script. It must be an LTS release (the app ships it to GMs for years):
@@ -42,7 +42,7 @@ if (!process.argv.includes('--skip-client')) {
   execSync('npx vite build --config vite.player.config.ts', { cwd: root, stdio: 'inherit' });
 }
 fs.cpSync(path.join(root, 'dist'), path.join(out, 'client'), { recursive: true });
-// The static Player Handbook that "Publish for Players" uploads.
+// The static Player Handbook that "Publish the handbook" uploads.
 fs.cpSync(path.join(root, 'dist-player'), path.join(out, 'player-site'), { recursive: true });
 // The Worldkeeper additions (new lore records, links, rumour text, mysteries) for Library > Worldkeeper additions.
 fs.rmSync(path.join(out, 'additions'), { recursive: true, force: true });

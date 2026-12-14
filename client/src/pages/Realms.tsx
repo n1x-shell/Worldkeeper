@@ -90,7 +90,7 @@ export function RealmsPage() {
   return (
     <div className="space-y-5 max-w-4xl">
       <PageHeader
-        title="Worlds & Realms"
+        title="Manage worlds & realms"
         subtitle="Realms hold worlds or domains, worlds hold continents, continents can hold region groups, and domains can hold deeper domains. Every record belongs to one of them; each gets a page, a colour and a place in the sidebar."
         actions={
           <>

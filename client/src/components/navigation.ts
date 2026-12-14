@@ -171,12 +171,12 @@ export const WORKSPACES: Workspace[] = [
       {
         title: 'The world moves',
         items: [
-          { to: '/agendas', label: 'Faction Agendas', icon: Flag },
+          { to: '/agendas', label: 'Faction Plans', icon: Flag },
           { to: '/campaign/standing', label: 'Faction Standing', icon: Scale },
           { to: '/campaign/faction-web', label: 'Faction Web', icon: Network },
           { to: '/campaign/regions', label: 'State of the World', icon: Globe2 },
           { to: '/campaign/return', label: 'The Return', icon: Eclipse },
-          { to: '/world-events', label: 'World Events', icon: Sparkles },
+          { to: '/world-events', label: 'Changes in Play', icon: Sparkles },
           { to: '/campaign/bastions', label: 'Bastions and Downtime', icon: Castle },
         ],
       },
@@ -187,7 +187,7 @@ export const WORKSPACES: Workspace[] = [
           { to: '/campaign/party-export', label: 'What the Party Knows', icon: Printer },
           // The way to put the handbook online, from where the GM thinks of the players (jobs-15). The page stays the
           // Library's (the address with a question is never lit, and doesn't move the page to this workspace).
-          { to: '/publish?from=campaign', label: 'Publish the handbook online', icon: Globe2 },
+          { to: '/publish?from=campaign', label: 'Publish the handbook', icon: Globe2 },
         ],
       },
     ],
@@ -244,14 +244,14 @@ export const WORKSPACES: Workspace[] = [
         title: 'Session',
         items: [
           { to: '/campaign/live', label: 'Live Session', icon: Swords },
-          { to: '/dm', label: 'DM Screen', icon: Drama },
+          { to: '/dm', label: 'GM Screen', icon: Drama },
           { to: '/notes', label: 'Notes and Scratchpad', icon: NotebookPen },
         ],
       },
       {
         title: 'Combat',
         items: [
-          { to: '/tracker', label: 'Encounter Tracker', icon: Swords, also: /^\/tracker\/\d+$/ },
+          { to: '/tracker', label: 'Encounters', icon: Swords, also: /^\/tracker\/\d+$/ },
           { to: '/tracker/quick', label: 'Quick initiative', icon: HeartPulse },
           { to: '/conditions', label: 'Conditions', icon: Scale },
           { to: '/dice', label: 'Dice Roller', icon: Dice5 },
@@ -285,7 +285,7 @@ export const WORKSPACES: Workspace[] = [
  * the top bar has Search, and the menu's top block has "Manage libraries".
  */
 export const LIBRARY_GROUPS: Group[] = [
-  { title: 'For players', items: [{ to: '/publish', label: 'Publish for Players', icon: Globe2 }] },
+  { title: 'For players', items: [{ to: '/publish', label: 'Publish the handbook', icon: Globe2 }] },
   {
     title: 'Bring in and share',
     items: [

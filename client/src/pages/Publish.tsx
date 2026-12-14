@@ -93,7 +93,7 @@ export function PublishPage() {
     <div className="space-y-5 max-w-3xl">
       <PageHeader
         icon={<Globe size={22} />}
-        title="Publish for Players"
+        title="Publish the handbook"
         subtitle="Let your players read the Player Handbook: at your table, online, or as a folder of files to put anywhere."
         note="A static site: the player view plus one data file from the player-safe projection and the images of published maps. Pushed with the GitHub Git Data API to a branch; Pages serves that branch."
       />

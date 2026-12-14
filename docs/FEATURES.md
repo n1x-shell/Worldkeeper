@@ -73,7 +73,7 @@ Campaign-specific fields track attitude toward the party, status, current locati
 
 ### Factions, cults and families
 
-Structured fields include ideology, leaders, headquarters, resources, allies, rivals, goals and secrets. Campaign fields include active plans, attitude, recent events and influence by region. **Faction Agendas** shows a regional influence matrix and marks areas contested by multiple factions. Agenda progress tracks are advanced explicitly by the GM, with a reason.
+Structured fields include ideology, leaders, headquarters, resources, allies, rivals, goals and secrets. Campaign fields include active plans, attitude, recent events and influence by region. **Faction Plans** shows a regional influence matrix and marks areas contested by multiple factions. Agenda progress tracks are advanced explicitly by the GM, with a reason.
 
 ## Search and relationships
 
@@ -83,7 +83,7 @@ Relationships include Lives in, Leads, Member of, Allied with, Opposes, Controls
 
 ## Worlds & Realms
 
-Your cosmos is yours to define (**Codex → Worlds & Realms**): realms (planes of existence) hold worlds or domains, worlds hold continents, continents can hold region groups, and domains can hold deeper domains. The app keeps that nesting. Each has a name, colour, icon and one-line description, a page, and a place in the sidebar under what holds it; records, maps and timeline events belong to one, and a campaign is set in a world. Rename a realm and everything follows; archive one to hide it without touching its records. In Oros, The World sits in the realm of Evershroud with Aetheris and Kaelmar as its continents, and the Ethereal Realm is a realm beside Evershroud, holding the Hollow Verge with its six deeper domains beneath it, all built the same way. Players only ever see realms that hold something you've revealed.
+Your cosmos is yours to define (**Codex → Worlds & Realms → Manage worlds & realms**): realms (planes of existence) hold worlds or domains, worlds hold continents, continents can hold region groups, and domains can hold deeper domains. The app keeps that nesting. Each has a name, colour, icon and one-line description, a page, and a place in the sidebar under what holds it; records, maps and timeline events belong to one, and a campaign is set in a world. Rename a realm and everything follows; archive one to hide it without touching its records. In Oros, The World sits in the realm of Evershroud with Aetheris and Kaelmar as its continents, and the Ethereal Realm is a realm beside Evershroud, holding the Hollow Verge with its six deeper domains beneath it, all built the same way. Players only ever see realms that hold something you've revealed.
 
 ## Record types and templates
 
@@ -334,7 +334,7 @@ The rules come from **rules packs**: the built-in SRD 5.2.1 (character rules and
 
 Packs imported from your books also bring **creatures and items**:
 
-- **Your Books** (DM Tools) lists every creature and item, with search and filters by challenge rating and rarity. Only the GM sees it.
+- **Your Books** (GM tools) lists every creature and item, with search and filters by challenge rating and rarity. Only the GM sees it.
 - The **encounter tracker** has an **Add a creature or person** box: pick a creature (from your books, or one of your own records) and its name, HP, AC and initiative fill in, and its stat block opens from its row. A name typed in full and added without picking is linked to the one creature or record of that name; Add says what it added.
 - An **NPC card** that says "Use the Priest stat block" carries the full Priest block from your books, folded under the card.
 - **Treasure** shows what rolled items and the party's items do, and so do the players' Party Treasure page, a sheet's equipment and attuned items, and the builder's starting kit. Generic magic items work on any base item, so "Flame Tongue Longsword" or "Weapon, +1" find their rules.
@@ -359,10 +359,10 @@ Each character also has a **character page** for the world's own rules: their na
 - **Who was there:** a session's page has a tick for each character. Award experience ticks those who were at the session, and the Progress panel shows how many sessions each character was at.
 - **Rolls the whole table sees.** On a character's sheet (the player's own on the table server, and yours), the numbers can be tapped to roll: an ability check, a saving throw, a skill, initiative, a death saving throw, and each attack's **Roll to hit** and **Roll damage**. **Advantage** or **Disadvantage** applies to the next d20 and then goes back to normal. The app rolls the dice (a result can't be typed in), and the roll goes to the table's log:
   - on every player's phone, a line at the bottom shows the newest roll ("Ash rolled 17 · Stealth"); a tap opens the last few, and the cross puts it away until the next one;
-  - your **Dice Roller**, DM Screen and Live Session show everyone's rolls as they happen;
+  - your **Dice Roller**, GM Screen and Live Session show everyone's rolls as they happen;
   - your own rolls are **behind the screen** unless you untick it, and one made behind it can be shown to the table afterwards (**Show the table**);
   - the log keeps the latest 200 rolls of a campaign; **Clear** empties it.
-- **A table display.** A page made for a television or second screen at the table: the campaign's handbook address followed by `/table` (**Open the display** in the GM app opens it in a new window to drag across; **Full screen** fills the screen). You choose what it shows, from **Live Session → Table display** or the DM Screen:
+- **A table display.** A page made for a television or second screen at the table: the campaign's handbook address followed by `/table` (**Open the display** in the GM app opens it in a new window to drag across; **Full screen** fills the screen). You choose what it shows, from **Live Session → Table display** or the GM Screen:
   - the **title card** (the campaign's name and date);
   - a **map** players can see, whole on the screen, with its pins by name, the party's trail and where it is now, and darkness over what it hasn't found while a session is running (never on a map made from a battle map; a battle map's own page has **Show it on the table display**);
   - a **handout** (its picture and text, large); showing one gives it to the players, as handing it out does;
@@ -404,7 +404,7 @@ Roll or enter initiative, manage rounds and turns, track damage, healing, tempor
 - **Effects that end.** **Effect** on a combatant's row takes a name and a number of rounds (Bless, 10). It ends at the start of the turn of whoever's turn it was when it began (the caster's, as the rules run), and the tracker says so.
 - **Experience at the end.** **End combat** adds up what the foes marked defeated were worth, from their stat blocks, and **Award it** shares it among the party members who were in the fight (see Party progression).
 
-Other table tools include a DM screen, NPC quick-reference cards, faction agendas, world events, random tables and dice notation such as `2d6+3`, `1d20 adv`, `4d6kh3` and `d%`. **Random Tables** opens on rolling: **Find a table…** filters the list, which is folded under the first word of each name (Encounters, Treasure, Hooks, your own), with the tables **for where the party is** first while a campaign is active; a table's entries are edited under its roll. The **Name Generator** has place names too (inns, towns, ports, temples, keeps, dungeons, caves, ships), and a name copied says **Copied** beside it. In the **Encounter Tracker**, **Where is the fight?** marks the world map and leads to the place's battle map (**Open its battle map**, or **Draw its battle map**); on the live page the fight shows where it is, as a link to the place.
+Other table tools include the **GM Screen** (`Alt+D`), **NPC Quick Reference** (pin NPCs for tonight; each card has its own **Unpin**, the pins stay for the campaign on this device, and NPCs you starred always show), **Faction Plans**, **Changes in Play**, random tables and dice notation such as `2d6+3`, `1d20 adv`, `4d6kh3` and `d%`. **Random Tables** opens on rolling: **Find a table…** filters the list, which is folded under the first word of each name (Encounters, Treasure, Hooks, your own), with the tables **for where the party is** first while a campaign is active; a table's entries are edited under its roll. The **Name Generator** has place names too (inns, towns, ports, temples, keeps, dungeons, caves, ships), and a name copied says **Copied** beside it. In the **Encounter Tracker**, **Where is the fight?** marks the world map and leads to the place's battle map (**Open its battle map**, or **Draw its battle map**); on the live page the fight shows where it is, as a link to the place.
 
 **Generators** (Live → Make it up → **People and Shops**) are for when the party goes where you hadn't planned:
 
@@ -531,7 +531,7 @@ For the detailed import/export and restore workflow, see [Data, Imports, Backups
 
 ## Player view and distribution
 
-The local `/player` interface provides a preview of material that has been explicitly revealed. **Several groups in one world:** each reveal goes to one campaign or to everyone, and each group sees what's common knowledge plus what it learned; a record's Reveal to players tab shows who knows each section and fact, and promotes a campaign's reveal to everyone or takes one back to a single campaign. Maps, pins and outlines work the same way. **Each campaign has its own handbook address** on the table server (`/player/c/<code>`), shown with a QR code on the campaign's overview, so two groups can use the table server at once, each seeing only its own. A separate player-only server on port 4320 mounts no DM routes and is intended for trusted LAN use. Its one write route is a character's own page, opened with that character's private code. A static handbook can be exported as a ZIP or published to a GitHub Pages branch. The handbook updates when republished, not whenever the local campaign changes.
+The local `/player` interface provides a preview of material that has been explicitly revealed. **Several groups in one world:** each reveal goes to one campaign or to everyone, and each group sees what's common knowledge plus what it learned; a record's Reveal to players tab shows who knows each section and fact, and promotes a campaign's reveal to everyone or takes one back to a single campaign. Maps, pins and outlines work the same way. **Each campaign has its own handbook address** on the table server (`/player/c/<code>`), shown with a QR code on the campaign's overview, so two groups can use the table server at once, each seeing only its own. A separate player-only server on port 4320 mounts none of the GM app's routes and is intended for trusted LAN use. Its one write route is a character's own page, opened with that character's private code. A static handbook can be exported as a ZIP or published to a GitHub Pages branch. The handbook updates when republished, not whenever the local campaign changes.
 
 **Important:** Publication filtering should be tested and manually reviewed, especially for labels and other indirect disclosure paths. Content placed in Git history may remain accessible after it is removed from a newer snapshot. See [Player View & Publishing](PLAYER_VIEW.md).
 

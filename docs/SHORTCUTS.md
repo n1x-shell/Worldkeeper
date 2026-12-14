@@ -8,7 +8,7 @@ On a Mac, use **⌘** where this says **Ctrl**.
 | --- | --- |
 | `Ctrl+K`, or `/` | Search everything: records, sessions, notes, and this help |
 | `?` | Help for the screen you are on |
-| `Alt+D` | The GM screen |
+| `Alt+D` | The GM Screen |
 | `[`, or `Ctrl+\` | Fold the menu down to its icons, or open it again |
 | `]` | Open or close the inspector (records you peeked at, pinned stat blocks) |
 | `Esc` | Close a hover card, the inspector or a dialog |

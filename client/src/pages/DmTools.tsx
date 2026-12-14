@@ -1242,7 +1242,8 @@ export function RulesPage() {
 }
 
 // ------------------------------------------------------------------ NPC quick reference
-export function NpcCard({ id }: { id: string }) {
+/** An NPC's card for play. With `onUnpin`, an × at its top right takes it off NPC Quick Reference (characters-13). */
+export function NpcCard({ id, onUnpin }: { id: string; onUnpin?: () => void }) {
   const realms = useRealms();
   const cleanerFor = useCleaners();
   const { activeCampaignId } = useAppState();
@@ -1265,7 +1266,7 @@ export function NpcCard({ id }: { id: string }) {
     <Card className="text-sm space-y-1.5">
       <div className="flex gap-3 items-start">
         {portrait && <img src={`/api/uploads/${portrait}`} alt="" className="w-14 h-14 rounded-sm object-cover border border-line" />}
-        <div>
+        <div className="flex-1 min-w-0">
           <Link to={`/e/${e.id}`} className="font-display text-gold text-base">
             {e.name}
           </Link>
@@ -1274,10 +1275,15 @@ export function NpcCard({ id }: { id: string }) {
             <Dev> · {e.id}</Dev>
           </div>
         </div>
+        {onUnpin && (
+          <button type="button" className="btn-ghost -mr-1 -mt-1 min-w-6 min-h-6 px-1" onClick={onUnpin} aria-label={`Unpin ${e.name}`} title="Unpin">
+            <X size={14} />
+          </button>
+        )}
       </div>
       {profile ? (
         <>
-          <ProfileSummary p={profile} keys={keys} />
+          <ProfileSummary p={profile} keys={keys} entityId={e.id} />
           {profile.lastLogged && (
             <div className="text-[11px] text-dim">
               Last in log: session {profile.lastLogged.session_number}, “{profile.lastLogged.text.slice(0, 80)}”
@@ -1329,28 +1335,30 @@ export function NpcRefPage() {
     setSp(ids.length ? { ids: ids.join(',') } : {}, { replace: true });
   };
   const pin = (id: string) => setPins([...new Set([...pinned, id])]);
+  const unpin = (id: string) => setPins(pinned.filter((x) => x !== id));
   const { data } = useApi<EntitySummary[]>('/api/entities?type=npc');
   const [q, setQ] = useState('');
-  const shown = pinned.length ? pinned : (data ?? []).filter((n) => n.favorite).map((n) => n.id);
+  // The pinned ones, then the starred ones, which always show (characters-13); only a pin is taken off here.
+  const shown = [...new Set([...pinned, ...(data ?? []).filter((n) => n.favorite).map((n) => n.id)])];
   return (
     <div className="space-y-4">
-      <PageHeader title="NPC Quick Reference" subtitle="Compact cards for play. Pin NPCs here (they stay pinned for this campaign on this device) or star them as favorites." />
+      <PageHeader title="NPC Quick Reference" subtitle="Pin NPCs here for tonight; they stay pinned for this campaign on this device. NPCs you starred on their record always show." />
       <div className="flex gap-2 max-w-lg">
         <EntityPicker value={null} types={['npc']} placeholder="Pin an NPC…" onChange={(id) => id && pin(id)} />
         {pinned.length > 0 && (
           <button className="btn" onClick={() => setPins([])}>
-            Clear
+            Unpin all
           </button>
         )}
       </div>
       {shown.length ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((id) => (
-            <NpcCard key={id} id={id} />
+            <NpcCard key={id} id={id} onUnpin={pinned.includes(id) ? () => unpin(id) : undefined} />
           ))}
         </div>
       ) : (
-        <Empty compact title="Pin NPCs above, or star NPCs to show them by default." />
+        <Empty compact title="Pin NPCs above, or star an NPC on its record (the star by its name) to show it here." />
       )}
       <Card>
         <input className="input mb-2 max-w-xs" placeholder="Filter all NPCs…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -1368,7 +1376,7 @@ export function NpcRefPage() {
   );
 }
 
-// ------------------------------------------------------------------ Faction agendas
+// ------------------------------------------------------------------ Faction plans
 interface Plan {
   id: number;
   campaign_id: number | null;
@@ -1404,7 +1412,7 @@ export function AgendasPage() {
     );
   return (
     <div className="space-y-4">
-      <PageHeader title="Faction Agendas" subtitle="Progress tracks for what each faction is pursuing in this campaign." note="They advance only when you advance them; nothing runs automatically and no world reset exists." />
+      <PageHeader title="Faction Plans" subtitle="Progress tracks for what each faction is pursuing in this campaign." note="They advance only when you advance them; nothing runs automatically and no world reset exists." />
       <FactionPagesNote here="agendas" />
       <Card className="grid gap-2 md:grid-cols-[260px_1fr_auto] items-end">
         <Field label="Faction">
@@ -1510,7 +1518,7 @@ function PlanCard({ p: init, onChange }: { p: Plan; onChange: () => void }) {
   );
 }
 
-// ------------------------------------------------------------------ World events (campaign changes + DM timeline entries)
+// ------------------------------------------------------------------ Changes in play (campaign changes + the GM's timeline entries)
 export function WorldEventsPage() {
   const { activeCampaignId } = useAppState();
   const { data } = useApi<StateRow[]>(activeCampaignId ? `/api/campaign-state?campaign_id=${activeCampaignId}` : null);
@@ -1518,7 +1526,7 @@ export function WorldEventsPage() {
   const userRows = (tl ?? []).filter((r) => r.origin === 'user');
   return (
     <div className="space-y-4">
-      <PageHeader title="World Events" subtitle="What has happened in play, and events you added to the timeline." />
+      <PageHeader title="Changes in Play" subtitle="What has changed in the world during this campaign, and events you added to the timeline." />
       <Card flush>
         <DataTable
           rows={data ?? []}
@@ -1542,7 +1550,7 @@ export function WorldEventsPage() {
           ]}
         />
       </Card>
-      <Card title="DM-added timeline events">
+      <Card title="Your timeline events">
         {userRows.length ? (
           userRows.map((r) => (
             <div key={r.id} className="text-sm">
@@ -1796,7 +1804,7 @@ function NoteEditor({ n, onDelete, onSaved }: { n: Note; onDelete: () => void; o
   );
 }
 
-// ------------------------------------------------------------------ DM screen
+// ------------------------------------------------------------------ GM Screen
 export function DmScreen() {
   const { activeCampaignId } = useAppState();
   const { data: notes } = useApi<Note[]>('/api/notes');
@@ -1810,7 +1818,7 @@ export function DmScreen() {
   const { data: hits } = useApi<{ ref: string; title: string; kind: string }[]>(q.trim() ? `/api/search${qs({ q, limit: 8, kinds: 'entity' })}` : null);
   return (
     <div className="space-y-4">
-      <PageHeader title="DM Screen" subtitle="Everything at hand during play. Alt+D opens this screen from anywhere." actions={<Link to="/campaign/live" className="btn-primary">Live session mode</Link>} />
+      <PageHeader title="GM Screen" subtitle="Everything at hand during play. Alt+D opens this screen from anywhere." actions={<Link to="/campaign/live" className="btn-primary">Live session</Link>} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Dice">
           <Dice compact />
