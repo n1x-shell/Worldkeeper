@@ -14,7 +14,7 @@ import { sameValue } from '@shared/sameValue';
 import { useAppState } from '../lib/store';
 import type { Entity, EntitySummary, StateRow } from '../lib/types';
 import { RecentChanges } from '../components/RecentChanges';
-import { ask, askText, AutoTextarea, Badge, CanonFlags, Card, ConditionChips, ConditionName, DataTable, Empty, EntityLink, Field, HpBar, HpStepper, Loading, LoadProblem, PageHeader, SaveStatus, Section, Segmented, toast, Toggle } from '../components/ui';
+import { ask, askDelete, askText, AutoTextarea, Badge, CanonFlags, Card, ConditionChips, ConditionName, DataTable, Empty, EntityLink, Field, HpBar, HpStepper, Loading, LoadProblem, PageHeader, SaveStatus, Section, Segmented, toast, toastDeleted, Toggle } from '../components/ui';
 import { EntityPicker, useTypeFilter } from '../components/EntityPicker';
 import { FightPlace } from '../components/FightPlace';
 import { HERE_GROUP, groupTables } from '../lib/tableGroups';
@@ -1778,7 +1778,10 @@ function NoteEditor({ n, onDelete, onSaved }: { n: Note; onDelete: () => void; o
         </Toggle>
         <SaveStatus state={auto.state} error={auto.error} onKeepMine={auto.keepMine} onTakeTheirs={auto.takeTheirs} />
         <button className="btn-danger" onClick={async () => {
-            if (await ask({ body: 'Delete note?', danger: true, confirmLabel: 'Delete' })) onDelete();
+            const what = x.title.trim() ? `the note “${x.title.trim()}”` : 'this note';
+            if (!(await askDelete({ name: what, goes: 'Its text goes with it.', button: 'Delete note' }))) return;
+            onDelete();
+            toastDeleted(what);
           }} aria-label="Delete note">
           <Trash2 size={14} />
         </button>

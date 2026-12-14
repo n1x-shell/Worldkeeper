@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ArrowUpLeft, BookPlus, Columns2, ExternalLink, Eye, EyeOff, Flag, ImagePlus, MapPin, MonitorPlay, PanelRight, PenLine, Trash2, X } from 'lucide-react';
 import { api, qs, useApi } from '../lib/api';
-import { CampaignChips, shownWords, useMapReveals } from '../components/MapReveals';
+import { CampaignChips, removeMapPart, shownWords, useMapReveals } from '../components/MapReveals';
 import { makePinRecord, useCampaignWorld } from '../components/map/pinRecord';
 import { useRealms } from '../components/realms';
 import { showOnDisplay } from '../components/TableDisplayControl';
@@ -428,14 +428,13 @@ function PinPanel({
           <button
             type="button"
             className="btn text-xs"
-            onClick={async () => {
-              if (await ask({ body: `Remove the pin ${marker.label || 'here'} from this map?`, danger: true, confirmLabel: 'Remove' }))
-                void run(async () => {
-                  await api.del(`/api/markers/${marker.id}`);
-                  onClose();
-                  onChange();
-                });
-            }}
+            onClick={() =>
+              // At once, with Undo on the notice, as on Manage maps (ownmap-12).
+              void run(async () => {
+                await removeMapPart('marker', marker, marker.label || marker.entity_name ? `${marker.label || marker.entity_name}’s pin` : 'The pin', reveals, onChange);
+                onClose();
+              })
+            }
           >
             <Trash2 size={13} /> Remove
           </button>

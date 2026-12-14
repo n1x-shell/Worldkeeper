@@ -465,7 +465,7 @@ A switched-off module leaves the menus, the sheets, the player view and the publ
 One installation holds several **libraries**. Each is a world (or set of worlds) of its own: its own records, campaigns, settings, backups and handbook. Your books' rules and worldbooks are shared, so they're imported once; each library chooses which it uses. A book you import is on in the library that's open and off in the others until you tick it there.
 
 - **The Library menu** (the gear, top right) names the open library and lists the others to open. **New library…** makes one and opens it with **Start your world**.
-- **Library → Manage libraries** manages them: rename, **Duplicate** (a copy of the records, campaigns, settings and pictures, to try something risky in), **Archive** (hidden from the list, its files kept; **Restore** brings it back), and **Show in folder** in the desktop app.
+- **Library → Manage libraries** manages them: rename, **Duplicate** (a copy of the records, campaigns, settings and pictures, to try something risky in), **Archive** (hidden from the list, its files kept; **Put back in the list** brings it back; to remove one for good, delete its folder and it leaves the list), and **Show in folder** in the desktop app.
 - **Open a library from a file** turns a full-world ZIP (**Add and Share → Full world**) into a new library: how a world goes to a co-GM or another computer.
 - Backups and restores are each library's own. **Back up everything** keeps every library and your books' rules and packs in one file; **Open everything from a file** adds them to another installation. The table server serves the library that's open.
 - **The desktop app** opens the last library; with several, its start asks which.
@@ -513,11 +513,11 @@ The **Library** menu (the gear, top right) holds import preview, confirmation an
 
 **Bulk tools:**
 
-- **Select** on any list of records, tick the ones you mean (or the box at the top for all the list shows), then change them together: add or take off a tag, put them inside another record, move them to another world or realm, set their canon status, reveal them to players or hide them (everyone's, or only the active campaign's), or archive them.
+- **Select** on any list of records, tick the ones you mean (or the box at the top for all the list shows), then change them together: add or take off a tag, put them inside another record, move them to another world or realm, set their canon status, reveal them to players or hide them (everyone's, or only the active campaign's), or archive them. With **Archived only** chosen in the list, ticked archived records get **Unarchive**. The records stay ticked after a change, and the notice has **Undo**, which puts each back as it was (one changed again since is left as it is, and named).
 - **Tags** (Library → Tags) lists every tag with how many records carry it. Rename one everywhere, rename it onto another to merge the two, or remove it.
 - **Merge** (a record's **More → Merge another record into this**) is for two records of the same thing. The one you're on stays and takes the other's names, tags, facts, text, notes and pictures; whatever pointed at the other (records inside it, quests, map pins, what campaigns know, links in text) now points here, and the other's address leads here too.
 - **Open Questions** (with the Oros worldbook) lists everything the library leaves undefined and where each stands: open on purpose (the world's mysteries), answered by a later addition (linked), or still to do. It is a report only and changes nothing.
-- **Find and Replace** (Library → Find and Replace) changes a word or a name wherever it is written in your records. You see each record's first change before and after, untick any you don't want, and then replace.
+- **Find and Replace** (Library → Find and Replace) changes a word or a name wherever it is written in your records. You see each record's first change before and after, untick any you don't want, and then replace. **Undo this replace** puts back what it changed.
 
 Every record these change keeps its earlier state in its History, where it can be put back; merging and replacing also make a backup first.
 

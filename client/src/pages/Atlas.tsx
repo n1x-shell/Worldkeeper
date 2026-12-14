@@ -7,11 +7,11 @@ import { Eye, EyeOff, Layers, Plus, Trash2, Upload, MapPin, Spline, Hexagon, X, 
 import { mapTree, playersSee, possibleParents, rememberMap } from '../lib/atlasMaps';
 import { useStartMap } from '../components/map/useStartMap';
 import { api, qs, useApi } from '../lib/api';
-import { CampaignChips, shownWords, useMapReveals } from '../components/MapReveals';
+import { CampaignChips, removeMapPart, shownWords, useMapReveals } from '../components/MapReveals';
 import { makePinRecord, useCampaignWorld } from '../components/map/pinRecord';
 import { useRecordTypes } from '../components/recordTypes';
 import { useAppState } from '../lib/store';
-import { Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, LoadProblem, Modal, PageHeader, Toggle, TypeBadge, ask, toast } from '../components/ui';
+import { Card, Check, Empty, EntityLink, ErrorBox, Field, Loading, LoadProblem, Modal, PageHeader, Toggle, TypeBadge, ask, askDelete, toast, toastDeleted } from '../components/ui';
 import { EntityPicker } from '../components/EntityPicker';
 import { Markdown } from '../components/Markdown';
 import { displaySections } from '../lib/sections';
@@ -361,10 +361,6 @@ export function AtlasPage() {
                   void reloadMaps();
                   void nav('/atlas');
                 }}
-                onDeleteShape={async (id) => {
-                  await api.del(`/api/shapes/${id}`);
-                  void reload();
-                }}
               />
             )}
           </div>
@@ -523,6 +519,30 @@ function milesOf(v: string): number | null {
   return n;
 }
 
+/** "3 pins" / "1 pin" / "" for none. */
+const count = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : '');
+/** And-joined: "5 pins, 2 regions and 1 route". */
+const listed = (parts: string[]) => {
+  const p = parts.filter(Boolean);
+  return p.length < 2 ? (p[0] ?? '') : `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}`;
+};
+
+/** What goes with a map, and what stays, for the question before deleting it (ownmap-12). */
+function mapGoes(detail: Detail): string {
+  const regions = detail.shapes.filter((x) => x.kind !== 'route').length;
+  const parts = listed([count(detail.markers.length, 'pin', 'pins'), count(regions, 'region', 'regions'), count(detail.shapes.length - regions, 'route', 'routes')]);
+  const kids = detail.children.map((c) => c.name);
+  return [
+    `${parts ? `Its ${parts}, and the` : 'The'} party’s trail and discoveries on it are deleted.`,
+    kids.length
+      ? `Its local ${kids.length === 1 ? 'map' : 'maps'} ${listed(kids)} ${kids.length === 1 ? 'is' : 'are'} kept, as ${kids.length === 1 ? 'a map' : 'maps'} of ${kids.length === 1 ? 'its' : 'their'} own.`
+      : '',
+    'Records are not touched.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 function MapSettings({
   detail,
   maps,
@@ -530,7 +550,6 @@ function MapSettings({
   setHiddenLayers,
   onChange,
   onDeleted,
-  onDeleteShape,
 }: {
   detail: Detail;
   maps: MapRow[];
@@ -538,7 +557,6 @@ function MapSettings({
   setHiddenLayers: (l: string[]) => void;
   onChange: () => void;
   onDeleted: () => void;
-  onDeleteShape: (id: number) => void;
 }) {
   const realms = useRealms();
   const m = detail.map;
@@ -719,7 +737,11 @@ function MapSettings({
                 >
                   {s.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
                 </button>
-                <button className="btn-ghost" onClick={() => onDeleteShape(s.id)} aria-label="Delete shape">
+                <button
+                  className="btn-ghost"
+                  onClick={() => void removeMapPart('shape', s, `The ${s.kind === 'route' ? 'route' : 'region'}${s.label ? ` “${s.label}”` : ''}`, reveals, onChange)}
+                  aria-label={`Delete ${s.label || s.kind}`}
+                >
                   <Trash2 size={13} />
                 </button>
                 {many && s.hidden && (
@@ -735,8 +757,9 @@ function MapSettings({
       <button
         className="btn-ghost text-xs text-danger"
         onClick={async () => {
-          if (!(await ask({ body: `Delete map "${m.name}" and its markers? Encyclopedia records are not affected.`, danger: true, confirmLabel: 'Delete' }))) return;
+          if (!(await askDelete({ name: `“${m.name}”`, goes: mapGoes(detail), button: 'Delete map' }))) return;
           await api.del(`/api/maps/${m.id}`);
+          toastDeleted(`“${m.name}”`);
           onDeleted();
         }}
       >
@@ -898,7 +921,9 @@ function MarkerPanel({
           <button
             className="btn-danger"
             onClick={async () => {
-              await api.del(`/api/markers/${marker.id}`);
+              // At once, with Undo on the notice (ownmap-12).
+              const called = marker.label || marker.entity_name;
+              await removeMapPart('marker', marker, called ? `${called}’s pin` : 'The pin', reveals, onChange);
               onRemoved();
             }}
           >

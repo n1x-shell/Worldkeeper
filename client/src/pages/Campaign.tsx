@@ -9,8 +9,9 @@ import { BookOpen, CalendarDays, Check, Compass, Copy, Dices, Download, Eye, Fil
 import { api, useApi, useAutosave } from '../lib/api';
 import { useFieldSave, type FieldSaveOptions } from '../lib/saving';
 import { useAppState } from '../lib/store';
+import { parseRefs } from '@shared/mentions';
 import type { Campaign, Session, StateRow } from '../lib/types';
-import { ask, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, Folded, GmOnly, HpBar, KeyValue, Loading, LoadProblem, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, useToast, type Tone } from '../components/ui';
+import { ask, askDelete, askText, AutoTextarea, Badge, Card, Check as CheckBox, DataTable, Empty, EntityLink, ErrorBox, Field, Folded, GmOnly, HpBar, KeyValue, Loading, LoadProblem, Modal, PageHeader, SaveStatus, Section, Skeleton, Tabs, Toggle, toast as flash, toastDeleted, useToast, type Tone } from '../components/ui';
 import { DatePicker } from '../components/DatePicker';
 import { GettingStarted, SetupUnfinished } from '../components/GettingStarted';
 import { HandbookAddress } from '../components/HandbookAddress';
@@ -1091,8 +1092,21 @@ function CharacterSheet({
           className="btn-danger ml-auto"
           aria-label={`Delete ${ch.name}`}
           onClick={async () => {
-            if (!(await ask({ body: `Delete ${ch.name}?`, danger: true, confirmLabel: 'Delete' }))) return;
+            // Named, with what goes, and the safer way beside it (trouble-14).
+            const who = ch.name.trim() || 'this character';
+            const k = await askDelete({
+              name: who,
+              goes: `${ch.name.trim() ? `${ch.name.trim()}’s` : 'The'} sheet, its log and the player’s link are deleted. To keep the sheet, set Status to Retired instead.`,
+              instead: 'Retire instead',
+            });
+            if (k === 'instead') {
+              set({ kind: 'retired' });
+              flash(`${who.charAt(0).toUpperCase()}${who.slice(1)} is retired. The sheet is kept.`, 'ok');
+              return;
+            }
+            if (k !== 'delete') return;
             await api.del(`/api/characters/${ch.id}`);
+            toastDeleted(who);
             onDeleted();
           }}
         >
@@ -1363,8 +1377,10 @@ function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: ()
         <button
           className="btn-ghost"
           onClick={async () => {
-            if (!(await ask({ body: 'Delete this quest?', danger: true, confirmLabel: 'Delete' }))) return;
+            const what = q.title.trim() ? `the quest “${q.title.trim()}”` : 'this quest';
+            if (!(await askDelete({ name: what, goes: 'Its notes and what the players were shown of it go with it.', button: 'Delete quest' }))) return;
             await api.del(`/api/quests/${q.id}`);
+            toastDeleted(what);
             onChange();
           }}
           aria-label="Delete quest"
@@ -1494,7 +1510,7 @@ function SessionDay({ s }: { s: Session }) {
 /** Ask, then delete a session (campaign-6). The server refuses one with a recorded log, and says why. */
 async function deleteSession(s: Session): Promise<boolean> {
   const name = `Session ${s.number}${s.title ? `, “${s.title}”` : ''}`;
-  if (!(await ask({ title: `Delete ${name}?`, body: 'Its prep and notes go with it. Encounters prepared for it stay in the campaign, ready for another session.', danger: true, confirmLabel: 'Delete session' }))) return false;
+  if (!(await askDelete({ name, goes: 'Its prep and notes go with it. Encounters prepared for it stay in the campaign, ready for another session.', button: 'Delete session' }))) return false;
   try {
     await api.del(`/api/sessions/${s.id}`);
     flash(`${name} deleted.`, 'ok');
@@ -2469,7 +2485,8 @@ export function SessionPage() {
                 label: 'Entry',
                 render: (l) => (
                   <>
-                    {l.text} {l.entity_id && <EntityLink id={l.entity_id} className="text-xs" />}
+                    {/* As the recap is shown: bold as bold, record codes as their names (after-8). */}
+                    <LogText text={l.text} /> {l.entity_id && <EntityLink id={l.entity_id} className="text-xs" />}
                     {/* A Loot or Quest entry is a note: where to track it (after-7). */}
                     {l.kind === 'loot' && (
                       <Link to="/campaign/treasure" className="ml-1 text-xs text-arcane hover:text-gold">
@@ -2492,7 +2509,11 @@ export function SessionPage() {
                   <button
                     className="btn-ghost"
                     onClick={async () => {
+                      // The log is the one record of the night: ask first (after-8).
+                      const said = l.text.replace(/\[[A-Z]{2,4}-[\w-]+\]/g, '').replace(/[*_`#>[\]]/g, '').replace(/\s+/g, ' ').trim();
+                      if (!(await askDelete({ name: 'this log entry', goes: said ? `“${said.length > 90 ? `${said.slice(0, 88).trimEnd()}…` : said}”` : undefined, button: 'Delete the entry' }))) return;
                       await api.del(`/api/session-log/${l.id}`);
+                      toastDeleted('the log entry');
                       void reloadLog();
                     }}
                     aria-label="Delete entry"
@@ -3055,7 +3076,10 @@ function ScenesEditor({ adventureId }: { adventureId: number }) {
       </button>
       {data?.map((s) => (
         <SceneCard key={s.id} s={s} onMove={(d) => move(s, d)} onCopy={() => setCopying(s)} onDelete={async () => {
-            if (await ask({ body: 'Delete scene?', danger: true, confirmLabel: 'Delete' })) await api.del(`/api/scenes/${s.id}`);
+            const what = s.title.trim() ? `the scene “${s.title.trim()}”` : 'this scene';
+            if (!(await askDelete({ name: what, goes: 'Its text and its links to other scenes go with it.', button: 'Delete scene' }))) return;
+            await api.del(`/api/scenes/${s.id}`);
+            toastDeleted(what);
             void reload();
           }}
         />
@@ -3205,6 +3229,28 @@ interface SessionAward {
   reason: string;
   session_id: number | null;
   characters: { id: number; name: string }[];
+}
+
+/**
+ * A log entry as the recap is shown (after-8): bold as bold, and a record's code as the record's name, linked. Live and
+ * the road rolls write "[CRE-313]" after a word that is not always the name; here every code is shown by its name.
+ */
+function LogText({ text }: { text: string }) {
+  const { mentions, indexLoaded } = useAppState();
+  const named = !indexLoaded
+    ? text
+    : parseRefs(text, mentions)
+        .map((r) =>
+          r.kind === 'text'
+            ? r.text
+            : r.kind === 'link'
+              ? `@[${r.label}|${r.id}]`
+              : r.kind === 'anchor'
+                ? ` @[${mentions.byId.get(r.id)?.name ?? r.id}|${r.id}]`
+                : `[${r.label}]`,
+        )
+        .join('');
+  return <Markdown text={named} className="prose-lore inline text-sm [&_p]:my-0 [&_p]:inline" />;
 }
 
 /** The session log's kinds, by the names Live gives them. */

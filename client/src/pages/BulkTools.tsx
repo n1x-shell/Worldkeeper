@@ -2,9 +2,9 @@
  * Bulk tools (v0.9.13): the library's tags, one change to many records (the bar under a list in Select mode), two
  * records made one, and find-and-replace across records. Every record changed keeps its earlier state in its history.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, Eye, EyeOff, FolderInput, Globe, Merge, Pencil, Replace, Search, ShieldCheck, Tag, Tags, Trash2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, EyeOff, FolderInput, Globe, Merge, Pencil, Replace, Search, ShieldCheck, Tag, Tags, Trash2, Undo2, X } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { useRealms } from '../components/realms';
@@ -146,25 +146,59 @@ function TagList({ tags, rename, remove }: { tags: TagRow[]; rename: (t: TagRow)
 
 type Doing = 'tag' | 'untag' | 'realm' | 'parent' | 'canon' | 'reveal' | 'hide';
 
-/** The bar a list shows while records are selected. */
-export function BulkBar({ ids, onDone, onClear }: { ids: string[]; onDone: () => void; onClear: () => void }) {
-  const { activeCampaignId, reloadIndex } = useAppState();
+interface BulkResult {
+  changed: number;
+  unchanged: number;
+  skipped: { id: string; reason: string }[];
+  /** The key that puts the change back (null when nothing changed). */
+  undo: string | null;
+}
+
+/** "Tam passed over (it has been changed since)", for the notice after an Undo. */
+const passedOver = (skipped: { id: string; reason: string }[], name: (id: string) => string) =>
+  skipped.length ? ` ${skipped.length === 1 ? name(skipped[0].id) : `${skipped.length} records`} passed over (${skipped[0].reason.toLowerCase()}).` : '';
+
+/**
+ * The bar a list shows while records are selected. The records stay ticked after a change (trouble-11), and the notice
+ * has Undo, which puts each back as it was. `allArchived`: every ticked record is archived, so the last button
+ * brings them back (trouble-10).
+ */
+export function BulkBar({ ids, allArchived, onDone, onClear }: { ids: string[]; allArchived?: boolean; onDone: () => void; onClear: () => void }) {
+  const { activeCampaignId, reloadIndex, index } = useAppState();
   const realms = useRealms();
   const [doing, setDoing] = useState<Doing | null>(null);
   const [text, setText] = useState('');
   const [realm, setRealm] = useState('');
   const [parent, setParent] = useState<string | null>(null);
+  const [takeOut, setTakeOut] = useState(false);
   const [canon, setCanon] = useState<string>('CANON');
   const [onlyCampaign, setOnlyCampaign] = useState(false);
   const [busy, setBusy] = useState(false);
   const n = ids.length;
+  const picked = useMemo(() => new Set(ids), [ids]);
   const these = `${n} ${n === 1 ? 'record' : 'records'}`;
+  const name = (id: string) => index.get(id)?.name ?? id;
 
+  const undo = async (key: string, done: string) => {
+    try {
+      const r = await api.post<{ changed: number; skipped: { id: string; reason: string }[] }>('/api/entities/bulk/undo', { undo: key });
+      toast(`${done} undone: ${r.changed} put back as ${r.changed === 1 ? 'it was' : 'they were'}.${passedOver(r.skipped, name)}`, r.skipped.length ? 'gold' : 'ok');
+    } catch (x) {
+      toast((x as Error).message, 'danger');
+    }
+    await reloadIndex();
+    onDone();
+  };
   const run = async (action: Record<string, unknown>, done: string) => {
     setBusy(true);
     try {
-      const r = await api.post<{ changed: number; unchanged: number; skipped: { id: string; reason: string }[] }>('/api/entities/bulk', { ids, action });
-      toast(`${done}: ${r.changed} changed${r.unchanged ? `, ${r.unchanged} already so` : ''}${r.skipped.length ? `, ${r.skipped.length} passed over (${r.skipped[0].reason})` : ''}.`, r.skipped.length ? 'gold' : 'ok');
+      const r = await api.post<BulkResult>('/api/entities/bulk', { ids, action });
+      const key = r.undo;
+      toast(
+        `${done}: ${r.changed} changed${r.unchanged ? `, ${r.unchanged} already so` : ''}${r.skipped.length ? `, ${r.skipped.length} passed over (${r.skipped[0].reason})` : ''}.`,
+        r.skipped.length ? 'gold' : 'ok',
+        key ? { label: 'Undo', run: () => void undo(key, done) } : undefined,
+      );
       setDoing(null);
       setText('');
       await reloadIndex();
@@ -183,11 +217,12 @@ export function BulkBar({ ids, onDone, onClear }: { ids: string[]; onDone: () =>
     if (doing === 'tag') return run({ do: 'tag', add: tags }, 'Tagged');
     if (doing === 'untag') return run({ do: 'tag', remove: tags }, 'Tag taken off');
     if (doing === 'realm') return run({ do: 'realm', realm }, 'Moved');
-    if (doing === 'parent') return run({ do: 'parent', parent_id: parent }, parent ? 'Put inside' : 'Taken out');
+    if (doing === 'parent') return run({ do: 'parent', parent_id: takeOut ? null : parent }, takeOut ? 'Taken out' : `Put inside ${parent ? name(parent) : ''}`);
     if (doing === 'canon') return run({ do: 'canon', canon_status: canon }, 'Canon status set');
     return run({ do: 'reveal', revealed: doing === 'reveal', campaign_id: onlyCampaign ? activeCampaignId : null }, doing === 'reveal' ? 'Revealed' : 'Hidden');
   };
-  const ready = doing === 'tag' || doing === 'untag' ? tags.length > 0 : doing === 'realm' ? !!realm : true;
+  // Put inside needs a record chosen, or the tick that takes them out (trouble-12).
+  const ready = doing === 'tag' || doing === 'untag' ? tags.length > 0 : doing === 'realm' ? !!realm : doing === 'parent' ? takeOut || !!parent : true;
   const titles: Record<Doing, string> = {
     tag: `Add a tag to ${these}`,
     untag: `Take a tag off ${these}`,
@@ -198,7 +233,7 @@ export function BulkBar({ ids, onDone, onClear }: { ids: string[]; onDone: () =>
     hide: `Hide ${these} from players`,
   };
   const button = (d: Doing, icon: React.ReactNode, label: string) => (
-    <button type="button" className="btn text-sm" onClick={() => (setDoing(d), setText(''))}>
+    <button type="button" className="btn text-sm" onClick={() => (setDoing(d), setText(''), setParent(null), setTakeOut(false))}>
       {icon} {label}
     </button>
   );
@@ -213,16 +248,22 @@ export function BulkBar({ ids, onDone, onClear }: { ids: string[]; onDone: () =>
         {button('canon', <ShieldCheck size={14} />, 'Canon')}
         {button('reveal', <Eye size={14} />, 'Reveal')}
         {button('hide', <EyeOff size={14} />, 'Hide')}
-        <button
-          type="button"
-          className="btn text-sm"
-          onClick={async () => {
-            if (await ask({ title: `Archive ${these}?`, body: 'Archived records leave the lists and the players’ handbook. They aren’t deleted: tick “Include archived” to find them again.', confirmLabel: 'Archive' }))
-              void run({ do: 'archive', archived: true }, 'Archived');
-          }}
-        >
-          <Archive size={14} /> Archive
-        </button>
+        {allArchived ? (
+          <button type="button" className="btn text-sm" disabled={busy} onClick={() => void run({ do: 'archive', archived: false }, 'Unarchived')}>
+            <ArchiveRestore size={14} /> Unarchive
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn text-sm"
+            onClick={async () => {
+              if (await ask({ title: `Archive ${these}?`, body: 'Archived records leave the lists and the players’ handbook. They aren’t deleted: choose “Archived only” above the list to find them again, and the notice afterwards has Undo.', confirmLabel: 'Archive' }))
+                void run({ do: 'archive', archived: true }, 'Archived');
+            }}
+          >
+            <Archive size={14} /> Archive
+          </button>
+        )}
         <button type="button" className="btn-ghost ml-auto text-sm" onClick={onClear}>
           Clear
         </button>
@@ -242,7 +283,8 @@ export function BulkBar({ ids, onDone, onClear }: { ids: string[]; onDone: () =>
             </>
           }
         >
-          <div className="space-y-3 p-4 text-sm">
+          {/* Put inside: room under the search box for its list, so the list is not cut off by the box (trouble-12). */}
+          <div className={`space-y-3 p-4 text-sm ${doing === 'parent' ? 'min-h-[22rem]' : ''}`}>
             {(doing === 'tag' || doing === 'untag') && (
               <Field label={doing === 'tag' ? 'The tag (several with commas)' : 'The tag to take off (several with commas)'}>
                 <input className="input" autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ready && void apply()} />
@@ -264,9 +306,15 @@ export function BulkBar({ ids, onDone, onClear }: { ids: string[]; onDone: () =>
             )}
             {doing === 'parent' && (
               <>
-                <div className="label">The record they sit inside (a town’s region, a person’s home)</div>
-                <EntityPicker value={parent} onChange={setParent} placeholder="Search for the record…" />
-                <p className="text-xs text-dim">Leave it empty to take them out of wherever they are.</p>
+                {!takeOut && (
+                  <>
+                    <div className="label">The record they sit inside (a town’s region, a person’s home)</div>
+                    <EntityPicker value={parent} onChange={setParent} placeholder="Type to search for the record…" leaveOut={picked} noArchived openOnTyping />
+                  </>
+                )}
+                <Check checked={takeOut} onChange={(on) => (setTakeOut(on), on && setParent(null))}>
+                  Take them out of wherever they are instead
+                </Check>
               </>
             )}
             {doing === 'canon' && (
@@ -292,7 +340,7 @@ export function BulkBar({ ids, onDone, onClear }: { ids: string[]; onDone: () =>
                 )}
               </>
             )}
-            <p className="text-xs text-dim">Each record keeps how it was in its history, where it can be put back.</p>
+            <p className="text-xs text-dim">The notice afterwards has Undo, which puts each record back as it was.</p>
           </div>
         </Modal>
       )}
@@ -372,7 +420,7 @@ interface Found {
 }
 
 export function FindReplacePage() {
-  const { reloadIndex } = useAppState();
+  const { reloadIndex, index } = useAppState();
   const realms = useRealms();
   const recordTypes = useRecordTypes();
   const [find, setFind] = useState('');
@@ -385,7 +433,8 @@ export function FindReplacePage() {
   const [found, setFound] = useState<Found | null>(null);
   const [off, setOff] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  /** The replace just made: what it did, how to put it back (trouble-13), and what Undo did. */
+  const [done, setDone] = useState<{ said: string; find: string; replace: string; undo: string | null; undone?: string } | null>(null);
   const query = { find, replace, matchCase, wholeWord, parts, ...(type ? { type } : {}), ...(realm ? { realm } : {}) };
   // Any change to what is asked makes the list on screen out of date.
   const stale = <T,>(set: (v: T) => void) => (v: T) => (set(v), setFound(null));
@@ -409,9 +458,21 @@ export function FindReplacePage() {
     if (!(await ask({ title: `Replace in ${chosen.length} ${chosen.length === 1 ? 'record' : 'records'}?`, body: `“${find}” becomes “${replace}” ${n} ${n === 1 ? 'time' : 'times'}. A backup is made first, and each record keeps its earlier text in its history.`, confirmLabel: 'Replace' }))) return;
     setBusy(true);
     try {
-      const r = await api.post<{ changed: number; matches: number; backup: string }>('/api/replace', { ...query, ...(found.more && !off.size ? {} : { ids: chosen.map((c) => c.id) }) });
-      setDone(`Replaced ${r.matches} ${r.matches === 1 ? 'time' : 'times'} in ${r.changed} ${r.changed === 1 ? 'record' : 'records'}. Backup first: ${r.backup}.`);
+      const r = await api.post<{ changed: number; matches: number; undo: string | null }>('/api/replace', { ...query, ...(found.more && !off.size ? {} : { ids: chosen.map((c) => c.id) }) });
+      setDone({ said: `Replaced ${r.matches} ${r.matches === 1 ? 'time' : 'times'} in ${r.changed} ${r.changed === 1 ? 'record' : 'records'}.`, find, replace, undo: r.undo });
       setFound(null);
+      await reloadIndex();
+    } catch (x) {
+      toast((x as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const undoReplace = async (key: string) => {
+    setBusy(true);
+    try {
+      const r = await api.post<{ changed: number; skipped: { id: string; reason: string }[] }>('/api/entities/bulk/undo', { undo: key });
+      setDone((d) => d && { ...d, undone: `Undone: ${r.changed} ${r.changed === 1 ? 'record is' : 'records are'} back as ${r.changed === 1 ? 'it was' : 'they were'}.${passedOver(r.skipped, (id) => index.get(id)?.name ?? id)}` });
       await reloadIndex();
     } catch (x) {
       toast((x as Error).message, 'danger');
@@ -484,7 +545,28 @@ export function FindReplacePage() {
           Renaming a record? Change its name on the record itself: links to it follow. Use this for the places its old name is written out in other records’ text.
         </p>
       </Card>
-      {done && <Card className="border-ok/50 bg-ok/10 text-sm text-ok">{done}</Card>}
+      {done && (
+        <Card className="border-ok/50 bg-ok/10 text-sm text-ok">
+          {done.undone ? (
+            <p data-testid="replace-done">{done.undone}</p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="replace-done">
+              <p className="min-w-0 flex-1">
+                {done.said} To put it back later, replace “{done.replace}” with “{done.find}”, or open{' '}
+                <Link to="/backups" className="text-arcane underline">
+                  Backups
+                </Link>{' '}
+                for the copy made just before.
+              </p>
+              {done.undo && (
+                <button type="button" className="btn text-sm" disabled={busy} onClick={() => void undoReplace(done.undo!)}>
+                  <Undo2 size={14} /> Undo this replace
+                </button>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
       {found &&
         (found.records.length ? (
           <div data-testid="find-results">

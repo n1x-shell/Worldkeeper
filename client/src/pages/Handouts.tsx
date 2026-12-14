@@ -3,7 +3,7 @@ import { Gift, ImagePlus, Plus, Trash2, Undo2 } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useFieldSave } from '../lib/saving';
 import { useAppState } from '../lib/store';
-import { ask, AutoTextarea, Card, Empty, Loading, LoadProblem, PageHeader, SaveStatus, Segmented } from '../components/ui';
+import { askDelete, AutoTextarea, Card, Empty, Loading, LoadProblem, PageHeader, SaveStatus, Segmented, toastDeleted } from '../components/ui';
 import { Markdown } from '../components/Markdown';
 import { NeedCampaign } from './Campaign';
 import { TableClosedNotice } from '../components/TableLinks';
@@ -154,8 +154,10 @@ function HandoutCard({ h: init, onChange }: { h: Handout; onChange: () => void }
           className="btn-ghost text-xs ml-auto hover:text-danger"
           aria-label="Delete handout"
           onClick={async () => {
-            if (!(await ask({ body: `Delete "${h.title}"?`, danger: true, confirmLabel: 'Delete' }))) return;
+            const what = h.title.trim() ? `the handout “${h.title.trim()}”` : 'this handout';
+            if (!(await askDelete({ name: what, goes: h.pushed_at ? 'Players who were given it no longer see it.' : undefined, button: 'Delete handout' }))) return;
             await api.del(`/api/handouts/${h.id}`);
+            toastDeleted(what);
             onChange();
           }}
         >
