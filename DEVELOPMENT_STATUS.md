@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-14 · v1.1.33_
+_Last updated: 2026-12-14 · v1.1.34_
 
 This file is the hand-over document for anyone (human or AI) continuing the project. Keep it current.
 
@@ -72,6 +72,25 @@ This file is the hand-over document for anyone (human or AI) continuing the proj
   - Recap drafts and from-hook adventures now write `@[Name]`.
 - **Relationship wording** reads from each side, e.g. "Leads" and "Led by", "Mentions" and "Mentioned in".
 - **Tests:** `tests/mentions.test.ts` covers resolution, qualifiers, aliases, redirects, legacy parsing, collected and broken refs, relationships created from mentions, the broken-reference report, player text and user-created records. The E2E test checks that IDs, files, tags and editorial sections are absent without debug and present with it, that `@` inserts `@[The Blind Seer]`, and that typed `@[Hollow Refuge]` renders as a link.
+
+## v1.1.34: words and narrow windows
+
+Step 21, the last, of the order in [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 (sections 2.13 and 2.14; findings codex-17, layout-7, campaign-12, players-16, nav-17, layout-12, codex-12, characters-13, layout-4, layout-17, nav-12, firstrun-13, layout-16, with nav-6 and live-18 found still true and fixed, and the raw marks in adventure premises and the sheet's tabs at 1024 noted in earlier steps). Two parts made at once by two helpers in worktrees, each checked at 1440 and 1024 on the template with `e2e-first-run` own, `e2e-table` and `e2e-a11y` run on empty data dirs; merged (two lines by hand: the `/tracker` row keeps A's label "Encounters" with B's icon, and Publish keeps A's title "Publish the handbook" without B's removed icon), then checked again: `npm test`, the build, `e2e-first-run` own and setting, `e2e-table` and `e2e-a11y` on the merged result, and the GM Screen at 1024 and the campaign at 1024 and 1280 (no "DM", no "UNDEFINED", no sideways scroll, no page errors). What changed for the GM is in [WHATS_NEW](docs/WHATS_NEW.md); for a maintainer:
+
+- **GM** (codex-17, layout-7, players-16, nav-17): "GM Screen" (the `/dm` address and Alt+D kept), "GM notes" with one heading in the red box, "Your timeline events", "(GM)" on profile values, the handbook's "Your GM…", the export README and a change reason. `tests/gmWords.test.ts` scans client/src, server/src and shared for "DM", "DMs" and "Dungeon Master" outside comments ("Dungeon Master's Guide" allowed); allow-listed: `source_raw: 'DM entry (The Worldkeeper)'`, the `'DM'` source of timeline events and random tables (shown only with technical details on), and the server's "DM server on …" log line, which `scripts/desktop-smoke.mjs` reads.
+- **Names** (campaign-12, layout-12, nav-17): Faction Plans, Changes in Play ("Review changes" kept on the session), Encounters for the Live sidebar's `/tracker` (the single tracker page keeps "Encounter Tracker"), Publish the handbook (page, Library menu, Campaign sidebar), Manage worlds & realms, the dashboard's "Loose ends", "Live session" for links to the live page; old names added as search words in `shared/goTo.ts`.
+- **UNDEFINED** (codex-12, characters-13): a dim "—" on the NPC profile and the Shards page; Quick Reference leaves empty facts out with "Not written yet: …"; an Unpin × on each card and "Unpin all"; starred NPCs always shown. Adventure and campaign cards render premises with `LogText`.
+- **Sidebar** (nav-12, firstrun-13): `sidebarNarrowOpen` saved as `wk.sidebar.narrow` in `client/src/lib/store.tsx`; open with words on `/start` and the rest of that visit until the GM chooses; the world map maker's rail kept apart from the saved choice; `railRealms()` in `navigation.ts` gives one "Worlds & Realms" rail icon; the encounter pages a single sword.
+- **Top bar** (nav-6, live-18): the search box takes the room left; a container query shows "Search…" from 100 px and "Ctrl K" from 200; the campaign name from 1150 (120 px, 160 from 2xl). Measured with a live session and the table open: exactly the window's width at 1024, 1150, 1280, 1366 and 1440, and at 390.
+- **GM Screen** (layout-16): "What for" on its own line in a narrow card (`TableRolls.tsx`); the table display its own card (`DmTools.tsx`); the address wraps, with Copy (`TableDisplayControl.tsx`).
+- **Verbs and pages** (layout-4, layout-17): the "New …" renames above (other "Add …" buttons that add to something open, and New record's "Create record", kept); `PageHeader` loses its `icon` prop, aligns to the top and keeps actions on the first row; Publish, Tags and Names at `max-w-4xl` with Settings, Libraries, Realms and Find and Replace; Generators and New record at 5xl.
+- **Sheet tabs**: one scrolling row from small tablets up (`player/sheet/parts.tsx`), the chosen tab scrolled into view; phones keep their grid.
+- **Docs:** FEATURES, PLAYER_VIEW, QUICKSTART and SHORTCUTS follow; `scripts/e2e-smoke.mjs` looks for "GM notes" and no "UNDEFINED" (not run). Developer docs (DEVELOPMENT, ARCHITECTURE, DESIGN_OVERHAUL, LORE_CHECKLIST) left as they are.
+- **Tests:** `tests/gmWords.test.ts`, three in `tests/navigation.test.ts`. 1035 passed, 1 skipped.
+- **Decided without asking:** the names chosen above; "Live session" rather than "Go live" for links; starred NPCs always on Quick Reference; the encounter pages' icon changed rather than Live Session's; the rail's realms icon named after its group; a realm page keeps its own icon in its title; "first run" meaning a visit to `/start` with no saved choice, not stored.
+- **Not verified:** on a Mac, in Safari, on a phone or tablet, in dark mode; the three `Special.tsx` pages, the Copy button's toast, the Live page's own `TableRolls`, the GM notes box on scenes, the server's strings and the docs (read and typechecked).
+
+**The review is finished.** All 21 steps of [docs/UX_REVIEW.md](docs/UX_REVIEW.md) section 4 have been released (1.1.14 to 1.1.34). What each step left is under its own version above.
 
 ## v1.1.33: Undoing
 

@@ -357,7 +357,7 @@ export function Dashboard() {
                   </Link>
                 ) : (
                   <Link to="/campaign/live" className="btn">
-                    <Play size={14} /> Go live
+                    <Play size={14} /> Live session
                   </Link>
                 )}
                 <Link to="/campaign/party" className="btn">
@@ -426,10 +426,10 @@ export function Dashboard() {
         </div>
       </section>
 
-      {/* The state of the world: what needs the GM's attention. */}
+      {/* Loose ends: what needs the GM's attention (nav-17: "State of the World" is the Campaign's page of regions). */}
       <section aria-labelledby="dash-state">
         <h2 id="dash-state" className="title-rule text-lg mb-3">
-          State of the world
+          Loose ends
         </h2>
         <div className={`grid gap-4 grid-cols-2 ${['lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4'][(clock ? 1 : 0) + (debug ? 1 : 0)]}`}>
           {clock && (
@@ -483,7 +483,7 @@ export function Dashboard() {
       {/* The rest of the ledger. */}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card
-          title="Faction agendas"
+          title="Faction plans"
           icon={<Flag size={15} />}
           actions={
             <Link to="/agendas" className="btn-ghost text-xs">
@@ -515,7 +515,7 @@ export function Dashboard() {
             </Empty>
           )}
         </Card>
-        <Card title="Campaign world events" icon={<BookOpen size={15} />}>
+        <Card title="Changes in play" icon={<BookOpen size={15} />}>
           {a?.recentChanges.length ? (
             <ul className="space-y-1.5 text-sm">
               {a.recentChanges.map((c) => (

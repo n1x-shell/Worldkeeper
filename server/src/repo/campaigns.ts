@@ -868,7 +868,7 @@ export function decideProposal(db: DB, id: number, decision: 'approved' | 'rejec
         updateEntity(
           db,
           p.entity_id,
-          { fields, reason: `Promoted from campaign "${payload.campaign}" with DM approval. ${note}`.trim() },
+          { fields, reason: `Promoted from campaign "${payload.campaign}" with the GM's approval. ${note}`.trim() },
           'canon-approval',
         );
         // The DM approved this change, so it becomes the reviewed baseline for this record.

@@ -90,21 +90,21 @@ export function RealmsPage() {
   return (
     <div className="space-y-5 max-w-4xl">
       <PageHeader
-        title="Worlds & Realms"
+        title="Manage worlds & realms"
         subtitle="Realms hold worlds or domains, worlds hold continents, continents can hold region groups, and domains can hold deeper domains. Every record belongs to one of them; each gets a page, a colour and a place in the sidebar."
         actions={
           <>
             <button className="btn-primary" onClick={() => setEditing(blank(realms.list, 'continent'))}>
-              <Plus size={14} /> Add a continent
+              <Plus size={14} /> New continent
             </button>
             <button className="btn" onClick={() => setEditing(blank(realms.list, 'world'))}>
-              <Plus size={14} /> Add a world
+              <Plus size={14} /> New world
             </button>
             <button className="btn" onClick={() => setEditing(blank(realms.list, 'domain'))}>
-              <Plus size={14} /> Add a domain
+              <Plus size={14} /> New domain
             </button>
             <button className="btn" onClick={() => setEditing(blank(realms.list, 'realm'))}>
-              <Plus size={14} /> Add a realm
+              <Plus size={14} /> New realm
             </button>
           </>
         }

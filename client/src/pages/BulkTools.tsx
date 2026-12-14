@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, ArchiveRestore, Eye, EyeOff, FolderInput, Globe, Merge, Pencil, Replace, Search, ShieldCheck, Tag, Tags, Trash2, Undo2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, EyeOff, FolderInput, Globe, Merge, Pencil, Replace, Search, ShieldCheck, Tag, Trash2, Undo2, X } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
 import { useRealms } from '../components/realms';
@@ -75,8 +75,8 @@ export function TagsPage() {
     }
   };
   return (
-    <div className="max-w-3xl space-y-4">
-      <PageHeader title="Tags" subtitle="Every tag in the library. Rename one everywhere, merge two that mean the same, or remove one." icon={<Tags size={20} />} />
+    <div className="max-w-4xl space-y-4">
+      <PageHeader title="Tags" subtitle="Every tag in the library. Rename one everywhere, merge two that mean the same, or remove one." />
       <input className="input max-w-xs" placeholder="Filter tags…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter tags" />
       {own.length ? (
         <Card flush title="Your tags">
@@ -482,7 +482,7 @@ export function FindReplacePage() {
   };
   return (
     <div className="max-w-4xl space-y-4">
-      <PageHeader title="Find and Replace" subtitle="Change a word or a name wherever it is written in your records. You see every change before it is made." icon={<Replace size={20} />} />
+      <PageHeader title="Find and Replace" subtitle="Change a word or a name wherever it is written in your records. You see every change before it is made." />
       <Card className="space-y-3">
         <form
           className="space-y-3"

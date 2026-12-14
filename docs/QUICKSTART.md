@@ -85,7 +85,7 @@ Use the in-app `/player` view for local preview. For other devices on a trusted 
 
 **Each campaign has its own handbook address** on the player-only server: the campaign's overview shows it with a QR code (**The players' handbook**). With two or more campaigns, each reveal goes to the active campaign unless you choose **Everyone**, so one group never sees what another learned.
 
-**Do not share the DM server with players.** The default DM server is for localhost. See [Player View & Publishing](PLAYER_VIEW.md) for the network and public-publication precautions.
+**Do not share the GM app's server with players.** It is for this computer only (localhost). See [Player View & Publishing](PLAYER_VIEW.md) for the network and public-publication precautions.
 
 ## 7. More than one world
 

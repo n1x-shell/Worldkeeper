@@ -104,7 +104,7 @@ const GM = [
   ['the campaign', '/campaign'],
   ['the party and a character sheet', `/campaign/party?character=${hero.id}`],
   ['sessions', '/campaign/sessions'],
-  ['the GM screen', '/dm'],
+  ['the GM Screen', '/dm'],
   ['dice and rolls', '/dice'],
   ['the atlas', '/atlas'],
   ['a world map, drawn', '/atlas/world-map'],

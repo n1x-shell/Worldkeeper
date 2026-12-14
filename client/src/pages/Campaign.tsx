@@ -172,7 +172,7 @@ export function NeedCampaign() {
             <input className="input w-64" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. The Iron Crown" aria-label="Name your campaign" />
           </label>
           <button type="submit" className="btn-primary" disabled={busy || !title.trim()}>
-            <Plus size={14} /> {busy ? 'Creating…' : 'Create campaign'}
+            <Plus size={14} /> {busy ? 'Creating…' : 'New campaign'}
           </button>
         </form>
         {err && <p className="mt-2 text-danger">{err}</p>}
@@ -248,14 +248,14 @@ export function CampaignsPage() {
             }
           }}
         >
-          <Plus size={14} /> Create campaign
+          <Plus size={14} /> New campaign
         </button>
       </div>
       </Card>
       {!data ? (
         <Loading />
       ) : !data.length ? (
-        <Empty title="No campaigns yet">Give your first campaign a title above and press Create campaign.</Empty>
+        <Empty title="No campaigns yet">Give your first campaign a title above and press New campaign.</Empty>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data.map((c) => (
@@ -275,7 +275,7 @@ export function CampaignsPage() {
                   </button>
                 )}
               </div>
-              <p className="text-sm mt-2 line-clamp-3">{c.premise || <span className="text-dim">No premise yet.</span>}</p>
+              <div className="text-sm mt-2 line-clamp-3">{c.premise ? <LogText text={c.premise} /> : <span className="text-dim">No premise yet.</span>}</div>
               <div className="flex gap-2 mt-3">
                 <button
                   className="btn"
@@ -569,7 +569,7 @@ export function ActiveCampaign() {
 export function StateTable({
   rows,
   onChange,
-  title = 'Campaign-specific world changes',
+  title = 'Changes in play',
   campaignId,
   rowUndo = false,
   empty,
@@ -797,7 +797,7 @@ function RosterCard({ c, selected, onSelect }: { c: Character; selected: boolean
 }
 
 /**
- * "Add character" as two choices (characters-3): the step-by-step builder first, opening in this window with a way
+ * "New character" as two choices (characters-3): the step-by-step builder first, opening in this window with a way
  * back, then a blank sheet to fill in here.
  */
 function AddCharacter({ onBlank, busy }: { onBlank: () => void; busy: boolean }) {
@@ -818,10 +818,10 @@ function AddCharacter({ onBlank, busy }: { onBlank: () => void; busy: boolean })
   return (
     <div ref={box} className="relative">
       <button className="btn-primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} disabled={busy}>
-        <Plus size={14} /> Add character
+        <Plus size={14} /> New character
       </button>
       {open && (
-        <div role="menu" aria-label="Add character" className="absolute right-0 top-full z-50 mt-1 w-72 panel elev-2 py-1">
+        <div role="menu" aria-label="New character" className="absolute right-0 top-full z-50 mt-1 w-72 panel elev-2 py-1">
           <Link role="menuitem" to="/player/builder" className={item} autoFocus>
             <Wand2 size={14} className="mt-0.5 text-dim" aria-hidden />
             <span>
@@ -1324,7 +1324,7 @@ export function QuestsPage() {
   if (!data) return error ? <LoadProblem error={error} retry={reload} what="campaign" back={{ to: '/campaigns', label: 'Campaigns' }} /> : <Loading />;
   return (
     <div className="space-y-4">
-      <PageHeader title="Quests" subtitle="Tick “Players see” to include a quest in the player journal." />
+      <PageHeader title="Quests" subtitle="Tick “Players see” to show a quest in the players’ handbook." />
       <div className="flex gap-2">
         <input className="input max-w-md" placeholder="New quest title" value={title} onChange={(e) => setTitle(e.target.value)} />
         <button
@@ -1336,14 +1336,14 @@ export function QuestsPage() {
             void reload();
           }}
         >
-          <Plus size={14} /> Add quest
+          <Plus size={14} /> New quest
         </button>
       </div>
       <div className="space-y-3">
         {data.quests.map((q) => (
           <QuestCard key={q.id} q={q} highlight={sp.get('quest') === String(q.id)} onChange={reload} />
         ))}
-        {!data.quests.length && <Empty title="No quests yet">Type a title above and press Add quest.</Empty>}
+        {!data.quests.length && <Empty title="No quests yet">Type a title above and press New quest.</Empty>}
       </div>
     </div>
   );
@@ -1400,8 +1400,9 @@ function QuestCard({ q: initial, onChange, highlight }: { q: Quest; onChange: ()
       <Field label="Description (players may see this)">
         <AutoTextarea minRows={2} value={q.description} onChange={(e) => set({ description: e.target.value })} />
       </Field>
-      <GmOnly inline>
-        <Field label="DM notes">
+      {/* One heading, not "GM only" over "GM notes" (campaign-12). */}
+      <GmOnly inline label={null}>
+        <Field label="GM notes">
           <AutoTextarea minRows={2} value={q.notes} onChange={(e) => set({ notes: e.target.value })} />
         </Field>
       </GmOnly>
@@ -2461,10 +2462,10 @@ export function SessionPage() {
           title="Recorded log"
           aside={log?.length ? `${log.length} ${log.length === 1 ? 'entry' : 'entries'}, oldest first` : undefined}
           actions={
-            // Only while it is live: on a session over, "Live mode" offered to start the next one (after-5).
+            // Only while it is live: on a session over, the link (then "Live mode") offered to start the next one (after-5).
             s.status === 'live' ? (
               <Link to="/campaign/live" className="btn-ghost text-xs">
-                <Play size={12} /> Live mode
+                <Play size={12} /> Live session
               </Link>
             ) : undefined
           }
@@ -2716,7 +2717,9 @@ export function AdventuresPage() {
       <div className="text-xs text-dim">
         {a.status} {a.arc && `· ${a.arc}`}
       </div>
-      <p className="text-sm line-clamp-2 mt-1 flex-1">{a.data.premise}</p>
+      <div className="text-sm line-clamp-2 mt-1 flex-1">
+        <LogText text={a.data.premise ?? ''} />
+      </div>
       {foot && <div className="mt-2 flex flex-wrap items-center gap-2">{foot}</div>}
     </Card>
   );
@@ -2760,7 +2763,7 @@ export function AdventuresPage() {
               void nav(`/adventure/${a.id}`);
             }}
           >
-            <Plus size={14} /> Create
+            <Plus size={14} /> New adventure
           </button>
           <Field label="…or start from an adventure hook in your world">
             <EntityPicker value={hook} types={['adventure_hook']} onChange={setHook} />
@@ -2773,7 +2776,7 @@ export function AdventuresPage() {
               void nav(`/adventure/${a.id}`);
             }}
           >
-            {fromHook.length ? 'Blank from hook' : 'From hook'}
+            {fromHook.length ? 'New blank adventure from hook' : 'New adventure from hook'}
           </button>
         </div>
         {fromHook.length > 0 && (
@@ -3139,8 +3142,8 @@ function SceneCard({ s: init, onMove, onCopy, onDelete }: { s: Scene; onMove: (d
         <Field label="Read-aloud">
           <AutoTextarea minRows={2} value={s.read_aloud} onChange={(e) => set({ read_aloud: e.target.value })} />
         </Field>
-        <GmOnly inline>
-          <Field label="DM notes">
+        <GmOnly inline label={null}>
+          <Field label="GM notes">
             <AutoTextarea full minRows={4} aria-label="Scene" value={s.body} onChange={(e) => set({ body: e.target.value })} />
           </Field>
         </GmOnly>
@@ -3234,6 +3237,7 @@ interface SessionAward {
 /**
  * A log entry as the recap is shown (after-8): bold as bold, and a record's code as the record's name, linked. Live and
  * the road rolls write "[CRE-313]" after a word that is not always the name; here every code is shown by its name.
+ * Also an adventure's or a campaign's premise on its card, where the worldbook writes "Brenna Halvor [NPC-306]".
  */
 function LogText({ text }: { text: string }) {
   const { mentions, indexLoaded } = useAppState();

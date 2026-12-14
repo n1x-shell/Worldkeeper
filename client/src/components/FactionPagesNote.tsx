@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 
 const PAGES = {
-  agendas: { to: '/agendas', name: 'Faction Agendas', does: 'what each faction is doing in this campaign' },
+  agendas: { to: '/agendas', name: 'Faction Plans', does: 'what each faction is doing in this campaign' },
   web: { to: '/campaign/faction-web', name: 'Faction Web', does: 'who is allied with whom, and who the players know of' },
   standing: { to: '/campaign/standing', name: 'Faction Standing', does: "the party's Renown with each faction" },
 } as const;

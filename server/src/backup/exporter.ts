@@ -177,7 +177,7 @@ export function exportMarkdownZip(db: DB): Buffer {
   zip.addFile(
     'Worldkeeper_Library/README.md',
     Buffer.from(
-      `# Worldkeeper Markdown export\n\nExported ${new Date().toISOString()}. ${rows.length} records in the library's metadata-header format.\nImport this ZIP into any Worldkeeper installation: its realms, your templates, canon flags and what players have been shown come back with it (${SIDECAR_PATH}). Campaigns and DM-only tools are in the JSON export, a campaign export or a backup.\n`,
+      `# Worldkeeper Markdown export\n\nExported ${new Date().toISOString()}. ${rows.length} records in the library's metadata-header format.\nImport this ZIP into any Worldkeeper installation: its realms, your templates, canon flags and what players have been shown come back with it (${SIDECAR_PATH}). Campaigns and GM-only tools are in the JSON export, a campaign export or a backup.\n`,
     ),
   );
   return zip.toBuffer();

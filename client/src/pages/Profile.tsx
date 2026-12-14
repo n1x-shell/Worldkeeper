@@ -25,7 +25,7 @@ export interface ProfileResponse {
   lastLogged: { text: string; session_number: number; session_title: string; played_on: string; created_at: string } | null;
 }
 
-/** Best available value for compact displays: campaign → DM world value → source text. */
+/** Best available value for compact displays: campaign → the GM's world value → source text. */
 export function profileValue(p: ProfileResponse, key: string): { text: string; origin: 'campaign' | 'dm' | 'source' } | null {
   const show = (v: ProfileValue | undefined) => {
     if (v == null) return null;
@@ -175,7 +175,9 @@ function SourceCell({ values }: { values: SourceValue[] }) {
   if (!values.length)
     return (
       <div className="text-xs text-dim self-start lg:pt-2" title="Your lore does not say">
-        <span className="lg:hidden">From your lore: </span>UNDEFINED
+        <span className="lg:hidden">From your lore: </span>
+        <span aria-hidden>—</span>
+        <span className="sr-only">Your lore does not say</span>
       </div>
     );
   // A bare reference ("[SET-001]") reads as the record's name.
@@ -262,26 +264,29 @@ function FieldEditor({
   }
 }
 
-/** Compact read-only profile summary (used by NPC quick cards). */
-export function ProfileSummary({ p, keys }: { p: ProfileResponse; keys: string[] }) {
+/**
+ * Compact read-only profile summary (used by NPC quick cards). Only what is written is shown; the facts nobody has
+ * written yet are named on one faint line, with the way to the record (characters-13).
+ */
+export function ProfileSummary({ p, keys, entityId }: { p: ProfileResponse; keys: string[]; entityId: string }) {
+  const fields = keys.flatMap((k) => p.fields.filter((x) => x.key === k));
+  const missing = fields.filter((f) => !profileValue(p, f.key));
   return (
     <>
-      {keys.map((k) => {
-        const f = p.fields.find((x) => x.key === k);
-        if (!f) return null;
+      {fields.map((f) => {
+        const k = f.key;
         const v = profileValue(p, k);
-        const refs = v && (f.type === 'ref' || f.type === 'refs') ? v.text.split(/,\s*/).filter((x) => /^[A-Z]{2,4}-/.test(x)) : [];
+        if (!v) return null;
+        const refs = f.type === 'ref' || f.type === 'refs' ? v.text.split(/,\s*/).filter((x) => /^[A-Z]{2,4}-/.test(x)) : [];
         const body = (
           <>
             <span className={`text-[10px] uppercase tracking-wider ${f.secret ? 'text-danger' : 'text-dim'}`}>{f.label}: </span>
-            {!v ? (
-              <span className="text-dim">UNDEFINED</span>
-            ) : refs.length ? (
+            {refs.length ? (
               refs.map((id) => <EntityLink key={id} id={id} className="mr-1" />)
             ) : (
               <span>
                 {v.text.replace(/\n+/g, ' ').slice(0, 240)}
-                {v.origin !== 'source' && <span className="text-[10px] text-arcane ml-1">({v.origin === 'campaign' ? 'campaign' : 'DM'})</span>}
+                {v.origin !== 'source' && <span className="text-[10px] text-arcane ml-1">({v.origin === 'campaign' ? 'campaign' : 'GM'})</span>}
               </span>
             )}
           </>
@@ -294,6 +299,14 @@ export function ProfileSummary({ p, keys }: { p: ProfileResponse; keys: string[]
           <div key={k}>{body}</div>
         );
       })}
+      {missing.length > 0 && (
+        <div className="text-[11px] text-dim">
+          Not written yet: {missing.map((f) => f.label.toLowerCase()).join(', ')}.{' '}
+          <Link to={`/e/${encodeURIComponent(entityId)}`} className="text-arcane hover:text-gold">
+            Write them on the record
+          </Link>
+        </div>
+      )}
     </>
   );
 }

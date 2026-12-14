@@ -65,7 +65,7 @@ export const FACTION_PROFILE: ProfileField[] = [
   { key: 'goals', label: 'Goals', type: 'text', scope: 'world', source: { sections: '^(aim|goals?|purpose|agenda)' } },
   { key: 'secrets', label: 'Secrets', type: 'text', scope: 'world', secret: true, source: { sections: 'secret|gm' } },
   // Campaign scope
-  { key: 'currentPlans', label: 'Current plans', type: 'text', scope: 'campaign', hint: 'Progress tracks are on Faction Agendas.' },
+  { key: 'currentPlans', label: 'Current plans', type: 'text', scope: 'campaign', hint: 'Progress tracks are on Faction Plans.' },
   { key: 'influence', label: 'Influence by region', type: 'influence', scope: 'campaign' },
   { key: 'attitude', label: 'Attitude toward the party', type: 'short', scope: 'campaign' },
   { key: 'recentEvents', label: 'Significant recent events', type: 'text', scope: 'campaign' },

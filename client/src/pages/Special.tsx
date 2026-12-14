@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, Gem, Ghost, Lock, Unlock, AlertTriangle, Plus } from 'lucide-react';
+import { Lock, Unlock, AlertTriangle, Plus } from 'lucide-react';
 import { VAULT_STATES } from '@shared/domain';
 import { api, useApi } from '../lib/api';
 import { useAppState } from '../lib/store';
@@ -24,7 +24,7 @@ interface SpecialRow {
   related: { id: string; name: string; type: string }[];
 }
 
-const field = (r: SpecialRow, k: string) => r.fields.find(([f]) => f.toLowerCase() === k.toLowerCase())?.[1] ?? 'UNDEFINED';
+const field = (r: SpecialRow, k: string) => r.fields.find(([f]) => f.toLowerCase() === k.toLowerCase())?.[1] ?? '—';
 const section = (body: string, re: RegExp) => splitSections(body).find((s) => re.test(s.heading));
 const latest = (rows: StateRow[], f: string) => rows.find((r) => r.field === f && r.status === 'active');
 
@@ -109,7 +109,6 @@ export function VaultsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        icon={<KeyRound size={22} />}
         title="The Thirteen Vaults"
         subtitle="All thirteen are sealed at 300 AB; the Seventh Ward and the Root Core sleep." note="Changes below are campaign-only. The events of 927 AB are a possible future, not an outcome."
       />
@@ -198,7 +197,7 @@ export function ShardsPage() {
   if (!data) return <Loading />;
   return (
     <div className="space-y-4">
-      <PageHeader icon={<Gem size={22} />} title="Crystal Shards" subtitle="Where each shard lies is GM-only." note="Campaign holders and locations are tracked per campaign. The Aetherfall Cycle is broken at the start; nothing here resets the world." />
+      <PageHeader title="Crystal Shards" subtitle="Where each shard lies is GM-only." note="Campaign holders and locations are tracked per campaign. The Aetherfall Cycle is broken at the start; nothing here resets the world." />
       <Card flush className="overflow-x-auto">
         <table className="table data-table">
           <thead>
@@ -222,13 +221,13 @@ export function ShardsPage() {
                     <CanonFlags status={s.canon_status} flags={s.canon_flags ?? []} />
                   </td>
                   <td className="text-sm">
-                    <Markdown text={section(s.body, /lore power|power/i)?.content ?? 'UNDEFINED'} className="prose-lore text-[14px]" />
+                    <Markdown text={section(s.body, /lore power|power/i)?.content ?? '—'} className="prose-lore text-[14px]" />
                   </td>
                   <td className="text-sm text-danger/90">
-                    <Markdown text={section(s.body, /location/i)?.content ?? 'UNDEFINED'} className="prose-lore text-[14px]" />
+                    <Markdown text={section(s.body, /location/i)?.content ?? '—'} className="prose-lore text-[14px]" />
                   </td>
                   <td className="text-sm">
-                    <Markdown text={section(s.body, /interested/i)?.content ?? 'UNDEFINED'} className="prose-lore text-[14px]" />
+                    <Markdown text={section(s.body, /interested/i)?.content ?? '—'} className="prose-lore text-[14px]" />
                   </td>
                   <td className="text-sm">
                     {latest(s.campaignState, 'Holder')?.value && <div>Holder: {latest(s.campaignState, 'Holder')!.value}</div>}
@@ -335,7 +334,6 @@ export function EtherealExplorer() {
   return (
     <div className="space-y-4">
       <PageHeader
-        icon={<Ghost size={22} />}
         title="Ethereal Realm Explorer"
         subtitle="A shared realm reachable from both continents. Access to the deep domains is never granted automatically: check each domain's stated requirements."
       />

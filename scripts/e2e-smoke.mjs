@@ -78,7 +78,7 @@ try {
   // Edit and persist
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   // Long texts are the Markdown editor (CodeMirror): a text box by its label.
-  const notes = editor('DM notes');
+  const notes = editor('GM notes');
   const marker = `E2E note ${Date.now()}`;
   await notes.fill(marker);
   await expectText('All changes saved', 10000);
@@ -113,7 +113,7 @@ try {
   // Campaign
   await page.goto(`${base}/campaigns`);
   await page.locator('input').nth(1).fill('E2E Campaign');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: 'New campaign' }).click();
   await page.waitForURL(/\/campaign$/);
   await page.goto(`${base}/campaign/live`);
   await page.getByRole('button', { name: /Start session/ }).click();
@@ -152,7 +152,7 @@ try {
   // ---- v0.2: record-link suggestions while typing ----
   await page.goto(`${base}/e/NPC-010`);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const notesBox = editor('DM notes');
+  const notesBox = editor('GM notes');
   await notesBox.fill('');
   await notesBox.pressSequentially('Owes a favour to @blind se');
   await page.locator('.cm-tooltip-autocomplete [role="listbox"]').waitFor();
@@ -183,27 +183,27 @@ try {
   step('Quick-Peek: hover card, inspector and split view');
   await (await fetch(`${base}/api/entities/NPC-010`)).json();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await editor('DM notes').fill('');
+  await editor('GM notes').fill('');
   await expectText('All changes saved', 10000);
   step('@ suggestions insert @[Name]; @[Name] renders as a link to the record');
 
   // ---- v0.2: NPC profile ----
   await page.getByRole('tab', { name: 'NPC profile' }).click();
-  await expectText("The Refuge's neutrality."); // source text shown beside the DM's notes
-  await expectText('UNDEFINED');
+  await expectText("The Refuge's neutrality."); // source text shown beside the GM's notes
+  if (await page.getByText('UNDEFINED').count()) throw new Error('UNDEFINED shown for a fact the lore does not give');
   if (await page.getByText('Section: Wants').count()) throw new Error('source caption visible without debug');
   const pronouns = page.getByLabel('Pronouns');
-  await pronouns.fill('she/her (DM)');
+  await pronouns.fill('she/her (GM)');
   await expectText('All changes saved', 10000);
   await page.getByLabel('Attitude toward the party').fill('Cautiously friendly');
   await page.waitForTimeout(1500);
   await page.reload();
   await page.getByRole('tab', { name: 'NPC profile' }).click();
-  if ((await page.getByLabel('Pronouns').inputValue()) !== 'she/her (DM)') throw new Error('profile value did not persist');
+  if ((await page.getByLabel('Pronouns').inputValue()) !== 'she/her (GM)') throw new Error('profile value did not persist');
   await shot(page, '14-npc-profile');
   await page.getByLabel('Pronouns').fill('');
   await expectText('All changes saved', 10000);
-  step('NPC profile: source values shown, DM values persist');
+  step('NPC profile: source values shown, GM values persist');
 
   // ---- v0.2: reveal during live session ----
   await page.goto(`${base}/campaign/live`);

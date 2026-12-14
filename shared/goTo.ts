@@ -43,7 +43,12 @@ export const GO_TO_WORDS: Record<string, GoToWords> = {
   '/names': { words: ['names', 'name generator'] },
   '/tables': { words: ['random table', 'roll table'] },
   '/campaign/handouts': { words: ['handout'] },
-  '/tracker': { words: ['initiative', 'combat', 'fight'] },
+  '/tracker': { words: ['initiative', 'combat', 'fight', 'encounter tracker'] },
+  // The names these pages had before 1.1.34 (one name for one thing), so a GM who learned them still finds them.
+  '/dm': { words: ['dm screen', 'gm screen', 'screen'] },
+  '/agendas': { words: ['faction agendas', 'agendas', 'plans'] },
+  '/world-events': { words: ['world events', 'events', 'world changes', 'changes'] },
+  '/publish': { words: ['publish for players', 'publish', 'handbook online'] },
 };
 
 /** One page to go to: its address, its name, where it sits (a workspace, or the Library menu), and its extra words. */

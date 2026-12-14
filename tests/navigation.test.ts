@@ -3,7 +3,7 @@
  * home in a workspace or the Library menu, and every route belongs to the right workspace.
  */
 import { describe, expect, it } from 'vitest';
-import { LIBRARY, LIBRARY_GROUPS, WORKSPACES, activeItem, withNextSession, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
+import { LIBRARY, LIBRARY_GROUPS, WORKSPACES, activeItem, railRealms, withNextSession, withRealms, workspaceFor, type WorkspaceId } from '../client/src/components/navigation';
 
 // The 66 links of the sidebar before the overhaul (v0.3.7), plus the style guide added then.
 const OLD =
@@ -85,8 +85,8 @@ describe('navigation', () => {
     expect(labels).toEqual({
       Campaign: ['Overview', 'Sessions', 'Session Journal', 'Calendar', 'All Campaigns'],
       Prepare: ['Adventures', 'Encounters', 'Quests', 'Handouts', 'Treasure', 'Rumours'],
-      'The world moves': ['Faction Agendas', 'Faction Standing', 'Faction Web', 'State of the World', 'The Return', 'World Events', 'Bastions and Downtime'],
-      'For players': ['Players’ handbook and links', 'What the Party Knows', 'Publish the handbook online'],
+      'The world moves': ['Faction Plans', 'Faction Standing', 'Faction Web', 'State of the World', 'The Return', 'Changes in Play', 'Bastions and Downtime'],
+      'For players': ['Players’ handbook and links', 'What the Party Knows', 'Publish the handbook'],
     });
   });
 
@@ -113,7 +113,7 @@ describe('the Library menu (1.1.32, library-4, nav-11)', () => {
   const menu = LIBRARY_GROUPS.map((g) => [g.title, g.items.filter((i) => i.menu !== false).map((i) => i.label)]);
   it('groups its pages by what they are for, each once, with Help last of the GM’s', () => {
     expect(Object.fromEntries(menu)).toEqual({
-      'For players': ['Publish for Players'],
+      'For players': ['Publish the handbook'],
       'Bring in and share': ['Add and Share', 'Worldbooks'],
       'Tidy and check': ['Canon Review', 'Consistency Check', 'Open Questions', 'Tags', 'Find and Replace', 'Change History'],
       'Set up': ['Templates', 'Rules packs (your books)', 'Settings'],
@@ -172,9 +172,32 @@ describe('the lit sidebar item', () => {
       ['Players’ handbook and links', '/campaign?show=table'],
       ['What the Party Knows', '/campaign/party-export'],
       // Putting the handbook online, where the GM thinks of the players (jobs-15).
-      ['Publish the handbook online', '/publish?from=campaign'],
+      ['Publish the handbook', '/publish?from=campaign'],
     ]);
     expect(activeItem('/campaign', items('campaign'))).toBe('/campaign');
     expect(workspaceFor('/campaign')).toBe('campaign');
+  });
+});
+
+describe('the icon rail (nav-12)', () => {
+  const realmsGroup = () => withRealms(WORKSPACES.find((w) => w.id === 'codex')!.groups.find((g) => g.title === 'Worlds & Realms')!, [...SETTING]);
+
+  it('shows one icon for all the realms, to the page that lists them, lit on any realm', () => {
+    expect(realmsGroup().items.length).toBe(SETTING.length + 1);
+    const rail = railRealms(realmsGroup());
+    expect(rail.items.map((i) => i.to)).toEqual(['/realms']);
+    expect(activeItem('/realm/kaelmar', rail.items)).toBe('/realms');
+    expect(activeItem('/realms', rail.items)).toBe('/realms');
+  });
+
+  it('leaves every other group as it is', () => {
+    const g = WORKSPACES.find((w) => w.id === 'campaign')!.groups[0];
+    expect(railRealms(g)).toBe(g);
+  });
+
+  it('gives the encounter pages an icon of their own, not the live session’s', () => {
+    const icon = (to: string) => WORKSPACES.flatMap((w) => w.groups.flatMap((g) => g.items)).find((i) => i.to === to)!.icon;
+    expect(icon('/tracker')).not.toBe(icon('/campaign/live'));
+    expect(icon('/campaign/encounters')).not.toBe(icon('/campaign/live'));
   });
 });

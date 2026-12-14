@@ -2,6 +2,22 @@
 
 What changed in each version, newest first. Every update keeps your worlds as they are, and makes a backup of a library before changing how it is stored.
 
+## 1.1.34
+
+Words and narrow windows: the twenty-first and last release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 21). Nothing in your worlds changes.
+
+- **GM everywhere**: the "DM Screen" is the **GM Screen** (Alt+D still opens it), quests and scenes have "GM notes", and the players' handbook says "your GM".
+- **One name for one thing**: **Faction Plans**, **Changes in Play**, **Encounters** (both sidebars), **Publish the handbook**, **Manage worlds & realms**, and "Live session" for every link to the live page. A sidebar label and the page it opens now share their name; search still finds the old names.
+- **No more "UNDEFINED"**: an NPC's profile shows a dash where the lore says nothing, and Quick Reference cards leave empty facts out, with "Not written yet: …" and a link to write them. Each card can be unpinned on its own, and starred NPCs are always there.
+- **Adventure premises** show linked names instead of marks like "[NPC-306]".
+- **"New …" everywhere you make a thing**: New campaign, New quest, New adventure, New plan, New character, New realm.
+- **Like pages look alike**: one width for each kind of page, headers without icons, and buttons level with the title.
+- **Narrow windows**:
+  - **The sidebar:** below 1280 it remembers whether you opened it, and it opens with its words while you set up your first world. Its rail has one "Worlds & Realms" icon, and the encounter pages have their own icon.
+  - **The top bar:** it no longer runs off the edge with the table open and a session live; the search box shrinks to fit, and the campaign's name shows from 1150 wide.
+  - **The GM Screen at 1024:** the dice's "What for" box is whole, the table display is a card of its own, and its address has Copy.
+  - **A character sheet's tabs:** on a tablet or a narrow window they are one row that scrolls.
+
 ## 1.1.33
 
 Undoing: the twentieth release from the review of the app's screens ([UX_REVIEW.md](UX_REVIEW.md), step 20). Where a thing can be brought back there is Undo; where it can't, the question says what goes and that it is for good. Nothing in your worlds changes.
